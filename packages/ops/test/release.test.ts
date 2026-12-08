@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { buildRelease } from '../../../tools/release/lib.mjs';
-import { backup, health, install, installedReleases, listBackups, paths, readState, restore, rollback, type Services, update } from '../dist/index.js';
+import { backup, health, install, installedReleases, listBackups, paths, readState, restore, restoreBackup, rollback, type Services, update } from '../dist/index.js';
 
 const pgBin = process.env.PG_BIN!;
 const winsw = process.env.WINSW!;
@@ -43,7 +43,7 @@ function certificate(passphrase: string): Buffer {
   cert.serialNumber = '01';
   cert.validity.notBefore = new Date(Date.now() - 60_000);
   cert.validity.notAfter = new Date(Date.now() + 86_400_000);
-  const subject = [{ name: 'commonName', value: 'platform.test' }];
+  const subject = [{ name: 'commonName', value: 'platform.example.com' }];
   cert.setSubject(subject);
   cert.setIssuer(subject);
   cert.sign(keys.privateKey, forge.md.sha256.create());
@@ -186,6 +186,14 @@ describe('a packaged release', () => {
     await expect(rollback(root, services, report)).rejects.toThrow('no previous version');
   });
 
+  it('installs again a version that was rolled back', async () => {
+    await update(root, manifests.second!, services, report);
+    expect((await readState(root))!.version).toBe('8.2.0');
+    await expect(update(root, manifests.second!, services, report)).rejects.toThrow('already installed');
+    await rollback(root, services, report);
+    expect(await health(root)).toBe(true);
+  });
+
   it('undoes an update that does not start, database included', async () => {
     await expect(update(root, manifests.broken!, services, report, 8)).rejects.toThrow('was restored');
     expect((await readState(root))!.version).toBe('8.1.0');
@@ -201,8 +209,11 @@ describe('a packaged release', () => {
     await addCompany('added later');
     const damaged = join(directory, 'damaged.dump');
     await writeFile(damaged, (await readFile(file)).subarray(0, 200));
-    await expect(restore(database, damaged)).rejects.toThrow();
+    await expect(restoreBackup(root, damaged, services, report)).rejects.toThrow();
+    // Nothing changed and the application is back.
     expect(await companies()).toEqual(['added later', 'before update']);
+    await expect.poll(() => health(root), { timeout: 60_000, interval: 500 }).toBe(true);
+    await services.stop();
     await restore(database, file);
     expect(await companies()).toEqual(['before update']);
   });

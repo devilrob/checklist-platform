@@ -8,5 +8,5 @@ data/
 test-results/
 playwright-report/
 *.log
-release/
+/release/
 ci-tools/

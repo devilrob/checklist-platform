@@ -71,7 +71,9 @@ async function unpack(root: string, manifestFile: string): Promise<ReleaseManife
   const archive = join(dirname(manifestFile), manifest.file);
   if ((await sha256File(archive)) !== manifest.sha256) throw new Error('The release file does not match its checksum');
   const target = join(layout.releases, manifest.version);
-  if (existsSync(target)) throw new Error(`Version ${manifest.version} is already unpacked`);
+  if ((await readState(root))?.version === manifest.version) throw new Error(`Version ${manifest.version} is already installed`);
+  // A version left by a rollback is unpacked again from the verified file.
+  await rm(target, { recursive: true, force: true });
   const staging = `${target}.staging`;
   await rm(staging, { recursive: true, force: true });
   await mkdir(staging, { recursive: true });
@@ -88,15 +90,22 @@ async function pointTo(root: string, version: string): Promise<void> {
   await symlink(resolve(layout.releases, assertVersion(version)), layout.current, 'junction');
 }
 
+/** Where this machine reaches a server listening on `host`. */
+export function probeAddress(host: string): string {
+  if (host === '0.0.0.0') return '127.0.0.1';
+  return host === '::' ? '::1' : host;
+}
+
 export async function health(root: string): Promise<boolean> {
   const settings = await readServerSettings(root);
   const tls = Boolean(settings.TLS_PFX_PATH);
   const port = Number(settings.PORT ?? 3000);
+  const host = probeAddress(settings.HOST ?? '127.0.0.1');
   return new Promise((done) => {
-    // Asks this same machine whether it answers; the certificate names the public host, not 127.0.0.1.
+    // Asks this same machine whether it answers; the certificate names the public host, not this address.
     const request = tls
-      ? httpsGet({ host: '127.0.0.1', port, path: '/api/health', rejectUnauthorized: false, timeout: 3000 }, answer)
-      : httpGet({ host: '127.0.0.1', port, path: '/api/health', timeout: 3000 }, answer);
+      ? httpsGet({ host, port, path: '/api/health', rejectUnauthorized: false, timeout: 3000 }, answer)
+      : httpGet({ host, port, path: '/api/health', timeout: 3000 }, answer);
     function answer(response: { statusCode?: number; resume: () => void }) {
       response.resume();
       done(response.statusCode === 200);
@@ -190,6 +199,18 @@ export async function rollback(root: string, services: Services, report: Report,
   await writeState(root, { version, previous: null });
   if (!(await waitForHealth(root, healthSeconds))) throw new Error(`Version ${version} was restored but does not answer`);
   report(`Version ${version} is running`);
+}
+
+/** Replaces the database with a backup. The services come back whether or not it worked. */
+export async function restoreBackup(root: string, file: string, services: Services, report: Report): Promise<void> {
+  const db = await database(root);
+  await services.stop();
+  try {
+    report(`Current data saved to ${await backup(db, paths(root).backups, 'before-restore')}`);
+    await restore(db, file);
+  } finally {
+    await services.start();
+  }
 }
 
 export async function installedReleases(root: string): Promise<string[]> {

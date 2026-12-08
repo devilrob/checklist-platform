@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { backup, restore } from './backup.js';
-import { health, install, paths, readServerSettings, readState, rollback, update } from './installation.js';
+import { backup } from './backup.js';
+import { health, install, paths, readServerSettings, readState, restoreBackup, rollback, update } from './installation.js';
 import { registerServices, unregisterServices, windowsServices } from './windows-services.js';
 
 const USAGE = `platform <command> --root <folder>
@@ -63,11 +63,7 @@ async function main() {
       return report(await backup(await database(), paths(root).backups, 'manual'));
     case 'restore': {
       confirm();
-      const file = need(values.file, 'file');
-      await services.stop();
-      report(`Current data saved to ${await backup(await database(), paths(root).backups, 'before-restore')}`);
-      await restore(await database(), file);
-      return services.start();
+      return restoreBackup(root, need(values.file, 'file'), services, report);
     }
     default:
       throw new Error(`Unknown command ${command}\n\n${USAGE}`);
