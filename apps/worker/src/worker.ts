@@ -1,4 +1,4 @@
-import type { MailTestResult, SmtpSettings } from '@platform/contracts';
+import type { MailTestResult, StoredSmtp } from '@platform/contracts';
 import { audit, type Config, type Logger, readSetting, SecretStore, writeSetting } from '@platform/core';
 import { connect } from '@platform/db';
 import { MAIL_TEST, startJobs } from '@platform/jobs';
@@ -12,9 +12,11 @@ export async function startWorker(config: Config, logger: Logger): Promise<{ sto
   await jobs.work(MAIL_TEST, async ({ orgId, to, requestId }) => {
     let result: MailTestResult;
     try {
-      const smtp = await readSetting<SmtpSettings>(database.db, orgId, 'smtp');
+      const smtp = await readSetting<StoredSmtp>(database.db, orgId, 'smtp');
       if (!smtp) throw new Error('SMTP is not configured');
-      await sendMail(smtp, await secrets.get(orgId, 'smtp.password'), {
+      const password = smtp.passwordRef ? await secrets.get(orgId, smtp.passwordRef) : null;
+      if (smtp.passwordRef && password === null) throw new Error('The mail settings changed while sending. Try again.');
+      await sendMail(smtp, password, {
         to,
         subject: 'Test email',
         text: 'The mail settings work.',

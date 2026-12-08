@@ -44,7 +44,13 @@ export class AuthController {
     await this.db.delete(loginAttempts).where(eq(loginAttempts.key, key));
     await this.db.delete(loginAttempts).where(lt(loginAttempts.at, since));
     await this.db.delete(sessions).where(lt(sessions.expiresAt, new Date()));
-    const session = await createSession(this.db, user.id);
+    // Holds the account while the session is written. A password change or deactivation either
+    // happens first and is seen here, or waits and then revokes this session.
+    const session = await this.db.transaction(async (tx) => {
+      const [current] = await tx.select().from(users).where(eq(users.id, user.id)).for('share');
+      if (!current?.active || current.passwordHash !== user.passwordHash) throw new UnauthorizedException({ error: 'invalid_credentials' });
+      return createSession(tx, user.id);
+    });
     await this.db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, user.id));
     await audit(this.db, { orgId: user.orgId, actor: user.email, action: 'auth.login', requestId });
     void reply.setCookie(SESSION_COOKIE, session.token, {
@@ -101,7 +107,13 @@ export class AuthController {
     if (!user || !(await verifyPassword(user.passwordHash, input.currentPassword))) {
       throw new HttpException({ error: 'invalid_credentials' }, 400);
     }
-    await this.db.update(users).set({ passwordHash: await hashPassword(input.newPassword), mustChangePassword: false }).where(eq(users.id, user.id));
+    // Only over the password that was just checked: a change that happened meanwhile wins.
+    const changed = await this.db
+      .update(users)
+      .set({ passwordHash: await hashPassword(input.newPassword), mustChangePassword: false })
+      .where(and(eq(users.id, user.id), eq(users.passwordHash, user.passwordHash)))
+      .returning({ id: users.id });
+    if (changed.length === 0) throw new HttpException({ error: 'invalid_credentials' }, 400);
     await revokeSessions(this.db, user.id, session.tokenHash);
     await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'auth.password.changed', requestId });
     return { ok: true };

@@ -82,6 +82,11 @@ export const moduleToggleSchema = z.object({ enabled: z.boolean() });
 export type SetupInput = z.infer<typeof setupSchema>;
 export type CompanySettings = z.infer<typeof companySchema>;
 export type SmtpSettings = z.infer<typeof smtpSchema>;
+/**
+ * The profile as one row. `passwordRef` names the secret typed for this server; a new password gets a
+ * new name, so a profile can never be read together with another profile's password.
+ */
+export type StoredSmtp = SmtpSettings & { passwordRef: string | null };
 
 export interface Me {
   id: string;

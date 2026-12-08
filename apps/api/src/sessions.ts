@@ -9,7 +9,7 @@ export const SESSION_COOKIE = 'platform_session';
 const IDLE_MS = 60 * 60 * 1000;
 const ABSOLUTE_MS = 12 * 60 * 60 * 1000;
 
-export async function createSession(db: Db, userId: string): Promise<{ token: string; maxAgeSeconds: number }> {
+export async function createSession(db: Pick<Db, 'insert'>, userId: string): Promise<{ token: string; maxAgeSeconds: number }> {
   const token = randomToken();
   await db.insert(sessions).values({ tokenHash: sha256(token), userId, csrfToken: randomToken(), expiresAt: new Date(Date.now() + ABSOLUTE_MS) });
   return { token, maxAgeSeconds: ABSOLUTE_MS / 1000 };
