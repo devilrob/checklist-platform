@@ -38,3 +38,24 @@ export function upload<T = unknown>(path: string, file: File): Promise<T> {
   form.append('file', file);
   return send<T>('POST', path, form);
 }
+
+/** POSTs a request whose answer is a file and hands it to the browser to save. */
+export async function download(path: string, body: unknown): Promise<Headers> {
+  const response = await fetch(path, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { [CLIENT_HEADER]: 'web', [CSRF_HEADER]: csrfToken, 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    const data = (await response.json().catch(() => ({}))) as { error?: string };
+    throw new ApiError(response.status, data.error ?? 'request_failed');
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = /filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '')?.[1] ?? 'download';
+  link.click();
+  URL.revokeObjectURL(url);
+  return response.headers;
+}

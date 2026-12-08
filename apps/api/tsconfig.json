@@ -28,6 +28,9 @@
     },
     {
       "path": "../../packages/ops"
+    },
+    {
+      "path": "../../modules/printer-pins"
     }
   ]
 }

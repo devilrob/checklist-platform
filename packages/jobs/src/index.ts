@@ -4,11 +4,13 @@ export const MAIL_TEST = 'mail.test';
 export const DAILY_BACKUP = 'backup.daily';
 /** Each module's daily task. */
 export const DAILY_MODULES = 'modules.daily';
+export const MODULE_JOB = 'modules.job';
 
 export interface JobPayloads {
   [MAIL_TEST]: { orgId: string; to: string; requestId: string };
   [DAILY_BACKUP]: object;
   [DAILY_MODULES]: object;
+  [MODULE_JOB]: { moduleId: string; orgId: string; data: Record<string, unknown>; requestId: string };
 }
 
 export interface Jobs {
@@ -27,6 +29,7 @@ export async function startJobs(connectionString: string, onError: (error: Error
   await boss.createQueue(MAIL_TEST, { retryLimit: 0 });
   await boss.createQueue(DAILY_BACKUP, { retryLimit: 2, retryDelay: 600 });
   await boss.createQueue(DAILY_MODULES, { retryLimit: 0 });
+  await boss.createQueue(MODULE_JOB, { retryLimit: 0 });
   return {
     async send(name, data) {
       await boss.send(name, data);

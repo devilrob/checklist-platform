@@ -1,0 +1,292 @@
+import { v7Import } from '@modules/printer-pins/import';
+import { createLogger, SecretStore } from '@platform/core';
+import { connect, organizations } from '@platform/db';
+import { extractZip } from '@platform/ops';
+import { startWorker } from '@platform/worker';
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { createServer, type Server } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { PASSWORD, startPlatform } from './harness.js';
+
+type Platform = Awaited<ReturnType<typeof startPlatform>>;
+type Client = ReturnType<Platform['client']>;
+
+let platform: Platform;
+let admin: Client;
+let temp: string;
+let accounting: string;
+let smtp: Server;
+const received: string[] = [];
+
+beforeAll(async () => {
+  platform = await startPlatform();
+  admin = platform.client();
+  const code = await platform.setupCode();
+  await admin.call('POST', '/api/setup', { organizationName: 'Example Co', displayName: 'Admin', email: 'admin@example.com', password: PASSWORD, code });
+  await admin.signIn('admin@example.com');
+  accounting = (await admin.call('POST', '/api/printers/departments', { name: 'Accounting' })).body.id;
+  temp = await mkdtemp(join(tmpdir(), 'printers-'));
+
+  smtp = createServer((socket) => {
+    let data: string | null = null;
+    socket.write('220 test\r\n');
+    socket.on('data', (chunk) => {
+      const text = chunk.toString();
+      if (data !== null) {
+        data += text;
+        if (data.endsWith('\r\n.\r\n')) {
+          received.push(data);
+          data = null;
+          socket.write('250 queued\r\n');
+        }
+      } else if (text.startsWith('DATA')) {
+        data = '';
+        socket.write('354 go\r\n');
+      } else if (text.startsWith('QUIT')) socket.end('221 bye\r\n');
+      else socket.write('250 ok\r\n');
+    });
+  });
+  await new Promise<void>((resolve) => smtp.listen(0, '127.0.0.1', resolve));
+});
+afterAll(async () => {
+  smtp?.close();
+  await platform?.stop();
+  await rm(temp, { recursive: true, force: true });
+});
+
+const person = (changes: object = {}) => ({
+  firstName: 'Alex', lastName: 'Example', email: 'alex@example.com', departmentId: accounting, domain: 'example.com',
+  status: 'active', notes: '', send: false, ...changes,
+});
+const add = async (changes: object = {}) => (await admin.call('POST', '/api/printers/users', person(changes))).body as { id: string; username: string };
+const pinOf = async (id: string) => (await admin.call('POST', `/api/printers/users/${id}/pin`, { purpose: 'show' })).body.pin as string;
+
+async function sql<T extends object>(text: string, values: unknown[] = []): Promise<T[]> {
+  const client = new pg.Client({ connectionString: platform.config.DATABASE_URL });
+  await client.connect();
+  try {
+    return (await client.query<T>(text, values)).rows;
+  } finally {
+    await client.end();
+  }
+}
+
+/** The CSV inside an exported ZIP. */
+async function exported(selection: object) {
+  const response = await admin.download('/api/printers/export', selection);
+  expect(response.status).toBe(201);
+  const folder = await mkdtemp(join(temp, 'zip-'));
+  await writeFile(join(folder, 'export.zip'), response.content);
+  await extractZip(join(folder, 'export.zip'), join(folder, 'out'));
+  return { headers: response.headers, csv: await readFile(join(folder, 'out', 'PinUserImportExportSettings.csv'), 'utf8') };
+}
+
+describe('people and their PINs', () => {
+  it('is only for administrators', async () => {
+    const operator = await platform.account(admin, 'operator', 'operator@example.com');
+    expect((await operator.call('GET', '/api/printers/users')).status).toBe(403);
+    expect((await operator.call('POST', '/api/printers/export', { all: true, filters: {} })).status).toBe(403);
+  });
+
+  it('generates the username and a PIN that no list or table shows', async () => {
+    const first = await add();
+    const second = await add({ email: 'alex2@example.com' });
+    expect([first.username, second.username]).toEqual(['alexexample', 'alexexample2']);
+    const pin = await pinOf(first.id);
+    expect(pin).toMatch(/^\d{4}$/);
+
+    const list = await admin.call('GET', '/api/printers/users');
+    expect(Object.keys(list.body.items[0])).not.toContain('pin');
+    const [row] = await sql<Record<string, unknown>>('select * from printer_users where id = $1', [first.id]);
+    expect(Object.values(row!)).not.toContain(pin);
+    const [secret] = await sql<{ ciphertext: string }>('select ciphertext from secrets where key = $1', [`printer-pin:${first.id}`]);
+    expect(secret!.ciphertext.startsWith('v1:')).toBe(true);
+    // The PIN is not a search term.
+    expect((await admin.call('GET', `/api/printers/users?q=${pin}`)).body.total).toBe(0);
+    expect((await admin.call('GET', '/api/printers/users?q=account')).body.total).toBe(2);
+
+    expect((await admin.call('POST', `/api/printers/users/${first.id}/pin`, { purpose: 'curiosity' })).status).toBe(400);
+    const history = (await admin.call('GET', `/api/printers/users/${first.id}`)).body.history as { action: string; detail: object }[];
+    expect(history.map((event) => event.action)).toEqual(expect.arrayContaining(['printer.user.created', 'printer.pin.revealed']));
+    expect(JSON.stringify(history)).not.toContain(`"${pin}"`);
+  });
+
+  it('refuses a repeated email, a formula and a stale edit', async () => {
+    expect((await admin.call('POST', '/api/printers/users', person({ email: 'ALEX@example.com' }))).body.error).toBe('email_in_use');
+    expect((await admin.call('POST', '/api/printers/users', person({ firstName: '=cmd', email: 'x@example.com' }))).status).toBe(400);
+    const { id } = await add({ firstName: 'Robin', email: 'robin@example.com' });
+    // `send` belongs to creating only and is ignored by an edit.
+    const values = person({ firstName: 'Robin', email: 'robin@example.com', notes: 'moved' });
+    expect((await admin.call('PUT', `/api/printers/users/${id}`, { ...values, version: 1 })).status).toBe(200);
+    expect((await admin.call('PUT', `/api/printers/users/${id}`, { ...values, version: 1 })).body.error).toBe('edit_conflict');
+  });
+
+  it('replaces a PIN on request', async () => {
+    const { id } = await add({ firstName: 'Sam', email: 'sam@example.com' });
+    const before = await pinOf(id);
+    expect((await admin.call('POST', `/api/printers/users/${id}/pin/regenerate`, { send: false })).status).toBe(201);
+    expect(await pinOf(id)).not.toBe(before);
+  });
+
+  it('keeps deleted people in the trash and forgets the PIN only when purged', async () => {
+    const { id } = await add({ firstName: 'Kim', email: 'kim@example.com' });
+    await admin.call('DELETE', `/api/printers/users/${id}`);
+    expect((await admin.call('GET', '/api/printers/users?q=kim')).body.total).toBe(0);
+    await add({ firstName: 'Kim', email: 'kim@example.com' });
+    // Someone else has the address now.
+    expect((await admin.call('POST', `/api/printers/trash/${id}/restore`)).status).toBe(409);
+    await admin.call('DELETE', `/api/printers/trash/${id}`);
+    expect(await sql('select 1 from secrets where key = $1', [`printer-pin:${id}`])).toHaveLength(0);
+  });
+
+  it('keeps a department while someone belongs to it', async () => {
+    expect((await admin.call('DELETE', `/api/printers/departments/${accounting}`)).body.error).toBe('in_use');
+    expect((await admin.call('POST', '/api/printers/departments', { name: 'accounting' })).body.error).toBe('already_exists');
+  });
+});
+
+describe('the HP file', () => {
+  it('has the five columns V7 wrote, without inactive people', async () => {
+    const { id } = await add({ firstName: 'Casey', lastName: 'Stone, Jr', email: 'casey@example.com' });
+    const off = await add({ firstName: 'Off', email: 'off@example.com', status: 'inactive' });
+    const file = await exported({ ids: [id, off.id] });
+    expect(file.csv).toBe(
+      `name,emailaddress,pin,permissionset,networkname\n"Casey Stone, Jr",casey@example.com,${await pinOf(id)},Color Users,example.com\\caseystonejr\n`,
+    );
+    expect(file.headers['x-skipped-inactive']).toBe('1');
+    expect(file.headers['content-disposition']).toMatch(/Export_\d\d-\d\d-\d{4}-\d\d-\d\d-\d\d\.zip/);
+    expect((await admin.call('POST', '/api/printers/export', { ids: [off.id] })).body.error).toBe('every_selected_inactive');
+  });
+});
+
+describe('emailing PINs', () => {
+  it('queues once per person, sends the published template from the worker and reports progress', async () => {
+    const { id } = await add({ firstName: 'Mail', email: 'mail.me@example.com' });
+    expect((await admin.call('POST', '/api/printers/bulk/send', { ids: [id] })).body.error).toBe('mail_not_configured');
+    const profile = { host: '127.0.0.1', port: (smtp.address() as { port: number }).port, security: 'none', username: '', from: 'it@example.com', password: '' };
+    await admin.call('PUT', '/api/settings/mail', profile);
+    await admin.call('POST', '/api/printers/template/publish', { subject: 'Your code', body: 'PIN {{pin_code}} for {{networkname}}' });
+    // A draft that is not published is never sent.
+    await admin.call('PUT', '/api/printers/template/draft', { subject: 'Draft', body: 'not ready' });
+
+    const first = (await admin.call('POST', '/api/printers/bulk/send', { ids: [id] })).body;
+    const again = (await admin.call('POST', '/api/printers/bulk/send', { ids: [id] })).body;
+    expect(first).toMatchObject({ queued: 1, inProgress: 0 });
+    expect(again).toMatchObject({ queued: 0, inProgress: 1 });
+
+    const worker = await startWorker(platform.config, createLogger('silent'));
+    try {
+      await expect.poll(async () => (await admin.call('GET', `/api/printers/batches/${first.batchId}`)).body, { timeout: 20_000 })
+        .toMatchObject({ total: 1, sent: 1, pending: 0, failed: 0 });
+    } finally {
+      await worker.stop();
+    }
+    expect(received).toHaveLength(1);
+    expect(received[0]).toContain('Subject: Your code');
+    expect(received[0]).toContain(`PIN ${await pinOf(id)} for example.com\\mailexample`);
+    expect((await admin.call('GET', `/api/printers/users/${id}`)).body.lastEmailedAt).not.toBeNull();
+  });
+
+  it('previews with an invented person', async () => {
+    const preview = (await admin.call('POST', '/api/printers/template/preview', { subject: '{{full_name}}', body: '{{pin_code}} {{unknown}}' })).body;
+    expect(preview).toEqual({ subject: 'Alex Example', body: '•••• ' });
+  });
+});
+
+describe('import from V7', () => {
+  let folder: string;
+  let database: ReturnType<typeof connect>;
+  let secrets: SecretStore;
+  let orgId: string;
+
+  const columns = 'id, first_name, last_name, email, department, domain, username, pin_code, status';
+  function v7(statement: string) {
+    const db = new DatabaseSync(join(folder, 'printer-hp-pin-code', 'database.db'));
+    try {
+      db.exec(statement);
+    } finally {
+      db.close();
+    }
+  }
+
+  beforeAll(async () => {
+    database = connect(platform.config.DATABASE_URL);
+    secrets = new SecretStore(database.db, platform.config.APP_MASTER_KEY);
+    [{ id: orgId }] = (await database.db.select().from(organizations)) as [{ id: string }];
+    folder = await mkdtemp(join(temp, 'v7-'));
+    await mkdir(join(folder, 'printer-hp-pin-code'));
+    v7(`create table module_settings (id integer primary key, default_domain text, permission_set text, pin_length integer);
+      create table email_templates (id integer primary key, subject_template text, body_template text);
+      create table printer_hp_users (id integer primary key, first_name text, last_name text, email text, department text, domain text,
+        username text, pin_code text, status text, notes text, created_at text default current_timestamp,
+        updated_at text default current_timestamp, last_emailed_at text, last_exported_at text, created_by text, updated_by text);
+      insert into module_settings values (1, 'example.org', 'Mono Users', 5);
+      insert into email_templates values (1, 'V7 subject', 'Line one\\nPIN {{pin}}');
+      insert into printer_hp_users (${columns}, created_at) values
+        (1, 'Old', 'Timer', 'old.timer@example.org', 'Sales', 'example.org', 'oldtimer', '00042', 'active', '2024-03-01 10:00:00'),
+        (2, 'Solo', '', 'solo@example.org', 'Sales', 'example.org', 'solo', 'AB12', 'inactive', '2024-03-02 10:00:00');`);
+  });
+  afterAll(() => database?.close());
+
+  const run = (apply: boolean) => v7Import.run({ db: database.db, orgId, secrets, folder, apply });
+  const find = async (q: string) => (await admin.call('GET', `/api/printers/users?q=${q}`)).body.items[0];
+
+  it('reports without writing, then keeps PIN, username and domain exactly', async () => {
+    expect((await run(false)).counts).toMatchObject({
+      'users in V7': 2, 'to import (new)': 2, inactive: 1, 'PIN with other characters than digits': 1,
+      'PIN of another length than configured': 1, 'without last name': 1, 'repeated email addresses': 0,
+    });
+    expect(await find('oldtimer')).toBeUndefined();
+    const before = received.length;
+
+    expect((await run(true)).counts['PIN, username and domain verified identical']).toBe(2);
+    const old = await find('oldtimer');
+    expect(old).toMatchObject({ username: 'oldtimer', domain: 'example.org', department: 'Sales', createdAt: '2024-03-01T10:00:00.000Z' });
+    expect(await pinOf(old.id)).toBe('00042');
+    expect((await exported({ ids: [old.id] })).csv.split('\n')[1]).toBe('Old Timer,old.timer@example.org,00042,Mono Users,example.org\\oldtimer');
+    expect((await admin.call('GET', '/api/printers/template')).body.published).toEqual({ subject: 'V7 subject', body: 'Line one\nPIN {{pin}}' });
+    expect(received).toHaveLength(before);
+  });
+
+  it('follows V7 on a second run, except for what was changed here', async () => {
+    const solo = await find('solo');
+    await admin.call('POST', `/api/printers/users/${solo.id}/pin/regenerate`, { send: false });
+    v7(`delete from printer_hp_users where id = 1;
+      insert into printer_hp_users (${columns}) values (3, 'New', 'Hire', 'new.hire@example.org', 'Sales', 'example.org', 'newhire', '12345', 'active');`);
+    expect((await run(true)).counts).toMatchObject({
+      'to import (new)': 1, 'kept because edited here': 1, 'no longer in V7, moved to the trash': 1,
+    });
+    expect(await find('oldtimer')).toBeUndefined();
+    expect(await pinOf(solo.id)).not.toBe('AB12');
+  });
+
+  it('reads a copy of a database whose last changes are still in its write-ahead log', async () => {
+    const copy = await mkdtemp(join(temp, 'wal-'));
+    await mkdir(join(copy, 'printer-hp-pin-code'));
+    const source = join(folder, 'printer-hp-pin-code', 'database.db');
+    const target = join(copy, 'printer-hp-pin-code', 'database.db');
+    // V7 runs in WAL mode; while it is open, new rows are only in the -wal file.
+    const writer = new DatabaseSync(source);
+    try {
+      writer.exec(`pragma journal_mode = wal; pragma wal_autocheckpoint = 0;
+        insert into printer_hp_users (${columns}) values (9, 'Late', 'Row', 'late.row@example.org', 'Sales', 'example.org', 'laterow', '90909', 'active');`);
+      await copyFile(source, target);
+      await copyFile(`${source}-wal`, `${target}-wal`);
+      const report = await v7Import.run({ db: database.db, orgId, secrets, folder: copy, apply: false });
+      expect(report.counts['users in V7']).toBe(3);
+    } finally {
+      writer.exec('delete from printer_hp_users where id = 9; pragma journal_mode = delete;');
+      writer.close();
+    }
+  });
+
+  it('stops on repeated email addresses instead of dropping someone', async () => {
+    v7(`insert into printer_hp_users (${columns}) values (4, 'Twin', 'Hire', 'NEW.HIRE@example.org', 'Sales', 'example.org', 'twinhire', '55555', 'active');`);
+    expect((await run(false)).counts['repeated email addresses']).toBe(1);
+    await expect(run(true)).rejects.toThrow('new.hire@example.org');
+  });
+});

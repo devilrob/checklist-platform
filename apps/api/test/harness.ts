@@ -53,8 +53,9 @@ export async function startPlatform() {
         });
         return { status: response.statusCode, body: response.json() };
       },
-      async download(url: string) {
-        const response = await server.inject({ method: 'GET', url, headers: { cookie } });
+      /** For answers that are not JSON; a body makes it a POST. */
+      async download(url: string, body?: object) {
+        const response = await server.inject({ method: body ? 'POST' : 'GET', url, payload: body, headers: { cookie, [CSRF_HEADER]: csrf } });
         return { status: response.statusCode, headers: response.headers, content: response.rawPayload };
       },
       async raw(url: string, payload: string) {

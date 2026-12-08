@@ -1,5 +1,5 @@
 /** The module's part of the daily job: review notices and unused files. */
-import type { DailyContext, DailyTask } from '@platform/core';
+import type { DailyTask, TaskContext } from '@platform/core';
 import { users } from '@platform/db';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { manifest } from './manifest.js';
@@ -8,7 +8,7 @@ import { removeUnusedFiles } from './store.js';
 
 export const daily: DailyTask = {
   moduleId: manifest.id,
-  async run({ db, orgId, sendMail }: DailyContext) {
+  async run({ db, orgId, sendMail }: TaskContext) {
     await removeUnusedFiles(db);
 
     const due = await db

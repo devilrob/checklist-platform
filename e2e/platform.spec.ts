@@ -49,7 +49,8 @@ test('first setup, sign in and the knowledge base', async ({ page }) => {
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Version 1 · Reset a printer')).toBeVisible();
   await page.getByRole('link', { name: 'All articles' }).click();
-  await page.getByLabel('Search').fill('powr');
+  // Typed key by key: the filter lives in the address and must keep every letter.
+  await page.getByLabel('Search').pressSequentially('powr');
   await expect(page).toHaveURL(/q=powr/);
   await expect(page.getByRole('link', { name: 'Restart a printer' })).toBeVisible();
 
@@ -59,6 +60,42 @@ test('first setup, sign in and the knowledge base', async ({ page }) => {
 
   await page.getByRole('link', { name: 'Audit' }).click();
   await expect(page.getByRole('cell', { name: 'kb.article.created' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('a printer PIN from creation to the HP file', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await signIn(page);
+  await page.getByRole('link', { name: 'Printer PINs' }).click();
+  await page.getByRole('link', { name: 'Departments, email and settings' }).click();
+  await page.getByLabel('Add: Department').fill('Accounting');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByLabel('Default domain').fill('example.com');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Saved.')).toBeVisible();
+
+  await page.getByRole('link', { name: 'All people' }).click();
+  await page.getByRole('link', { name: 'Add person' }).click();
+  await expect(page.getByLabel('Domain')).toHaveValue('example.com');
+  await page.getByLabel('First name').fill('Alex');
+  await page.getByLabel('Last name').fill('Example');
+  await page.getByLabel('Email', { exact: true }).fill('alex@example.com');
+  await page.getByLabel('Department').selectOption({ label: 'Accounting' });
+  await page.getByLabel('Email the PIN now').uncheck();
+  await page.getByRole('button', { name: 'Create' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Alex Example' })).toBeVisible();
+  await expect(page.getByTestId('pin')).toHaveText('••••');
+  await page.getByRole('button', { name: 'Show PIN' }).click();
+  await expect(page.getByTestId('pin')).toHaveText(/^[0-9]{4}$/);
+  await expect(page.getByText('printer.pin.revealed')).toBeVisible();
+
+  await page.getByRole('link', { name: 'All people' }).click();
+  await page.getByLabel('Select Alex Example').check();
+  const saved = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export for HP' }).click();
+  expect((await saved).suggestedFilename()).toMatch(/^Export_.*[.]zip$/);
+  await expect(page.getByText('File downloaded.')).toBeVisible();
   expect(errors).toEqual([]);
 });
 

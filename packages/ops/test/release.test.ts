@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { buildRelease } from '../../../tools/release/lib.mjs';
 import { backup, health, install, installedReleases, listBackups, paths, readState, restore, restoreBackup, rollback, type Services, update } from '../dist/index.js';
+import { run } from '../dist/run.js';
 
 const pgBin = process.env.PG_BIN!;
 const winsw = process.env.WINSW!;
@@ -151,6 +152,18 @@ describe('a packaged release', () => {
     await services.start();
     await expect.poll(() => health(root), { timeout: 120_000, interval: 500 }).toBe(true);
     await addCompany('before update');
+  });
+
+  it('imports from a V7 folder with the packaged command', async () => {
+    const v7 = join(directory, 'v7');
+    await mkdir(join(v7, 'data'), { recursive: true });
+    await writeFile(join(v7, 'data', 'kb.json'), JSON.stringify([{ id: 'one', title: 'From V7', problem: 'p' }]));
+    const layout = paths(root);
+    const output = await run(join(layout.current, 'node', 'node.exe'), [
+      join(layout.current, 'app', 'node_modules', '@platform', 'ops', 'dist', 'cli.js'),
+      'import', 'knowledge-base', '--root', root, '--from', v7, '--apply',
+    ]);
+    expect(output).toContain('articles written, counted here: 1');
   });
 
   it('refuses a release that was altered or signed by someone else', async () => {

@@ -50,3 +50,22 @@ Backups are in `data\backups`: one each night (14 kept) and one before every upd
 restore. They are not encrypted and are on the same machine: copy them elsewhere.
 
 Set `UPDATE_SOURCE` to a folder holding `latest.json` to have the app announce new versions.
+
+## Bringing data from V7 (elevated console)
+
+Finish the first setup before. Copy these from the V7 server into one folder, keeping their paths:
+`data\kb.json`, `uploads\kb\`, and `printer-hp-pin-code\database.db` with its `-wal` and `-shm` files
+if present. Do not point at a running V7. The copy holds PINs in plain text: keep it where only
+administrators read, and delete it afterwards.
+
+```
+platform.cmd import knowledge-base --root C:\Platform --from <copy folder>
+platform.cmd import printer-pins --root C:\Platform --from <copy folder>
+```
+
+Each is a trial run that writes nothing and prints the counts; add `--apply` to import. No email is
+sent.
+
+To move a module: trial run and compare the counts, switch the module off in V7, copy again, import
+with `--apply`, check, and start using it here. Running it again follows V7 (new, changed and deleted
+records) except for records already changed here.

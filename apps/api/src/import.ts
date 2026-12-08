@@ -2,7 +2,7 @@
  * node import.js <module> --from <V7 folder> [--apply] [--company <name>]
  * Reads the V7 folder and writes into this installation's database.
  */
-import { loadConfig } from '@platform/core';
+import { loadConfig, SecretStore } from '@platform/core';
 import { connect, organizations, runMigrations } from '@platform/db';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -27,7 +27,13 @@ async function main() {
     if (matching.length !== 1) {
       throw new Error(companies.length ? 'Choose the company with --company <name>.' : 'Finish the first setup in the application before importing.');
     }
-    const report = await importer.run({ db: database.db, orgId: matching[0]!.id, folder: resolve(values.from), apply: values.apply ?? false });
+    const report = await importer.run({
+      db: database.db,
+      orgId: matching[0]!.id,
+      secrets: new SecretStore(database.db, config.APP_MASTER_KEY, config.APP_MASTER_KEY_PREVIOUS),
+      folder: resolve(values.from),
+      apply: values.apply ?? false,
+    });
     console.log(report.applied ? 'Imported.' : 'Trial run: nothing was written. Add --apply to import.');
     for (const [label, count] of Object.entries(report.counts)) console.log(`  ${label}: ${count}`);
     for (const note of report.notes) console.log(`  ${note}`);

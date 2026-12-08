@@ -4,7 +4,7 @@
  */
 import type { ImportReport, ModuleImport } from '@platform/core';
 import { audit } from '@platform/core';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, notInArray, sql } from 'drizzle-orm';
 import { createHash, randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -106,12 +106,19 @@ export const v7Import: ModuleImport = {
       return current && (current.orgId !== orgId || current.version !== current.importedVersion);
     });
     const toWrite = rows.filter((row) => !editedHere.includes(row));
+    // Deleted in V7 after an earlier import, and untouched here.
+    const gone = and(
+      eq(articles.orgId, orgId), isNotNull(articles.importedVersion), eq(articles.version, articles.importedVersion), isNull(articles.deletedAt),
+      rows.length ? notInArray(articles.id, rows.map((row) => row.id)) : undefined,
+    );
+    const removed = await db.select({ title: articles.title }).from(articles).where(gone);
 
     const counts: Record<string, number> = {
       'articles in V7': source.length,
       'to import (new)': toWrite.filter((row) => !existing.has(row.id)).length,
       'to import (refresh)': toWrite.filter((row) => existing.has(row.id)).length,
       'kept because edited here': editedHere.length,
+      'no longer in V7, moved to the trash': removed.length,
       'titles decoded': rows.filter((row) => row.title !== String(row.item.title ?? '').trim()).length,
       'untitled': rows.filter((row) => !row.title).length,
       'files referenced': referenced.size,
@@ -129,6 +136,7 @@ export const v7Import: ModuleImport = {
     if (!apply) return { applied: false, counts, notes };
 
     await db.transaction(async (tx) => {
+      await tx.update(articles).set({ deletedAt: new Date(), deletedBy: 'import' }).where(gone);
       const stored = new Map<string, string>();
       for (const { item, id, title } of toWrite) {
         const categoryName = clean(item.category);

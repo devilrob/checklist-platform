@@ -1,11 +1,11 @@
 const en = {
   title: 'Knowledge Base', search: 'Search', new: 'New article', manage: 'Lists, files and trash', back: 'All articles',
-  empty: 'No articles.', noMatch: 'Nothing matches these filters.', results: '{{count}} articles', previous: 'Previous', next: 'Next',
+  empty: 'No articles.', noMatch: 'Nothing matches these filters.', results: '{{count}} articles', results_one: '{{count}} article', previous: 'Previous', next: 'Next',
   category: 'Category', system: 'System', severity: 'Severity', tag: 'Tag', status: 'Status', any: 'All', none: 'None',
   order: 'Order', recent: 'Latest changes', views: 'Most viewed', reviewDue: 'Only those due for review', clear: 'Clear filters',
   statuses: { draft: 'Draft', published: 'Published', template: 'Template' },
   severities: { Low: 'Low', Medium: 'Medium', High: 'High', Critical: 'Critical' },
-  needsReview: 'Needs review', meta: 'Updated {{date}} by {{who}}. Written by {{author}}.', viewCount: '{{count}} views',
+  needsReview: 'Needs review', meta: 'Updated {{date}} by {{who}}. Written by {{author}}.', viewCount: '{{count}} views', viewCount_one: '{{count}} view',
   reviewedOn: 'Last reviewed {{date}}', reviewNext: 'Next review {{date}}', markReviewed: 'Mark as reviewed',
   name: 'Title', problem: 'Problem', solution: 'Solution', notes: 'Notes', tags: 'Tags (separated by commas)',
   every: 'Review every (months)', everyHint: 'Leave empty if it does not need review.', files: 'Attachments', images: 'Images',
@@ -30,12 +30,12 @@ const en = {
 
 const es: typeof en = {
   title: 'Base de conocimiento', search: 'Buscar', new: 'Nuevo artículo', manage: 'Listas, archivos y papelera', back: 'Todos los artículos',
-  empty: 'No hay artículos.', noMatch: 'Nada coincide con estos filtros.', results: '{{count}} artículos', previous: 'Anterior', next: 'Siguiente',
+  empty: 'No hay artículos.', noMatch: 'Nada coincide con estos filtros.', results: '{{count}} artículos', results_one: '{{count}} artículo', previous: 'Anterior', next: 'Siguiente',
   category: 'Categoría', system: 'Sistema', severity: 'Severidad', tag: 'Etiqueta', status: 'Estado', any: 'Todos', none: 'Ninguno',
   order: 'Orden', recent: 'Cambios recientes', views: 'Más vistos', reviewDue: 'Solo los pendientes de revisión', clear: 'Quitar filtros',
   statuses: { draft: 'Borrador', published: 'Publicado', template: 'Plantilla' },
   severities: { Low: 'Baja', Medium: 'Media', High: 'Alta', Critical: 'Crítica' },
-  needsReview: 'Pendiente de revisión', meta: 'Actualizado {{date}} por {{who}}. Escrito por {{author}}.', viewCount: '{{count}} visitas',
+  needsReview: 'Pendiente de revisión', meta: 'Actualizado {{date}} por {{who}}. Escrito por {{author}}.', viewCount: '{{count}} visitas', viewCount_one: '{{count}} visita',
   reviewedOn: 'Última revisión {{date}}', reviewNext: 'Próxima revisión {{date}}', markReviewed: 'Marcar como revisado',
   name: 'Título', problem: 'Problema', solution: 'Solución', notes: 'Notas', tags: 'Etiquetas (separadas por comas)',
   every: 'Revisar cada (meses)', everyHint: 'Déjalo vacío si no necesita revisión.', files: 'Adjuntos', images: 'Imágenes',

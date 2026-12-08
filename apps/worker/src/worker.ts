@@ -1,11 +1,11 @@
 import type { MailTestResult, StoredSmtp } from '@platform/contracts';
 import { audit, type Config, isModuleEnabled, type Logger, readSetting, SecretStore, writeSetting } from '@platform/core';
 import { connect, heartbeats, organizations } from '@platform/db';
-import { DAILY_BACKUP, DAILY_MODULES, MAIL_TEST, startJobs } from '@platform/jobs';
+import { DAILY_BACKUP, DAILY_MODULES, MAIL_TEST, MODULE_JOB, startJobs } from '@platform/jobs';
 import { sendMail } from '@platform/mailer';
 import { backup, pruneBackups } from '@platform/ops';
 import { join } from 'node:path';
-import { dailyTasks } from './modules.js';
+import { dailyTasks, moduleJobs } from './modules.js';
 
 const HEARTBEAT_MS = 30_000;
 const DAILY_BACKUPS_KEPT = 14;
@@ -38,13 +38,25 @@ export async function startWorker(config: Config, logger: Logger): Promise<{ sto
     await audit(database.db, { orgId, actor: 'system', action: `mail.test.${result.status}`, target: to, requestId });
   });
 
+  const context = (orgId: string) => ({
+    db: database.db,
+    orgId,
+    secrets,
+    sendMail: (message: Parameters<typeof sendMail>[2]) => send(orgId, message),
+  });
+
+  await jobs.work(MODULE_JOB, async ({ moduleId, orgId, data, requestId }) => {
+    const job = moduleJobs.find((entry) => entry.moduleId === moduleId);
+    await job?.run(context(orgId), data, requestId).catch((error: unknown) => logger.error({ requestId, module: moduleId, err: error }, 'module job failed'));
+  });
+
   await jobs.work(DAILY_MODULES, async () => {
     for (const { id: orgId } of await database.db.select({ id: organizations.id }).from(organizations)) {
       for (const task of dailyTasks) {
         if (!(await isModuleEnabled(database.db, orgId, task.moduleId))) continue;
         // One module failing must not stop the others.
         await task
-          .run({ db: database.db, orgId, sendMail: (message) => send(orgId, message) })
+          .run(context(orgId))
           .catch((error: unknown) => logger.error({ module: task.moduleId, err: error }, 'daily task failed'));
       }
     }
