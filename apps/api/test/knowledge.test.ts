@@ -4,6 +4,7 @@ import { connect, organizations } from '@platform/db';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PASSWORD, startPlatform } from './harness.js';
@@ -225,7 +226,9 @@ describe('import from V7', () => {
     await mkdir(join(folder, 'uploads', 'kb'), { recursive: true });
     await writeFile(join(folder, 'uploads', 'kb', '1700000000000-abc.txt'), 'attached notes');
     await writeFile(join(folder, 'uploads', 'kb', 'orphan.txt'), 'nobody uses this');
-    await writeFile(join(folder, 'data', 'kb.json'), JSON.stringify([
+    // What an installation started from; V7 stopped reading it.
+    await writeFile(join(folder, 'data', 'kb.json'), JSON.stringify([{ id: 'stale', title: 'Stale seed' }]));
+    writeV7(join(folder, 'data', 'app.sqlite3'), [
       {
         id: V7_ID, title: 'R&amp;D &lt;server&gt; restart', tags: ['server', 'server'], problem: 'Down', solution: 'Restart', content: 'Notes',
         category: 'Servers', subcategory: 'Linux', system: 'Intranet', severity: 'high', priority: 'Urgent', owner: 'Pat Example',
@@ -233,8 +236,15 @@ describe('import from V7', () => {
         attachments: [{ name: '1700000000000-abc.txt', originalName: 'notes.txt' }, { name: 'gone.pdf', originalName: 'gone.pdf' }],
       },
       { id: 'legacy-2', title: 'Literal &amp; stays', titleFormat: 'text', problem: 'p', createdAt: Date.UTC(2024, 1, 1) },
-    ]));
+    ]);
   });
+  /** V7's database as V7 leaves it: in WAL mode, with the articles in its key-value table. */
+  function writeV7(path: string, list: object[]) {
+    const v7 = new DatabaseSync(path);
+    v7.exec('pragma journal_mode = wal; create table kv_json (k text primary key, v text not null, updated_at integer not null)');
+    v7.prepare('insert into kv_json values (?, ?, 0)').run('kb', JSON.stringify(list));
+    v7.close();
+  }
   afterAll(() => rm(folder, { recursive: true, force: true }));
 
   const run = (apply: boolean) => v7Import.run({ db: database.db, orgId, folder, apply });
@@ -279,7 +289,15 @@ describe('import from V7', () => {
     expect((await admin.call('GET', `/api/knowledge/articles/${row!.id}`)).body.reviewedOn).toBe(new Date().toISOString().slice(0, 10));
   });
 
+  it('reads an extracted V7 backup', async () => {
+    const backup = await mkdtemp(join(tmpdir(), 'v7-backup-'));
+    writeV7(join(backup, 'main-app.sqlite'), [{ id: 'from-backup', title: 'In the backup' }]);
+    const report = await v7Import.run({ db: database.db, orgId, folder: backup, apply: false });
+    expect(report.counts['articles in V7']).toBe(1);
+    await rm(backup, { recursive: true, force: true });
+  });
+
   it('refuses a folder that is not a V7 installation', async () => {
-    await expect(v7Import.run({ db: database.db, orgId, folder: join(folder, 'uploads'), apply: true })).rejects.toThrow('V7 application folder');
+    await expect(v7Import.run({ db: database.db, orgId, folder: join(folder, 'uploads'), apply: true })).rejects.toThrow('extracted V7 backup');
   });
 });

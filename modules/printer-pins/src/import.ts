@@ -1,6 +1,7 @@
 /**
- * Brings V7's printer PIN users across, from printer-hp-pin-code/database.db of a V7 folder, which is
- * only read. PIN, username and domain are kept exactly: the printers already have them. No email is sent.
+ * Brings V7's printer PIN users across, from an extracted V7 backup or a copy of the application folder,
+ * which is only read. PIN, username and domain are kept exactly: the printers already have them. No email
+ * is sent.
  */
 import { audit, type ImportReport, type ModuleImport, writeSetting } from '@platform/core';
 import { and, eq, isNotNull, isNull } from 'drizzle-orm';
@@ -33,8 +34,11 @@ interface V7User {
 }
 
 function readV7(folder: string) {
-  const path = join(folder, 'printer-hp-pin-code', 'database.db');
-  if (!existsSync(path)) throw new Error(`${path} was not found. --from must be the V7 application folder.`);
+  // The first is the application folder, the second an extracted backup.
+  const path = [join(folder, 'printer-hp-pin-code', 'database.db'), join(folder, 'printer-hp-pin-code.db')].find((candidate) => existsSync(candidate));
+  if (!path) {
+    throw new Error(`No V7 printer database in ${folder}. --from must be an extracted V7 backup or a copy of the V7 application folder.`);
+  }
   const database = new DatabaseSync(path, { readOnly: true });
   try {
     return {
