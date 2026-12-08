@@ -34,5 +34,5 @@ tools/     development scripts
 ## Adding a module
 
 Copy the shape of `modules/knowledge-base`: manifest (id, permissions, navigation), schema and
-migrations, API, web pages, texts, tests, `AGENTS.md`. Register it in `apps/api/src/modules.ts`,
-`apps/web/src/modules.tsx` and `packages/db` migration list (see `apps/api/src/modules.ts`).
+migrations, API, web pages, texts, tests, `AGENTS.md`. Register it in `apps/api/src/modules.ts` and
+`apps/web/src/modules.tsx`.

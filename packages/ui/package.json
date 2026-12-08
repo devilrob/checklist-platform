@@ -1,0 +1,19 @@
+{
+  "name": "@platform/ui",
+  "version": "8.0.0-alpha.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./styles.css": "./styles.css"
+  },
+  "dependencies": {
+    "@radix-ui/react-dialog": "^1.1.0",
+    "react": "^19.3.0",
+    "@platform/contracts": "workspace:*",
+    "tailwindcss": "^4.3.5"
+  }
+}

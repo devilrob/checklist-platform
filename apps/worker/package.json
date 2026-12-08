@@ -1,0 +1,20 @@
+{
+  "name": "@platform/worker",
+  "version": "8.0.0-alpha.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/worker.d.ts",
+      "default": "./dist/worker.js"
+    }
+  },
+  "dependencies": {
+    "@platform/contracts": "workspace:*",
+    "@platform/core": "workspace:*",
+    "@platform/db": "workspace:*",
+    "@platform/jobs": "workspace:*",
+    "@platform/mailer": "workspace:*",
+    "drizzle-orm": "^0.45.4"
+  }
+}

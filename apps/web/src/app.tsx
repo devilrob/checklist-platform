@@ -1,0 +1,71 @@
+import type { Me } from '@platform/contracts';
+import { api, ApiError, Notice, Page, setCsrfToken } from '@platform/ui';
+import { useQuery } from '@tanstack/react-query';
+import { createRootRoute, createRoute, createRouter, type AnyRoute, RouterProvider } from '@tanstack/react-router';
+import { useEffect, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import { hasLanguageChoice } from './i18n.js';
+import { webModules } from './modules.js';
+import { AccountsPage } from './pages/accounts.js';
+import { AuditPage } from './pages/audit.js';
+import { CompanyPage } from './pages/company.js';
+import { LoginPage, PasswordPage, SetupPage } from './pages/gate.js';
+import { MailPage } from './pages/mail.js';
+import { ModulesPage } from './pages/modules.js';
+import { Shell } from './shell.js';
+
+function Home({ me }: { me: Me }) {
+  const { t } = useTranslation();
+  return (
+    <Page title={t('home.welcome', { name: me.displayName })}>
+      <p>{t('home.intro')}</p>
+    </Page>
+  );
+}
+
+function buildRouter(me: Me) {
+  const root = createRootRoute({ component: () => <Shell me={me} /> });
+  const page = (path: string, component: () => React.ReactNode): AnyRoute => createRoute({ getParentRoute: () => root, path, component });
+  const routes = [
+    page('/', () => <Home me={me} />),
+    page('/reports/audit', AuditPage),
+    page('/configuration/company', CompanyPage),
+    page('/configuration/mail', MailPage),
+    page('/configuration/accounts', AccountsPage),
+    page('/configuration/modules', ModulesPage),
+    ...webModules.flatMap((module) => module.pages.map((entry) => page(entry.path, () => entry.render(me)))),
+  ];
+  return createRouter({ routeTree: root.addChildren(routes) });
+}
+
+function SignedIn({ me }: { me: Me }) {
+  // Rebuilt only when what the account may see changes, so typing is never interrupted.
+  const identity = JSON.stringify([me.id, me.permissions, me.modules, me.displayName, me.organization.name]);
+  const router = useMemo(() => buildRouter(me), [identity]);
+  return <RouterProvider router={router} />;
+}
+
+export function App() {
+  const { t, i18n } = useTranslation();
+  const setup = useQuery({ queryKey: ['setup'], queryFn: () => api<{ needsSetup: boolean }>('GET', '/api/setup') });
+  const me = useQuery({
+    queryKey: ['me'],
+    enabled: setup.data?.needsSetup === false,
+    queryFn: async () => {
+      const account = await api<Me>('GET', '/api/auth/me');
+      setCsrfToken(account.csrfToken);
+      return account;
+    },
+  });
+  const locale = me.data?.organization.locale;
+  useEffect(() => {
+    if (locale && !hasLanguageChoice && !localStorage.getItem('language')) void i18n.changeLanguage(locale);
+  }, [locale, i18n]);
+
+  if (setup.data?.needsSetup) return <SetupPage />;
+  if (me.error instanceof ApiError && me.error.status === 401) return <LoginPage />;
+  if (setup.isError || me.isError) return <Notice tone="error">{t('app.unreachable')}</Notice>;
+  if (!me.data) return <p className="p-4">{t('app.loading')}</p>;
+  if (me.data.mustChangePassword) return <PasswordPage />;
+  return <SignedIn me={me.data} />;
+}

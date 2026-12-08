@@ -1,0 +1,115 @@
+import * as Dialog from '@radix-ui/react-dialog';
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
+import { useId } from 'react';
+
+type Variant = 'primary' | 'secondary' | 'danger';
+
+const variants: Record<Variant, string> = {
+  primary: 'bg-brand text-white hover:bg-brand-strong',
+  secondary: 'border border-slate-300 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800',
+  danger: 'bg-red-700 text-white hover:bg-red-800',
+};
+
+export function Button({ variant = 'primary', className = '', type = 'button', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
+  return <button type={type} className={`rounded-md px-3 py-2 text-sm font-medium disabled:opacity-50 ${variants[variant]} ${className}`} {...props} />;
+}
+
+const control = 'w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900';
+
+function Labelled({ label, hint, id, children }: { label: string; hint?: string; id: string; children: ReactNode }) {
+  return (
+    <div className="space-y-1">
+      <label htmlFor={id} className="block text-sm font-medium">{label}</label>
+      {children}
+      {hint && <p id={`${id}-hint`} className="text-xs text-slate-600 dark:text-slate-400">{hint}</p>}
+    </div>
+  );
+}
+
+export function Field({ label, hint, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) {
+  const id = useId();
+  return (
+    <Labelled label={label} hint={hint} id={id}>
+      <input id={id} aria-describedby={hint ? `${id}-hint` : undefined} className={control} {...props} />
+    </Labelled>
+  );
+}
+
+export function TextArea({ label, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string }) {
+  const id = useId();
+  return (
+    <Labelled label={label} id={id}>
+      <textarea id={id} className={control} {...props} />
+    </Labelled>
+  );
+}
+
+export function Select({ label, children, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { label: string }) {
+  const id = useId();
+  return (
+    <Labelled label={label} id={id}>
+      <select id={id} className={control} {...props}>{children}</select>
+    </Labelled>
+  );
+}
+
+export function Card({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <section className="space-y-4 rounded-lg border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      {title && <h2 className="text-base font-semibold">{title}</h2>}
+      {children}
+    </section>
+  );
+}
+
+export function Page({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="mx-auto max-w-4xl space-y-4">
+      <h1 className="text-2xl font-semibold">{title}</h1>
+      {children}
+    </div>
+  );
+}
+
+export function Notice({ tone, children }: { tone: 'error' | 'success' | 'info'; children: ReactNode }) {
+  const tones = {
+    error: 'border-red-300 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100',
+    success: 'border-green-300 bg-green-50 text-green-900 dark:border-green-800 dark:bg-green-950 dark:text-green-100',
+    info: 'border-slate-300 bg-slate-50 dark:border-slate-700 dark:bg-slate-900',
+  };
+  return <p role={tone === 'error' ? 'alert' : 'status'} className={`rounded-md border px-3 py-2 text-sm ${tones[tone]}`}>{children}</p>;
+}
+
+/** Wide tables scroll inside their own box, never the whole page. */
+export function Table({ headings, children }: { headings: string[]; children: ReactNode }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-left text-sm [&_td]:border-t [&_td]:border-slate-200 [&_td]:p-2 [&_th]:p-2 dark:[&_td]:border-slate-800">
+        <thead>
+          <tr>{headings.map((heading) => <th key={heading} scope="col">{heading}</th>)}</tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
+  );
+}
+
+export function Confirm(props: { trigger: string; title: string; confirm: string; cancel: string; onConfirm: () => void }) {
+  return (
+    <Dialog.Root>
+      <Dialog.Trigger asChild>
+        <Button variant="secondary">{props.trigger}</Button>
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 bg-black/50" />
+        <Dialog.Content aria-describedby={undefined} className="fixed top-1/2 left-1/2 w-[min(28rem,90vw)] -translate-1/2 space-y-4 rounded-lg bg-white p-4 dark:bg-slate-900">
+          <Dialog.Title className="font-semibold">{props.title}</Dialog.Title>
+          <div className="flex justify-end gap-2">
+            <Dialog.Close asChild><Button variant="secondary">{props.cancel}</Button></Dialog.Close>
+            <Dialog.Close asChild><Button variant="danger" onClick={props.onConfirm}>{props.confirm}</Button></Dialog.Close>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}

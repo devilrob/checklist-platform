@@ -1,0 +1,25 @@
+{
+  "name": "@platform/core",
+  "version": "8.0.0-alpha.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./nest": {
+      "types": "./dist/nest.d.ts",
+      "default": "./dist/nest.js"
+    }
+  },
+  "dependencies": {
+    "@platform/contracts": "workspace:*",
+    "@platform/db": "workspace:*",
+    "@node-rs/argon2": "^2.2.0",
+    "@nestjs/common": "^12.6.0",
+    "drizzle-orm": "^0.45.4",
+    "pino": "^10.4.0",
+    "zod": "^4.6.0"
+  }
+}

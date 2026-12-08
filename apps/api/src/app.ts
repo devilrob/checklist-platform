@@ -1,0 +1,104 @@
+import 'reflect-metadata';
+import fastifyCookie from '@fastify/cookie';
+import fastifyHelmet from '@fastify/helmet';
+import fastifyStatic from '@fastify/static';
+import { type DynamicModule, Module } from '@nestjs/common';
+import { APP_GUARD, NestFactory } from '@nestjs/core';
+import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
+import { type Config, createLogger, SecretStore } from '@platform/core';
+import { DB } from '@platform/core/nest';
+import { connect, runMigrations } from '@platform/db';
+import { startJobs } from '@platform/jobs';
+import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { CONFIG, JOBS, SECRETS } from './context.js';
+import { AuditController } from './controllers/audit.js';
+import { AuthController } from './controllers/auth.js';
+import { HealthController } from './controllers/health.js';
+import { SettingsController } from './controllers/settings.js';
+import { SetupController } from './controllers/setup.js';
+import { UsersController } from './controllers/users.js';
+import { ErrorFilter } from './errors.js';
+import { AccessGuard } from './guard.js';
+import { migrationSets, nestModules } from './modules.js';
+import { ensureSetupCode } from './setup-code.js';
+
+@Module({})
+class ContextModule {
+  static with(values: { provide: symbol; useValue: unknown }[]): DynamicModule {
+    return { module: ContextModule, global: true, providers: values, exports: values.map((value) => value.provide) };
+  }
+}
+
+@Module({})
+class AppModule {
+  static with(context: DynamicModule): DynamicModule {
+    return {
+      module: AppModule,
+      imports: [context, ...nestModules],
+      controllers: [HealthController, SetupController, AuthController, UsersController, SettingsController, AuditController],
+      providers: [{ provide: APP_GUARD, useClass: AccessGuard }],
+    };
+  }
+}
+
+export async function createApp(config: Config) {
+  const logger = createLogger(config.LOG_LEVEL);
+  await runMigrations(config.DATABASE_URL, migrationSets);
+  const database = connect(config.DATABASE_URL);
+  const jobs = await startJobs(config.DATABASE_URL, (error) => logger.error({ err: error }, 'job queue error'));
+  const setupFile = await ensureSetupCode(database.db, config.DATA_DIR);
+  if (setupFile) logger.info({ file: setupFile }, 'first run: the setup code is in this file');
+
+  const context = ContextModule.with([
+    { provide: CONFIG, useValue: config },
+    { provide: DB, useValue: database.db },
+    { provide: JOBS, useValue: jobs },
+    { provide: SECRETS, useValue: new SecretStore(database.db, config.APP_MASTER_KEY, config.APP_MASTER_KEY_PREVIOUS) },
+  ]);
+  const adapter = new FastifyAdapter({ trustProxy: config.TRUST_PROXY, genReqId: () => randomUUID(), bodyLimit: 1024 * 1024 });
+  const app = await NestFactory.create<NestFastifyApplication>(AppModule.with(context), adapter, { logger: false, abortOnError: false });
+  app.useGlobalFilters(new ErrorFilter(logger));
+
+  const server = app.getHttpAdapter().getInstance();
+  server.addHook('onRequest', async (request, reply) => {
+    void reply.header('x-request-id', request.id);
+  });
+  server.addHook('onResponse', async (request, reply) => {
+    // The path only: query strings can carry what people searched for.
+    logger.info({ requestId: request.id, method: request.method, path: request.url.split('?')[0], status: reply.statusCode }, 'request');
+  });
+  await app.register(fastifyCookie);
+  await app.register(fastifyHelmet, {
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        // On a plain HTTP test host it would break the page.
+        upgradeInsecureRequests: null,
+      },
+    },
+  });
+
+  const web = fileURLToPath(new URL('../../web/dist', import.meta.url));
+  if (existsSync(web)) {
+    await app.register(fastifyStatic, { root: web, wildcard: false });
+    server.get('/*', async (request, reply) => {
+      if (request.url.startsWith('/api/')) return reply.status(404).send({ error: 'not_found' });
+      return reply.sendFile('index.html');
+    });
+  }
+
+  await app.init();
+  await server.ready();
+  return {
+    app,
+    logger,
+    async close() {
+      await app.close();
+      await jobs.stop();
+      await database.close();
+    },
+  };
+}
