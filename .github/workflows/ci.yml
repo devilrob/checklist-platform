@@ -11,7 +11,7 @@ permissions:
 jobs:
   check:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
@@ -22,5 +22,21 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@v4
+        id: tools
+        with:
+          path: ci-tools
+          key: tools-pg18.7-winsw2.14.2
+      - if: steps.tools.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory ci-tools | Out-Null
+          Invoke-WebRequest https://github.com/winsw/winsw/releases/download/v2.14.2/WinSW-x64.exe -OutFile ci-tools/WinSW-x64.exe
+          Invoke-WebRequest https://get.enterprisedb.com/postgresql/postgresql-18.7-1-windows-x64-binaries.zip -OutFile pg.zip
+          if ((Get-FileHash pg.zip).Hash -ne 'EAD0BBC27FB678FA24DCF86B738981323042ABD073C744103BF7F3AED23F9A33') { throw 'Unexpected PostgreSQL download' }
+          Expand-Archive pg.zip ci-tools
       - run: pnpm check
+        env:
+          PG_BIN: ${{ github.workspace }}\ci-tools\pgsql\bin
+          WINSW: ${{ github.workspace }}\ci-tools\WinSW-x64.exe
       - run: pnpm audit --prod --audit-level high

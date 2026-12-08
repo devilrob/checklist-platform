@@ -34,6 +34,10 @@ test('first setup, sign in and the example module', async ({ page }) => {
   // Typed markup is shown as text.
   await expect(page.getByText('<b>Hold</b> the power button.')).toBeVisible();
 
+  await page.getByRole('link', { name: 'System status' }).click();
+  await expect(page.getByText('8.0.0-alpha.0')).toBeVisible();
+  await expect(page.getByText('Running', { exact: true })).toBeVisible();
+
   await page.getByRole('link', { name: 'Audit' }).click();
   await expect(page.getByRole('cell', { name: 'kb.article.created' })).toBeVisible();
   expect(errors).toEqual([]);

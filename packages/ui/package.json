@@ -15,5 +15,8 @@
     "react": "^19.3.0",
     "@platform/contracts": "workspace:*",
     "tailwindcss": "^4.3.5"
-  }
+  },
+  "files": [
+    "dist"
+  ]
 }

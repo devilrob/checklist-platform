@@ -1,0 +1,13 @@
+{
+  "name": "@platform/server",
+  "version": "8.0.0-alpha.0",
+  "private": true,
+  "description": "Everything a server needs; packaged by tools/release.",
+  "files": [],
+  "dependencies": {
+    "@platform/api": "workspace:*",
+    "@platform/ops": "workspace:*",
+    "@platform/web": "workspace:*",
+    "@platform/worker": "workspace:*"
+  }
+}

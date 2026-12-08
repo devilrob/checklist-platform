@@ -1,0 +1,197 @@
+import { randomBytes } from 'node:crypto';
+import { copyFile, mkdir, readdir, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { get as httpGet } from 'node:http';
+import { get as httpsGet } from 'node:https';
+import { dirname, join, resolve } from 'node:path';
+import { parseEnv } from 'node:util';
+import { extractZip } from './archive.js';
+import { backup, type Database, restore } from './backup.js';
+import { assertVersion, type ReleaseManifest, sha256File, verifyManifest } from './signature.js';
+
+export const paths = (root: string) => ({
+  root: resolve(root),
+  releases: join(root, 'releases'),
+  current: join(root, 'current'),
+  env: join(root, 'config', '.env'),
+  publicKey: join(root, 'config', 'release.pub'),
+  data: join(root, 'data'),
+  backups: join(root, 'data', 'backups'),
+  state: join(root, 'data', 'installation.json'),
+  service: join(root, 'service'),
+});
+
+export interface Services {
+  start(): Promise<void>;
+  stop(): Promise<void>;
+}
+
+export interface State {
+  version: string;
+  previous: { version: string; backup: string } | null;
+}
+
+export type Report = (message: string) => void;
+
+export async function readState(root: string): Promise<State | null> {
+  const text = await readFile(paths(root).state, 'utf8').catch(() => null);
+  return text ? (JSON.parse(text) as State) : null;
+}
+
+const writeState = (root: string, state: State) => writeFile(paths(root).state, `${JSON.stringify(state, null, 2)}\n`);
+
+export async function readServerSettings(root: string): Promise<Record<string, string>> {
+  return parseEnv(await readFile(paths(root).env, 'utf8')) as Record<string, string>;
+}
+
+async function database(root: string): Promise<Database> {
+  const settings = await readServerSettings(root);
+  if (!settings.DATABASE_URL || !settings.PG_BIN) throw new Error('DATABASE_URL and PG_BIN must be set in config\\.env');
+  return { url: settings.DATABASE_URL, binDirectory: settings.PG_BIN };
+}
+
+/** Antivirus holds freshly written files for a moment, which blocks renaming their folder on Windows. */
+async function renameWhenReleased(from: string, to: string): Promise<void> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await rename(from, to);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (attempt >= 60 || (code !== 'EPERM' && code !== 'EACCES' && code !== 'EBUSY')) throw error;
+      await new Promise((done) => setTimeout(done, 500));
+    }
+  }
+}
+
+/** Checks the signature and the contents before anything is unpacked. */
+async function unpack(root: string, manifestFile: string): Promise<ReleaseManifest> {
+  const layout = paths(root);
+  const publicKey = await readFile(layout.publicKey, 'utf8');
+  const manifest = verifyManifest(JSON.parse(await readFile(manifestFile, 'utf8')), publicKey);
+  const archive = join(dirname(manifestFile), manifest.file);
+  if ((await sha256File(archive)) !== manifest.sha256) throw new Error('The release file does not match its checksum');
+  const target = join(layout.releases, manifest.version);
+  if (existsSync(target)) throw new Error(`Version ${manifest.version} is already unpacked`);
+  const staging = `${target}.staging`;
+  await rm(staging, { recursive: true, force: true });
+  await mkdir(staging, { recursive: true });
+  await extractZip(resolve(archive), staging);
+  // Renamed only when complete.
+  await renameWhenReleased(staging, target);
+  return manifest;
+}
+
+/** `current` is a junction, which needs no special rights and switches in one step. */
+async function pointTo(root: string, version: string): Promise<void> {
+  const layout = paths(root);
+  await rm(layout.current, { recursive: true, force: true });
+  await symlink(resolve(layout.releases, assertVersion(version)), layout.current, 'junction');
+}
+
+export async function health(root: string): Promise<boolean> {
+  const settings = await readServerSettings(root);
+  const tls = Boolean(settings.TLS_PFX_PATH);
+  const port = Number(settings.PORT ?? 3000);
+  return new Promise((done) => {
+    // Asks this same machine whether it answers; the certificate names the public host, not 127.0.0.1.
+    const request = tls
+      ? httpsGet({ host: '127.0.0.1', port, path: '/api/health', rejectUnauthorized: false, timeout: 3000 }, answer)
+      : httpGet({ host: '127.0.0.1', port, path: '/api/health', timeout: 3000 }, answer);
+    function answer(response: { statusCode?: number; resume: () => void }) {
+      response.resume();
+      done(response.statusCode === 200);
+    }
+    request.on('error', () => done(false));
+    request.on('timeout', () => request.destroy());
+  });
+}
+
+async function waitForHealth(root: string, seconds: number): Promise<boolean> {
+  for (let elapsed = 0; elapsed < seconds; elapsed += 1) {
+    if (await health(root)) return true;
+    await new Promise((done) => setTimeout(done, 1000));
+  }
+  return false;
+}
+
+const newServerSettings = (data: string) => `NODE_ENV=production
+HOST=0.0.0.0
+PORT=443
+DATABASE_URL=
+PG_BIN=
+TLS_PFX_PATH=
+TLS_PFX_PASSPHRASE=
+# Encrypts stored secrets. Back it up apart from the database; without it they cannot be read.
+APP_MASTER_KEY=${randomBytes(32).toString('base64')}
+DATA_DIR=${data}
+UPDATE_SOURCE=
+`;
+
+/** First installation: unpacks the release and records the key every later update must be signed with. */
+export async function install(root: string, manifestFile: string, publicKeyFile: string, report: Report): Promise<void> {
+  const layout = paths(root);
+  if (await readState(root)) throw new Error('This folder already has an installation; use update');
+  for (const folder of [layout.releases, dirname(layout.env), layout.backups, layout.service]) await mkdir(folder, { recursive: true });
+  await copyFile(publicKeyFile, layout.publicKey);
+  if (!existsSync(layout.env)) await writeFile(layout.env, newServerSettings(layout.data));
+  const manifest = await unpack(root, manifestFile);
+  await pointTo(root, manifest.version);
+  await writeState(root, { version: manifest.version, previous: null });
+  report(`Version ${manifest.version} unpacked`);
+}
+
+/**
+ * Backs up, switches and checks health. A release that does not come up is undone, database included,
+ * because it may already have migrated it.
+ */
+export async function update(root: string, manifestFile: string, services: Services, report: Report, healthSeconds = 90): Promise<void> {
+  const state = await readState(root);
+  if (!state) throw new Error('Nothing is installed in this folder');
+  const db = await database(root);
+  const manifest = await unpack(root, manifestFile);
+  report(`Version ${manifest.version} verified and unpacked`);
+  await services.stop();
+  let file: string;
+  try {
+    file = await backup(db, paths(root).backups, `before-${manifest.version}`);
+  } catch (error) {
+    await services.start();
+    await rm(join(paths(root).releases, manifest.version), { recursive: true, force: true });
+    throw error;
+  }
+  report(`Database backed up to ${file}`);
+  await pointTo(root, manifest.version);
+  const started = await services.start().then(() => waitForHealth(root, healthSeconds), () => false);
+  if (!started) {
+    report(`Version ${manifest.version} did not start; going back to ${state.version}`);
+    await services.stop();
+    await pointTo(root, state.version);
+    await restore(db, file);
+    await services.start();
+    await rm(join(paths(root).releases, manifest.version), { recursive: true, force: true });
+    throw new Error(`Update failed; ${state.version} was restored`);
+  }
+  await writeState(root, { version: manifest.version, previous: { version: state.version, backup: file } });
+  report(`Version ${manifest.version} is running`);
+}
+
+/** Returns to the version before the last update with the database as it was then. */
+export async function rollback(root: string, services: Services, report: Report, healthSeconds = 90): Promise<void> {
+  const state = await readState(root);
+  if (!state?.previous) throw new Error('There is no previous version to return to');
+  const { version, backup: file } = state.previous;
+  const db = await database(root);
+  await services.stop();
+  const safety = await backup(db, paths(root).backups, `before-rollback-from-${state.version}`);
+  report(`Current data saved to ${safety}`);
+  await restore(db, file);
+  await pointTo(root, version);
+  await services.start();
+  await writeState(root, { version, previous: null });
+  if (!(await waitForHealth(root, healthSeconds))) throw new Error(`Version ${version} was restored but does not answer`);
+  report(`Version ${version} is running`);
+}
+
+export async function installedReleases(root: string): Promise<string[]> {
+  return (await readdir(paths(root).releases)).filter((name) => !name.endsWith('.staging')).sort();
+}

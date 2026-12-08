@@ -18,6 +18,7 @@ export async function startPlatform() {
     DATABASE_URL: await postgres.createDatabase('platform'),
     APP_MASTER_KEY: randomBytes(32).toString('base64'),
     DATA_DIR: join(directory, 'data'),
+    UPDATE_SOURCE: join(directory, 'updates'),
   });
   const running = await createApp(config);
   const server = running.app.getHttpAdapter().getInstance();

@@ -17,6 +17,9 @@
       "path": "packages/mailer"
     },
     {
+      "path": "packages/ops"
+    },
+    {
       "path": "packages/ui"
     },
     {

@@ -12,6 +12,7 @@ import { CompanyPage } from './pages/company.js';
 import { LoginPage, PasswordPage, SetupPage } from './pages/gate.js';
 import { MailPage } from './pages/mail.js';
 import { ModulesPage } from './pages/modules.js';
+import { StatusPage } from './pages/status.js';
 import { Shell } from './shell.js';
 
 function Home({ me }: { me: Me }) {
@@ -33,6 +34,7 @@ function buildRouter(me: Me) {
     page('/configuration/mail', MailPage),
     page('/configuration/accounts', AccountsPage),
     page('/configuration/modules', ModulesPage),
+    page('/configuration/status', StatusPage),
     ...webModules.flatMap((module) => module.pages.map((entry) => page(entry.path, () => entry.render(me)))),
   ];
   return createRouter({ routeTree: root.addChildren(routes) });

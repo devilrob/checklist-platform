@@ -3,7 +3,7 @@ export const en = {
   nav: {
     menu: 'Menu', skip: 'Skip to content', home: 'Home', operations: 'Operations', communications: 'Communications', users: 'Users',
     assets: 'Assets and security', knowledge: 'Knowledge', reports: 'Reports', configuration: 'Configuration',
-    audit: 'Audit', company: 'Company', mail: 'Mail', accounts: 'Accounts and roles', modules: 'Modules',
+    audit: 'Audit', company: 'Company', mail: 'Mail', accounts: 'Accounts and roles', modules: 'Modules', status: 'System status',
     signOut: 'Sign out', theme: 'Light or dark', language: 'Español',
   },
   auth: {
@@ -25,6 +25,12 @@ export const en = {
     admin: 'Administrator', operator: 'Operator', viewer: 'Viewer', create: 'Create', reset: 'Set temporary password', account: 'Account',
   },
   modules: { enabled: 'Enabled', 'knowledge-base': 'Knowledge Base' },
+  status: {
+    version: 'Version', worker: 'Background process', running: 'Running', stopped: 'Not answering', lastBackup: 'Last backup', none: 'None yet',
+    available: 'Version {{version}} is available. An administrator installs it on the server.',
+    workerDown: 'The background process is not running: emails and backups are waiting.',
+    noBackups: 'Backups are off. Set PG_BIN in the server settings.',
+  },
   audit: { when: 'When', who: 'Who', action: 'Action', target: 'Target' },
   errors: {
     invalid_credentials: 'Wrong email or password.', too_many_attempts: 'Too many attempts. Wait 15 minutes.', wrong_setup_code: 'The setup code is not correct.',
@@ -39,7 +45,7 @@ export const es: typeof en = {
   nav: {
     menu: 'Menú', skip: 'Saltar al contenido', home: 'Inicio', operations: 'Operaciones', communications: 'Comunicaciones', users: 'Usuarios',
     assets: 'Activos y seguridad', knowledge: 'Conocimiento', reports: 'Reportes', configuration: 'Configuración',
-    audit: 'Auditoría', company: 'Compañía', mail: 'Correo', accounts: 'Cuentas y roles', modules: 'Módulos',
+    audit: 'Auditoría', company: 'Compañía', mail: 'Correo', accounts: 'Cuentas y roles', modules: 'Módulos', status: 'Estado del sistema',
     signOut: 'Cerrar sesión', theme: 'Claro u oscuro', language: 'English',
   },
   auth: {
@@ -61,6 +67,12 @@ export const es: typeof en = {
     admin: 'Administrador', operator: 'Operador', viewer: 'Consulta', create: 'Crear', reset: 'Poner contraseña temporal', account: 'Cuenta',
   },
   modules: { enabled: 'Activado', 'knowledge-base': 'Base de conocimiento' },
+  status: {
+    version: 'Versión', worker: 'Proceso en segundo plano', running: 'Funcionando', stopped: 'No responde', lastBackup: 'Último respaldo', none: 'Todavía ninguno',
+    available: 'Hay una versión {{version}}. Un administrador la instala en el servidor.',
+    workerDown: 'El proceso en segundo plano no funciona: los correos y respaldos están en espera.',
+    noBackups: 'No hay respaldos. Falta PG_BIN en la configuración del servidor.',
+  },
   audit: { when: 'Cuándo', who: 'Quién', action: 'Acción', target: 'Sobre' },
   errors: {
     invalid_credentials: 'Correo o contraseña incorrectos.', too_many_attempts: 'Demasiados intentos. Espera 15 minutos.', wrong_setup_code: 'El código no es correcto.',
