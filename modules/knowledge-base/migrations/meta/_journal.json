@@ -8,6 +8,27 @@
       "when": 1796753636612,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796766200739,
+      "tag": "0001_drop_example",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796766391755,
+      "tag": "0002_search_extension",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796766409386,
+      "tag": "0003_library",
+      "breakpoints": true
     }
   ]
 }

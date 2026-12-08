@@ -16,7 +16,8 @@
     "@platform/jobs": "workspace:*",
     "@platform/mailer": "workspace:*",
     "drizzle-orm": "^0.45.4",
-    "@platform/ops": "workspace:*"
+    "@platform/ops": "workspace:*",
+    "@modules/knowledge-base": "workspace:*"
   },
   "files": [
     "dist"

@@ -21,6 +21,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@modules/knowledge-base": "workspace:*",
     "@platform/api": "workspace:*",
     "@platform/contracts": "workspace:*",
     "@platform/core": "workspace:*",
