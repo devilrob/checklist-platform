@@ -165,6 +165,22 @@ describe('files', () => {
     const left = (await sql<{ id: string }>('select id from kb_files')).map((row) => row.id);
     expect(left).toContain(image);
     expect(left).not.toContain(unused);
+
+    // Nobody can delete it by hand either, or restoring that version would break.
+    expect((await admin.call('GET', '/api/knowledge/files?q=inline')).body[0]).toMatchObject({ usedBy: [], inHistory: true });
+    expect((await admin.call('DELETE', `/api/knowledge/files/${image}`)).body.error).toBe('in_use');
+  });
+
+  it('cleans up only the files of the company it runs for', async () => {
+    const [other] = await sql<{ id: string }>("insert into organizations (name) values ('Other Co') returning id");
+    const [file] = await sql<{ id: string }>(
+      `insert into kb_files (org_id, sha256, name, mime, size, content, uploaded_by, uploaded_at)
+       values ($1, 'x', 'theirs.txt', 'text/plain', 1, 'x', 'them@example.com', now() - interval '8 days') returning id`,
+      [other!.id],
+    );
+    await daily.run({ db: database.db, orgId, sendMail: async () => true });
+    expect(await sql('select 1 from kb_files where id = $1', [file!.id])).toHaveLength(1);
+    await sql('delete from organizations where id = $1', [other!.id]);
   });
 });
 
@@ -253,6 +269,14 @@ describe('import from V7', () => {
     const again = await run(true);
     expect(again.counts).toMatchObject({ 'to import (new)': 0, 'to import (refresh)': 1, 'kept because edited here': 1 });
     expect((await admin.call('GET', `/api/knowledge/articles/${V7_ID}`)).body.title).toBe('Edited in the new platform');
+  });
+
+  it('keeps a review made here', async () => {
+    await run(true);
+    const [row] = await sql<{ id: string }>("select id from kb_articles where title = 'Literal &amp; stays'");
+    await admin.call('POST', `/api/knowledge/articles/${row!.id}/reviewed`);
+    expect((await run(true)).counts).toMatchObject({ 'kept because edited here': 2 });
+    expect((await admin.call('GET', `/api/knowledge/articles/${row!.id}`)).body.reviewedOn).toBe(new Date().toISOString().slice(0, 10));
   });
 
   it('refuses a folder that is not a V7 installation', async () => {

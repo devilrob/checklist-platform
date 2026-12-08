@@ -20,7 +20,7 @@ const en = {
   categories: 'Categories', systems: 'Systems', subcategoryOf: 'Inside', topLevel: 'Top level', add: 'Add', rename: 'Rename',
   confirmTerm: 'Delete it? Articles keep their text and lose this label.', trash: 'Trash', recover: 'Recover', purge: 'Delete for good',
   confirmPurge: 'Delete for good? This cannot be undone.', deletedBy: 'Deleted {{date}} by {{who}}', library: 'File library',
-  usedBy: 'Used by', unused: 'Not used', confirmFile: 'Delete this file?',
+  usedBy: 'Used by', unused: 'Not used', inHistory: 'Kept for earlier versions', confirmFile: 'Delete this file?',
   errors: {
     file_type_not_allowed: 'This file type is not allowed.', file_content_mismatch: 'The content does not match the extension.',
     file_too_large: 'The file is larger than 25 MB.', edit_conflict: 'Someone else saved this article while you were editing it.',
@@ -50,7 +50,7 @@ const es: typeof en = {
   categories: 'Categorías', systems: 'Sistemas', subcategoryOf: 'Dentro de', topLevel: 'Primer nivel', add: 'Agregar', rename: 'Renombrar',
   confirmTerm: '¿Borrarlo? Los artículos conservan su texto y pierden esta marca.', trash: 'Papelera', recover: 'Recuperar', purge: 'Borrar definitivamente',
   confirmPurge: '¿Borrar definitivamente? No se puede deshacer.', deletedBy: 'Borrado {{date}} por {{who}}', library: 'Biblioteca de archivos',
-  usedBy: 'Usado en', unused: 'Sin uso', confirmFile: '¿Borrar este archivo?',
+  usedBy: 'Usado en', unused: 'Sin uso', inHistory: 'Guardado para versiones anteriores', confirmFile: '¿Borrar este archivo?',
   errors: {
     file_type_not_allowed: 'Este tipo de archivo no está permitido.', file_content_mismatch: 'El contenido no corresponde a la extensión.',
     file_too_large: 'El archivo supera los 25 MB.', edit_conflict: 'Otra persona guardó este artículo mientras lo editabas.',

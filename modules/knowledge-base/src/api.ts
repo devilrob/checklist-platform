@@ -14,7 +14,7 @@ import {
 import { mimeFor, refusal } from './file-types.js';
 import { manifest } from './manifest.js';
 import { articleFiles, articles, feedback, files, terms, versions } from './schema.js';
-import { addMonths, keepVersion, searchColumns, setFiles, storeFile, today, type Tx } from './store.js';
+import { addMonths, inHistory, keepVersion, searchColumns, setFiles, storeFile, today, type Tx } from './store.js';
 
 export { manifest } from './manifest.js';
 export { migrations } from './migrations.js';
@@ -42,6 +42,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const text = (value: unknown) => (typeof value === 'string' ? value.trim().slice(0, 200) : '');
 const notFound = () => new NotFoundException({ error: 'not_found' });
 const forbidden = () => new ForbiddenException({ error: 'forbidden' });
+
+/** Marks a decision taken here, so a repeated V7 import leaves the article alone. */
+const CLAIMED = { importedVersion: null };
 
 const needsReview = sql<boolean>`coalesce(${articles.reviewDue} <= current_date, false)`;
 
@@ -208,7 +211,7 @@ class ArticlesController {
     const title = await this.db.transaction(async (tx) => {
       const current = await this.lock(tx, session, id);
       this.mayUse(session, current.status);
-      await tx.update(articles).set({ deletedAt: new Date(), deletedBy: session.email }).where(eq(articles.id, id));
+      await tx.update(articles).set({ ...CLAIMED, deletedAt: new Date(), deletedBy: session.email }).where(eq(articles.id, id));
       return current.title;
     });
     await this.record(session, requestId, 'kb.article.deleted', id, { title });
@@ -262,7 +265,7 @@ class ArticlesController {
     await this.db.transaction(async (tx) => {
       const current = await this.lock(tx, session, id);
       await tx.update(articles).set({
-        reviewedOn: today(), reviewNotified: false,
+        ...CLAIMED, reviewedOn: today(), reviewNotified: false,
         reviewDue: current.reviewMonths ? addMonths(today(), current.reviewMonths) : null,
       }).where(eq(articles.id, id));
     });
@@ -309,7 +312,7 @@ class ArticlesController {
   async recover(@Param('id', ParseUUIDPipe) id: string, @Session() session: CurrentSession, @RequestId() requestId: string) {
     const rows = await this.db
       .update(articles)
-      .set({ deletedAt: null, deletedBy: null })
+      .set({ ...CLAIMED, deletedAt: null, deletedBy: null })
       .where(and(eq(articles.id, id), eq(articles.orgId, session.orgId), isNotNull(articles.deletedAt)))
       .returning({ id: articles.id });
     if (!rows.length) throw notFound();
@@ -441,7 +444,7 @@ class FilesController {
   async library(@Session() session: CurrentSession, @Query('q') query?: string): Promise<LibraryFile[]> {
     const search = text(query).toLowerCase();
     const rows = await this.db
-      .select({ id: files.id, name: files.name, mime: files.mime, size: files.size, uploadedBy: files.uploadedBy, uploadedAt: files.uploadedAt })
+      .select({ id: files.id, name: files.name, mime: files.mime, size: files.size, uploadedBy: files.uploadedBy, uploadedAt: files.uploadedAt, inHistory })
       .from(files)
       .where(and(eq(files.orgId, session.orgId), search ? sql`position(${search} in lower(${files.name})) > 0` : undefined))
       .orderBy(desc(files.uploadedAt))
@@ -487,7 +490,8 @@ class FilesController {
       const [file] = await tx.select({ name: files.name }).from(files).where(and(eq(files.id, id), eq(files.orgId, session.orgId))).for('update');
       if (!file) throw notFound();
       const [use] = await tx.select({ id: articleFiles.articleId }).from(articleFiles).where(eq(articleFiles.fileId, id)).limit(1);
-      if (use) throw new ConflictException({ error: 'in_use' });
+      const [old] = await tx.select({ id: files.id }).from(files).where(and(eq(files.id, id), inHistory));
+      if (use || old) throw new ConflictException({ error: 'in_use' });
       await tx.delete(files).where(eq(files.id, id));
       return file.name;
     });

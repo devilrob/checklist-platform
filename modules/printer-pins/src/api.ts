@@ -51,11 +51,14 @@ function explain(error: unknown): never {
 
 const current = (orgId: string) => and(eq(printerUsers.orgId, orgId), isNull(printerUsers.deletedAt))!;
 
+/** Imported records keep V7's spelling, and domain names do not depend on case. */
+const sameDomain = (domain: string) => sql`lower(${printerUsers.domain}) = ${domain.toLowerCase()}`;
+
 function matching(orgId: string, filters: Filters): SQL {
   const search = filters.q?.toLowerCase();
   return and(
     current(orgId),
-    filters.domain ? eq(printerUsers.domain, filters.domain.toLowerCase()) : undefined,
+    filters.domain ? sameDomain(filters.domain) : undefined,
     filters.status ? eq(printerUsers.status, filters.status) : undefined,
     filters.departmentId ? eq(printerUsers.departmentId, filters.departmentId) : undefined,
     // The PIN is never searched: it is not readable from the table.
@@ -380,7 +383,7 @@ class PeopleController {
 
   private async freeUsername(tx: Tx, orgId: string, domain: string, base: string) {
     const taken = new Set(
-      (await tx.select({ username: printerUsers.username }).from(printerUsers).where(and(current(orgId), eq(printerUsers.domain, domain))))
+      (await tx.select({ username: printerUsers.username }).from(printerUsers).where(and(current(orgId), sameDomain(domain))))
         .map((row) => row.username.toLowerCase()),
     );
     let candidate = base;

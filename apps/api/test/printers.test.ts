@@ -264,6 +264,20 @@ describe('import from V7', () => {
     expect(await pinOf(solo.id)).not.toBe('AB12');
   });
 
+  it('filters by domain whatever case V7 wrote it in', async () => {
+    const hire = await find('newhire');
+    await sql("update printer_users set domain = 'Example.ORG' where id = $1", [hire.id]);
+    const list = await admin.call('GET', '/api/printers/users?domain=Example.ORG&q=newhire');
+    expect(list.body.total).toBe(1);
+    await sql("update printer_users set domain = 'example.org' where id = $1", [hire.id]);
+  });
+
+  it('gives concurrent first uses of a company secret the same value', async () => {
+    let made = 0;
+    const values = await Promise.all([1, 2, 3].map(() => secrets.getOrCreate(orgId, 'test:once', () => String((made += 1)))));
+    expect(new Set(values).size).toBe(1);
+  });
+
   it('reads a copy of a database whose last changes are still in its write-ahead log', async () => {
     const copy = await mkdtemp(join(temp, 'wal-'));
     await mkdir(join(copy, 'printer-hp-pin-code'));

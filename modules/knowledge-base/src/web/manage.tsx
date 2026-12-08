@@ -102,12 +102,12 @@ function Library({ mayDelete }: { mayDelete: boolean }) {
           <li key={file.id} className="flex flex-wrap items-center justify-between gap-2">
             <span>
               <a href={fileUrl(file.id)} target="_blank" rel="noreferrer" className="underline">{file.name}</a> ({Math.ceil(file.size / 1024)} KB) ·{' '}
-              {file.usedBy.length ? `${t('kb.usedBy')}: ` : t('kb.unused')}
+              {file.usedBy.length ? `${t('kb.usedBy')}: ` : t(file.inHistory ? 'kb.inHistory' : 'kb.unused')}
               {file.usedBy.map((use, index) => (
                 <span key={use.id}>{index > 0 && ', '}<Link to={`/knowledge/${use.id}`} className="underline">{use.title}</Link></span>
               ))}
             </span>
-            {mayDelete && !file.usedBy.length && (
+            {mayDelete && !file.usedBy.length && !file.inHistory && (
               <Confirm trigger={t('kb.delete')} title={t('kb.confirmFile')} confirm={t('kb.delete')} cancel={t('kb.cancel')}
                 onConfirm={() => change.mutate({ method: 'DELETE', path: `files/${file.id}` })} />
             )}

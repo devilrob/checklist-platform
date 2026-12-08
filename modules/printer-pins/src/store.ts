@@ -25,12 +25,7 @@ export async function readPin(secrets: SecretStore, orgId: string, userId: strin
 
 /** Equal PINs give equal hashes inside a company, without the PIN being readable from the table. */
 export async function pinHasher(secrets: SecretStore, orgId: string): Promise<(pin: string) => string> {
-  const name = 'printer-pins:hash-key';
-  let key = await secrets.get(orgId, name);
-  if (key === null) {
-    key = randomBytes(32).toString('base64');
-    await secrets.set(orgId, name, key);
-  }
+  const key = await secrets.getOrCreate(orgId, 'printer-pins:hash-key', () => randomBytes(32).toString('base64'));
   const bytes = Buffer.from(key, 'base64');
   return (pin) => createHmac('sha256', bytes).update(pin).digest('hex');
 }

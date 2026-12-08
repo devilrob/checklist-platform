@@ -55,16 +55,20 @@ export async function keepVersion(tx: Tx, current: ArticleRow) {
   });
 }
 
-/** Files that no article and no earlier version uses, once they are a week old. */
-export async function removeUnusedFiles(db: Db): Promise<number> {
+/** True when an earlier version of an article has the file, so restoring it needs the file. */
+export const inHistory = sql<boolean>`exists (
+  select 1 from kb_versions v, jsonb_array_elements(v.snapshot -> 'files') item
+  where v.org_id = kb_files.org_id and item ->> 'fileId' = kb_files.id::text)`;
+
+/** Files of the company that no article and no earlier version uses, once they are a week old. */
+export async function removeUnusedFiles(db: Db, orgId: string): Promise<number> {
   const removed = await db.execute(sql`
-    delete from kb_files f
-    where f.uploaded_at < now() - interval '7 days'
-      and not exists (select 1 from kb_article_files a where a.file_id = f.id)
-      and not exists (
-        select 1 from kb_versions v, jsonb_array_elements(v.snapshot -> 'files') item
-        where v.org_id = f.org_id and item ->> 'fileId' = f.id::text)
-    returning f.id`);
+    delete from kb_files
+    where org_id = ${orgId}
+      and uploaded_at < now() - interval '7 days'
+      and not exists (select 1 from kb_article_files a where a.file_id = kb_files.id)
+      and not ${inHistory}
+    returning id`);
   return removed.rows.length;
 }
 

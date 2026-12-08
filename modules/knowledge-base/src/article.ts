@@ -107,6 +107,8 @@ export interface LibraryFile {
   uploadedBy: string;
   uploadedAt: string;
   usedBy: { id: string; title: string }[];
+  /** An earlier version of an article has it. */
+  inHistory: boolean;
 }
 
 export const fileUrl = (id: string) => `/api/knowledge/files/${id}`;

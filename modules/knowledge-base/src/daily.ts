@@ -9,7 +9,7 @@ import { removeUnusedFiles } from './store.js';
 export const daily: DailyTask = {
   moduleId: manifest.id,
   async run({ db, orgId, sendMail }: TaskContext) {
-    await removeUnusedFiles(db);
+    await removeUnusedFiles(db, orgId);
 
     const due = await db
       .select({ id: articles.id, title: articles.title, author: articles.author, updatedBy: articles.updatedBy })
