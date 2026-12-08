@@ -69,3 +69,9 @@ export const secrets = pgTable('secrets', {
   ciphertext: text('ciphertext').notNull(),
   updatedAt: at('updated_at').notNull().defaultNow(),
 }, (table) => [primaryKey({ columns: [table.orgId, table.key] })]);
+
+/** Last sign of life of each background process. */
+export const heartbeats = pgTable('heartbeats', {
+  name: text('name').primaryKey(),
+  at: at('at').notNull().defaultNow(),
+});

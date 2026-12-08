@@ -123,3 +123,13 @@ export interface MailTestResult {
   at: string;
   error?: string;
 }
+
+export interface SystemStatus {
+  version: string;
+  /** The worker reported in during the last two minutes. */
+  workerRunning: boolean;
+  backupsEnabled: boolean;
+  lastBackupAt: string | null;
+  /** A published release newer than the running one. */
+  availableVersion: string | null;
+}

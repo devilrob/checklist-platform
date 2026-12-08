@@ -25,6 +25,9 @@
     },
     {
       "path": "../../modules/knowledge-base"
+    },
+    {
+      "path": "../../packages/ops"
     }
   ]
 }

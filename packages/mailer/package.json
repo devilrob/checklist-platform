@@ -12,5 +12,8 @@
   "dependencies": {
     "@platform/contracts": "workspace:*",
     "nodemailer": "^10.6.0"
-  }
+  },
+  "files": [
+    "dist"
+  ]
 }

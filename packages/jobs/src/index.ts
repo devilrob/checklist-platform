@@ -1,14 +1,18 @@
 import { PgBoss } from 'pg-boss';
 
 export const MAIL_TEST = 'mail.test';
+export const DAILY_BACKUP = 'backup.daily';
 
 export interface JobPayloads {
   [MAIL_TEST]: { orgId: string; to: string; requestId: string };
+  [DAILY_BACKUP]: object;
 }
 
 export interface Jobs {
   send<Name extends keyof JobPayloads>(name: Name, data: JobPayloads[Name]): Promise<void>;
   work<Name extends keyof JobPayloads>(name: Name, handler: (data: JobPayloads[Name]) => Promise<void>): Promise<void>;
+  /** Runs the job on a cron expression, in the server's time zone. */
+  schedule<Name extends keyof JobPayloads>(name: Name, cron: string): Promise<void>;
   stop(): Promise<void>;
 }
 
@@ -18,6 +22,7 @@ export async function startJobs(connectionString: string, onError: (error: Error
   boss.on('error', onError);
   await boss.start();
   await boss.createQueue(MAIL_TEST, { retryLimit: 0 });
+  await boss.createQueue(DAILY_BACKUP, { retryLimit: 2, retryDelay: 600 });
   return {
     async send(name, data) {
       await boss.send(name, data);
@@ -26,6 +31,9 @@ export async function startJobs(connectionString: string, onError: (error: Error
       await boss.work<JobPayloads[Name]>(name, { pollingIntervalSeconds: 1 }, async (jobs) => {
         for (const job of jobs) await handler(job.data);
       });
+    },
+    async schedule(name, cron) {
+      await boss.schedule(name, cron, {}, { tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
     },
     stop: () => boss.stop(),
   };

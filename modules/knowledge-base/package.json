@@ -31,5 +31,9 @@
   },
   "scripts": {
     "db:generate": "tsc -b && drizzle-kit generate"
-  }
+  },
+  "files": [
+    "dist",
+    "migrations"
+  ]
 }

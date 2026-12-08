@@ -1,7 +1,9 @@
-import { createLogger, hashPassword, SecretStore } from '@platform/core';
+import { createLogger, hashPassword, loadConfig, SecretStore } from '@platform/core';
 import { connect, organizations, secrets, settings } from '@platform/db';
 import { startWorker } from '@platform/worker';
 import { randomBytes, randomUUID } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { createServer, type Server } from 'node:net';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -243,6 +245,32 @@ describe('mail settings', () => {
     } finally {
       await worker.stop();
     }
+  });
+});
+
+describe('system status', () => {
+  const status = async () => (await admin.call('GET', '/api/system/status')).body;
+
+  it('says whether the worker is alive and announces only newer releases', async () => {
+    const worker = await startWorker(platform.config, createLogger('silent'));
+    try {
+      expect(await status()).toMatchObject({ workerRunning: true, backupsEnabled: false, lastBackupAt: null, availableVersion: null });
+    } finally {
+      await worker.stop();
+    }
+    await mkdir(platform.config.UPDATE_SOURCE, { recursive: true });
+    const publish = (version: string) => writeFile(join(platform.config.UPDATE_SOURCE, 'latest.json'), JSON.stringify({ version }));
+    await publish('0.9.0');
+    expect((await status()).availableVersion).toBeNull();
+    await publish('99.0.0');
+    expect((await status()).availableVersion).toBe('99.0.0');
+  });
+
+  it('refuses to serve the network without a certificate', () => {
+    const base = { DATABASE_URL: platform.config.DATABASE_URL, APP_MASTER_KEY: platform.config.APP_MASTER_KEY, HOST: '0.0.0.0' };
+    expect(() => loadConfig(base)).toThrow('TLS_PFX_PATH');
+    expect(loadConfig({ ...base, TLS_PFX_PATH: 'server.pfx' }).HOST).toBe('0.0.0.0');
+    expect(loadConfig({ ...base, HOST: '127.0.0.1' }).HOST).toBe('127.0.0.1');
   });
 });
 

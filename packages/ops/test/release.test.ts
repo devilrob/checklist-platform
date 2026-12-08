@@ -1,0 +1,220 @@
+// Installs, updates, breaks and rolls back a real packaged release against a real PostgreSQL.
+import { connect, organizations } from '@platform/db';
+import { startLocalPostgres } from '@platform/db/testing';
+import forge from 'node-forge';
+import { type ChildProcess, spawn } from 'node:child_process';
+import { generateKeyPairSync } from 'node:crypto';
+import { once } from 'node:events';
+import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { closeSync, openSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { buildRelease } from '../../../tools/release/lib.mjs';
+import { backup, health, install, installedReleases, listBackups, paths, readState, restore, restoreBackup, rollback, type Services, update } from '../dist/index.js';
+
+const pgBin = process.env.PG_BIN!;
+const winsw = process.env.WINSW!;
+
+let directory: string;
+let root: string;
+let releases: string;
+let postgres: Awaited<ReturnType<typeof startLocalPostgres>>;
+let url: string;
+let services: Services;
+let publicKeyFile: string;
+const manifests: Record<string, string> = {};
+const log: string[] = [];
+const report = (message: string) => log.push(message);
+
+const freePort = () =>
+  new Promise<number>((done) => {
+    const server = createServer().listen(0, '127.0.0.1', () => {
+      const { port } = server.address() as { port: number };
+      server.close(() => done(port));
+    });
+  });
+
+function certificate(passphrase: string): Buffer {
+  const keys = forge.pki.rsa.generateKeyPair(2048);
+  const cert = forge.pki.createCertificate();
+  cert.publicKey = keys.publicKey;
+  cert.serialNumber = '01';
+  cert.validity.notBefore = new Date(Date.now() - 60_000);
+  cert.validity.notAfter = new Date(Date.now() + 86_400_000);
+  const subject = [{ name: 'commonName', value: 'platform.example.com' }];
+  cert.setSubject(subject);
+  cert.setIssuer(subject);
+  cert.sign(keys.privateKey, forge.md.sha256.create());
+  const p12 = forge.pkcs12.toPkcs12Asn1(keys.privateKey, [cert], passphrase, { algorithm: 'aes256' });
+  return Buffer.from(forge.asn1.toDer(p12).getBytes(), 'binary');
+}
+
+/** Stands in for the Windows services, which need an elevated console. */
+function processes(folder: string): Services {
+  const running: ChildProcess[] = [];
+  const layout = paths(folder);
+  return {
+    async start() {
+      for (const app of ['api', 'worker']) {
+        const script = join(layout.current, 'app', 'node_modules', '@platform', app, 'dist', 'main.js');
+        const out = openSync(join(directory, 'processes.log'), 'a');
+        running.push(spawn(join(layout.current, 'node', 'node.exe'), [`--env-file=${layout.env}`, script], { stdio: ['ignore', out, out] }));
+        closeSync(out);
+      }
+    },
+    async stop() {
+      for (const child of running.splice(0)) {
+        if (child.exitCode !== null) continue;
+        const exited = once(child, 'exit');
+        child.kill();
+        await exited;
+      }
+    },
+  };
+}
+
+async function companies(): Promise<string[]> {
+  const database = connect(url);
+  try {
+    return (await database.db.select().from(organizations)).map((row) => row.name).sort();
+  } finally {
+    await database.close();
+  }
+}
+
+async function addCompany(name: string) {
+  const database = connect(url);
+  try {
+    await database.db.insert(organizations).values({ name });
+  } finally {
+    await database.close();
+  }
+}
+
+beforeAll(async () => {
+  if (!pgBin || !winsw) throw new Error('Set PG_BIN and WINSW (see README) to run the release tests');
+  directory = await mkdtemp(join(tmpdir(), 'platform-release-'));
+  root = join(directory, 'server');
+  releases = join(directory, 'releases');
+  await mkdir(releases);
+  const keys = generateKeyPairSync('ed25519', {
+    privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+    publicKeyEncoding: { type: 'spki', format: 'pem' },
+  });
+  publicKeyFile = join(directory, 'release.pub');
+  await writeFile(publicKeyFile, keys.publicKey);
+
+  const build = (version: string, prepare?: (stage: string) => Promise<void>) =>
+    buildRelease({ version, out: releases, privateKey: keys.privateKey, winsw, prepare });
+  manifests.first = await build('8.1.0');
+  manifests.second = await build('8.2.0');
+  manifests.broken = await build('8.3.0', (stage) =>
+    // Migrates something and then never answers, like a release with a bad migration step.
+    writeFile(join(stage, 'app', 'node_modules', '@platform', 'api', 'dist', 'main.js'), `
+      import { connect, organizations } from '@platform/db';
+      const database = connect(process.env.DATABASE_URL);
+      await database.db.insert(organizations).values({ name: 'left by the broken release' });
+      process.exit(1);
+    `),
+  );
+
+  postgres = await startLocalPostgres(join(directory, 'pg'));
+  url = await postgres.createDatabase('platform');
+  services = processes(root);
+}, 900_000);
+
+afterEach(({ task }) => {
+  if (task.result?.state === 'fail') console.log(readFileSync(join(directory, 'processes.log'), 'utf8').slice(-4000));
+});
+
+afterAll(async () => {
+  await services?.stop();
+  await postgres?.stop();
+  if (directory) await rm(directory, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+});
+
+describe('a packaged release', () => {
+  it('installs and answers over HTTPS with nothing else on the machine', async () => {
+    await install(root, manifests.first!, publicKeyFile, report);
+    const pfx = join(directory, 'server.pfx');
+    await writeFile(pfx, certificate('test-passphrase'));
+    const layout = paths(root);
+    const template = await readFile(layout.env, 'utf8');
+    expect(template).toMatch(/^APP_MASTER_KEY=.{44}$/m);
+    // Later lines win.
+    await appendFile(layout.env, [
+      'HOST=127.0.0.1', `PORT=${await freePort()}`, `DATABASE_URL=${url}`, `PG_BIN=${pgBin}`,
+      `TLS_PFX_PATH=${pfx}`, 'TLS_PFX_PASSPHRASE=test-passphrase', 'LOG_LEVEL=error', '',
+    ].join('\n'));
+    await services.start();
+    await expect.poll(() => health(root), { timeout: 120_000, interval: 500 }).toBe(true);
+    await addCompany('before update');
+  });
+
+  it('refuses a release that was altered or signed by someone else', async () => {
+    const original = JSON.parse(await readFile(manifests.second!, 'utf8'));
+    const forged = join(releases, 'forged.json');
+    await writeFile(forged, JSON.stringify({ ...original, version: '8.9.0' }));
+    await expect(update(root, forged, services, report)).rejects.toThrow('signature');
+    await writeFile(forged, JSON.stringify({ ...original, version: '..' }));
+    await expect(update(root, forged, services, report)).rejects.toThrow('version');
+    const copy = join(directory, 'tampered');
+    await mkdir(copy);
+    await writeFile(join(copy, original.file), 'not the release');
+    await writeFile(join(copy, 'manifest.json'), JSON.stringify(original));
+    await expect(update(root, join(copy, 'manifest.json'), services, report)).rejects.toThrow('checksum');
+    expect(await installedReleases(root)).toEqual(['8.1.0']);
+    expect(await health(root)).toBe(true);
+  });
+
+  it('updates after backing up', async () => {
+    await update(root, manifests.second!, services, report);
+    expect((await readState(root))!.version).toBe('8.2.0');
+    expect(await installedReleases(root)).toEqual(['8.1.0', '8.2.0']);
+    expect(await listBackups(paths(root).backups)).toHaveLength(1);
+    await addCompany('after update');
+  });
+
+  it('rolls back to the previous version and its data, keeping a copy of what it replaces', async () => {
+    await rollback(root, services, report);
+    expect((await readState(root))!).toEqual({ version: '8.1.0', previous: null });
+    expect(await companies()).toEqual(['before update']);
+    expect(await health(root)).toBe(true);
+    expect((await listBackups(paths(root).backups)).some((item) => item.file.includes('before-rollback-from-8.2.0'))).toBe(true);
+    await expect(rollback(root, services, report)).rejects.toThrow('no previous version');
+  });
+
+  it('installs again a version that was rolled back', async () => {
+    await update(root, manifests.second!, services, report);
+    expect((await readState(root))!.version).toBe('8.2.0');
+    await expect(update(root, manifests.second!, services, report)).rejects.toThrow('already installed');
+    await rollback(root, services, report);
+    expect(await health(root)).toBe(true);
+  });
+
+  it('undoes an update that does not start, database included', async () => {
+    await expect(update(root, manifests.broken!, services, report, 8)).rejects.toThrow('was restored');
+    expect((await readState(root))!.version).toBe('8.1.0');
+    expect(await installedReleases(root)).toEqual(['8.1.0', '8.2.0']);
+    expect(await companies()).toEqual(['before update']);
+    await expect.poll(() => health(root), { timeout: 30_000 }).toBe(true);
+  });
+
+  it('restores a backup, and leaves the database alone if the file is damaged', async () => {
+    await services.stop();
+    const database = { url, binDirectory: pgBin };
+    const file = await backup(database, paths(root).backups, 'manual');
+    await addCompany('added later');
+    const damaged = join(directory, 'damaged.dump');
+    await writeFile(damaged, (await readFile(file)).subarray(0, 200));
+    await expect(restoreBackup(root, damaged, services, report)).rejects.toThrow();
+    // Nothing changed and the application is back.
+    expect(await companies()).toEqual(['added later', 'before update']);
+    await expect.poll(() => health(root), { timeout: 60_000, interval: 500 }).toBe(true);
+    await services.stop();
+    await restore(database, file);
+    expect(await companies()).toEqual(['before update']);
+  });
+});

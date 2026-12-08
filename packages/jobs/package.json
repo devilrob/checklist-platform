@@ -11,5 +11,8 @@
   },
   "dependencies": {
     "pg-boss": "^12.41.0"
-  }
+  },
+  "files": [
+    "dist"
+  ]
 }

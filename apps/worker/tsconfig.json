@@ -25,6 +25,9 @@
     },
     {
       "path": "../../packages/mailer"
+    },
+    {
+      "path": "../../packages/ops"
     }
   ]
 }

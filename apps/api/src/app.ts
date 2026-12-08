@@ -10,7 +10,7 @@ import { DB } from '@platform/core/nest';
 import { connect, runMigrations } from '@platform/db';
 import { startJobs } from '@platform/jobs';
 import { randomUUID } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { CONFIG, JOBS, SECRETS } from './context.js';
 import { AuditController } from './controllers/audit.js';
@@ -18,6 +18,7 @@ import { AuthController } from './controllers/auth.js';
 import { HealthController } from './controllers/health.js';
 import { SettingsController } from './controllers/settings.js';
 import { SetupController } from './controllers/setup.js';
+import { SystemController } from './controllers/system.js';
 import { UsersController } from './controllers/users.js';
 import { ErrorFilter } from './errors.js';
 import { AccessGuard } from './guard.js';
@@ -37,7 +38,7 @@ class AppModule {
     return {
       module: AppModule,
       imports: [context, ...nestModules],
-      controllers: [HealthController, SetupController, AuthController, UsersController, SettingsController, AuditController],
+      controllers: [HealthController, SetupController, AuthController, UsersController, SettingsController, AuditController, SystemController],
       providers: [{ provide: APP_GUARD, useClass: AccessGuard }],
     };
   }
@@ -57,7 +58,13 @@ export async function createApp(config: Config) {
     { provide: JOBS, useValue: jobs },
     { provide: SECRETS, useValue: new SecretStore(database.db, config.APP_MASTER_KEY, config.APP_MASTER_KEY_PREVIOUS) },
   ]);
-  const adapter = new FastifyAdapter({ trustProxy: config.TRUST_PROXY, genReqId: () => randomUUID(), bodyLimit: 1024 * 1024 });
+  const https = config.TLS_PFX_PATH ? { pfx: readFileSync(config.TLS_PFX_PATH), passphrase: config.TLS_PFX_PASSPHRASE } : null;
+  const adapter = new FastifyAdapter({
+    trustProxy: config.TRUST_PROXY,
+    genReqId: () => randomUUID(),
+    bodyLimit: 1024 * 1024,
+    ...(https && { https }),
+  });
   const app = await NestFactory.create<NestFastifyApplication>(AppModule.with(context), adapter, { logger: false, abortOnError: false });
   app.useGlobalFilters(new ErrorFilter(logger));
 

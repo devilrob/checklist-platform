@@ -12,12 +12,25 @@ const schema = z.object({
   APP_MASTER_KEY_PREVIOUS: z.union([z.literal(''), masterKey]).default(''),
   DATA_DIR: z.string().default('./data'),
   LOG_LEVEL: z.enum(['silent', 'error', 'warn', 'info', 'debug']).default('info'),
+  /** The server's certificate. Without it the app answers plain HTTP, behind a proxy on this machine only. */
+  TLS_PFX_PATH: z.string().default(''),
+  TLS_PFX_PASSPHRASE: z.string().default(''),
+  /** Folder with pg_dump; enables the daily backup. */
+  PG_BIN: z.string().default(''),
+  /** Folder where new releases are published, to announce them. */
+  UPDATE_SOURCE: z.string().default(''),
 });
+
+const LOOPBACK = new Set(['127.0.0.1', '::1', 'localhost']);
+const settings = schema.refine(
+  (value) => value.NODE_ENV !== 'production' || value.TLS_PFX_PATH !== '' || LOOPBACK.has(value.HOST),
+  { path: ['TLS_PFX_PATH'], message: 'is required to listen on the network' },
+);
 
 export type Config = z.infer<typeof schema>;
 
 export function loadConfig(env: Record<string, string | undefined>): Config {
-  const result = schema.safeParse(env);
+  const result = settings.safeParse(env);
   if (!result.success) {
     // Names only: a value may be a secret.
     throw new Error(`Invalid server settings: ${result.error.issues.map((issue) => `${issue.path.join('.')} ${issue.message}`).join('; ')}`);
