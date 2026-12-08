@@ -1,0 +1,120 @@
+import { z } from 'zod';
+
+export const ROLES = ['admin', 'operator', 'viewer'] as const;
+export type Role = (typeof ROLES)[number];
+
+/** Permission name to the roles that hold it. Modules declare their own in their manifest. */
+export type PermissionMap = Readonly<Record<string, readonly Role[]>>;
+
+export const CORE_PERMISSIONS = {
+  'users.manage': ['admin'],
+  'settings.manage': ['admin'],
+  'audit.read': ['admin'],
+} as const satisfies PermissionMap;
+
+export function permissionsFor(role: Role, maps: readonly PermissionMap[]): string[] {
+  return maps.flatMap((map) => Object.keys(map).filter((name) => map[name]?.includes(role)));
+}
+
+export type NavGroup =
+  | 'home' | 'operations' | 'communications' | 'users' | 'assets' | 'knowledge' | 'reports' | 'configuration';
+
+export interface ModuleManifest {
+  id: string;
+  permissions: PermissionMap;
+  nav: readonly { group: NavGroup; path: string; labelKey: string; permission: string }[];
+}
+
+export const CSRF_HEADER = 'x-csrf-token';
+/** Required on the requests made before a session exists; a cross-site form cannot send it. */
+export const CLIENT_HEADER = 'x-platform-client';
+
+export const PASSWORD_MIN_LENGTH = 12;
+
+const email = z.string().trim().toLowerCase().pipe(z.email()).pipe(z.string().max(254));
+const password = z.string().min(PASSWORD_MIN_LENGTH).max(200);
+const name = z.string().trim().min(1).max(120);
+
+export const setupSchema = z.object({
+  code: z.string().trim().min(1).max(100),
+  organizationName: name,
+  displayName: name,
+  email,
+  password,
+});
+
+export const loginSchema = z.object({ email, password: z.string().min(1).max(200) });
+export const changePasswordSchema = z.object({ currentPassword: z.string().min(1).max(200), newPassword: password });
+export const createUserSchema = z.object({ email, displayName: name, role: z.enum(ROLES), password });
+export const updateUserSchema = z
+  .object({ displayName: name, role: z.enum(ROLES), active: z.boolean(), password })
+  .partial()
+  .refine((value) => Object.keys(value).length > 0, 'Nothing to change');
+
+const timeZone = z.string().refine((zone) => {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+}, 'Unknown time zone');
+
+export const companySchema = z.object({
+  name,
+  locale: z.enum(['en', 'es']),
+  timezone: timeZone,
+  publicUrl: z.union([z.literal(''), z.url({ protocol: /^https?$/ })]),
+});
+
+export const smtpSchema = z.object({
+  host: z.string().trim().min(1).max(253),
+  port: z.number().int().min(1).max(65535),
+  security: z.enum(['tls', 'starttls', 'none']),
+  username: z.string().trim().max(254),
+  from: email,
+});
+/** `password` omitted keeps the stored one; an empty string removes it. */
+export const smtpUpdateSchema = smtpSchema.extend({ password: z.string().max(500).optional() });
+export const smtpTestSchema = z.object({ to: email });
+export const moduleToggleSchema = z.object({ enabled: z.boolean() });
+
+export type SetupInput = z.infer<typeof setupSchema>;
+export type CompanySettings = z.infer<typeof companySchema>;
+export type SmtpSettings = z.infer<typeof smtpSchema>;
+
+export interface Me {
+  id: string;
+  email: string;
+  displayName: string;
+  role: Role;
+  permissions: string[];
+  modules: string[];
+  mustChangePassword: boolean;
+  csrfToken: string;
+  organization: { name: string; locale: 'en' | 'es' };
+}
+
+export interface UserRow {
+  id: string;
+  email: string;
+  displayName: string;
+  role: Role;
+  active: boolean;
+  lastLoginAt: string | null;
+}
+
+export interface AuditRow {
+  id: number;
+  at: string;
+  actor: string;
+  action: string;
+  target: string;
+  requestId: string;
+}
+
+export interface MailTestResult {
+  status: 'queued' | 'sent' | 'failed';
+  at: string;
+  error?: string;
+}

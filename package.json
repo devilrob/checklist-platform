@@ -3,7 +3,9 @@
   "version": "8.0.0-alpha.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=26.0.0" },
+  "engines": {
+    "node": ">=26.0.0"
+  },
   "scripts": {
     "build": "tsc -b && pnpm --filter @platform/web build",
     "typecheck": "tsc -b && pnpm --filter @platform/web typecheck",
@@ -11,8 +13,26 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "check": "pnpm build && pnpm --filter @platform/web typecheck && pnpm lint && pnpm test && pnpm test:e2e",
-    "dev": "tsc -b && node tools/dev.mjs",
+    "dev": "tsc -b && node tools/local.mjs dev",
     "start": "node apps/api/dist/main.js",
     "worker": "node apps/worker/dist/main.js"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@platform/api": "workspace:*",
+    "@platform/contracts": "workspace:*",
+    "@platform/core": "workspace:*",
+    "@platform/db": "workspace:*",
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.3",
+    "drizzle-kit": "^0.31.11",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
   }
 }

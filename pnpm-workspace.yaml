@@ -2,3 +2,6 @@ packages:
   - apps/*
   - packages/*
   - modules/*
+allowBuilds:
+  esbuild: true
+  "@embedded-postgres/windows-x64": true

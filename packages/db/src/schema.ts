@@ -1,0 +1,71 @@
+import { sql } from 'drizzle-orm';
+import { bigserial, boolean, index, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+
+const at = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
+
+export const organizations = pgTable('organizations', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  locale: text('locale').$type<'en' | 'es'>().notNull().default('en'),
+  timezone: text('timezone').notNull().default('UTC'),
+  publicUrl: text('public_url').notNull().default(''),
+  createdAt: at('created_at').notNull().defaultNow(),
+});
+
+export const sites = pgTable('sites', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+});
+
+export const users = pgTable('users', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  email: text('email').notNull(),
+  displayName: text('display_name').notNull(),
+  passwordHash: text('password_hash').notNull(),
+  role: text('role').$type<'admin' | 'operator' | 'viewer'>().notNull(),
+  active: boolean('active').notNull().default(true),
+  mustChangePassword: boolean('must_change_password').notNull().default(false),
+  createdAt: at('created_at').notNull().defaultNow(),
+  lastLoginAt: at('last_login_at'),
+}, (table) => [uniqueIndex('users_email_unique').on(sql`lower(${table.email})`)]);
+
+export const sessions = pgTable('sessions', {
+  tokenHash: text('token_hash').primaryKey(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  csrfToken: text('csrf_token').notNull(),
+  lastSeenAt: at('last_seen_at').notNull().defaultNow(),
+  expiresAt: at('expires_at').notNull(),
+}, (table) => [index('sessions_user').on(table.userId)]);
+
+export const loginAttempts = pgTable('login_attempts', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  key: text('key').notNull(),
+  at: at('at').notNull().defaultNow(),
+}, (table) => [index('login_attempts_key').on(table.key, table.at)]);
+
+export const auditEvents = pgTable('audit_events', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  actor: text('actor').notNull(),
+  action: text('action').notNull(),
+  target: text('target').notNull().default(''),
+  detail: jsonb('detail').$type<Record<string, unknown>>().notNull().default({}),
+  requestId: text('request_id').notNull(),
+  at: at('at').notNull().defaultNow(),
+}, (table) => [index('audit_org').on(table.orgId, table.id)]);
+
+export const settings = pgTable('settings', {
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  key: text('key').notNull(),
+  value: jsonb('value').notNull(),
+  updatedAt: at('updated_at').notNull().defaultNow(),
+}, (table) => [primaryKey({ columns: [table.orgId, table.key] })]);
+
+export const secrets = pgTable('secrets', {
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  key: text('key').notNull(),
+  ciphertext: text('ciphertext').notNull(),
+  updatedAt: at('updated_at').notNull().defaultNow(),
+}, (table) => [primaryKey({ columns: [table.orgId, table.key] })]);
