@@ -51,11 +51,6 @@ export class SecretStore {
     return Buffer.concat([decipher.update(Buffer.from(data, 'base64')), decipher.final()]).toString('utf8');
   }
 
-  async has(orgId: string, name: string): Promise<boolean> {
-    const rows = await this.db.select({ key: secrets.key }).from(secrets).where(and(eq(secrets.orgId, orgId), eq(secrets.key, name)));
-    return rows.length > 0;
-  }
-
   async remove(orgId: string, name: string): Promise<void> {
     await this.db.delete(secrets).where(and(eq(secrets.orgId, orgId), eq(secrets.key, name)));
   }

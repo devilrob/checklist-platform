@@ -1,8 +1,9 @@
-import { createLogger, SecretStore } from '@platform/core';
+import { createLogger, hashPassword, SecretStore } from '@platform/core';
 import { connect, organizations, secrets } from '@platform/db';
 import { startWorker } from '@platform/worker';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:net';
+import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PASSWORD, startPlatform } from './harness.js';
 
@@ -64,6 +65,29 @@ describe('access', () => {
   it('answers a malformed body as a client error', async () => {
     const broken = await admin.raw('/api/auth/login', '{"email":');
     expect(broken).toBe(400);
+  });
+});
+
+describe('a password change during a sign-in', () => {
+  it('does not leave a session for the old password', async () => {
+    const created = await admin.call('POST', '/api/users', { email: 'race@example.com', displayName: 'Race', role: 'viewer', password: PASSWORD });
+    const other = new pg.Client({ connectionString: platform.config.DATABASE_URL });
+    await other.connect();
+    try {
+      // The change is written but not committed: the sign-in still reads the old password.
+      await other.query('begin');
+      await other.query('update users set password_hash = $1 where id = $2', [await hashPassword(`${PASSWORD}-new`), created.body.id]);
+      const login = platform.client().signIn('race@example.com');
+      await expect
+        .poll(async () => (await other.query("select count(*)::int as n from pg_stat_activity where wait_event_type = 'Lock'")).rows[0].n)
+        .toBeGreaterThan(0);
+      await other.query('commit');
+      expect((await login).status).toBe(401);
+      const left = await other.query('select 1 from sessions where user_id = $1', [created.body.id]);
+      expect(left.rowCount).toBe(0);
+    } finally {
+      await other.end();
+    }
   });
 });
 
@@ -160,6 +184,32 @@ describe('mail settings', () => {
     expect((await admin.call('PUT', '/api/settings/mail', { ...profile(), host: 'mail.example.com' })).body.error).toBe('password_required_for_new_server');
     await admin.call('PUT', '/api/settings/mail', { ...profile(), password: '' });
     expect((await admin.call('GET', '/api/settings/mail')).body.passwordConfigured).toBe(false);
+  });
+
+  it('keeps each password with the server it was typed for', async () => {
+    const database = connect(platform.config.DATABASE_URL);
+    const stored = async () => (await database.db.select().from(secrets)).map((row) => row.key);
+    try {
+      await admin.call('PUT', '/api/settings/mail', { ...profile(), password: 'first-secret' });
+      const [first] = await stored();
+      await admin.call('PUT', '/api/settings/mail', { ...profile(), host: 'mail.example.com', password: 'second-secret' });
+      const after = await stored();
+      expect(after).toHaveLength(1);
+      expect(after[0]).not.toBe(first);
+
+      // A job holding a profile whose password is gone fails instead of borrowing another one.
+      await database.db.delete(secrets);
+      const worker = await startWorker(platform.config, createLogger('silent'));
+      try {
+        await admin.call('POST', '/api/settings/mail/test', { to: 'someone@example.com' });
+        await expect.poll(async () => (await admin.call('GET', '/api/settings/mail')).body.lastTest.status, { timeout: 20_000 }).toBe('failed');
+      } finally {
+        await worker.stop();
+      }
+      await admin.call('PUT', '/api/settings/mail', { ...profile(), password: '' });
+    } finally {
+      await database.close();
+    }
   });
 
   it('sends the test email from the worker and reports the result', async () => {
