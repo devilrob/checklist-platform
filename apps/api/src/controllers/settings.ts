@@ -6,7 +6,7 @@ import { audit, readSetting, type SecretStore, writeSetting } from '@platform/co
 import { type CurrentSession, DB, Permission, RequestId, Session, Validate } from '@platform/core/nest';
 import { type Db, organizations } from '@platform/db';
 import { type Jobs, MAIL_TEST } from '@platform/jobs';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
 import { JOBS, SECRETS } from '../context.js';
@@ -56,25 +56,29 @@ export class SettingsController {
     @RequestId() requestId: string,
   ) {
     const { password, ...smtp } = input;
-    const previous = await readSetting<StoredSmtp>(this.db, session.orgId, 'smtp');
-    const moved = previous && (previous.host !== smtp.host || previous.port !== smtp.port || previous.security !== smtp.security);
-    // A stored password is never sent to a server it was not typed for.
-    if (moved && password === undefined && previous.passwordRef) {
-      throw new BadRequestException({ error: 'password_required_for_new_server' });
-    }
-    let passwordRef = previous?.passwordRef ?? null;
-    if (password !== undefined) {
-      passwordRef = password ? `smtp.password.${randomUUID()}` : null;
-      if (passwordRef) await this.secrets.set(session.orgId, passwordRef, password);
-    }
-    await writeSetting(this.db, session.orgId, 'smtp', { ...smtp, passwordRef } satisfies StoredSmtp);
-    if (previous?.passwordRef && previous.passwordRef !== passwordRef) await this.secrets.remove(session.orgId, previous.passwordRef);
-    await audit(this.db, {
-      orgId: session.orgId,
-      actor: session.email,
-      action: 'settings.mail.saved',
-      detail: { passwordChanged: password !== undefined },
-      requestId,
+    await this.db.transaction(async (tx) => {
+      // One save at a time: a second one must not republish a password the first just replaced.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`platform.mail.${session.orgId}`}))`);
+      const previous = await readSetting<StoredSmtp>(tx, session.orgId, 'smtp');
+      const moved = previous && (previous.host !== smtp.host || previous.port !== smtp.port || previous.security !== smtp.security);
+      // A stored password is never sent to a server it was not typed for.
+      if (moved && password === undefined && previous.passwordRef) {
+        throw new BadRequestException({ error: 'password_required_for_new_server' });
+      }
+      let passwordRef = previous?.passwordRef ?? null;
+      if (password !== undefined) {
+        passwordRef = password ? `smtp.password.${randomUUID()}` : null;
+        if (passwordRef) await this.secrets.set(session.orgId, passwordRef, password, tx);
+      }
+      await writeSetting(tx, session.orgId, 'smtp', { ...smtp, passwordRef } satisfies StoredSmtp);
+      if (previous?.passwordRef && previous.passwordRef !== passwordRef) await this.secrets.remove(session.orgId, previous.passwordRef, tx);
+      await audit(tx, {
+        orgId: session.orgId,
+        actor: session.email,
+        action: 'settings.mail.saved',
+        detail: { passwordChanged: password !== undefined },
+        requestId,
+      });
     });
     return { ok: true };
   }

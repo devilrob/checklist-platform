@@ -1,5 +1,5 @@
 import { createLogger, hashPassword, SecretStore } from '@platform/core';
-import { connect, organizations, secrets } from '@platform/db';
+import { connect, organizations, secrets, settings } from '@platform/db';
 import { startWorker } from '@platform/worker';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:net';
@@ -205,6 +205,26 @@ describe('mail settings', () => {
         await expect.poll(async () => (await admin.call('GET', '/api/settings/mail')).body.lastTest.status, { timeout: 20_000 }).toBe('failed');
       } finally {
         await worker.stop();
+      }
+      await admin.call('PUT', '/api/settings/mail', { ...profile(), password: '' });
+    } finally {
+      await database.close();
+    }
+  });
+
+  it('keeps the profile pointing at a stored password when saves overlap', async () => {
+    const database = connect(platform.config.DATABASE_URL);
+    try {
+      await admin.call('PUT', '/api/settings/mail', { ...profile(), password: 'start-secret' });
+      for (let round = 0; round < 5; round += 1) {
+        await Promise.all([
+          admin.call('PUT', '/api/settings/mail', { ...profile(), password: `secret-${round}` }),
+          admin.call('PUT', '/api/settings/mail', { ...profile(), username: `user-${round}` }),
+          admin.call('PUT', '/api/settings/mail', { ...profile(), password: `other-${round}` }),
+        ]);
+        const [row] = (await database.db.select().from(settings)).filter((item) => item.key === 'smtp');
+        const keys = (await database.db.select().from(secrets)).map((item) => item.key);
+        expect(keys).toEqual([(row!.value as { passwordRef: string }).passwordRef]);
       }
       await admin.call('PUT', '/api/settings/mail', { ...profile(), password: '' });
     } finally {

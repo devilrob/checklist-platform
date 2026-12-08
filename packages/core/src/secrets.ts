@@ -25,13 +25,14 @@ export class SecretStore {
     this.keys = previousKey ? [this.current, readKey(previousKey)] : [this.current];
   }
 
-  async set(orgId: string, name: string, value: string): Promise<void> {
+  /** `db` lets a write join the caller's transaction; the same applies to `remove`. */
+  async set(orgId: string, name: string, value: string, db: Pick<Db, 'insert'> = this.db): Promise<void> {
     const iv = randomBytes(12);
     const cipher = createCipheriv('aes-256-gcm', this.current.bytes, iv);
     cipher.setAAD(Buffer.from(`${orgId}:${name}`));
     const data = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
     const ciphertext = ['v1', this.current.id, iv.toString('base64'), cipher.getAuthTag().toString('base64'), data.toString('base64')].join(':');
-    await this.db
+    await db
       .insert(secrets)
       .values({ orgId, key: name, ciphertext })
       .onConflictDoUpdate({ target: [secrets.orgId, secrets.key], set: { ciphertext, updatedAt: new Date() } });
@@ -51,7 +52,7 @@ export class SecretStore {
     return Buffer.concat([decipher.update(Buffer.from(data, 'base64')), decipher.final()]).toString('utf8');
   }
 
-  async remove(orgId: string, name: string): Promise<void> {
-    await this.db.delete(secrets).where(and(eq(secrets.orgId, orgId), eq(secrets.key, name)));
+  async remove(orgId: string, name: string, db: Pick<Db, 'delete'> = this.db): Promise<void> {
+    await db.delete(secrets).where(and(eq(secrets.orgId, orgId), eq(secrets.key, name)));
   }
 }
