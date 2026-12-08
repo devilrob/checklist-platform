@@ -52,9 +52,9 @@ export function Shell({ me }: { me: Me }) {
   };
 
   return (
-    <div className="min-h-screen md:grid md:grid-cols-[15rem_1fr]">
+    <div className="min-h-screen print:block md:grid md:grid-cols-[15rem_1fr]">
       <a href="#content" className="sr-only focus:not-sr-only">{t('nav.skip')}</a>
-      <header className="border-b border-slate-200 bg-white p-3 md:border-r md:border-b-0 dark:border-slate-800 dark:bg-slate-900">
+      <header className="print:hidden border-b border-slate-200 bg-white p-3 md:border-r md:border-b-0 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center justify-between gap-2">
           <strong className="truncate">{me.organization.name}</strong>
           <Button variant="secondary" className="md:hidden" aria-expanded={open} aria-controls="menu" onClick={() => setOpen(!open)}>{t('nav.menu')}</Button>

@@ -3,13 +3,12 @@ import {
   type CompanySettings, companySchema, type MailTestResult, moduleToggleSchema, smtpTestSchema, smtpUpdateSchema, type StoredSmtp,
 } from '@platform/contracts';
 import { audit, readSetting, type SecretStore, writeSetting } from '@platform/core';
-import { type CurrentSession, DB, Permission, RequestId, Session, Validate } from '@platform/core/nest';
+import { type CurrentSession, DB, Permission, RequestId, Session, Validate, JOBS, SECRETS } from '@platform/core/nest';
 import { type Db, organizations } from '@platform/db';
 import { type Jobs, MAIL_TEST } from '@platform/jobs';
 import { eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
-import { JOBS, SECRETS } from '../context.js';
 import { isModuleEnabled } from '../enabled-modules.js';
 import { moduleManifests } from '../modules.js';
 

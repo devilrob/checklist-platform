@@ -1,7 +1,8 @@
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { backup } from './backup.js';
 import { health, install, paths, readServerSettings, readState, restoreBackup, rollback, update } from './installation.js';
+import { run } from './run.js';
 import { registerServices, unregisterServices, windowsServices } from './windows-services.js';
 
 const USAGE = `platform <command> --root <folder>
@@ -12,6 +13,7 @@ const USAGE = `platform <command> --root <folder>
   update    --manifest <file>                      Back up, switch and check; undo on failure
   rollback  --yes                                  Previous version and its database
   backup
+  import    <module> --from <V7 folder> [--apply]  Trial run unless --apply
   restore   --file <backup> --yes                  Replace the database
 `;
 
@@ -19,6 +21,7 @@ const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     root: { type: 'string' }, manifest: { type: 'string' }, key: { type: 'string' }, file: { type: 'string' },
+    from: { type: 'string' }, apply: { type: 'boolean' }, company: { type: 'string' },
     yes: { type: 'boolean' }, remove: { type: 'boolean' },
   },
 });
@@ -59,6 +62,14 @@ async function main() {
     case 'rollback':
       confirm();
       return rollback(root, services, report);
+    case 'import': {
+      const layout = paths(root);
+      const script = join(layout.current, 'app', 'node_modules', '@platform', 'api', 'dist', 'import.js');
+      return report(await run(join(layout.current, 'node', 'node.exe'), [
+        `--env-file=${layout.env}`, script, positionals[1] ?? '', '--from', need(values.from, 'from'),
+        ...(values.apply ? ['--apply'] : []), ...(values.company ? ['--company', values.company] : []),
+      ]));
+    }
     case 'backup':
       return report(await backup(await database(), paths(root).backups, 'manual'));
     case 'restore': {

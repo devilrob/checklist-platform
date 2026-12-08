@@ -1,4 +1,13 @@
 # Knowledge Base
 
-Articles per organization, with full-text search. Example module for the module contract.
-`kb.read`: everyone. `kb.write`: admin and operator. Bodies are plain text and rendered as text.
+Articles per organization: Problem, Solution and Notes in Markdown, managed categories (two levels)
+and systems, files, earlier versions, trash, review dates and search.
+
+- `kb.read` sees published articles and their files only. `kb.write` handles drafts and templates.
+  `kb.publish` decides what readers see. `kb.admin` manages lists, trash and file deletion.
+- Raw HTML in a text is shown as text. Files are accepted by extension and leading bytes; only images
+  and PDF open in the browser.
+- File content lives in the database, so one backup holds everything.
+- Search needs every word, tolerates a typing mistake (`pg_trgm`) and ignores accents.
+- `daily.ts`: review emails and removal of week-old files that nothing uses.
+- `import.ts`: brings V7 across. It only reads the V7 folder and never overwrites an article edited here.

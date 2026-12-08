@@ -4,6 +4,9 @@ import type { z } from 'zod';
 
 /** Injection token for the database connection. */
 export const DB = Symbol('DB');
+/** Injection tokens for the secret store and the job queue. */
+export const SECRETS = Symbol('SECRETS');
+export const JOBS = Symbol('JOBS');
 
 export interface CurrentSession {
   userId: string;

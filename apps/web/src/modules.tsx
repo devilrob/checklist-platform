@@ -1,4 +1,5 @@
-import { ArticlesPage, manifest as knowledgeBase, texts as knowledgeBaseTexts } from '@modules/knowledge-base/web';
+import { manifest as knowledgeBase, pages as knowledgeBasePages, texts as knowledgeBaseTexts } from '@modules/knowledge-base/web';
+import { manifest as printerPins, pages as printerPinsPages, texts as printerPinsTexts } from '@modules/printer-pins/web';
 import type { Me, ModuleManifest } from '@platform/contracts';
 import type { ReactNode } from 'react';
 
@@ -13,6 +14,11 @@ export const webModules: WebModule[] = [
   {
     manifest: knowledgeBase,
     texts: knowledgeBaseTexts,
-    pages: [{ path: '/knowledge', render: (me) => <ArticlesPage canWrite={me.permissions.includes('kb.write')} /> }],
+    pages: knowledgeBasePages,
+  },
+  {
+    manifest: printerPins,
+    texts: printerPinsTexts,
+    pages: printerPinsPages,
   },
 ];

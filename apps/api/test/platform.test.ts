@@ -101,16 +101,16 @@ describe('users and roles', () => {
 
     const viewer = platform.client();
     expect((await viewer.signIn('viewer@example.com')).body.mustChangePassword).toBe(true);
-    expect((await viewer.call('GET', '/api/knowledge')).body.error).toBe('password_change_required');
+    expect((await viewer.call('GET', '/api/knowledge/articles')).body.error).toBe('password_change_required');
     expect((await viewer.call('POST', '/api/auth/password', { currentPassword: PASSWORD, newPassword: `${PASSWORD}-2` })).status).toBe(201);
 
-    expect((await viewer.call('GET', '/api/knowledge')).status).toBe(200);
-    expect((await viewer.call('POST', '/api/knowledge', { title: 'x', body: '' })).status).toBe(403);
+    expect((await viewer.call('GET', '/api/knowledge/articles')).status).toBe(200);
+    expect((await viewer.call('POST', '/api/knowledge/articles', {})).status).toBe(403);
     expect((await viewer.call('GET', '/api/users')).status).toBe(403);
 
     // Disabling the account ends its open session.
     await admin.call('PATCH', `/api/users/${created.body.id}`, { active: false });
-    expect((await viewer.call('GET', '/api/knowledge')).status).toBe(401);
+    expect((await viewer.call('GET', '/api/knowledge/articles')).status).toBe(401);
   });
 
   it('keeps at least one active administrator', async () => {
@@ -126,23 +126,11 @@ describe('users and roles', () => {
   });
 });
 
-describe('knowledge base module', () => {
-  it('creates, finds, edits and removes articles', async () => {
-    const created = await admin.call('POST', '/api/knowledge', { title: 'Reset a printer', body: 'Hold the power button.' });
-    expect(created.status).toBe(201);
-    expect((await admin.call('GET', '/api/knowledge?q=power')).body).toHaveLength(1);
-    expect((await admin.call('GET', '/api/knowledge?q=router')).body).toHaveLength(0);
-    const edited = await admin.call('PUT', `/api/knowledge/${created.body.id}`, { title: 'Restart a printer', body: 'Hold the button.' });
-    expect(edited.body.title).toBe('Restart a printer');
-    expect((await admin.call('DELETE', `/api/knowledge/${created.body.id}`)).status).toBe(200);
-    expect((await admin.call('DELETE', `/api/knowledge/${created.body.id}`)).status).toBe(404);
-    expect((await admin.call('PUT', '/api/knowledge/not-an-id', { title: 'x', body: '' })).status).toBe(400);
-  });
-
-  it('disappears while the company has it switched off', async () => {
+describe('module switch', () => {
+  it('makes a module disappear while the company has it switched off', async () => {
     await admin.call('PUT', '/api/settings/modules/knowledge-base', { enabled: false });
-    expect((await admin.call('GET', '/api/knowledge')).body.error).toBe('module_disabled');
-    expect((await admin.call('GET', '/api/auth/me')).body.modules).toEqual([]);
+    expect((await admin.call('GET', '/api/knowledge/articles')).body.error).toBe('module_disabled');
+    expect((await admin.call('GET', '/api/auth/me')).body.modules).not.toContain('knowledge-base');
     await admin.call('PUT', '/api/settings/modules/knowledge-base', { enabled: true });
   });
 });

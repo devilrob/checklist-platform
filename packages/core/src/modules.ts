@@ -1,0 +1,39 @@
+/** What a module can offer beyond its API: background work, a daily task and an import from V7. */
+import type { Db } from '@platform/db';
+import type { SecretStore } from './secrets.js';
+import { readSetting } from './settings.js';
+
+export async function isModuleEnabled(db: Db, orgId: string, id: string): Promise<boolean> {
+  return (await readSetting<boolean>(db, orgId, `module.${id}.enabled`)) ?? true;
+}
+
+export interface TaskContext {
+  db: Db;
+  orgId: string;
+  secrets: SecretStore;
+  /** False when the company has no mail settings. */
+  sendMail(message: { to: string; subject: string; text: string }): Promise<boolean>;
+}
+
+export interface DailyTask {
+  moduleId: string;
+  run(context: TaskContext): Promise<void>;
+}
+
+/** Work a module queues from a request. It is never retried: a repeat could send an email twice. */
+export interface ModuleJob {
+  moduleId: string;
+  run(context: TaskContext, data: Record<string, unknown>, requestId: string): Promise<void>;
+}
+
+export interface ImportReport {
+  applied: boolean;
+  counts: Record<string, number>;
+  notes: string[];
+}
+
+export interface ModuleImport {
+  moduleId: string;
+  /** `folder` is the V7 application folder and is only read. Without `apply` nothing is written. */
+  run(context: { db: Db; orgId: string; secrets: SecretStore; folder: string; apply: boolean; requestId?: string }): Promise<ImportReport>;
+}

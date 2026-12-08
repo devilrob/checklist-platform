@@ -28,6 +28,12 @@
     },
     {
       "path": "../../packages/ops"
+    },
+    {
+      "path": "../../modules/knowledge-base"
+    },
+    {
+      "path": "../../modules/printer-pins"
     }
   ]
 }

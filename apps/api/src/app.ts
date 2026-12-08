@@ -1,18 +1,19 @@
 import 'reflect-metadata';
 import fastifyCookie from '@fastify/cookie';
 import fastifyHelmet from '@fastify/helmet';
+import fastifyMultipart from '@fastify/multipart';
 import fastifyStatic from '@fastify/static';
 import { type DynamicModule, Module } from '@nestjs/common';
 import { APP_GUARD, NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { type Config, createLogger, SecretStore } from '@platform/core';
-import { DB } from '@platform/core/nest';
+import { DB, JOBS, SECRETS } from '@platform/core/nest';
 import { connect, runMigrations } from '@platform/db';
 import { startJobs } from '@platform/jobs';
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { CONFIG, JOBS, SECRETS } from './context.js';
+import { CONFIG } from './context.js';
 import { AuditController } from './controllers/audit.js';
 import { AuthController } from './controllers/auth.js';
 import { HealthController } from './controllers/health.js';
@@ -77,6 +78,8 @@ export async function createApp(config: Config) {
     logger.info({ requestId: request.id, method: request.method, path: request.url.split('?')[0], status: reply.statusCode }, 'request');
   });
   await app.register(fastifyCookie);
+  // One file per request; every other body stays under the limit above.
+  await app.register(fastifyMultipart, { limits: { files: 1, fields: 0, fileSize: 25 * 1024 * 1024 } });
   await app.register(fastifyHelmet, {
     contentSecurityPolicy: {
       directives: {
