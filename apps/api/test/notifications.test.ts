@@ -690,3 +690,16 @@ describe('review round eight', () => {
     expect(sent[0]!.html).not.toContain('Fixed it');
   });
 });
+
+describe('review round nine', () => {
+  it('holds an update behind a first notice that is queued but not yet sent', async () => {
+    await clear();
+    const { id } = (await send(admin, 'outage', outage())).body;
+    await admin.call('POST', `/api/notifications/incidents/${id}/updates`, { text: 'Quick fix', visibility: 'public' });
+    const rows = await sql<{ kind: string; scheduled: boolean }>('select kind, scheduled from notifications_emails where incident_id = $1 order by due_at', [id]);
+    expect(rows.map((row) => [row.kind, row.scheduled])).toEqual([['initial', false], ['update', true]]);
+    await run(id);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.subject).not.toMatch(/^Re:/);
+  });
+});

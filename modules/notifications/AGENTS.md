@@ -27,3 +27,4 @@ public status page for the first two.
   notices past the retention period (default 36 months) and old test emails.
 - `import.ts` brings V7's templates, notices, updates, email log, default recipients and public
   links (token kept). Escaped V7 text is decoded once. It never sends email and does not bring SMTP settings.
+  It is a one-time move: notices already here are left alone, so a second import adds only what is new.

@@ -370,9 +370,9 @@ class NotificationsController {
       }).returning();
       await tx.update(incidents).set(target ? { status: target, updatedAt: new Date() } : { updatedAt: new Date() }).where(and(eq(incidents.id, id), eq(incidents.orgId, session.orgId)));
       if (emailId) {
-        // The first notice may still be waiting for its scheduled time: nothing can reach people before it.
+        // The first notice may still be waiting to go (scheduled, or just queued): nothing can reach people before it.
         const [first] = await tx.select({ dueAt: emails.dueAt, status: emails.status }).from(emails).where(and(eq(emails.incidentId, id), eq(emails.kind, 'initial')));
-        const holdUntil = first && first.status === 'pending' && first.dueAt.getTime() > Date.now() ? new Date(first.dueAt.getTime() + 1000) : null;
+        const holdUntil = first && (first.status === 'pending' || first.status === 'sending') ? new Date(Math.max(first.dueAt.getTime(), Date.now()) + 1000) : null;
         later = Boolean(holdUntil);
         await tx.insert(emails).values({
           id: emailId, orgId: session.orgId, incidentId: id, updateId: row!.id, kind: 'update', toList: incident.toList, ccList: incident.ccList, bccList: incident.bccList,
