@@ -553,3 +553,48 @@ describe('the public page under load', () => {
     expect(statuses[0]).toBe(404);
   });
 });
+
+describe('review round two', () => {
+  it('numbers after a hand-typed number in another case, and finds a repeated send under the lock', async () => {
+    await clear();
+    const day = new Date().toLocaleDateString('sv-SE', { timeZone: ZONE }).replaceAll('-', '');
+    expect((await send(admin, 'outage', outage(), { number: `inc-${day}-01` })).status).toBe(201);
+    expect((await send(admin, 'outage', outage())).body.number).toBe(`INC-${day}-02`);
+    const id = crypto.randomUUID();
+    const body = { id, type: 'general', fields: { title: 'x', body: 'y' }, number: 'CHG-77' };
+    const both = await Promise.all([admin.call('POST', '/api/notifications/incidents', body), admin.call('POST', '/api/notifications/incidents', body)]);
+    expect(both.map((result) => result.status)).toEqual([201, 201]);
+    expect(both.every((result) => result.body.id === id)).toBe(true);
+  });
+
+  it('lets one of two simultaneous status changes win and refuses the other without a reopening', async () => {
+    await clear();
+    const { id } = (await send(admin, 'outage', outage())).body;
+    const post = (status: string) => admin.call('POST', `/api/notifications/incidents/${id}/updates`, { text: status, visibility: 'public', status, email: false });
+    const results = await Promise.all([post('resolved'), post('identified')]);
+    const final = (await detail(id)).status as string;
+    // Whichever committed last saw the first one: nothing finished is silently reopened.
+    const codes = results.map((result) => result.status).sort();
+    if (final === 'resolved') expect(codes).toEqual([201, 409]);
+    else expect(codes).toEqual([201, 201]);
+  });
+
+  it('records the creation of the starting templates and sends them again with the update', async () => {
+    await clear();
+    await sql('delete from notifications_templates');
+    const seeded = async () => (await sql('select 1 from audit_events where action = $1', ['notifications.template.seeded'])).length;
+    const before = await seeded();
+    await admin.call('POST', '/api/notifications/templates/defaults');
+    expect(await seeded()).toBe(before + 1);
+    await admin.call('POST', '/api/notifications/templates/defaults');
+    expect(await seeded()).toBe(before + 1);
+    const { id } = (await send(admin, 'outage', outage())).body;
+    await run(id);
+    await admin.call('POST', `/api/notifications/incidents/${id}/updates`, { text: 'Cause found', visibility: 'public', status: 'identified' });
+    await run(id);
+    await sql("update notifications_emails set status = 'failed' where kind = 'update' and incident_id = $1", [id]);
+    await admin.call('POST', `/api/notifications/incidents/${id}/resend`, {});
+    await run(id);
+    expect(sent.at(-1)!.html).toContain('Cause found');
+  });
+});

@@ -94,8 +94,11 @@ class NotificationsController {
 
   @Post('templates/defaults')
   @Permission('notifications.manage')
-  async seedTemplates(@Session() session: CurrentSession): Promise<Template[]> {
-    return (await this.ensureTemplates(session.orgId)).map(toTemplate);
+  async seedTemplates(@Session() session: CurrentSession, @RequestId() requestId: string): Promise<Template[]> {
+    const before = await this.db.select({ id: templates.id }).from(templates).where(eq(templates.orgId, session.orgId));
+    const rows = await this.ensureTemplates(session.orgId);
+    if (rows.length > before.length) await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'notifications.template.seeded', detail: { added: rows.length - before.length }, requestId });
+    return rows.map(toTemplate);
   }
 
   @Post('templates')
@@ -280,6 +283,12 @@ class NotificationsController {
       const result = await this.db.transaction(async (tx) => {
         // One number at a time per company, so that two sends never take the same one.
         await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`notifications.number.${session.orgId}`}))`);
+        // Two identical submissions can both pass the first look: the second one finds the first here.
+        const [mine] = await tx.select({ id: incidents.id, number: incidents.number, hash: incidents.requestHash }).from(incidents).where(and(eq(incidents.id, input.id), eq(incidents.orgId, session.orgId)));
+        if (mine) {
+          if (mine.hash !== requestHash) throw new ConflictException({ error: 'submission_id_used' });
+          return { id: mine.id, number: mine.number, replay: true, scheduled: false };
+        }
         let number = input.number?.trim() ?? '';
         if (number) {
           const [taken] = await tx.select({ id: incidents.id }).from(incidents).where(and(eq(incidents.orgId, session.orgId), sql`lower(${incidents.number}) = lower(${number})`));
@@ -289,7 +298,7 @@ class NotificationsController {
           // After the highest suffix already used today, so a number typed by hand never blocks the automatic ones.
           const prefix = `${PREFIX[input.type]}-${day}-`;
           const [top] = await tx.select({ n: sql<number>`coalesce(max((substring(${incidents.number} from '[0-9]+$'))::int), 0)` }).from(incidents)
-            .where(and(eq(incidents.orgId, session.orgId), sql`${incidents.number} ~ ${`^${prefix}[0-9]{1,6}$`}`));
+            .where(and(eq(incidents.orgId, session.orgId), sql`${incidents.number} ~* ${`^${prefix}[0-9]{1,6}$`}`));
           number = `${prefix}${String((top?.n ?? 0) + 1).padStart(2, '0')}`;
         }
         await tx.insert(incidents).values({
@@ -331,23 +340,30 @@ class NotificationsController {
     const internal = input.visibility === 'internal';
     if (internal && input.status) throw new BadRequestException({ error: 'internal_cannot_change_status' });
     if (!internal && !isLive(incident.type)) throw new ConflictException({ error: 'not_live' });
-    const target = input.status && input.status !== incident.status ? input.status : null;
-    if (!internal) {
-      const refused = target
-        ? statusRefusal(incident.type, incident.status, target, Boolean(input.reopen))
-        : FINISHED[incident.type].includes(incident.status) ? 'reopen_required' : null;
-      // A note on a finished notice is also a reopening: it needs saying.
-      if (refused && !(refused === 'reopen_required' && !target && input.reopen)) throw new ConflictException({ error: refused });
-    }
+    /** What an update does to a notice in its present state; checked again under the row lock. */
+    const judge = (status: string) => {
+      const target = input.status && input.status !== status ? input.status : null;
+      if (!internal) {
+        const refused = target ? statusRefusal(incident.type, status, target, Boolean(input.reopen)) : FINISHED[incident.type].includes(status) ? 'reopen_required' : null;
+        // A note on a finished notice is also a reopening: it needs saying.
+        if (refused && !(refused === 'reopen_required' && !target && input.reopen)) throw new ConflictException({ error: refused });
+      }
+      return target;
+    };
+    judge(incident.status);
     const [account] = await this.db.select({ name: users.displayName }).from(users).where(eq(users.id, session.userId));
     const author = account?.name || session.email;
     const mail = !internal && (input.email ?? true);
     const emailId = mail ? crypto.randomUUID() : null;
     const settings = await readSettings(this.db, session.orgId);
     const update = await this.db.transaction(async (tx) => {
+      const [locked] = await tx.select({ status: incidents.status, archivedAt: incidents.archivedAt }).from(incidents).where(and(eq(incidents.id, id), eq(incidents.orgId, session.orgId))).for('update');
+      if (!locked) throw notFound();
+      if (locked.archivedAt) throw new ConflictException({ error: 'archived' });
+      const target = judge(locked.status);
       const [row] = await tx.insert(updates).values({
         incidentId: id, orgId: session.orgId, kind: internal ? 'internal' : target ? 'status' : 'progress', visibility: input.visibility, text: input.text,
-        status: internal ? null : target ?? incident.status, authorName: author, authorEmail: session.email, emailId,
+        status: internal ? null : target ?? locked.status, authorName: author, authorEmail: session.email, emailId,
       }).returning();
       await tx.update(incidents).set(target ? { status: target, updatedAt: new Date() } : { updatedAt: new Date() }).where(and(eq(incidents.id, id), eq(incidents.orgId, session.orgId)));
       if (emailId) {
@@ -358,7 +374,7 @@ class NotificationsController {
       }
       return row!;
     });
-    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'notifications.updated', target: id, detail: { visibility: input.visibility, status: target }, requestId });
+    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'notifications.updated', target: id, detail: { visibility: input.visibility, status: update.kind === 'status' ? update.status : null }, requestId });
     if (emailId) await this.jobs.send(MODULE_JOB, { moduleId: manifest.id, orgId: session.orgId, data: { emailId }, requestId }).catch(() => undefined);
     return { id: update.id };
   }

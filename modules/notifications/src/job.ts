@@ -26,7 +26,7 @@ async function build(context: TaskContext, email: typeof emails.$inferSelect) {
   const rendered = render({
     type: incident.type, template: { subject: incident.templateSubject, html: incident.templateHtml }, number: incident.number, status: email.kind === 'update' && upTo?.status ? upTo.status : incident.status, fields: incident.fields,
     zone: await zoneOf(db, orgId), organization: await organizationName(db, orgId), serviceDeskContact: settings.serviceDeskContact,
-    statusLink: isLive(incident.type) ? statusLink(settings.publicBaseUrl, incident.publicToken, Boolean(incident.linkRevokedAt)) : '', timeline, announce: email.kind === 'update',
+    statusLink: isLive(incident.type) ? statusLink(settings.publicBaseUrl, incident.publicToken, Boolean(incident.linkRevokedAt)) : '', timeline, announce: email.kind === 'update' || (email.kind === 'resend' && shown.length > 0),
   });
   // The first message of a notice opens its thread; everything after answers it.
   const [first] = await db.select({ messageId: emails.messageId }).from(emails).where(and(eq(emails.incidentId, incident.id), eq(emails.kind, 'initial'))).orderBy(asc(emails.createdAt)).limit(1);
