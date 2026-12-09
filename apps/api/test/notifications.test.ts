@@ -672,3 +672,21 @@ describe('review round seven', () => {
     expect((await admin.call('POST', `/api/notifications/incidents/${id}/resend`, {})).status).toBe(201);
   });
 });
+
+describe('review round eight', () => {
+  it('refuses a time that does not exist when the clocks go forward', async () => {
+    await clear();
+    const gap = await send(admin, 'maintenance', { services: 'VPN', description: 'x', starts_at: '2027-03-14T02:30', ends_at: '2027-03-14T05:00' });
+    expect(gap.body).toMatchObject({ error: 'invalid_field', field: 'starts_at' });
+    expect((await send(admin, 'maintenance', { services: 'VPN', description: 'x', starts_at: '2027-03-14T03:30', ends_at: '2027-03-14T05:00' })).status).toBe(201);
+  });
+
+  it('writes the first notice with its own status even if updates came before it left', async () => {
+    await clear();
+    const { id } = (await send(admin, 'outage', outage())).body;
+    await admin.call('POST', `/api/notifications/incidents/${id}/updates`, { text: 'Fixed it', visibility: 'public', status: 'resolved', email: false });
+    await run(id);
+    expect(sent[0]!.html).toContain('Investigating');
+    expect(sent[0]!.html).not.toContain('Fixed it');
+  });
+});

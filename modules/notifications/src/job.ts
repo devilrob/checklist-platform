@@ -1,7 +1,7 @@
 /** Mails a notice from the queue, outside the request that saved it. */
 import { audit, type ModuleJob, type TaskContext } from '@platform/core';
 import { and, asc, desc, eq, lt, lte, ne, or } from 'drizzle-orm';
-import { isLive } from './model.js';
+import { INITIAL_STATUS, isLive } from './model.js';
 import { manifest } from './manifest.js';
 import { htmlToText, render, type TimelineEntry } from './render.js';
 import { emails, incidents, updates } from './schema.js';
@@ -21,10 +21,11 @@ async function build(context: TaskContext, email: typeof emails.$inferSelect) {
   const settings = await readSettings(db, orgId);
   const all = await db.select().from(updates).where(and(eq(updates.incidentId, incident.id), eq(updates.visibility, 'public'), ne(updates.kind, 'initial'))).orderBy(desc(updates.createdAt));
   const upTo = email.updateId ? all.find((entry) => entry.id === email.updateId) : undefined;
-  const shown = email.kind === 'update' && upTo ? all.filter((entry) => entry.createdAt <= upTo.createdAt) : all;
+  // The first notice says what was true when it was made; an update says what was true when it was posted; a resend says what is true now.
+  const shown = email.kind === 'initial' ? [] : email.kind === 'update' && upTo ? all.filter((entry) => entry.createdAt <= upTo.createdAt) : all;
   const timeline: TimelineEntry[] = shown.map((entry) => ({ text: entry.text, at: entry.createdAt.toISOString(), status: entry.kind === 'status' ? entry.status : null }));
   const rendered = render({
-    type: incident.type, template: { subject: incident.templateSubject, html: incident.templateHtml }, number: incident.number, status: email.kind === 'update' && upTo?.status ? upTo.status : incident.status, fields: incident.fields,
+    type: incident.type, template: { subject: incident.templateSubject, html: incident.templateHtml }, number: incident.number, status: email.kind === 'initial' ? INITIAL_STATUS[incident.type] : email.kind === 'update' && upTo?.status ? upTo.status : incident.status, fields: incident.fields,
     zone: await zoneOf(db, orgId), organization: await organizationName(db, orgId), serviceDeskContact: settings.serviceDeskContact,
     statusLink: isLive(incident.type) ? statusLink(settings.publicBaseUrl, incident.publicToken, Boolean(incident.linkRevokedAt)) : '', timeline, announce: email.kind === 'update' || (email.kind === 'resend' && shown.length > 0),
   });

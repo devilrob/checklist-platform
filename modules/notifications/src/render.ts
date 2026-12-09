@@ -72,7 +72,10 @@ export function toInstant(value: string, zone: string): string | null {
   const guess = Date.parse(`${match[1]}T${match[2]}:${match[3] ?? '00'}Z`);
   if (Number.isNaN(guess)) return null;
   const first = guess - offsetOf(guess, zone);
-  return new Date(guess - offsetOf(first, zone)).toISOString();
+  const instant = new Date(guess - offsetOf(first, zone));
+  // A wall-clock time that does not exist (the hour skipped when clocks go forward) would silently move: it is refused instead.
+  const back = new Intl.DateTimeFormat('sv-SE', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(instant);
+  return back === `${match[1]} ${match[2]}` ? instant.toISOString() : null;
 }
 
 /** An instant in the company's zone; text that is not an instant (imported from V7) is shown as it was typed. */
