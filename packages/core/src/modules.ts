@@ -34,6 +34,6 @@ export interface ImportReport {
 
 export interface ModuleImport {
   moduleId: string;
-  /** `folder` is the V7 application folder and is only read. Without `apply` nothing is written. */
+  /** `folder` is an extracted V7 backup or a copy of the V7 application folder, and is only read. Without `apply` nothing is written. */
   run(context: { db: Db; orgId: string; secrets: SecretStore; folder: string; apply: boolean; requestId?: string }): Promise<ImportReport>;
 }

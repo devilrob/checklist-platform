@@ -278,6 +278,13 @@ describe('import from V7', () => {
     expect(new Set(values).size).toBe(1);
   });
 
+  it('reads an extracted V7 backup', async () => {
+    const backup = await mkdtemp(join(temp, 'backup-'));
+    await copyFile(join(folder, 'printer-hp-pin-code', 'database.db'), join(backup, 'printer-hp-pin-code.db'));
+    const report = await v7Import.run({ db: database.db, orgId, secrets, folder: backup, apply: false });
+    expect(report.counts['users in V7']).toBeGreaterThan(0);
+  });
+
   it('reads a copy of a database whose last changes are still in its write-ahead log', async () => {
     const copy = await mkdtemp(join(temp, 'wal-'));
     await mkdir(join(copy, 'printer-hp-pin-code'));

@@ -53,9 +53,9 @@ Set `UPDATE_SOURCE` to a folder holding `latest.json` to have the app announce n
 
 ## Bringing data from V7 (elevated console)
 
-Finish the first setup before. Copy these from the V7 server into one folder, keeping their paths:
-`data\kb.json`, `uploads\kb\`, and `printer-hp-pin-code\database.db` with its `-wal` and `-shm` files
-if present. Do not point at a running V7. The copy holds PINs in plain text: keep it where only
+Finish the first setup before. In V7, create a backup (Admin > Backup & Recovery) and extract the zip
+(it is in `data\backups` on the V7 server) into a folder. It is a consistent copy taken while V7 runs,
+and `--from` is that folder. It holds PINs in plain text and the rest of V7's data: keep it where only
 administrators read, and delete it afterwards.
 
 ```

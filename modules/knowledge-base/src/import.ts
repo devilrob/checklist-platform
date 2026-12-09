@@ -1,13 +1,16 @@
 /**
- * Brings the V7 Knowledge Base across: data/kb.json and uploads/kb of a V7 folder, which is only read.
+ * Brings the V7 Knowledge Base across: the articles in V7's main database and the files in uploads/kb,
+ * from an extracted V7 backup or a copy of the application folder, which is only read.
  * Ids, dates and authors are kept. Running it again refreshes what was imported and never edited here.
  */
 import type { ImportReport, ModuleImport } from '@platform/core';
 import { audit } from '@platform/core';
 import { and, eq, inArray, isNotNull, isNull, notInArray, sql } from 'drizzle-orm';
 import { createHash, randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { type Severity, SEVERITIES } from './article.js';
 import { mimeFor } from './file-types.js';
 import { manifest } from './manifest.js';
@@ -56,13 +59,22 @@ const when = (value: unknown, fallback: Date) => {
   return Number.isNaN(date.getTime()) ? fallback : date;
 };
 
+/** V7 keeps the articles in its main database; data/kb.json is only what an installation started from. */
 async function readArticles(folder: string): Promise<V7Article[]> {
-  const path = join(folder, 'data', 'kb.json');
-  const content = await readFile(path, 'utf8').catch(() => {
-    throw new Error(`${path} was not found. --from must be the V7 application folder.`);
-  });
+  // The first is the application folder, the second an extracted backup.
+  const path = [join(folder, 'data', 'app.sqlite3'), join(folder, 'main-app.sqlite')].find((candidate) => existsSync(candidate));
+  if (!path) throw new Error(`No V7 database in ${folder}. --from must be an extracted V7 backup or a copy of the V7 application folder.`);
+  const database = new DatabaseSync(path, { readOnly: true });
+  let stored: { v: string } | undefined;
+  try {
+    stored = database.prepare("select v from kv_json where k = 'kb'").get() as { v: string } | undefined;
+  } finally {
+    database.close();
+  }
+  // As V7 does: an installation that never saved an article still has them only in the file.
+  const content = stored?.v ?? (await readFile(join(folder, 'data', 'kb.json'), 'utf8').catch(() => '[]'));
   const list: unknown = JSON.parse(content.charCodeAt(0) === 0xfeff ? content.slice(1) : content);
-  if (!Array.isArray(list)) throw new Error(`${path} does not hold a list of articles`);
+  if (!Array.isArray(list)) throw new Error('V7 does not hold a list of articles');
   return list.filter((item): item is V7Article => item !== null && typeof item === 'object');
 }
 
@@ -92,7 +104,7 @@ export const v7Import: ModuleImport = {
 
     const rows = source.map((item, index) => ({ item, id: idFor(String(item.id || `position-${index}`)), title: readableTitle(item).trim() }));
     const repeated = rows.length - new Set(rows.map((row) => row.id)).size;
-    if (repeated) throw new Error(`${repeated} articles share an id in kb.json. Nothing was imported.`);
+    if (repeated) throw new Error(`${repeated} articles share an id in V7. Nothing was imported.`);
 
     const existing = new Map(
       (rows.length
