@@ -2,7 +2,7 @@ import {
   Body, ConflictException, Controller, Delete, ForbiddenException, Get, Inject, Module, NotFoundException, Param, ParseIntPipe,
   ParseUUIDPipe, Post, Put, Query, Req, Res, BadRequestException, PayloadTooLargeException,
 } from '@nestjs/common';
-import { audit } from '@platform/core';
+import { audit, mimeFor, refusal } from '@platform/core';
 import { type CurrentSession, DB, Permission, RequestId, RequiresModule, Session, Validate } from '@platform/core/nest';
 import type { Db } from '@platform/db';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, type SQL, sql } from 'drizzle-orm';
@@ -11,7 +11,6 @@ import {
   isImage, type LibraryFile, normalize, PAGE_SIZE, SEVERITIES, STATUSES, type Status, type TermInput, termRenameSchema, termSchema,
   type TrashRow, type VersionRow,
 } from './article.js';
-import { mimeFor, refusal } from './file-types.js';
 import { manifest } from './manifest.js';
 import { articleFiles, articles, feedback, files, terms, versions } from './schema.js';
 import { addMonths, inHistory, keepVersion, searchColumns, setFiles, storeFile, today, type Tx } from './store.js';

@@ -1,5 +1,6 @@
 export * from './audit.js';
 export * from './config.js';
+export * from './file-types.js';
 export * from './logger.js';
 export * from './modules.js';
 export * from './password.js';

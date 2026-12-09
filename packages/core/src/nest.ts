@@ -7,6 +7,8 @@ export const DB = Symbol('DB');
 /** Injection tokens for the secret store and the job queue. */
 export const SECRETS = Symbol('SECRETS');
 export const JOBS = Symbol('JOBS');
+/** The sources of evidence that modules offer to the daily checklist. */
+export const EVIDENCE = Symbol('EVIDENCE');
 
 export interface CurrentSession {
   userId: string;

@@ -134,6 +134,55 @@ test('network status from LibreNMS', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('the daily checklist from template to report', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await signIn(page);
+  await page.getByRole('link', { name: 'Daily checklist' }).click();
+  await expect(page.getByText('There is no checklist to run yet.')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Templates' }).click();
+  await page.getByLabel('Name', { exact: true }).fill('Morning round');
+  await page.getByLabel('Row', { exact: true }).fill('Check the backups');
+  await page.getByLabel('Required').first().check();
+  await page.getByRole('button', { name: 'Add row' }).click();
+  await page.getByLabel('Row', { exact: true }).nth(1).fill('Check the printers');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Saved.', { exact: true })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Run checklist' }).click();
+  await page.getByRole('group', { name: 'Check the backups' }).getByRole('button', { name: 'OK' }).click();
+  await page.getByRole('group', { name: 'Check the printers' }).getByRole('button', { name: 'Failed' }).click();
+  await page.getByLabel('Add a file').setInputFiles({ name: 'proof.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') });
+  await expect(page.getByText('proof.png')).toBeVisible();
+  await page.getByRole('button', { name: 'Send checklist' }).click();
+  await expect(page.getByText('A failed row needs a note.')).toBeVisible();
+  await page.getByLabel('Note (say what failed)').fill('Out of toner');
+  await expect(page.getByText(/Draft saved/)).toBeVisible();
+
+  // The draft, with its file, is still there after a reload.
+  await page.reload();
+  await expect(page.getByText('Your earlier draft was restored.')).toBeVisible();
+  await expect(page.getByText('proof.png')).toBeVisible();
+  await expect(page.getByLabel('Note (say what failed)')).toHaveValue('Out of toner');
+
+  await page.getByRole('button', { name: 'Send checklist' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: /Morning round/ })).toBeVisible();
+  await expect(page.getByText('Report ready')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('No email sent')).toBeVisible();
+  await expect(page.getByText('Out of toner')).toBeVisible();
+  const pdf = await page.request.get(await page.getByRole('link', { name: 'PDF report' }).evaluate((link: HTMLAnchorElement) => link.href));
+  expect(pdf.headers()['content-type']).toBe('application/pdf');
+  expect((await pdf.body()).subarray(0, 5).toString()).toBe('%PDF-');
+
+  await page.getByRole('link', { name: 'Back to history' }).click();
+  await expect(page.getByRole('link', { name: /\d{4}/ }).first()).toBeVisible();
+  await expect(page.getByText('1 OK · 1 failed')).toBeVisible();
+  await page.getByRole('link', { name: 'Compliance' }).click();
+  await expect(page.getByText(/Last 30 days/)).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('fits a phone and follows the chosen language', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);

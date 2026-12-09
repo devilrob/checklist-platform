@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@modules/knowledge-base": "workspace:*",
+    "@modules/checklist": "workspace:*",
     "@modules/network-watch": "workspace:*",
     "@modules/printer-pins": "workspace:*",
     "@platform/contracts": "workspace:*",

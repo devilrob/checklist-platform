@@ -62,6 +62,7 @@ administrators read, and delete it afterwards.
 platform.cmd import knowledge-base --root C:\Platform --from <copy folder>
 platform.cmd import printer-pins --root C:\Platform --from <copy folder>
 platform.cmd import network-watch --root C:\Platform --from <copy folder>
+platform.cmd import checklist --root C:\Platform --from <copy folder>
 ```
 
 Each is a trial run that writes nothing and prints the counts; add `--apply` to import. No email is
