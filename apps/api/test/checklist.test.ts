@@ -208,6 +208,25 @@ describe('sending', () => {
     expect(await sql('select 1 from checklist_submissions where id = $1', [both])).toHaveLength(1);
   });
 
+  it('still finds a send whose answer was lost after the template changed or was switched off', async () => {
+    const made = await create({ name: 'Lost answer', rows: [rowOf('A')] });
+    const id = crypto.randomUUID();
+    await send(operator, made, [{ status: 'ok' }], { id });
+    await admin.call('PUT', `/api/checklist/templates/${made.id}`, { ...template({ name: 'Lost answer' }), rows: [...made.rows, rowOf('B')] });
+    expect((await send(operator, made, [{ status: 'ok' }], { id })).body).toEqual({ id, replay: true });
+    await admin.call('PUT', `/api/checklist/templates/${made.id}`, { ...template({ name: 'Lost answer', active: false }), rows: made.rows });
+    expect((await send(operator, made, [{ status: 'ok' }], { id })).body.replay).toBe(true);
+    expect((await send(operator, made, [{ status: 'ok' }])).body.error).toBe('template_inactive');
+  });
+
+  it('gives one upload to one checklist when two are sent at once', async () => {
+    const made = await create({ name: 'Race', rows: [rowOf('A')] });
+    const file = (await operator.upload('/api/checklist/files', 'once.png', PNG)).body;
+    const results = await Promise.all([send(operator, made, [{ status: 'ok' }], { fileIds: [file.id] }), send(operator, made, [{ status: 'ok' }], { fileIds: [file.id] })]);
+    expect(results.map((result) => result.status).sort()).toEqual([201, 409]);
+    expect(await sql('select 1 from checklist_submissions where template_id = $1', [made.id])).toHaveLength(1);
+  });
+
   it('attaches the evidence it was given, and refuses someone else\'s or a missing file', async () => {
     const made = await create({ name: 'Evidence', rows: [rowOf('A')] });
     const mine = (await operator.upload('/api/checklist/files', 'proof.png', PNG)).body;
@@ -399,10 +418,9 @@ describe('compliance and notices', () => {
   it('tells the recipients once when a due checklist was not sent', async () => {
     await admin.call('PUT', '/api/checklist/settings', { recipients: ['team@example.com'], missedNotice: true, retentionMonths: 24, subjectPrefix: 'Daily report' });
     await sql('update checklist_templates set active = false');
-    const late = await create({ name: 'Never sent', days: [0, 1, 2, 3, 4, 5, 6], dueTime: '00:00', graceMinutes: 0, rows: [rowOf('A')] });
-    const early = await create({ name: 'Not due yet', days: [0, 1, 2, 3, 4, 5, 6], dueTime: '23:59', graceMinutes: 0, rows: [rowOf('A')] });
+    await create({ name: 'Never sent', days: [0, 1, 2, 3, 4, 5, 6], dueTime: '00:00', graceMinutes: 0, rows: [rowOf('A')] });
+    await create({ name: 'Not due yet', days: [0, 1, 2, 3, 4, 5, 6], dueTime: '23:59', graceMinutes: 0, rows: [rowOf('A')] });
     const timely = await create({ name: 'Sent', days: [0, 1, 2, 3, 4, 5, 6], dueTime: '00:00', graceMinutes: 0, rows: [rowOf('A')] });
-    await sql("update checklist_templates set created_at = now() - interval '2 days' where id in ($1, $2, $3)", [late.id, early.id, timely.id]);
     await send(operator, timely, [{ status: 'ok' }]);
     sent.length = 0;
     await frequent.run(context);

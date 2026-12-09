@@ -32,6 +32,8 @@ function Editor({ initial, id, sources, saved, onSaved, onEdited }: { initial: D
   const save = useMutation({
     mutationFn: () => (id ? api<Template>('PUT', `/api/checklist/templates/${id}`, form) : api<Template>('POST', '/api/checklist/templates', form)),
     onSuccess: (template) => {
+      // The server gives new rows their ids; keeping them stops a second save from adding the same row again.
+      setForm((current) => ({ ...current, rows: template.rows.map((row) => ({ ...row })) }));
       void queries.invalidateQueries({ queryKey: ['checklist'] });
       onSaved(template);
     },

@@ -45,9 +45,9 @@ interface V7Entry {
 const MAX_FILE_BYTES = 100 * 1024 * 1024;
 const SOURCE_OF: Record<string, string> = { librenms_network_watch: 'network', librenms_pdu_environment: 'power' };
 
-/** The same V7 value always becomes the same id here. */
-function idFor(kind: string, value: string): string {
-  const hex = createHash('sha256').update(`checklist:${kind}:${value}`).digest('hex');
+/** The same V7 value always becomes the same id in the same company, and another one in another company. */
+function idFor(orgId: string, kind: string, value: string): string {
+  const hex = createHash('sha256').update(`checklist:${orgId}:${kind}:${value}`).digest('hex');
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
 
@@ -132,11 +132,11 @@ export const v7Import: ModuleImport = {
     const cutoff = new Date();
     cutoff.setMonth(cutoff.getMonth() - settings.retentionMonths);
 
-    const templateId = idFor('template', 'v7');
+    const templateId = idFor(orgId, 'template', 'v7');
     const rows: Row[] = form.map((row) => {
       const source = SOURCE_OF[String(row.inputType ?? '')];
       return {
-        id: idFor('row', text(row.label, 200)), label: text(row.label, 200), minutes: Math.max(0, Math.min(600, Math.round(Number(row.estimado) || 0))),
+        id: idFor(orgId, 'row', text(row.label, 200)), label: text(row.label, 200), minutes: Math.max(0, Math.min(600, Math.round(Number(row.estimado) || 0))),
         link: /^https?:\/\//i.test(row.link ?? '') ? text(row.link, 500) : '', kind: source ? 'source' : 'manual', ...(source && { source }), required: row.required === true,
       };
     });
@@ -157,7 +157,7 @@ export const v7Import: ModuleImport = {
         counts['older than the retention period, left out']! += 1;
         continue;
       }
-      const id = idFor('submission', text(entry.submissionId, 200) || `${entry.timestamp}|${entry.responsible}|${entry.pdfFile}`);
+      const id = idFor(orgId, 'submission', text(entry.submissionId, 200) || `${entry.timestamp}|${entry.responsible}|${entry.pdfFile}`);
       const [present] = await db.select({ id: submissions.id }).from(submissions).where(eq(submissions.id, id));
       if (present) {
         counts['checklists already here']! += 1;
@@ -181,7 +181,7 @@ export const v7Import: ModuleImport = {
         const found = row?.source ? asEvidence(row.source, entry, value) : null;
         if (row?.source && found) evidence[row.source] = found;
         return {
-          rowId: row?.id ?? idFor('row', label), label, kind: found ? 'source' : 'manual', ...(found && row?.source && { source: row.source }),
+          rowId: row?.id ?? idFor(orgId, 'row', label), label, kind: found ? 'source' : 'manual', ...(found && row?.source && { source: row.source }),
           required: false, status: null, note: value,
         };
       });

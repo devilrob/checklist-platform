@@ -221,10 +221,10 @@ class ChecklistController {
   async submit(@Body(new Validate(submissionSchema)) input: SubmissionInput, @Session() session: CurrentSession, @RequestId() requestId: string) {
     const [template] = await this.db.select().from(templates).where(and(eq(templates.id, input.templateId), eq(templates.orgId, session.orgId)));
     if (!template) throw notFound();
-    if (!template.active) throw new ConflictException({ error: 'template_inactive' });
-    if (template.version !== input.version) throw new ConflictException({ error: 'template_changed' });
-    const [current] = await this.db.select().from(templateVersions).where(and(eq(templateVersions.templateId, template.id), eq(templateVersions.version, template.version)));
-    const rows = current!.rows;
+    // The version the person filled in, so that a send whose answer was lost can be found again after the template changed.
+    const [current] = await this.db.select().from(templateVersions).where(and(eq(templateVersions.templateId, template.id), eq(templateVersions.version, input.version)));
+    if (!current) throw new ConflictException({ error: 'template_changed' });
+    const rows = current.rows;
 
     // The server decides what each row is: the screen only says how it was answered.
     if (input.answers.some((answer) => !rows.some((row) => row.id === answer.rowId))) throw new BadRequestException({ error: 'invalid_answers' });
@@ -236,10 +236,12 @@ class ChecklistController {
       };
     });
     const requestHash = createHash('sha256')
-      .update(JSON.stringify({ user: session.userId, template: template.id, version: template.version, answers, files: [...input.fileIds].sort() }))
+      .update(JSON.stringify({ user: session.userId, template: template.id, version: input.version, answers, files: [...input.fileIds].sort() }))
       .digest('hex');
     const replay = await this.replay(input.id, session.orgId, requestHash);
     if (replay) return replay;
+    if (!template.active) throw new ConflictException({ error: 'template_inactive' });
+    if (template.version !== input.version) throw new ConflictException({ error: 'template_changed' });
 
     const early = refusal(answers, {});
     if (early) throw new BadRequestException({ error: early.code, rowId: early.rowId });
@@ -266,7 +268,13 @@ class ChecklistController {
           submittedBy: session.email, responsible, at: now, localDate: dayOf(now, zone), answers, evidence, requestHash,
           searchText: searchOf([template.name, responsible, ...answers.flatMap((answer) => [answer.label, answer.note])]),
         });
-        if (ids.length) await tx.update(files).set({ submissionId: input.id }).where(inArray(files.id, ids));
+        if (ids.length) {
+          // Claimed here, in the same step, so that two sends can never share one upload.
+          const claimed = await tx.update(files).set({ submissionId: input.id })
+            .where(and(inArray(files.id, ids), eq(files.orgId, session.orgId), eq(files.kind, 'evidence'), isNull(files.submissionId), eq(files.uploadedBy, session.email)))
+            .returning({ id: files.id });
+          if (claimed.length !== ids.length) throw new ConflictException({ error: 'evidence_missing' });
+        }
         await tx.delete(drafts).where(and(eq(drafts.templateId, template.id), eq(drafts.userId, session.userId)));
       });
     } catch (error) {

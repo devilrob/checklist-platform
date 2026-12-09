@@ -85,14 +85,14 @@ function Runner({ template }: { template: Template }) {
 
   // The draft arrives once; from then on what is on the screen is what counts.
   useEffect(() => {
-    if (draft.isPending || loaded) return;
+    if (!draft.isSuccess || loaded) return;
     if (draft.data) {
       setAnswers(Object.fromEntries(draft.data.answers.map((answer) => [answer.rowId, { status: answer.status, note: answer.note }])));
       setFiles(draft.data.files);
       setRestored(true);
     }
     setLoaded(true);
-  }, [draft.isPending, draft.data, loaded]);
+  }, [draft.isSuccess, draft.data, loaded]);
 
   const rows = template.rows;
   const value = (row: Row) => answers[row.id] ?? { status: null, note: '' };

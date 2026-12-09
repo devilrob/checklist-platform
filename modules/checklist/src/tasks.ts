@@ -2,7 +2,7 @@ import { audit, type ScheduledTask } from '@platform/core';
 import { and, eq, isNull, lt, sql } from 'drizzle-orm';
 import { deliver, waiting } from './job.js';
 import { manifest } from './manifest.js';
-import { dayOf, minutesOf, weekdayOf } from './schedule.js';
+import { addDays, dayOf, minutesOf, weekdayOf } from './schedule.js';
 import { readSettings, zoneOf } from './store.js';
 import { drafts, files, notices, submissions, templates } from './schema.js';
 
@@ -24,22 +24,26 @@ export const frequent: ScheduledTask = {
     const zone = await zoneOf(db, orgId);
     const today = dayOf(now, zone);
     for (const template of await db.select().from(templates).where(and(eq(templates.orgId, orgId), eq(templates.active, true)))) {
-      if (!template.dueTime || !template.days.includes(weekdayOf(today)) || dayOf(template.createdAt, zone) > today) continue;
+      if (!template.dueTime) continue;
       const [hours = 0, minutes = 0] = template.dueTime.split(':').map(Number);
-      if (minutesOf(now, zone) <= hours * 60 + minutes + template.graceMinutes) continue;
-      const [sent] = await db.select({ id: submissions.id }).from(submissions)
-        .where(and(eq(submissions.orgId, orgId), eq(submissions.templateId, template.id), eq(submissions.localDate, today))).limit(1);
-      if (sent) continue;
-      // Claimed first, so that a slow run or two workers never send the notice twice.
-      const [claimed] = await db.insert(notices).values({ templateId: template.id, localDate: today, orgId }).onConflictDoNothing().returning();
-      if (!claimed) continue;
-      await audit(db, { orgId, actor: 'system', action: 'checklist.missed', target: template.id, detail: { day: today }, requestId: 'schedule' });
-      if (!settings.missedNotice || !settings.recipients.length) continue;
-      await context.sendMail({
-        to: settings.recipients.join(', '),
-        subject: `${settings.subjectPrefix}: not sent ${today}`,
-        text: `Nobody has sent the checklist "${template.name}" for ${today}. It was due at ${template.dueTime}.`,
-      }).catch(() => false);
+      const deadline = hours * 60 + minutes + template.graceMinutes;
+      // A deadline after 23:59 (a late due time plus its grace) falls on the next day: yesterday is still checked until then.
+      for (const [day, elapsed] of [[today, minutesOf(now, zone)], [addDays(today, -1), minutesOf(now, zone) + 1440]] as const) {
+        if (!template.days.includes(weekdayOf(day)) || dayOf(template.createdAt, zone) > day || elapsed <= deadline) continue;
+        const [sent] = await db.select({ id: submissions.id }).from(submissions)
+          .where(and(eq(submissions.orgId, orgId), eq(submissions.templateId, template.id), eq(submissions.localDate, day))).limit(1);
+        if (sent) continue;
+        // Claimed first, so that a slow run or two workers never send the notice twice.
+        const [claimed] = await db.insert(notices).values({ templateId: template.id, localDate: day, orgId }).onConflictDoNothing().returning();
+        if (!claimed) continue;
+        await audit(db, { orgId, actor: 'system', action: 'checklist.missed', target: template.id, detail: { day }, requestId: 'schedule' });
+        if (!settings.missedNotice || !settings.recipients.length) continue;
+        await context.sendMail({
+          to: settings.recipients.join(', '),
+          subject: `${settings.subjectPrefix}: not sent ${day}`,
+          text: `Nobody has sent the checklist "${template.name}" for ${day}. It was due at ${template.dueTime}.`,
+        }).catch(() => false);
+      }
     }
   },
 };
