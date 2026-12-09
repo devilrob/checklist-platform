@@ -366,8 +366,10 @@ class NotificationsController {
       if (!locked) throw notFound();
       if (locked.archivedAt) throw new ConflictException({ error: 'archived' });
       const target = judge(locked.status);
+      // Stamped after the lock is held (the database's own default is the start of the transaction), so the order of the stamps is the order of the updates.
+      const at = new Date();
       const [row] = await tx.insert(updates).values({
-        incidentId: id, orgId: session.orgId, kind: internal ? 'internal' : target ? 'status' : 'progress', visibility: input.visibility, text: input.text,
+        createdAt: at, incidentId: id, orgId: session.orgId, kind: internal ? 'internal' : target ? 'status' : 'progress', visibility: input.visibility, text: input.text,
         status: internal ? null : target ?? locked.status, authorName: author, authorEmail: session.email, emailId,
       }).returning();
       await tx.update(incidents).set(target ? { status: target, updatedAt: new Date() } : { updatedAt: new Date() }).where(and(eq(incidents.id, id), eq(incidents.orgId, session.orgId)));
@@ -378,7 +380,7 @@ class NotificationsController {
         later = Boolean(holdUntil);
         await tx.insert(emails).values({
           id: emailId, orgId: session.orgId, incidentId: id, updateId: row!.id, kind: 'update', toList: incident.toList, ccList: incident.ccList, bccList: incident.bccList,
-          messageId: `<${emailId}@${domainOf(settings.publicBaseUrl)}>`, createdBy: session.email, ...(holdUntil ? { dueAt: holdUntil, scheduled: true } : {}),
+          messageId: `<${emailId}@${domainOf(settings.publicBaseUrl)}>`, createdBy: session.email, createdAt: at, ...(holdUntil ? { dueAt: holdUntil, scheduled: true } : {}),
         });
       }
       return row!;
