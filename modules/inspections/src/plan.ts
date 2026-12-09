@@ -2,15 +2,18 @@
 import type { Db } from '@platform/db';
 import { and, eq, sql } from 'drizzle-orm';
 import { plan, type RotationDay } from './rotation.js';
-import { addDays, dayOf } from './schedule.js';
+import { addDays, dayOf, daysBetween } from './schedule.js';
 import { closets, inspections } from './schema.js';
 
 /** The days from `from` to `to`, inclusive. */
-export function rangeOf(from: string, to: string): string[] {
+function rangeOf(from: string, to: string): string[] {
   const days: string[] = [];
   for (let day = from; day <= to; day = addDays(day, 1)) days.push(day);
   return days;
 }
+
+/** The longest stretch of days the rotation is simulated over, so that a far date cannot make the server build millions of days. */
+export const MAX_SPAN_DAYS = 800;
 
 export interface LoadedPlan {
   days: RotationDay[];
@@ -24,6 +27,7 @@ export interface LoadedPlan {
  */
 export async function loadPlan(db: Db, orgId: string, zone: string, from: string, to: string, perDay: number): Promise<LoadedPlan> {
   const start = [from, dayOf(new Date(), zone)].sort()[0]!;
+  if (daysBetween(start, to) > MAX_SPAN_DAYS) throw new RangeError('invalid_range');
   const rows = await db.select().from(closets).where(and(eq(closets.orgId, orgId), eq(closets.active, true)));
   const history = await db.select({ closetId: inspections.closetId, last: sql<string>`max(${inspections.localDate})::text`, count: sql<number>`count(*)::int` })
     .from(inspections).where(and(eq(inspections.orgId, orgId), sql`${inspections.localDate} < ${start}`)).groupBy(inspections.closetId);

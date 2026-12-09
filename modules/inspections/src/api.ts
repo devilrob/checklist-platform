@@ -15,7 +15,7 @@ import {
   type Field, type FieldInput, fieldSchema, type InspectionDetail, type InspectionInput, type InspectionList, type InspectionRow, inspectionSchema,
   MAX_UPLOAD_BYTES_PER_PERSON, MAX_UPLOADS_PER_PERSON, PAGE_SIZE, type PlanDay, refusal, type Settings, settingsSchema, SETTINGS_KEY, type UploadedFile, valueFor,
 } from './model.js';
-import { loadPlan, rangeOf } from './plan.js';
+import { loadPlan } from './plan.js';
 import { addDays, dayOf, daysBetween, daysOfMonth } from './schedule.js';
 import { closets, drafts, fields, fieldValues, files, inspections } from './schema.js';
 import { readSettings, zoneOf } from './store.js';
@@ -37,6 +37,12 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f-]{36}$/i;
 const RECENT_DAYS = 30;
 const MAX_PLAN_DAYS = 62;
+
+/** Turns the planner's refusal of a far date into the answer the screen understands. */
+const rangeRefusal = (error: unknown): never => {
+  if (error instanceof RangeError) throw new BadRequestException({ error: 'invalid_range' });
+  throw error;
+};
 const MAX_EXPORT = 5000;
 
 const uploaded = (row: Pick<typeof files.$inferSelect, 'id' | 'name' | 'size' | 'mime'>): UploadedFile => ({ id: row.id, name: row.name, size: row.size, mime: row.mime });
@@ -153,9 +159,9 @@ class InspectionsController {
     const zone = await zoneOf(this.db, session.orgId);
     const first = from && DAY.test(from) ? from : dayOf(new Date(), zone);
     const last = to && DAY.test(to) ? to : addDays(first, 13);
-    if (last < first || rangeOf(first, last).length > MAX_PLAN_DAYS) throw new BadRequestException({ error: 'invalid_range' });
+    if (last < first || daysBetween(first, last) >= MAX_PLAN_DAYS) throw new BadRequestException({ error: 'invalid_range' });
     const settings = await readSettings(this.db, session.orgId);
-    const { days, done } = await loadPlan(this.db, session.orgId, zone, first, last, settings.perDay);
+    const { days, done } = await loadPlan(this.db, session.orgId, zone, first, last, settings.perDay).catch(rangeRefusal);
     return days.map((day) => ({
       date: day.date, weekday: day.weekday, eligible: day.eligible, done: done.get(day.date) ?? [],
       proposals: day.proposals.map(({ id, code, location, floor }) => ({ id, code, location, floor })),
@@ -166,7 +172,8 @@ class InspectionsController {
   @Permission('inspections.read')
   async config(@Session() session: CurrentSession) {
     const { unit, maxPhotos, perDay } = await readSettings(this.db, session.orgId);
-    return { unit, maxPhotos, perDay };
+    // The company's own calendar day, which the screen must not guess from the browser.
+    return { unit, maxPhotos, perDay, today: dayOf(new Date(), await zoneOf(this.db, session.orgId)) };
   }
 
   /** The readings of a closet, for the person to see before choosing. It asks LibreNMS, so it is a POST. */
@@ -297,11 +304,6 @@ class InspectionsController {
     const now = new Date();
     const zone = await zoneOf(this.db, session.orgId);
     const localDate = dayOf(now, zone);
-    if (!input.confirmRepeat) {
-      const [same] = await this.db.select({ id: inspections.id }).from(inspections)
-        .where(and(eq(inspections.orgId, session.orgId), eq(inspections.closetId, closet.id), eq(inspections.localDate, localDate))).limit(1);
-      if (same) throw new ConflictException({ error: 'already_inspected_today', existingId: same.id });
-    }
 
     const environment = await this.read(closet.code, session);
     const reading = { temperature: environment.temperatureF, humidity: environment.humidityPct, charge: environment.chargePct };
@@ -316,6 +318,13 @@ class InspectionsController {
     const inspector = account?.name || session.email;
     try {
       await this.db.transaction(async (tx) => {
+        if (!input.confirmRepeat) {
+          // Checked and saved under one lock, so that two people sending the same closet at once cannot both pass.
+          await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`inspections.day.${session.orgId}.${closet.id}.${localDate}`}))`);
+          const [same] = await tx.select({ id: inspections.id }).from(inspections)
+            .where(and(eq(inspections.orgId, session.orgId), eq(inspections.closetId, closet.id), eq(inspections.localDate, localDate))).limit(1);
+          if (same) throw new ConflictException({ error: 'already_inspected_today', existingId: same.id });
+        }
         await tx.insert(inspections).values({
           id: input.id, orgId: session.orgId, closetId: closet.id, closetCode: closet.code, closetLocation: closet.location, closetFloor: closet.floor,
           submittedBy: session.email, inspector, at: now, localDate, answers, notes: input.notes.trim(), environment, requestHash,
@@ -429,7 +438,7 @@ class InspectionsController {
     const recentFrom = addDays(today, -(RECENT_DAYS - 1));
     const from = [monthDays[0]!, recentFrom].sort()[0]!;
     const to = [monthDays.at(-1)!, today].sort().at(-1)!;
-    const { days, done } = await loadPlan(this.db, session.orgId, zone, from, to, settings.perDay);
+    const { days, done } = await loadPlan(this.db, session.orgId, zone, from, to, settings.perDay).catch(rangeRefusal);
     const stateOf = (day: (typeof days)[number]): DayState => {
       const made = done.get(day.date)?.length ?? 0;
       const expected = Math.min(settings.perDay, day.eligible);
@@ -440,7 +449,7 @@ class InspectionsController {
     const states = new Map(days.map((day) => [day.date, stateOf(day)]));
     // Today counts only once something was done: it is not over yet.
     const recent = days.filter((day) => day.date >= recentFrom && day.date <= today && (day.date < today || states.get(day.date) !== 'pending'));
-    const last = await this.db.select({ closetId: inspections.closetId, last: sql<string>`max(${inspections.localDate})::text`, count: sql<number>`count(*)::int` })
+    const last = await this.db.select({ closetId: inspections.closetId, last: sql<string>`max(${inspections.localDate})::text`, count: sql<number>`count(*) filter (where ${inspections.localDate} between ${recentFrom} and ${today})::int` })
       .from(inspections).where(eq(inspections.orgId, session.orgId)).groupBy(inspections.closetId);
     const active = await this.db.select().from(closets).where(and(eq(closets.orgId, session.orgId), eq(closets.active, true))).orderBy(asc(sql`lower(${closets.code})`));
     return {

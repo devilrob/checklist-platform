@@ -71,7 +71,7 @@ function Runner({ closet, fields, unit, maxPhotos, suggested }: { closet: Closet
     setLoaded(true);
   }, [draft.data, loaded]);
 
-  const active = fields.filter((field) => field.active);
+  const active = useMemo(() => fields.filter((field) => field.active), [fields]);
   const payload = useMemo(() => active.filter((field) => answers[field.id]).map((field) => ({ fieldId: field.id, valueId: answers[field.id]! })), [active, answers]);
   const fileIds = files.map((file) => file.id);
 
@@ -227,18 +227,18 @@ export function RunPage({ permissions }: { permissions: string[] }) {
   const canRun = permissions.includes('inspections.run');
   const closets = useQuery({ queryKey: ['inspections', 'closets'], queryFn: () => api<Closet[]>('GET', '/api/inspections/closets') });
   const fields = useQuery({ queryKey: ['inspections', 'fields'], queryFn: () => api<Field[]>('GET', '/api/inspections/fields') });
-  const config = useQuery({ queryKey: ['inspections', 'config'], queryFn: () => api<{ unit: 'F' | 'C'; maxPhotos: number; perDay: number }>('GET', '/api/inspections/config') });
+  const config = useQuery({ queryKey: ['inspections', 'config'], queryFn: () => api<{ unit: 'F' | 'C'; maxPhotos: number; perDay: number; today: string }>('GET', '/api/inspections/config') });
+  const today = config.data?.today;
+  // The day is the company's, given by the server, not the browser's.
   const plan = useQuery({
-    queryKey: ['inspections', 'plan', 'today'],
-    queryFn: () => {
-      const today = new Date().toLocaleDateString('sv-SE');
-      return api<PlanDay[]>('GET', `/api/inspections/plan?from=${today}&to=${today}`);
-    },
+    queryKey: ['inspections', 'plan', today],
+    queryFn: () => api<PlanDay[]>('GET', `/api/inspections/plan?from=${today}&to=${today}`),
+    enabled: Boolean(today),
   });
   const [chosen, setChosen] = useState('');
   const active = (closets.data ?? []).filter((closet) => closet.active);
-  const today = plan.data?.[0];
-  const proposed = today?.proposals[0]?.id;
+  const planned = plan.data?.[0];
+  const proposed = planned?.proposals[0]?.id;
   const closet = active.find((entry) => entry.id === (chosen || proposed)) ?? active[0];
 
   return (
@@ -249,10 +249,10 @@ export function RunPage({ permissions }: { permissions: string[] }) {
       {canRun && closets.data && !closet && <Notice tone="info">{t('inspections.noClosets')} {permissions.includes('inspections.manage') && t('inspections.noClosetsAdmin')}</Notice>}
       {canRun && closet && fields.data && config.data && (
         <>
-          {today && (
+          {planned && (
             <p className="text-sm opacity-80">
-              {today.done.length > 0 ? t('inspections.doneToday', { codes: today.done.map((entry) => entry.code).join(', ') }) : t('inspections.nothingToday')}
-              {today.proposals.length > 0 && ` · ${t('inspections.nextUp', { codes: today.proposals.map((entry) => entry.code).join(', ') })}`}
+              {planned.done.length > 0 ? t('inspections.doneToday', { codes: planned.done.map((entry) => entry.code).join(', ') }) : t('inspections.nothingToday')}
+              {planned.proposals.length > 0 && ` · ${t('inspections.nextUp', { codes: planned.proposals.map((entry) => entry.code).join(', ') })}`}
             </p>
           )}
           <Select label={t('inspections.closet')} value={closet.id} onChange={(event) => setChosen(event.target.value)}>

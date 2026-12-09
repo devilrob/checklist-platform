@@ -170,6 +170,10 @@ describe('rotation', () => {
     await settings();
     expect((await viewer.call('GET', `/api/inspections/plan?from=${today()}&to=${addDay(today(), 90)}`)).body.error).toBe('invalid_range');
     expect((await viewer.call('GET', `/api/inspections/plan?from=${addDay(today(), 3)}&to=${today()}`)).status).toBe(400);
+    // A far date is refused before anything is built.
+    expect((await viewer.call('GET', '/api/inspections/plan?from=9998-01-01&to=9998-01-01')).body.error).toBe('invalid_range');
+    expect((await viewer.call('GET', '/api/inspections/compliance?month=9998-01')).body.error).toBe('invalid_range');
+    expect((await viewer.call('GET', '/api/inspections/config')).body.today).toBe(today());
   });
 });
 
@@ -355,6 +359,13 @@ describe('sending', () => {
     expect(await sql('select 1 from inspections_inspections where closet_id = $1', [closet.id])).toHaveLength(1);
   });
 
+  it('lets only one of two people sending the same closet at once skip the question', async () => {
+    const closet = await makeCloset('S8');
+    const results = await Promise.all([send(operator, closet, []), send(other, closet, [])]);
+    expect(results.map((result) => result.status).sort()).toEqual([201, 409]);
+    expect(await sql('select 1 from inspections_inspections where closet_id = $1', [closet.id])).toHaveLength(1);
+  });
+
   it('drops the draft once the inspection is sent', async () => {
     const closet = await makeCloset('S7');
     await operator.call('PUT', `/api/inspections/closets/${closet.id}/draft`, { answers: [], notes: 'x', fileIds: [] });
@@ -486,6 +497,13 @@ describe('compliance and notices', () => {
     // Ten days were expected in the last thirty (the closet is ten days old, and today is not over): three were made.
     expect(result).toMatchObject({ expected: 10, done: 3 });
     expect(result.closets.find((entry: { code: string }) => entry.code === 'K1')).toMatchObject({ last: daysAgo(1), daysSince: 1, count: 3 });
+    await sql(
+      `insert into inspections_inspections (id, org_id, closet_id, closet_code, submitted_by, inspector, at, local_date, answers, request_hash, search_text)
+       values ($1, $2, $3, 'K1', 'a', 'a', now() - interval '60 days', $4, '[]', 'h', '')`,
+      [crypto.randomUUID(), orgId, closet.id, daysAgo(60)],
+    );
+    // An older inspection does not count in the last 30 days.
+    expect((await viewer.call('GET', '/api/inspections/compliance')).body.closets.find((entry: { code: string }) => entry.code === 'K1')).toMatchObject({ last: daysAgo(1), count: 3 });
     expect((await viewer.call('GET', '/api/inspections/compliance?month=2026-13')).body.month).toBe(today().slice(0, 7));
   });
 
@@ -522,7 +540,13 @@ describe('compliance and notices', () => {
     const unused = (await operator.upload('/api/inspections/files', 'forgotten.png', PNG)).body.id;
     const recent = (await operator.upload('/api/inspections/files', 'recent.png', PNG)).body.id;
     await sql("update inspections_files set uploaded_at = now() - interval '3 days' where id = $1", [unused]);
+    // A photo that a kept draft still holds stays, however old.
+    const held = (await operator.upload('/api/inspections/files', 'held.png', PNG)).body.id;
+    const other2 = await makeCloset('K3');
+    await operator.call('PUT', `/api/inspections/closets/${other2.id}/draft`, { answers: [], notes: '', fileIds: [held] });
+    await sql("update inspections_files set uploaded_at = now() - interval '5 days' where id = $1", [held]);
     await daily.run(context);
+    expect(await sql('select 1 from inspections_files where id = $1', [held])).toHaveLength(1);
     expect(await sql('select 1 from inspections_inspections where id = $1', [old])).toHaveLength(0);
     expect(await sql('select 1 from inspections_inspections where id = $1', [fresh])).toHaveLength(1);
     expect(await sql('select 1 from inspections_files where id = $1', [unused])).toHaveLength(0);

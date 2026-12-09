@@ -47,6 +47,9 @@ export const frequent: ScheduledTask = {
   },
 };
 
+/** A photo a saved draft still holds is not an unused upload. */
+const notInDraft = sql`not exists (select 1 from ${drafts} where ${files.id} = any(${drafts.fileIds}))`;
+
 /** Daily: forget what is past its retention, uploads nobody used and old drafts. */
 export const daily: ScheduledTask = {
   moduleId: manifest.id,
@@ -58,7 +61,7 @@ export const daily: ScheduledTask = {
     const zone = await zoneOf(db, orgId);
     const old = await db.delete(inspections).where(and(eq(inspections.orgId, orgId), lt(inspections.at, cutoff))).returning({ id: inspections.id });
     const unused = await db.delete(files)
-      .where(and(eq(files.orgId, orgId), eq(files.kind, 'photo'), isNull(files.inspectionId), lt(files.uploadedAt, sql`now() - make_interval(days => ${UPLOAD_KEPT_DAYS})`)))
+      .where(and(eq(files.orgId, orgId), eq(files.kind, 'photo'), isNull(files.inspectionId), notInDraft, lt(files.uploadedAt, sql`now() - make_interval(days => ${UPLOAD_KEPT_DAYS})`)))
       .returning({ id: files.id });
     await db.delete(drafts).where(and(eq(drafts.orgId, orgId), lt(drafts.updatedAt, sql`now() - make_interval(days => ${DRAFT_KEPT_DAYS})`)));
     await db.delete(notices).where(and(eq(notices.orgId, orgId), lt(notices.localDate, dayOf(cutoff, zone))));
