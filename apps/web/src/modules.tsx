@@ -1,4 +1,5 @@
 import { manifest as checklist, pages as checklistPages, texts as checklistTexts } from '@modules/checklist/web';
+import { manifest as inspections, pages as inspectionsPages, texts as inspectionsTexts } from '@modules/inspections/web';
 import { manifest as knowledgeBase, pages as knowledgeBasePages, texts as knowledgeBaseTexts } from '@modules/knowledge-base/web';
 import { manifest as networkWatch, pages as networkWatchPages, texts as networkWatchTexts } from '@modules/network-watch/web';
 import { manifest as printerPins, pages as printerPinsPages, texts as printerPinsTexts } from '@modules/printer-pins/web';
@@ -32,5 +33,10 @@ export const webModules: WebModule[] = [
     manifest: checklist,
     texts: checklistTexts,
     pages: checklistPages,
+  },
+  {
+    manifest: inspections,
+    texts: inspectionsTexts,
+    pages: inspectionsPages,
   },
 ];

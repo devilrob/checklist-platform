@@ -1,0 +1,38 @@
+{
+  "name": "@modules/inspections",
+  "version": "8.0.0-alpha.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./manifest": { "types": "./dist/manifest.d.ts", "default": "./dist/manifest.js" },
+    "./api": { "types": "./dist/api.d.ts", "default": "./dist/api.js" },
+    "./web": { "types": "./dist/web.d.ts", "default": "./dist/web.js" },
+    "./tasks": { "types": "./dist/tasks.d.ts", "default": "./dist/tasks.js" },
+    "./job": { "types": "./dist/job.d.ts", "default": "./dist/job.js" },
+    "./import": { "types": "./dist/import.d.ts", "default": "./dist/import.js" }
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.6.0",
+    "@platform/contracts": "workspace:*",
+    "@platform/core": "workspace:*",
+    "@platform/db": "workspace:*",
+    "@platform/jobs": "workspace:*",
+    "@platform/ui": "workspace:*",
+    "@tanstack/react-query": "^5.108.0",
+    "@tanstack/react-router": "^1.171.0",
+    "drizzle-orm": "^0.45.4",
+    "pdfkit": "^0.21.0",
+    "react": "^19.3.0",
+    "react-i18next": "^18.0.0",
+    "yazl": "^3.3.1",
+    "zod": "^4.6.0"
+  },
+  "devDependencies": {
+    "@types/pdfkit": "^0.17.7",
+    "@types/yazl": "^3.3.1"
+  },
+  "scripts": {
+    "db:generate": "tsc -b && drizzle-kit generate"
+  },
+  "files": ["dist", "migrations"]
+}

@@ -37,6 +37,7 @@
     },
     {
       "path": "../../modules/checklist"
-    }
+    },
+    { "path": "../../modules/inspections" }
   ]
 }

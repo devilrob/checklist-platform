@@ -16,6 +16,7 @@
     "@fastify/static": "^10.1.10",
     "@modules/knowledge-base": "workspace:*",
     "@modules/checklist": "workspace:*",
+    "@modules/inspections": "workspace:*",
     "@modules/network-watch": "workspace:*",
     "@modules/printer-pins": "workspace:*",
     "@nestjs/common": "^12.6.0",

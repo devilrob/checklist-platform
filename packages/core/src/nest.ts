@@ -9,6 +9,8 @@ export const SECRETS = Symbol('SECRETS');
 export const JOBS = Symbol('JOBS');
 /** The sources of evidence that modules offer to the daily checklist. */
 export const EVIDENCE = Symbol('EVIDENCE');
+/** The sources of closet readings that modules offer to the closet inspections. */
+export const ENVIRONMENT = Symbol('ENVIRONMENT');
 
 export interface CurrentSession {
   userId: string;

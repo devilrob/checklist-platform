@@ -37,6 +37,24 @@ export interface EvidenceSource {
   capture(context: { db: Db; orgId: string; secrets: SecretStore }, requestedBy: string): Promise<Evidence>;
 }
 
+/** What a closet reads now. A reading that is old or missing is null: the person has to choose. */
+export interface Environment {
+  /** False when nothing could be read (not connected, no device for this closet). */
+  available: boolean;
+  summary: string;
+  at: string;
+  devices: string[];
+  temperatureF: number | null;
+  humidityPct: number | null;
+  chargePct: number | null;
+}
+
+/** Readings a module lends to the closet inspections, taken by the server. */
+export interface EnvironmentSource {
+  moduleId: string;
+  read(context: { db: Db; orgId: string; secrets: SecretStore }, closet: string, requestedBy: string): Promise<Environment>;
+}
+
 export interface ScheduledTask {
   moduleId: string;
   run(context: TaskContext): Promise<void>;

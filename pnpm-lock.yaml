@@ -14,6 +14,9 @@ importers:
       '@modules/checklist':
         specifier: workspace:*
         version: link:modules/checklist
+      '@modules/inspections':
+        specifier: workspace:*
+        version: link:modules/inspections
       '@modules/knowledge-base':
         specifier: workspace:*
         version: link:modules/knowledge-base
@@ -104,6 +107,9 @@ importers:
       '@modules/checklist':
         specifier: workspace:*
         version: link:../../modules/checklist
+      '@modules/inspections':
+        specifier: workspace:*
+        version: link:../../modules/inspections
       '@modules/knowledge-base':
         specifier: workspace:*
         version: link:../../modules/knowledge-base
@@ -177,6 +183,9 @@ importers:
       '@modules/checklist':
         specifier: workspace:*
         version: link:../../modules/checklist
+      '@modules/inspections':
+        specifier: workspace:*
+        version: link:../../modules/inspections
       '@modules/knowledge-base':
         specifier: workspace:*
         version: link:../../modules/knowledge-base
@@ -235,6 +244,9 @@ importers:
       '@modules/checklist':
         specifier: workspace:*
         version: link:../../modules/checklist
+      '@modules/inspections':
+        specifier: workspace:*
+        version: link:../../modules/inspections
       '@modules/knowledge-base':
         specifier: workspace:*
         version: link:../../modules/knowledge-base
@@ -267,6 +279,58 @@ importers:
         version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
 
   modules/checklist:
+    dependencies:
+      '@nestjs/common':
+        specifier: ^12.6.0
+        version: 12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@platform/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@platform/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@platform/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@platform/jobs':
+        specifier: workspace:*
+        version: link:../../packages/jobs
+      '@platform/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@tanstack/react-query':
+        specifier: ^5.108.0
+        version: 5.108.6(@types/react@19.3.3)(react@19.3.1)
+      '@tanstack/react-router':
+        specifier: ^1.171.0
+        version: 1.171.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
+      pdfkit:
+        specifier: ^0.21.0
+        version: 0.21.0
+      react:
+        specifier: ^19.3.0
+        version: 19.3.1
+      react-i18next:
+        specifier: ^18.0.0
+        version: 18.0.3(@types/react@19.3.3)(i18next@27.2.11(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3)
+      yazl:
+        specifier: ^3.3.1
+        version: 3.3.1
+      zod:
+        specifier: ^4.6.0
+        version: 4.6.7
+    devDependencies:
+      '@types/pdfkit':
+        specifier: ^0.17.7
+        version: 0.17.7
+      '@types/yazl':
+        specifier: ^3.3.1
+        version: 3.3.1
+
+  modules/inspections:
     dependencies:
       '@nestjs/common':
         specifier: ^12.6.0
