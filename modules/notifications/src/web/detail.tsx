@@ -21,7 +21,7 @@ export function DetailPage({ permissions }: { permissions: string[] }) {
   const [reason, setReason] = useState('');
   const [resendTo, setResendTo] = useState('');
   const post = useMutation({
-    mutationFn: () => api('POST', `/api/notifications/incidents/${id}/updates`, { text, visibility, status: visibility === 'public' && status ? status : undefined, email, reopen }),
+    mutationFn: () => api('POST', `/api/notifications/incidents/${id}/updates`, { text, visibility: kindVisibility, status: kindVisibility === 'public' && status ? status : undefined, email, reopen }),
     onSuccess: () => { setText(''); setStatus(''); setReopen(false); refresh(); },
   });
   const resend = useMutation({ mutationFn: () => api('POST', `/api/notifications/incidents/${id}/resend`, { to: addresses(resendTo).length ? addresses(resendTo) : undefined }), onSuccess: () => { setResendTo(''); refresh(); } });
@@ -29,6 +29,8 @@ export function DetailPage({ permissions }: { permissions: string[] }) {
   const archive = useMutation({ mutationFn: () => api('POST', '/api/notifications/incidents/archive', { ids: [id], reason }), onSuccess: refresh });
   const restore = useMutation({ mutationFn: () => api('POST', '/api/notifications/incidents/restore', { ids: [id] }), onSuccess: refresh });
   const item = incident.data;
+  // Single messages have no public updates: the option is not offered, so it must not be what is sent.
+  const kindVisibility = item && !isLive(item.type) ? 'internal' : visibility;
   const finished = item ? FINISHED[item.type].includes(item.status) : false;
   const label = (key: string) => t(`notifications.fields.${key}`);
   return (
@@ -81,19 +83,19 @@ export function DetailPage({ permissions }: { permissions: string[] }) {
               <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); post.mutate(); }}>
                 <TextArea label={t('notifications.updateText')} rows={3} required value={text} onChange={(event) => setText(event.target.value)} />
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Select label={t('notifications.visibility')} value={visibility} onChange={(event) => setVisibility(event.target.value as 'public' | 'internal')}>
+                  <Select label={t('notifications.visibility')} value={kindVisibility} onChange={(event) => setVisibility(event.target.value as 'public' | 'internal')}>
                     {isLive(item.type) && <option value="public">{t('notifications.public')}</option>}
                     <option value="internal">{t('notifications.internal')}</option>
                   </Select>
-                  {visibility === 'public' && (
+                  {kindVisibility === 'public' && (
                     <Select label={t('notifications.changeStatus')} value={status} onChange={(event) => setStatus(event.target.value)}>
                       <option value="">{t('notifications.keepStatus')}</option>
                       {STATUSES[item.type].filter((entry) => entry !== item.status).map((entry) => <option key={entry} value={entry}>{t(`notifications.status_.${entry}`, { defaultValue: entry })}</option>)}
                     </Select>
                   )}
                 </div>
-                {visibility === 'public' && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={email} onChange={(event) => setEmail(event.target.checked)} />{t('notifications.emailIt')}</label>}
-                {visibility === 'public' && finished && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={reopen} onChange={(event) => setReopen(event.target.checked)} />{t('notifications.reopen')}</label>}
+                {kindVisibility === 'public' && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={email} onChange={(event) => setEmail(event.target.checked)} />{t('notifications.emailIt')}</label>}
+                {kindVisibility === 'public' && finished && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={reopen} onChange={(event) => setReopen(event.target.checked)} />{t('notifications.reopen')}</label>}
                 <Problem error={post.error} />
                 <Button type="submit" disabled={post.isPending || !text.trim()}>{t('notifications.postUpdate')}</Button>
               </form>

@@ -87,6 +87,14 @@ class NotificationsController {
   @Get('templates')
   @Permission('notifications.read')
   async listTemplates(@Session() session: CurrentSession): Promise<Template[]> {
+    // A read never writes: the plain templates are created when something is saved or sent, or by `templates/defaults`.
+    const rows = await this.db.select().from(templates).where(eq(templates.orgId, session.orgId)).orderBy(asc(templates.type), asc(sql`lower(${templates.name})`));
+    return rows.map(toTemplate);
+  }
+
+  @Post('templates/defaults')
+  @Permission('notifications.manage')
+  async seedTemplates(@Session() session: CurrentSession): Promise<Template[]> {
     return (await this.ensureTemplates(session.orgId)).map(toTemplate);
   }
 
@@ -106,7 +114,7 @@ class NotificationsController {
     if (!current) throw notFound();
     // A type is fixed: notices already sent were built for it.
     if (current.type !== input.type) throw new BadRequestException({ error: 'invalid_input' });
-    const [row] = await this.db.update(templates).set({ ...this.checked(input), version: current.version + 1, updatedAt: new Date() }).where(eq(templates.id, id)).returning();
+    const [row] = await this.db.update(templates).set({ ...this.checked(input), version: current.version + 1, updatedAt: new Date() }).where(and(eq(templates.id, id), eq(templates.orgId, session.orgId))).returning();
     await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'notifications.template.saved', target: id, detail: { name: input.name, version: row!.version }, requestId });
     return toTemplate(row!);
   }
@@ -118,7 +126,7 @@ class NotificationsController {
     if (!row) throw notFound();
     await this.db.transaction(async (tx) => {
       await tx.update(templates).set({ isDefault: false }).where(and(eq(templates.orgId, session.orgId), eq(templates.type, row.type)));
-      await tx.update(templates).set({ isDefault: true }).where(eq(templates.id, id));
+      await tx.update(templates).set({ isDefault: true }).where(and(eq(templates.id, id), eq(templates.orgId, session.orgId)));
     });
     await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'notifications.template.default', target: id, requestId });
     return { ok: true };
@@ -140,7 +148,7 @@ class NotificationsController {
     if (!row) throw notFound();
     if (row.isDefault) throw new ConflictException({ error: 'default_template' });
     // Notices keep the copy they were sent with, so a template that was used can still go.
-    await this.db.delete(templates).where(eq(templates.id, id));
+    await this.db.delete(templates).where(and(eq(templates.id, id), eq(templates.orgId, session.orgId)));
     await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'notifications.template.removed', target: id, detail: { name: row.name }, requestId });
     return { ok: true };
   }
@@ -182,8 +190,10 @@ class NotificationsController {
     const zone = await zoneOf(this.db, orgId);
     const settings = await readSettings(this.db, orgId);
     const rows = await this.ensureTemplates(orgId);
-    const chosen = input.templateId ? rows.find((row) => row.id === input.templateId && row.type === input.type) : rows.find((row) => row.type === input.type && row.isDefault);
-    if (!chosen) throw notFound();
+    const found = input.templateId ? rows.find((row) => row.id === input.templateId && row.type === input.type) : rows.find((row) => row.type === input.type && row.isDefault);
+    if (!found) throw notFound();
+    // A template being edited is previewed as typed, not as last saved.
+    const chosen = input.draft ? { ...found, subject: input.draft.subject, html: sanitizeHtml(input.draft.html) } : found;
     const missing = missingFields(input.type, input.fields).map((spec) => spec.key);
     const typed: Record<string, string> = {};
     for (const spec of SPECS[input.type]) {
@@ -258,7 +268,7 @@ class NotificationsController {
       const instant = toInstant(input.sendAt, zone);
       if (!instant) throw new BadRequestException({ error: 'invalid_field', field: 'sendAt' });
       if (Date.parse(instant) - now.getTime() > MAX_SCHEDULE_DAYS * 86_400_000) throw new BadRequestException({ error: 'invalid_field', field: 'sendAt' });
-      if (Date.parse(instant) > now.getTime() + 60_000) dueAt = new Date(instant);
+      if (Date.parse(instant) > now.getTime()) dueAt = new Date(instant);
     }
     const scheduled = dueAt.getTime() > now.getTime();
     const [account] = await this.db.select({ name: users.displayName }).from(users).where(eq(users.id, session.userId));
@@ -276,8 +286,11 @@ class NotificationsController {
           if (taken) throw new ConflictException({ error: 'number_in_use' });
         } else {
           const day = now.toLocaleDateString('sv-SE', { timeZone: zone }).replaceAll('-', '');
-          const [count] = await tx.select({ n: sql<number>`count(*)::int` }).from(incidents).where(and(eq(incidents.orgId, session.orgId), sql`${incidents.number} like ${`${PREFIX[input.type]}-${day}-%`}`));
-          number = `${PREFIX[input.type]}-${day}-${String((count?.n ?? 0) + 1).padStart(2, '0')}`;
+          // After the highest suffix already used today, so a number typed by hand never blocks the automatic ones.
+          const prefix = `${PREFIX[input.type]}-${day}-`;
+          const [top] = await tx.select({ n: sql<number>`coalesce(max((substring(${incidents.number} from '[0-9]+$'))::int), 0)` }).from(incidents)
+            .where(and(eq(incidents.orgId, session.orgId), sql`${incidents.number} ~ ${`^${prefix}[0-9]{1,6}$`}`));
+          number = `${prefix}${String((top?.n ?? 0) + 1).padStart(2, '0')}`;
         }
         await tx.insert(incidents).values({
           id: input.id, orgId: session.orgId, number, type: input.type, status: initial, fields, toList: to, ccList: input.cc ?? settings.cc, bccList: input.bcc ?? settings.bcc,
@@ -336,8 +349,7 @@ class NotificationsController {
         incidentId: id, orgId: session.orgId, kind: internal ? 'internal' : target ? 'status' : 'progress', visibility: input.visibility, text: input.text,
         status: internal ? null : target ?? incident.status, authorName: author, authorEmail: session.email, emailId,
       }).returning();
-      if (target) await tx.update(incidents).set({ status: target, updatedAt: new Date() }).where(eq(incidents.id, id));
-      else await tx.update(incidents).set({ updatedAt: new Date() }).where(eq(incidents.id, id));
+      await tx.update(incidents).set(target ? { status: target, updatedAt: new Date() } : { updatedAt: new Date() }).where(and(eq(incidents.id, id), eq(incidents.orgId, session.orgId)));
       if (emailId) {
         await tx.insert(emails).values({
           id: emailId, orgId: session.orgId, incidentId: id, updateId: row!.id, kind: 'update', toList: incident.toList, ccList: incident.ccList, bccList: incident.bccList,
@@ -386,7 +398,7 @@ class NotificationsController {
     const settings = await readSettings(this.db, session.orgId);
     if (!settings.publicBaseUrl) throw new ConflictException({ error: 'public_url_required' });
     const token = randomBytes(24).toString('hex');
-    await this.db.update(incidents).set({ publicToken: token, linkRevokedAt: null, updatedAt: new Date() }).where(eq(incidents.id, id));
+    await this.db.update(incidents).set({ publicToken: token, linkRevokedAt: null, updatedAt: new Date() }).where(and(eq(incidents.id, id), eq(incidents.orgId, session.orgId)));
     await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'notifications.link.renewed', target: id, requestId });
     return { link: statusLink(settings.publicBaseUrl, token, false) };
   }

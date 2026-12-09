@@ -1,6 +1,6 @@
 import { api, Button, Card, Confirm, Field, Notice, Page, Select, TextArea } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type IncidentType, type Template, TYPES, variablesOf } from '../model.js';
 import { Frame, Problem, Tabs } from './common.js';
@@ -17,7 +17,7 @@ function Editor({ initial, onDone }: { initial: Template | null; onDone: () => v
     onSuccess: () => { void queries.invalidateQueries({ queryKey: ['notifications', 'templates'] }); onDone(); },
   });
   const preview = useMutation({
-    mutationFn: () => api<{ html: string }>('POST', '/api/notifications/incidents/preview', { type: form.type, fields: {}, templateId: initial?.id }),
+    mutationFn: () => api<{ html: string }>('POST', '/api/notifications/incidents/preview', { type: form.type, fields: {}, templateId: initial?.id, draft: { subject: form.subject, html: form.html } }),
     onSuccess: (result) => setShown(result.html),
   });
   const insert = (name: string) => setForm((current) => ({ ...current, html: `${current.html}{{${name}}}` }));
@@ -52,6 +52,12 @@ export function TemplatesPage({ permissions }: { permissions: string[] }) {
   const [editing, setEditing] = useState<Template | 'new' | null>(null);
   const list = useQuery({ queryKey: ['notifications', 'templates'], queryFn: () => api<Template[]>('GET', '/api/notifications/templates') });
   const refresh = () => void queries.invalidateQueries({ queryKey: ['notifications', 'templates'] });
+  // The plain starting templates are created here, on purpose, never by merely reading the list.
+  const seed = useMutation({ mutationFn: () => api('POST', '/api/notifications/templates/defaults'), onSuccess: refresh });
+  const incomplete = list.data !== undefined && TYPES.some((type) => !list.data.some((entry) => entry.type === type));
+  useEffect(() => {
+    if (incomplete && !seed.isPending && !seed.isError) seed.mutate();
+  }, [incomplete]);
   const act = useMutation({ mutationFn: (request: { method: 'POST' | 'DELETE'; path: string }) => api(request.method, `/api/notifications/templates/${request.path}`), onSuccess: refresh });
   return (
     <Page title={t('notifications.title')}>

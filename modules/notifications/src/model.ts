@@ -106,7 +106,7 @@ export const incidentSchema = z.object({
 });
 export type IncidentInput = z.infer<typeof incidentSchema>;
 
-export const previewSchema = incidentSchema.omit({ id: true, sendAt: true }).extend({ status: z.string().max(40).optional() });
+export const previewSchema = incidentSchema.omit({ id: true, sendAt: true }).extend({ status: z.string().max(40).optional(), draft: z.object({ subject: z.string().max(300), html: z.string().max(100_000) }).optional() });
 export type PreviewInput = z.infer<typeof previewSchema>;
 
 export const updateSchema = z.object({

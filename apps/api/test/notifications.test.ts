@@ -101,7 +101,11 @@ describe('permissions', () => {
 
 describe('templates', () => {
   it('starts with a plain template per kind of notice and keeps one default each', async () => {
-    const list = (await admin.call('GET', '/api/notifications/templates')).body as { id: string; type: string; isDefault: boolean; html: string; name: string }[];
+    // Reading never writes: nothing exists until something is saved, sent or asked for.
+    expect((await admin.call('GET', '/api/notifications/templates')).body).toEqual([]);
+    expect(await sql('select 1 from notifications_templates')).toHaveLength(0);
+    expect((await operator.call('POST', '/api/notifications/templates/defaults')).status).toBe(403);
+    const list = (await admin.call('POST', '/api/notifications/templates/defaults')).body as { id: string; type: string; isDefault: boolean; html: string; name: string }[];
     expect(list.map((entry) => entry.type).sort()).toEqual(['dlp', 'general', 'maintenance', 'outage']);
     expect(list.every((entry) => entry.isDefault)).toBe(true);
     // Nothing of a company is written into what a new company starts with.
@@ -159,6 +163,19 @@ describe('sending', () => {
     expect((await send(admin, 'general', { title: 'x', body: 'y' })).status).toBe(201);
     await settings();
     expect(await sql('select 1 from notifications_incidents')).toHaveLength(1);
+  });
+
+  it('numbers after a hand-typed number of the same day instead of colliding with it', async () => {
+    await clear();
+    const day = new Date().toLocaleDateString('sv-SE', { timeZone: ZONE }).replaceAll('-', '');
+    expect((await send(admin, 'outage', outage(), { number: `INC-${day}-02` })).status).toBe(201);
+    expect((await send(admin, 'outage', outage())).body.number).toBe(`INC-${day}-03`);
+  });
+
+  it('previews a template as it is being edited', async () => {
+    const view = (await admin.call('POST', '/api/notifications/incidents/preview', { type: 'general', fields: { title: 'T', body: 'B' }, draft: { subject: 'Draft {{title}}', html: '<p>Edited {{body}}</p>' } })).body;
+    expect(view.subject).toBe('Draft T');
+    expect(view.html).toContain('Edited B');
   });
 
   it('gives each notice its number, and never reuses one', async () => {
@@ -295,6 +312,19 @@ describe('updates', () => {
     expect(sent[2]!.html).toContain('Cause found: a full disk.');
   });
 
+  it('renders a queued update with the status it recorded, not the later one', async () => {
+    await clear();
+    const { id } = (await send(admin, 'outage', outage())).body;
+    await run(id);
+    const post = (status: string) => admin.call('POST', `/api/notifications/incidents/${id}/updates`, { text: `now ${status}`, visibility: 'public', status });
+    await post('identified');
+    await post('resolved');
+    await run(id);
+    const first = sent[1]!;
+    expect(first.html).toContain('Identified');
+    expect(first.html).not.toContain('Resolved');
+  });
+
   it('follows the states: nothing closes before it is resolved, nothing finished changes without saying so', async () => {
     await clear();
     const { id } = (await send(admin, 'outage', outage())).body;
@@ -399,6 +429,10 @@ describe('resend, schedule and archive', () => {
     expect(sent).toHaveLength(1);
     expect(await detail(id)).toMatchObject({ email: 'sent', scheduledFor: null });
     expect((await send(admin, 'general', { title: 'x', body: 'y' }, { sendAt: '2200-01-01T09:00' })).body.error).toBe('invalid_field');
+    // Even half a minute ahead is a scheduled send, not an immediate one.
+    const soon = new Date(Date.now() + 30_000).toLocaleString('sv-SE', { timeZone: ZONE }).slice(0, 16).replace(' ', 'T');
+    const near = (await send(admin, 'general', { title: 'Soon', body: 'b' }, { sendAt: soon })).body;
+    expect(near.scheduled).toBe(true);
     expect((await send(admin, 'general', { title: 'x', body: 'y' }, { sendAt: 'someday' })).body.error).toBe('invalid_field');
   });
 

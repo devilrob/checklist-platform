@@ -24,7 +24,7 @@ async function build(context: TaskContext, email: typeof emails.$inferSelect) {
   const shown = email.kind === 'update' && upTo ? all.filter((entry) => entry.createdAt <= upTo.createdAt) : all;
   const timeline: TimelineEntry[] = shown.map((entry) => ({ text: entry.text, at: entry.createdAt.toISOString(), status: entry.kind === 'status' ? entry.status : null }));
   const rendered = render({
-    type: incident.type, template: { subject: incident.templateSubject, html: incident.templateHtml }, number: incident.number, status: incident.status, fields: incident.fields,
+    type: incident.type, template: { subject: incident.templateSubject, html: incident.templateHtml }, number: incident.number, status: email.kind === 'update' && upTo?.status ? upTo.status : incident.status, fields: incident.fields,
     zone: await zoneOf(db, orgId), organization: await organizationName(db, orgId), serviceDeskContact: settings.serviceDeskContact,
     statusLink: isLive(incident.type) ? statusLink(settings.publicBaseUrl, incident.publicToken, Boolean(incident.linkRevokedAt)) : '', timeline, announce: email.kind === 'update',
   });
