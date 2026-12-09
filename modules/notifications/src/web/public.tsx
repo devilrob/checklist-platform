@@ -15,7 +15,7 @@ export function StatusPage({ token }: { token: string }) {
       {page.isPending && <p>{t('notifications.loading')}</p>}
       {gone && <p role="alert">{t('notifications.public404')}</p>}
       {page.isError && !gone && <p role="alert">{t('notifications.public404')}</p>}
-      {page.data && (
+      {page.data && !page.isError && (
         <>
           <p className="text-sm opacity-70">{page.data.organization}</p>
           <h1 className="text-2xl font-semibold">{page.data.title}</h1>
