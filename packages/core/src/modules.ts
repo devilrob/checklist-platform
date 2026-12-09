@@ -15,7 +15,7 @@ export interface TaskContext {
   sendMail(message: { to: string; subject: string; text: string }): Promise<boolean>;
 }
 
-export interface DailyTask {
+export interface ScheduledTask {
   moduleId: string;
   run(context: TaskContext): Promise<void>;
 }

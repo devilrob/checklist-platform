@@ -1,11 +1,11 @@
 import type { MailTestResult, StoredSmtp } from '@platform/contracts';
-import { audit, type Config, isModuleEnabled, type Logger, readSetting, SecretStore, writeSetting } from '@platform/core';
+import { audit, type Config, isModuleEnabled, type Logger, readSetting, type ScheduledTask, SecretStore, writeSetting } from '@platform/core';
 import { connect, heartbeats, organizations } from '@platform/db';
-import { DAILY_BACKUP, DAILY_MODULES, MAIL_TEST, MODULE_JOB, startJobs } from '@platform/jobs';
+import { DAILY_BACKUP, DAILY_MODULES, FREQUENT_MODULES, MAIL_TEST, MODULE_JOB, startJobs } from '@platform/jobs';
 import { sendMail } from '@platform/mailer';
 import { backup, pruneBackups } from '@platform/ops';
 import { join } from 'node:path';
-import { dailyTasks, moduleJobs } from './modules.js';
+import { dailyTasks, frequentTasks, moduleJobs } from './modules.js';
 
 const HEARTBEAT_MS = 30_000;
 const DAILY_BACKUPS_KEPT = 14;
@@ -50,18 +50,22 @@ export async function startWorker(config: Config, logger: Logger): Promise<{ sto
     await job?.run(context(orgId), data, requestId).catch((error: unknown) => logger.error({ requestId, module: moduleId, err: error }, 'module job failed'));
   });
 
-  await jobs.work(DAILY_MODULES, async () => {
+  /** The tasks of every company that has the module switched on. */
+  const runTasks = async (tasks: readonly ScheduledTask[]) => {
     for (const { id: orgId } of await database.db.select({ id: organizations.id }).from(organizations)) {
-      for (const task of dailyTasks) {
+      for (const task of tasks) {
         if (!(await isModuleEnabled(database.db, orgId, task.moduleId))) continue;
         // One module failing must not stop the others.
         await task
           .run(context(orgId))
-          .catch((error: unknown) => logger.error({ module: task.moduleId, err: error }, 'daily task failed'));
+          .catch((error: unknown) => logger.error({ module: task.moduleId, err: error }, 'scheduled task failed'));
       }
     }
-  });
+  };
+  await jobs.work(DAILY_MODULES, () => runTasks(dailyTasks));
   await jobs.schedule(DAILY_MODULES, '0 6 * * *');
+  await jobs.work(FREQUENT_MODULES, () => runTasks(frequentTasks));
+  await jobs.schedule(FREQUENT_MODULES, '*/15 * * * *');
 
   if (config.PG_BIN) {
     const directory = join(config.DATA_DIR, 'backups');

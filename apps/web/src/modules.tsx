@@ -1,4 +1,5 @@
 import { manifest as knowledgeBase, pages as knowledgeBasePages, texts as knowledgeBaseTexts } from '@modules/knowledge-base/web';
+import { manifest as networkWatch, pages as networkWatchPages, texts as networkWatchTexts } from '@modules/network-watch/web';
 import { manifest as printerPins, pages as printerPinsPages, texts as printerPinsTexts } from '@modules/printer-pins/web';
 import type { Me, ModuleManifest } from '@platform/contracts';
 import type { ReactNode } from 'react';
@@ -20,5 +21,10 @@ export const webModules: WebModule[] = [
     manifest: printerPins,
     texts: printerPinsTexts,
     pages: printerPinsPages,
+  },
+  {
+    manifest: networkWatch,
+    texts: networkWatchTexts,
+    pages: networkWatchPages,
   },
 ];

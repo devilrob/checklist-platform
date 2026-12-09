@@ -46,7 +46,7 @@ const forbidden = () => new ForbiddenException({ error: 'forbidden' });
 /** Marks a decision taken here, so a repeated V7 import leaves the article alone. */
 const CLAIMED = { importedVersion: null };
 
-const needsReview = sql<boolean>`coalesce(${articles.reviewDue} <= current_date, false)`;
+const needsReview = () => sql<boolean>`coalesce(${articles.reviewDue} <= ${today()}, false)`;
 
 /** Readers see published articles; drafts and templates belong to those who write. */
 function visible(session: CurrentSession): SQL {
@@ -99,7 +99,7 @@ class ArticlesController {
         ? inArray(articles.categoryId, this.db.select({ id: terms.id }).from(terms).where(or(eq(terms.id, category), eq(terms.parentId, category))))
         : undefined,
       tag ? sql`exists (select 1 from unnest(${articles.tags}) t where lower(t) = lower(${tag}))` : undefined,
-      query.review === 'due' ? needsReview : undefined,
+      query.review === 'due' ? needsReview() : undefined,
       ...words.map(wordMatches),
     );
     const rank = words.length
@@ -110,7 +110,7 @@ class ArticlesController {
       : [desc(articles.updatedAt)];
     const page = Math.max(0, Number.parseInt(query.page ?? '', 10) || 0);
     const rows = await this.db
-      .select({ article: articles, needsReview, total: sql<number>`count(*) over ()::int` })
+      .select({ article: articles, needsReview: needsReview(), total: sql<number>`count(*) over ()::int` })
       .from(articles)
       .where(where)
       .orderBy(...order)
@@ -132,7 +132,7 @@ class ArticlesController {
   @Get('articles/:id')
   @Permission('kb.read')
   async read(@Param('id', ParseUUIDPipe) id: string, @Session() session: CurrentSession): Promise<Article> {
-    const [row] = await this.db.select({ article: articles, needsReview }).from(articles).where(and(eq(articles.id, id), visible(session)));
+    const [row] = await this.db.select({ article: articles, needsReview: needsReview() }).from(articles).where(and(eq(articles.id, id), visible(session)));
     if (!row) throw notFound();
     const attached = await this.db
       .select({ fileId: files.id, name: articleFiles.name, mime: files.mime, size: files.size, attached: articleFiles.attached })

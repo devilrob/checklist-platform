@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
 
 const email = 'admin@example.com';
 const password = 'a-long-test-password';
@@ -96,6 +97,40 @@ test('a printer PIN from creation to the HP file', async ({ page }) => {
   await page.getByRole('button', { name: 'Export for HP' }).click();
   expect((await saved).suggestedFilename()).toMatch(/^Export_.*[.]zip$/);
   await expect(page.getByText('File downloaded.')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('network status from LibreNMS', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const device = (id: number, name: string, up: boolean) => ({ device_id: id, hostname: name, hardware: 'Cisco switch', status: up, last_polled: new Date().toISOString() });
+  const librenms = createServer((request, response) => {
+    const path = request.url!.split('?')[0];
+    const body = path === '/api/v0/devices' ? { devices: [device(1, 'core-1', true), device(2, 'core-2', false)] }
+      : path === '/api/v0/devicegroups' ? { groups: [{ id: 1, name: 'PDU' }] }
+        : path === '/api/v0/devicegroups/1' ? { devices: [{ device_id: 3, hostname: 'idf-04pdu-01', status: true, last_polled: new Date().toISOString() }] }
+          : { sensors: [{ sensor_id: 1, device_id: 3, sensor_class: 'temperature', sensor_current: 45, sensor_limit: 40 }], health: [] };
+    response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(body));
+  });
+  await new Promise<void>((resolve) => librenms.listen(0, '127.0.0.1', resolve));
+
+  await signIn(page);
+  await page.getByRole('link', { name: 'Network status' }).click();
+  await expect(page.getByText('LibreNMS is not connected yet.')).toBeVisible();
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByLabel('Address').fill(`http://127.0.0.1:${(librenms.address() as { port: number }).port}`);
+  await page.getByLabel('API token').fill('test-librenms-token');
+  await page.getByRole('button', { name: 'Save' }).first().click();
+  await expect(page.getByText('Saved.', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Preview' }).click();
+  await expect(page.getByText('Preview: 2 of 2 devices would be watched')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Back to network status' }).click();
+  await page.getByRole('button', { name: 'Check now' }).click();
+  await expect(page.getByText('Needs attention')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'core-2' })).toBeVisible();
+  await expect(page.getByText('113 °F').first()).toBeVisible();
+  librenms.close();
   expect(errors).toEqual([]);
 });
 

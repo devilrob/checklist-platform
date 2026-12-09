@@ -1,5 +1,6 @@
 import { v7Import as knowledgeBase } from '@modules/knowledge-base/import';
+import { v7Import as networkWatch } from '@modules/network-watch/import';
 import { v7Import as printerPins } from '@modules/printer-pins/import';
 
 /** The one place where the import command learns which modules can be brought from V7. */
-export const moduleImports = [knowledgeBase, printerPins];
+export const moduleImports = [knowledgeBase, printerPins, networkWatch];
