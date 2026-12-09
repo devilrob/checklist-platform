@@ -8,6 +8,7 @@
     "./api": { "types": "./dist/api.d.ts", "default": "./dist/api.js" },
     "./web": { "types": "./dist/web.d.ts", "default": "./dist/web.js" },
     "./evidence": { "types": "./dist/evidence.d.ts", "default": "./dist/evidence.js" },
+    "./environment": { "types": "./dist/environment.d.ts", "default": "./dist/environment.js" },
     "./tasks": { "types": "./dist/tasks.d.ts", "default": "./dist/tasks.js" },
     "./import": { "types": "./dist/import.d.ts", "default": "./dist/import.js" }
   },

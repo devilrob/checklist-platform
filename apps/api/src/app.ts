@@ -7,7 +7,7 @@ import { type DynamicModule, Module } from '@nestjs/common';
 import { APP_GUARD, NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { type Config, createLogger, SecretStore } from '@platform/core';
-import { DB, EVIDENCE, JOBS, SECRETS } from '@platform/core/nest';
+import { DB, ENVIRONMENT, EVIDENCE, JOBS, SECRETS } from '@platform/core/nest';
 import { connect, runMigrations } from '@platform/db';
 import { startJobs } from '@platform/jobs';
 import { randomUUID } from 'node:crypto';
@@ -23,7 +23,7 @@ import { SystemController } from './controllers/system.js';
 import { UsersController } from './controllers/users.js';
 import { ErrorFilter } from './errors.js';
 import { AccessGuard } from './guard.js';
-import { evidenceSources, migrationSets, nestModules } from './modules.js';
+import { environmentSources, evidenceSources, migrationSets, nestModules } from './modules.js';
 import { ensureSetupCode } from './setup-code.js';
 
 @Module({})
@@ -58,6 +58,7 @@ export async function createApp(config: Config) {
     { provide: DB, useValue: database.db },
     { provide: JOBS, useValue: jobs },
     { provide: EVIDENCE, useValue: evidenceSources },
+    { provide: ENVIRONMENT, useValue: environmentSources },
     { provide: SECRETS, useValue: new SecretStore(database.db, config.APP_MASTER_KEY, config.APP_MASTER_KEY_PREVIOUS) },
   ]);
   const https = config.TLS_PFX_PATH ? { pfx: readFileSync(config.TLS_PFX_PATH), passphrase: config.TLS_PFX_PASSPHRASE } : null;

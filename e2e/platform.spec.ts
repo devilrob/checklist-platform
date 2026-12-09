@@ -183,6 +183,65 @@ test('the daily checklist from template to report', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('closet inspections from setup to report', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await signIn(page);
+  await page.getByRole('link', { name: 'Closet inspections' }).click();
+  await expect(page.getByText('There is no closet to inspect yet.')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Closets', exact: true }).click();
+  await page.getByRole('button', { name: 'New closet' }).click();
+  await page.getByLabel('Code', { exact: true }).fill('IDF-9');
+  await page.getByLabel('Location').fill('Third floor');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('cell', { name: 'IDF-9' })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Fields', exact: true }).click();
+  await page.getByRole('button', { name: 'New field' }).click();
+  await page.getByLabel('Field', { exact: true }).fill('Cleanliness');
+  await page.getByLabel('Value', { exact: true }).fill('Clean');
+  await page.getByRole('button', { name: 'Add a value' }).click();
+  await page.getByLabel('Value', { exact: true }).nth(1).fill('Dirty');
+  await page.getByLabel('Must be answered on every inspection').check();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('cell', { name: 'Clean, Dirty' })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Inspect', exact: true }).click();
+  await expect(page.getByText('This is the closet that has waited longest.')).toBeVisible();
+  await expect(page.getByText('No reading available')).toBeVisible();
+  await page.getByRole('button', { name: 'Send inspection' }).click();
+  await expect(page.getByText('Answer every required field.')).toBeVisible();
+  await page.getByRole('group', { name: 'Cleanliness' }).getByRole('button', { name: 'Dirty' }).click();
+  await page.getByLabel('Notes').fill('Boxes in the way');
+  await page.getByLabel('Add a photo').setInputFiles({ name: 'closet.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') });
+  await expect(page.getByText('closet.png')).toBeVisible();
+  await expect(page.getByText(/Draft saved/)).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByText('Your earlier draft was restored.')).toBeVisible();
+  await expect(page.getByText('closet.png')).toBeVisible();
+  await page.getByRole('button', { name: 'Send inspection' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: /IDF-9/ })).toBeVisible();
+  await expect(page.getByText('Report ready')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Boxes in the way')).toBeVisible();
+  await expect(page.getByRole('img', { name: 'closet.png' })).toBeVisible();
+  const pdf = await page.request.get(await page.getByRole('link', { name: 'PDF report' }).evaluate((link: HTMLAnchorElement) => link.href));
+  expect((await pdf.body()).subarray(0, 5).toString()).toBe('%PDF-');
+
+  // A second inspection of the same closet today asks first.
+  await page.getByRole('link', { name: 'Closet inspections' }).click();
+  await page.getByRole('group', { name: 'Cleanliness' }).getByRole('button', { name: 'Clean' }).click();
+  await page.getByRole('button', { name: 'Send inspection' }).click();
+  await expect(page.getByText('This closet was already inspected today.').first()).toBeVisible();
+
+  await page.getByRole('link', { name: 'History', exact: true }).click();
+  await expect(page.getByRole('cell', { name: /IDF-9/ })).toBeVisible();
+  await page.getByRole('link', { name: 'Compliance', exact: true }).click();
+  await expect(page.getByText('Last 30 days').first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('fits a phone and follows the chosen language', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
