@@ -22,13 +22,14 @@ function Composer({ config }: { config: Config }) {
   const [type, setType] = useState<IncidentType>('outage');
   const [fields, setFields] = useState<Record<string, string>>({});
   const [templateId, setTemplateId] = useState('');
+  const [number, setNumber] = useState('');
   const [to, setTo] = useState(config.defaults.to.join('\n'));
   const [cc, setCc] = useState(config.defaults.cc.join('\n'));
   const [bcc, setBcc] = useState(config.defaults.bcc.join('\n'));
   const [sendAt, setSendAt] = useState('');
   const [tested, setTested] = useState('');
   const templates = useQuery({ queryKey: ['notifications', 'templates'], queryFn: () => api<Template[]>('GET', '/api/notifications/templates') });
-  const body = () => ({ type, fields, templateId: templateId || undefined, to: addresses(to), cc: addresses(cc), bcc: addresses(bcc) });
+  const body = () => ({ type, fields, number: number.trim() || undefined, templateId: templateId || undefined, to: addresses(to), cc: addresses(cc), bcc: addresses(bcc) });
   const preview = useMutation({ mutationFn: () => api<Preview>('POST', '/api/notifications/incidents/preview', body()) });
   const test = useMutation({ mutationFn: () => api<{ to: string }>('POST', '/api/notifications/incidents/test', body()), onSuccess: (result) => setTested(result.to) });
   const send = useMutation({
@@ -50,6 +51,7 @@ function Composer({ config }: { config: Config }) {
         </Select>
       </Card>
       <Card title={t('notifications.content')}>
+        <Field label={t('notifications.ownNumber')} hint={t('notifications.ownNumberHint')} maxLength={60} value={number} onChange={(event) => setNumber(event.target.value)} />
         {config.specs[type].map((spec) => {
           const common = { label: `${label(spec.key)}${spec.required ? ' *' : ''}`, value: fields[spec.key] ?? '', maxLength: spec.max, onChange: (event: { target: { value: string } }) => change(spec.key, event.target.value) };
           if (spec.kind === 'long' || spec.kind === 'html') return <TextArea key={spec.key} rows={5} {...common} />;

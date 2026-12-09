@@ -631,3 +631,21 @@ describe('review round four', () => {
     expect(await sql("select 1 from notifications_emails where incident_id = $1 and kind = 'resend'", [id])).toHaveLength(1);
   });
 });
+
+describe('review round five', () => {
+  it('previews without writing, keeps typed placeholders as typed, and keeps the text of a test', async () => {
+    await clear();
+    await sql('delete from notifications_templates');
+    const view = (await operator.call('POST', '/api/notifications/incidents/preview', { type: 'general', fields: { title: 'T', body: 'B' } })).body;
+    expect(view.subject).toContain('T');
+    expect(await sql('select 1 from notifications_templates')).toHaveLength(0);
+    const { id } = (await send(admin, 'outage', outage())).body;
+    await run(id);
+    await admin.call('POST', `/api/notifications/incidents/${id}/updates`, { text: 'Use {{number}} literally', visibility: 'public' });
+    await run(id);
+    expect(sent.at(-1)!.html).toContain('Use {{number}} literally');
+    const test = (await admin.call('POST', '/api/notifications/incidents/test', { type: 'general', fields: { title: 'Hello', body: 'World' } })).body;
+    await deliver(context, test.id, 'test');
+    expect(sent.at(-1)!.text).toContain('World');
+  });
+});

@@ -3,7 +3,7 @@ import { audit, type ModuleJob, type TaskContext } from '@platform/core';
 import { and, asc, desc, eq, lt, lte, ne, or } from 'drizzle-orm';
 import { isLive } from './model.js';
 import { manifest } from './manifest.js';
-import { render, type TimelineEntry } from './render.js';
+import { htmlToText, render, type TimelineEntry } from './render.js';
 import { emails, incidents, updates } from './schema.js';
 import { organizationName, readSettings, zoneOf } from './store.js';
 
@@ -15,7 +15,7 @@ export const statusLink = (base: string, token: string | null, revoked: boolean)
 
 async function build(context: TaskContext, email: typeof emails.$inferSelect) {
   const { db, orgId } = context;
-  if (email.kind === 'test' || !email.incidentId) return { subject: email.subject, html: email.html ?? '', text: '', inReplyTo: undefined, references: undefined };
+  if (email.kind === 'test' || !email.incidentId) return { subject: email.subject, html: email.html ?? '', text: htmlToText(email.html ?? ''), inReplyTo: undefined, references: undefined };
   const [incident] = await db.select().from(incidents).where(and(eq(incidents.id, email.incidentId), eq(incidents.orgId, orgId)));
   if (!incident) throw new Error('The notice no longer exists.');
   const settings = await readSettings(db, orgId);

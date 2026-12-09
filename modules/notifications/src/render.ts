@@ -143,14 +143,10 @@ const plain = (html: string) => htmlToText(html).replace(/\s*\n\s*/g, ' ').trim(
 export function render(input: RenderInput): Rendered {
   const values = valuesOf(input);
   const fill = (source: string) => source.replace(VARIABLE, (whole, name: string) => (name in values ? values[name]! : whole));
-  let body = input.template.html;
-  const add = (name: string, content: string) => {
-    if (!content || variablesIn(body).includes(name)) return;
-    body = /<\/body>/i.test(body) ? body.replace(/<\/body>/i, `<div style="padding:12px 20px;">${content}</div></body>`) : `${body}<div style="padding:12px 20px;">${content}</div>`;
-  };
-  add('latest_update', values.latest_update ?? '');
-  add('view_live_status', values.view_live_status ?? '');
-  const html = fill(body);
+  // What is added is already finished text: it goes in after the template is filled, so a `{{...}}` typed in an update stays as typed.
+  const extra = ['latest_update', 'view_live_status'].filter((name) => values[name] && !variablesIn(input.template.html).includes(name)).map((name) => `<div style="padding:12px 20px;">${values[name]}</div>`).join('');
+  let html = fill(input.template.html);
+  if (extra) html = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, () => `${extra}</body>`) : `${html}${extra}`;
   const subject = input.template.subject.replace(VARIABLE, (whole, name: string) => (name in values ? plain(values[name]!) : whole)).replace(/\s+/g, ' ').trim();
   return { subject, html, text: htmlToText(html) };
 }

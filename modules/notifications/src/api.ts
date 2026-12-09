@@ -193,8 +193,9 @@ class NotificationsController {
   private async build(orgId: string, input: PreviewInput) {
     const zone = await zoneOf(this.db, orgId);
     const settings = await readSettings(this.db, orgId);
-    const rows = await this.ensureTemplates(orgId);
-    const found = input.templateId ? rows.find((row) => row.id === input.templateId && row.type === input.type) : rows.find((row) => row.type === input.type && row.isDefault);
+    // A preview never writes: with no template saved yet it uses the plain one that would be created.
+    const rows = await this.db.select().from(templates).where(eq(templates.orgId, orgId));
+    const found = input.templateId ? rows.find((row) => row.id === input.templateId && row.type === input.type) : (rows.find((row) => row.type === input.type && row.isDefault) ?? { ...DEFAULT_TEMPLATES[input.type], id: '', orgId, isDefault: true, version: 0, createdAt: new Date(), updatedAt: new Date(), type: input.type });
     if (!found) throw notFound();
     // A template being edited is previewed as typed, not as last saved.
     const chosen = input.draft ? { ...found, subject: input.draft.subject, html: sanitizeHtml(input.draft.html) } : found;
