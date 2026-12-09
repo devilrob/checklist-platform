@@ -235,6 +235,7 @@ describe('the email', () => {
     expect(link).toMatch(new RegExp(`^${BASE}/status/[0-9a-f]{48}$`));
     expect(message.html).toContain(link);
     expect(message.text).toContain('The share is down.');
+    expect(message.text).toContain(`View live status (${link})`);
     expect(message.messageId).toMatch(/^<[0-9a-f-]+@status\.example\.com>$/);
     expect(message.inReplyTo).toBeUndefined();
     expect(await detail(id)).toMatchObject({ email: 'sent' });

@@ -20,6 +20,11 @@ export function sanitizeHtml(value: string): string {
 export function htmlToText(html: string): string {
   return html
     .replace(/<\s*(style|script)[^>]*>[\s\S]*?<\/\1>/gi, '')
+    // A link keeps its address next to its words, or a text-only reader could not follow it.
+    .replace(/<a\s[^>]*href\s*=\s*"(https?:[^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, (_whole, href: string, label: string) => {
+      const words = label.replace(/<[^>]+>/g, '').trim();
+      return words && words !== href ? `${words} (${href})` : href;
+    })
     .replace(/<\s*br\s*\/?>/gi, '\n')
     .replace(/<\/\s*(p|div|tr|h[1-6]|li)\s*>/gi, '\n')
     .replace(/<\/\s*t[dh]\s*>/gi, '  ')
