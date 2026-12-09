@@ -98,6 +98,8 @@ export async function createApp(config: Config) {
     await app.register(fastifyStatic, { root: web, wildcard: false });
     server.get('/*', async (request, reply) => {
       if (request.url.startsWith('/api/')) return reply.status(404).send({ error: 'not_found' });
+      // A status link must never be found through a search engine.
+      if (request.url.startsWith('/status/')) void reply.header('X-Robots-Tag', 'noindex');
       return reply.sendFile('index.html');
     });
   }

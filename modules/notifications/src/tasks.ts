@@ -1,5 +1,5 @@
 import { audit, type ScheduledTask } from '@platform/core';
-import { and, eq, inArray, isNotNull, lt, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, lt, notExists, or, sql } from 'drizzle-orm';
 import { deliver, waiting } from './job.js';
 import { manifest } from './manifest.js';
 import { FINISHED } from './model.js';
@@ -31,7 +31,9 @@ export const daily: ScheduledTask = {
       ...Object.entries(FINISHED).map(([type, statuses]) => and(eq(incidents.type, type as keyof typeof FINISHED), inArray(incidents.status, [...statuses]))),
     );
     // Open notices stay however old they are: somebody may still be waiting for the update.
-    const old = await db.delete(incidents).where(and(eq(incidents.orgId, orgId), lt(incidents.createdAt, cutoff), finished)).returning({ id: incidents.id });
+    const old = await db.delete(incidents).where(and(eq(incidents.orgId, orgId), lt(incidents.createdAt, cutoff), finished,
+      // A message still waiting to go out is never forgotten, however long the retention.
+      notExists(db.select({ one: sql`1` }).from(emails).where(and(eq(emails.incidentId, incidents.id), inArray(emails.status, ['pending', 'sending'])))))).returning({ id: incidents.id });
     await db.delete(emails).where(and(eq(emails.orgId, orgId), eq(emails.kind, 'test'), lt(emails.createdAt, sql`now() - interval '7 days'`)));
     if (old.length) await audit(db, { orgId, actor: 'system', action: 'notifications.retention', detail: { incidents: old.length }, requestId: 'daily' });
   },

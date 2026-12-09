@@ -461,6 +461,7 @@ describe('resend, schedule and archive', () => {
   it('forgets old finished notices and keeps the open ones', async () => {
     await clear();
     const old = (await send(admin, 'general', { title: 'Old', body: 'b' })).body.id;
+    await run(old);
     const openOld = (await send(admin, 'outage', outage())).body.id;
     await sql("update notifications_incidents set created_at = now() - interval '60 months'");
     await daily.run(context);
@@ -647,5 +648,15 @@ describe('review round five', () => {
     const test = (await admin.call('POST', '/api/notifications/incidents/test', { type: 'general', fields: { title: 'Hello', body: 'World' } })).body;
     await deliver(context, test.id, 'test');
     expect(sent.at(-1)!.text).toContain('World');
+  });
+});
+
+describe('review round six', () => {
+  it('keeps a notice whose email is still waiting, however old', async () => {
+    await clear();
+    const { id } = (await send(admin, 'general', { title: 'Later', body: 'b' }, { sendAt: `${new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10)}T09:00` })).body;
+    await sql("update notifications_incidents set created_at = now() - interval '60 months'");
+    await daily.run(context);
+    expect(await sql('select 1 from notifications_incidents where id = $1', [id])).toHaveLength(1);
   });
 });
