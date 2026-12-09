@@ -10,15 +10,16 @@
     }
   },
   "dependencies": {
+    "@modules/knowledge-base": "workspace:*",
+    "@modules/network-watch": "workspace:*",
+    "@modules/printer-pins": "workspace:*",
     "@platform/contracts": "workspace:*",
     "@platform/core": "workspace:*",
     "@platform/db": "workspace:*",
     "@platform/jobs": "workspace:*",
     "@platform/mailer": "workspace:*",
-    "drizzle-orm": "^0.45.4",
     "@platform/ops": "workspace:*",
-    "@modules/knowledge-base": "workspace:*",
-    "@modules/printer-pins": "workspace:*"
+    "drizzle-orm": "^0.45.4"
   },
   "files": [
     "dist"

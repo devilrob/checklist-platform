@@ -1,12 +1,12 @@
 /** The module's part of the daily job: review notices and unused files. */
-import type { DailyTask, TaskContext } from '@platform/core';
+import type { ScheduledTask, TaskContext } from '@platform/core';
 import { users } from '@platform/db';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNull, lte, sql } from 'drizzle-orm';
 import { manifest } from './manifest.js';
 import { articles } from './schema.js';
-import { removeUnusedFiles } from './store.js';
+import { removeUnusedFiles, today } from './store.js';
 
-export const daily: DailyTask = {
+export const daily: ScheduledTask = {
   moduleId: manifest.id,
   async run({ db, orgId, sendMail }: TaskContext) {
     await removeUnusedFiles(db, orgId);
@@ -16,7 +16,7 @@ export const daily: DailyTask = {
       .from(articles)
       .where(and(
         eq(articles.orgId, orgId), eq(articles.status, 'published'), isNull(articles.deletedAt),
-        eq(articles.reviewNotified, false), sql`${articles.reviewDue} <= current_date`,
+        eq(articles.reviewNotified, false), lte(articles.reviewDue, today()),
       ));
     if (!due.length) return;
 

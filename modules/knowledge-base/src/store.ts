@@ -72,7 +72,8 @@ export async function removeUnusedFiles(db: Db, orgId: string): Promise<number> 
   return removed.rows.length;
 }
 
-export const today = () => new Date().toISOString().slice(0, 10);
+/** The server's calendar day. Every review date is compared with this one, not with the database's clock. */
+export const today = () => new Date().toLocaleDateString('sv-SE');
 
 export function addMonths(day: string, months: number): string {
   const [year, month, date] = day.split('-').map(Number) as [number, number, number];

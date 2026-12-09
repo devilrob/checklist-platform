@@ -36,4 +36,4 @@ tools/     development scripts
 Copy the shape of `modules/knowledge-base`: manifest (id, permissions, navigation), schema and
 migrations, API, web pages, texts, tests, `AGENTS.md`. Register it in `apps/api/src/modules.ts`,
 `apps/web/src/modules.tsx` and the root `tsconfig.json`. A V7 import goes in `apps/api/src/imports.ts`;
-a daily task or queued job in `apps/worker/src/modules.ts`.
+scheduled or queued work in `apps/worker/src/modules.ts`.
