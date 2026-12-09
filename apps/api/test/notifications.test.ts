@@ -661,3 +661,14 @@ describe('review round six', () => {
     expect(await sql('select 1 from notifications_incidents where id = $1', [id])).toHaveLength(1);
   });
 });
+
+describe('review round seven', () => {
+  it('lets a resend replace an email abandoned in sending, but not one in progress', async () => {
+    await clear();
+    const { id } = (await send(admin, 'general', { title: 'x', body: 'y' })).body;
+    await sql("update notifications_emails set status = 'sending', attempted_at = now() where incident_id = $1", [id]);
+    expect((await admin.call('POST', `/api/notifications/incidents/${id}/resend`, {})).body.error).toBe('already_waiting');
+    await sql("update notifications_emails set attempted_at = now() - interval '30 minutes' where incident_id = $1", [id]);
+    expect((await admin.call('POST', `/api/notifications/incidents/${id}/resend`, {})).status).toBe(201);
+  });
+});

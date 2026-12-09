@@ -3,7 +3,7 @@ import { audit, writeSetting } from '@platform/core';
 import { type CurrentSession, DB, JOBS, Permission, RequestId, RequiresModule, Session, Validate } from '@platform/core/nest';
 import { type Db, users } from '@platform/db';
 import { type Jobs, MODULE_JOB } from '@platform/jobs';
-import { and, asc, desc, eq, inArray, isNotNull, isNull, not, or, type SQL, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, not, or, type SQL, sql } from 'drizzle-orm';
 import { createHash, randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { DEFAULT_TEMPLATES } from './defaults.js';
@@ -401,7 +401,11 @@ class NotificationsController {
     // Looking for a waiting email and making the new one happen together, so two clicks make one.
     await this.db.transaction(async (tx) => {
       await tx.select({ id: incidents.id }).from(incidents).where(and(eq(incidents.id, id), eq(incidents.orgId, session.orgId))).for('update');
-      const [open] = await tx.select({ id: emails.id }).from(emails).where(and(eq(emails.incidentId, id), inArray(emails.status, ['pending', 'sending']))).limit(1);
+      const [open] = await tx.select({ id: emails.id }).from(emails).where(and(
+        eq(emails.incidentId, id),
+        // An email stuck in `sending` for ten minutes was abandoned by a worker that stopped: it no longer blocks a resend the person chose to make.
+        or(eq(emails.status, 'pending'), and(eq(emails.status, 'sending'), gt(emails.attemptedAt, sql`now() - interval '10 minutes'`))),
+      )).limit(1);
       if (open) throw new ConflictException({ error: 'already_waiting' });
       await tx.insert(emails).values({
         id: emailId, orgId: session.orgId, incidentId: id, kind: 'resend', toList: body.to?.length ? body.to : incident.toList, ccList: body.to?.length ? [] : incident.ccList, bccList: body.to?.length ? [] : incident.bccList,
