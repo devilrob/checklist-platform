@@ -137,10 +137,11 @@ class NotificationsController {
 
   @Post('templates/:id/duplicate')
   @Permission('notifications.manage')
-  async duplicate(@Param('id', ParseUUIDPipe) id: string, @Session() session: CurrentSession) {
+  async duplicate(@Param('id', ParseUUIDPipe) id: string, @Session() session: CurrentSession, @RequestId() requestId: string) {
     const [row] = await this.db.select().from(templates).where(and(eq(templates.id, id), eq(templates.orgId, session.orgId)));
     if (!row) throw notFound();
     const [copy] = await this.db.insert(templates).values({ orgId: session.orgId, name: `${row.name} (copy)`.slice(0, 120), type: row.type, subject: row.subject, html: row.html, isDefault: false }).returning();
+    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'notifications.template.saved', target: copy!.id, detail: { name: copy!.name, copiedFrom: id }, requestId });
     return toTemplate(copy!);
   }
 
@@ -356,6 +357,7 @@ class NotificationsController {
     const mail = !internal && (input.email ?? true);
     const emailId = mail ? crypto.randomUUID() : null;
     const settings = await readSettings(this.db, session.orgId);
+    let later = false;
     const update = await this.db.transaction(async (tx) => {
       const [locked] = await tx.select({ status: incidents.status, archivedAt: incidents.archivedAt }).from(incidents).where(and(eq(incidents.id, id), eq(incidents.orgId, session.orgId))).for('update');
       if (!locked) throw notFound();
@@ -367,15 +369,19 @@ class NotificationsController {
       }).returning();
       await tx.update(incidents).set(target ? { status: target, updatedAt: new Date() } : { updatedAt: new Date() }).where(and(eq(incidents.id, id), eq(incidents.orgId, session.orgId)));
       if (emailId) {
+        // The first notice may still be waiting for its scheduled time: nothing can reach people before it.
+        const [first] = await tx.select({ dueAt: emails.dueAt, status: emails.status }).from(emails).where(and(eq(emails.incidentId, id), eq(emails.kind, 'initial')));
+        const holdUntil = first && first.status === 'pending' && first.dueAt.getTime() > Date.now() ? new Date(first.dueAt.getTime() + 1000) : null;
+        later = Boolean(holdUntil);
         await tx.insert(emails).values({
           id: emailId, orgId: session.orgId, incidentId: id, updateId: row!.id, kind: 'update', toList: incident.toList, ccList: incident.ccList, bccList: incident.bccList,
-          messageId: `<${emailId}@${domainOf(settings.publicBaseUrl)}>`, createdBy: session.email,
+          messageId: `<${emailId}@${domainOf(settings.publicBaseUrl)}>`, createdBy: session.email, ...(holdUntil ? { dueAt: holdUntil, scheduled: true } : {}),
         });
       }
       return row!;
     });
     await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'notifications.updated', target: id, detail: { visibility: input.visibility, status: update.kind === 'status' ? update.status : null }, requestId });
-    if (emailId) await this.jobs.send(MODULE_JOB, { moduleId: manifest.id, orgId: session.orgId, data: { emailId }, requestId }).catch(() => undefined);
+    if (emailId && !later) await this.jobs.send(MODULE_JOB, { moduleId: manifest.id, orgId: session.orgId, data: { emailId }, requestId }).catch(() => undefined);
     return { id: update.id };
   }
 

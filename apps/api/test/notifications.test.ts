@@ -429,8 +429,8 @@ describe('resend, schedule and archive', () => {
     expect(sent).toHaveLength(1);
     expect(await detail(id)).toMatchObject({ email: 'sent', scheduledFor: null });
     expect((await send(admin, 'general', { title: 'x', body: 'y' }, { sendAt: '2200-01-01T09:00' })).body.error).toBe('invalid_field');
-    // Even half a minute ahead is a scheduled send, not an immediate one.
-    const soon = new Date(Date.now() + 30_000).toLocaleString('sv-SE', { timeZone: ZONE }).slice(0, 16).replace(' ', 'T');
+    // A minute or so ahead is still a scheduled send, not an immediate one.
+    const soon = new Date(Date.now() + 90_000).toLocaleString('sv-SE', { timeZone: ZONE }).slice(0, 16).replace(' ', 'T');
     const near = (await send(admin, 'general', { title: 'Soon', body: 'b' }, { sendAt: soon })).body;
     expect(near.scheduled).toBe(true);
     expect((await send(admin, 'general', { title: 'x', body: 'y' }, { sendAt: 'someday' })).body.error).toBe('invalid_field');
@@ -596,5 +596,27 @@ describe('review round two', () => {
     await admin.call('POST', `/api/notifications/incidents/${id}/resend`, {});
     await run(id);
     expect(sent.at(-1)!.html).toContain('Cause found');
+  });
+});
+
+describe('review round three', () => {
+  it('holds an update until the scheduled first notice has gone', async () => {
+    await clear();
+    const ahead = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+    const { id } = (await send(admin, 'outage', outage(), { sendAt: `${ahead}T09:00` })).body;
+    await admin.call('POST', `/api/notifications/incidents/${id}/updates`, { text: 'More news', visibility: 'public' });
+    await run(id);
+    await frequent.run(context);
+    expect(sent).toHaveLength(0);
+    const rows = await sql<{ kind: string; scheduled: boolean; due_at: Date }>('select kind, scheduled, due_at from notifications_emails where incident_id = $1 order by due_at', [id]);
+    expect(rows.map((row) => [row.kind, row.scheduled])).toEqual([['initial', true], ['update', true]]);
+    expect(rows[1]!.due_at.getTime()).toBeGreaterThan(rows[0]!.due_at.getTime());
+  });
+
+  it('audits a duplicated template', async () => {
+    const [one] = (await admin.call('GET', '/api/notifications/templates')).body as { id: string }[];
+    const before = (await sql('select 1 from audit_events where action = $1', ['notifications.template.saved'])).length;
+    await admin.call('POST', `/api/notifications/templates/${one!.id}/duplicate`);
+    expect((await sql('select 1 from audit_events where action = $1', ['notifications.template.saved'])).length).toBe(before + 1);
   });
 });
