@@ -1,0 +1,83 @@
+/** Mails a notice from the queue, outside the request that saved it. */
+import { audit, type ModuleJob, type TaskContext } from '@platform/core';
+import { and, asc, desc, eq, lt, lte, ne, or } from 'drizzle-orm';
+import { isLive } from './model.js';
+import { manifest } from './manifest.js';
+import { render, type TimelineEntry } from './render.js';
+import { emails, incidents, updates } from './schema.js';
+import { organizationName, readSettings, zoneOf } from './store.js';
+
+const MESSAGE = (error: unknown) => (error instanceof Error ? error.message : 'Unknown error').slice(0, 300);
+const REFERENCES_KEPT = 12;
+
+/** The public address of a notice, or empty when it has no live page or the link was revoked. */
+export const statusLink = (base: string, token: string | null, revoked: boolean) => (base && token && !revoked ? `${base.replace(/\/+$/, '')}/status/${token}` : '');
+
+async function build(context: TaskContext, email: typeof emails.$inferSelect) {
+  const { db, orgId } = context;
+  if (email.kind === 'test' || !email.incidentId) return { subject: email.subject, html: email.html ?? '', text: '', inReplyTo: undefined, references: undefined };
+  const [incident] = await db.select().from(incidents).where(and(eq(incidents.id, email.incidentId), eq(incidents.orgId, orgId)));
+  if (!incident) throw new Error('The notice no longer exists.');
+  const settings = await readSettings(db, orgId);
+  const all = await db.select().from(updates).where(and(eq(updates.incidentId, incident.id), eq(updates.visibility, 'public'), ne(updates.kind, 'initial'))).orderBy(desc(updates.createdAt));
+  const upTo = email.updateId ? all.find((entry) => entry.id === email.updateId) : undefined;
+  const shown = email.kind === 'update' && upTo ? all.filter((entry) => entry.createdAt <= upTo.createdAt) : all;
+  const timeline: TimelineEntry[] = shown.map((entry) => ({ text: entry.text, at: entry.createdAt.toISOString(), status: entry.kind === 'status' ? entry.status : null }));
+  const rendered = render({
+    type: incident.type, template: { subject: incident.templateSubject, html: incident.templateHtml }, number: incident.number, status: incident.status, fields: incident.fields,
+    zone: await zoneOf(db, orgId), organization: await organizationName(db, orgId), serviceDeskContact: settings.serviceDeskContact,
+    statusLink: isLive(incident.type) ? statusLink(settings.publicBaseUrl, incident.publicToken, Boolean(incident.linkRevokedAt)) : '', timeline, announce: email.kind === 'update',
+  });
+  // The first message of a notice opens its thread; everything after answers it.
+  const [first] = await db.select({ messageId: emails.messageId }).from(emails).where(and(eq(emails.incidentId, incident.id), eq(emails.kind, 'initial'))).orderBy(asc(emails.createdAt)).limit(1);
+  const earlier = await db.select({ messageId: emails.messageId }).from(emails)
+    .where(and(eq(emails.incidentId, incident.id), eq(emails.status, 'sent'), ne(emails.id, email.id))).orderBy(desc(emails.createdAt)).limit(REFERENCES_KEPT);
+  const isFirst = first?.messageId === email.messageId;
+  return {
+    subject: isFirst ? rendered.subject : `Re: ${rendered.subject}`, html: rendered.html, text: rendered.text,
+    inReplyTo: isFirst ? undefined : first?.messageId, references: isFirst ? undefined : [...new Set([first?.messageId, ...earlier.map((row) => row.messageId).reverse()].filter(Boolean) as string[])],
+  };
+}
+
+/** Idempotent: an email is claimed before it is sent, and one that may have left is never sent again by itself. */
+export async function deliver(context: TaskContext, id: string, requestId: string): Promise<void> {
+  const { db, orgId } = context;
+  const [claimed] = await db.update(emails).set({ status: 'sending', error: null, attemptedAt: new Date() })
+    .where(and(eq(emails.id, id), eq(emails.orgId, orgId), eq(emails.status, 'pending'), lte(emails.dueAt, new Date()))).returning();
+  if (!claimed) return;
+  const settings = await readSettings(db, orgId);
+  try {
+    const content = await build(context, claimed);
+    await db.update(emails).set({ subject: content.subject }).where(eq(emails.id, id));
+    const result = await context.sendMail({
+      to: claimed.toList.join(', '), ...(claimed.ccList.length && { cc: claimed.ccList.join(', ') }), ...(claimed.bccList.length && { bcc: claimed.bccList.join(', ') }),
+      ...(settings.replyTo && { replyTo: settings.replyTo }), subject: content.subject, text: content.text, html: content.html, messageId: claimed.messageId,
+      ...(content.inReplyTo && { inReplyTo: content.inReplyTo }), ...(content.references?.length && { references: content.references }),
+    });
+    if (result === false) {
+      await db.update(emails).set({ status: 'not_configured' }).where(eq(emails.id, id));
+      await audit(db, { orgId, actor: 'system', action: 'notifications.email.not_configured', target: id, requestId });
+      return;
+    }
+    const rejected = typeof result === 'object' ? result.rejected : [];
+    const nobody = typeof result === 'object' && result.accepted.length === 0 && rejected.length > 0;
+    await db.update(emails).set(nobody
+      ? { status: 'failed', error: `The mail server rejected every address: ${rejected.join(', ')}`.slice(0, 300), rejected }
+      : { status: 'sent', sentAt: new Date(), rejected }).where(eq(emails.id, id));
+    await audit(db, { orgId, actor: 'system', action: nobody ? 'notifications.email.failed' : 'notifications.email.sent', target: id, detail: { rejected: rejected.length }, requestId });
+  } catch (error) {
+    await db.update(emails).set({ status: 'failed', error: MESSAGE(error) }).where(eq(emails.id, id));
+    await audit(db, { orgId, actor: 'system', action: 'notifications.email.failed', target: id, requestId });
+  }
+}
+
+export const job: ModuleJob = {
+  moduleId: manifest.id,
+  async run(context, data, requestId) {
+    if (typeof data.emailId === 'string') await deliver(context, data.emailId, requestId);
+  },
+};
+
+/** Emails left waiting: the queue lost them, or they are scheduled and the time has come. */
+export const waiting = (olderThan: Date) =>
+  and(eq(emails.status, 'pending'), lte(emails.dueAt, new Date()), or(eq(emails.scheduled, true), lt(emails.dueAt, olderThan)));

@@ -1,0 +1,521 @@
+import { v7Import } from '@modules/notifications/import';
+import { deliver } from '@modules/notifications/job';
+import { daily, frequent } from '@modules/notifications/tasks';
+import { type MailMessage, SecretStore, type TaskContext, writeSetting } from '@platform/core';
+import { connect, organizations } from '@platform/db';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { PASSWORD, startPlatform } from './harness.js';
+
+type Platform = Awaited<ReturnType<typeof startPlatform>>;
+type Client = ReturnType<Platform['client']>;
+
+const BASE = 'https://status.example.com';
+const ZONE = 'America/New_York';
+
+let platform: Platform;
+let admin: Client;
+let operator: Client;
+let viewer: Client;
+let context: TaskContext;
+let database: ReturnType<typeof connect>;
+let orgId: string;
+const sent: MailMessage[] = [];
+/** What the fake mail server does with the next message. */
+let mail: 'ok' | 'off' | 'throw' | 'reject-all' | 'reject-some' = 'ok';
+
+async function sql<T extends object>(text: string, values: unknown[] = []): Promise<T[]> {
+  const client = new pg.Client({ connectionString: platform.config.DATABASE_URL });
+  await client.connect();
+  try {
+    return (await client.query<T>(text, values)).rows;
+  } finally {
+    await client.end();
+  }
+}
+
+beforeAll(async () => {
+  platform = await startPlatform();
+  admin = platform.client();
+  const code = await platform.setupCode();
+  await admin.call('POST', '/api/setup', { organizationName: 'Example Co', displayName: 'Admin', email: 'admin@example.com', password: PASSWORD, code });
+  await admin.signIn('admin@example.com');
+  operator = await platform.account(admin, 'operator', 'operator@example.com');
+  viewer = await platform.account(admin, 'viewer', 'viewer@example.com');
+  database = connect(platform.config.DATABASE_URL);
+  [{ id: orgId }] = (await database.db.select().from(organizations)) as [{ id: string }];
+  await sql('update organizations set timezone = $1', [ZONE]);
+  context = {
+    db: database.db, orgId, secrets: new SecretStore(database.db, platform.config.APP_MASTER_KEY),
+    sendMail: async (message) => {
+      if (mail === 'off') return false;
+      if (mail === 'throw') throw new Error('The mail server refused the message');
+      sent.push(message);
+      if (mail === 'reject-all') return { accepted: [], rejected: message.to.split(', ') };
+      if (mail === 'reject-some') return { accepted: ['team@example.com'], rejected: ['gone@example.com'] };
+      return { accepted: message.to.split(', '), rejected: [] };
+    },
+  };
+});
+
+afterAll(async () => {
+  database.close();
+  await platform.stop();
+});
+
+const settings = (changes: object = {}) => admin.call('PUT', '/api/notifications/settings', {
+  to: ['team@example.com'], cc: [], bcc: [], replyTo: '', publicBaseUrl: BASE, serviceDeskContact: 'Call the service desk', retentionMonths: 36, ...changes,
+});
+const outage = (changes: object = {}) => ({ services: 'R&D file share', users: 'Everyone', priority: 'P1', description: 'The share is down.\nWe are on it.', ...changes });
+const send = (client: Client, type: string, fields: object, extra: object = {}) =>
+  client.call('POST', '/api/notifications/incidents', { id: crypto.randomUUID(), type, fields, ...extra });
+const detail = async (id: string) => (await admin.call('GET', `/api/notifications/incidents/${id}`)).body;
+const publicOf = async (link: string) => platform.client().call('GET', `/api/notifications/public/${link.split('/').pop()}`);
+const run = async (id: string) => {
+  const emailIds = (await sql<{ id: string }>("select id from notifications_emails where incident_id = $1 and status = 'pending' order by created_at", [id])).map((row) => row.id);
+  for (const emailId of emailIds) await deliver(context, emailId, 'test');
+};
+const clear = async () => {
+  await sql('delete from notifications_incidents');
+  await sql('delete from notifications_emails');
+  sent.length = 0;
+  mail = 'ok';
+};
+
+describe('permissions', () => {
+  it('lets operators read, only administrators send and nobody else look', async () => {
+    expect((await operator.call('GET', '/api/notifications/incidents')).status).toBe(200);
+    expect((await operator.call('GET', '/api/notifications/templates')).status).toBe(200);
+    expect((await viewer.call('GET', '/api/notifications/incidents')).status).toBe(403);
+    expect((await operator.call('PUT', '/api/notifications/settings', {})).status).toBe(403);
+    expect((await operator.call('GET', '/api/notifications/settings')).status).toBe(403);
+    expect((await send(operator, 'general', { title: 'x', body: 'y' })).status).toBe(403);
+    expect((await operator.call('POST', '/api/notifications/incidents/test', { type: 'general', fields: {} })).status).toBe(403);
+    expect((await operator.call('POST', '/api/notifications/templates', {})).status).toBe(403);
+  });
+});
+
+describe('templates', () => {
+  it('starts with a plain template per kind of notice and keeps one default each', async () => {
+    const list = (await admin.call('GET', '/api/notifications/templates')).body as { id: string; type: string; isDefault: boolean; html: string; name: string }[];
+    expect(list.map((entry) => entry.type).sort()).toEqual(['dlp', 'general', 'maintenance', 'outage']);
+    expect(list.every((entry) => entry.isDefault)).toBe(true);
+    // Nothing of a company is written into what a new company starts with.
+    expect(list.map((entry) => entry.html).join(' ')).not.toMatch(/east|sertifi|logo/i);
+  });
+
+  it('refuses a template with a variable nobody fills in or without what the notice is about', async () => {
+    const body = { name: 'Mine', type: 'outage', subject: 'Down: {{services}}', html: '<p>{{description}} {{view_live_status}}</p>' };
+    expect((await admin.call('POST', '/api/notifications/templates', { ...body, html: '<p>{{description}} {{logo_url}}</p>' })).body).toMatchObject({ error: 'template_invalid', unknown: ['logo_url'] });
+    expect((await admin.call('POST', '/api/notifications/templates', { ...body, html: '<p>Nothing here</p>' })).body).toMatchObject({ error: 'template_invalid', missing: ['description'] });
+    expect((await admin.call('POST', '/api/notifications/templates', { ...body, subject: '{{sender_email}}' })).body.unknown).toEqual(['sender_email']);
+    const saved = (await admin.call('POST', '/api/notifications/templates', { ...body, html: '<p>{{description}}</p><script>alert(1)</script><b onclick="x()">hi</b>' })).body;
+    expect(saved).toMatchObject({ isDefault: false, version: 1 });
+    expect(saved.html).not.toMatch(/<script|onclick/);
+  });
+
+  it('counts versions, switches the default and keeps the one in use', async () => {
+    const created = (await admin.call('POST', '/api/notifications/templates', { name: 'Second', type: 'general', subject: '{{title}}', html: '<p>{{body}}</p>' })).body;
+    const edited = (await admin.call('PUT', `/api/notifications/templates/${created.id}`, { name: 'Second', type: 'general', subject: 'Hello {{title}}', html: '<p>{{body}}</p>' })).body;
+    expect(edited.version).toBe(2);
+    expect((await admin.call('PUT', `/api/notifications/templates/${created.id}`, { name: 'Second', type: 'outage', subject: '{{services}}', html: '{{description}}' })).status).toBe(400);
+    expect((await admin.call('DELETE', `/api/notifications/templates/${created.id}`)).status).toBe(200);
+    const other = (await admin.call('POST', '/api/notifications/templates', { name: 'Third', type: 'general', subject: '{{title}}', html: '<p>{{body}}</p>' })).body;
+    await admin.call('POST', `/api/notifications/templates/${other.id}/default`);
+    const list = (await admin.call('GET', '/api/notifications/templates')).body as { id: string; type: string; isDefault: boolean }[];
+    expect(list.filter((entry) => entry.type === 'general' && entry.isDefault).map((entry) => entry.id)).toEqual([other.id]);
+    const old = list.find((entry) => entry.type === 'general' && !entry.isDefault && entry.id !== other.id)!;
+    expect((await admin.call('DELETE', `/api/notifications/templates/${other.id}`)).body.error).toBe('default_template');
+    const copy = (await admin.call('POST', `/api/notifications/templates/${old.id}/duplicate`)).body;
+    expect(copy.name).toMatch(/\(copy\)$/);
+    expect((await admin.call('POST', `/api/notifications/templates/${crypto.randomUUID()}/default`)).status).toBe(404);
+  });
+});
+
+describe('settings', () => {
+  it('validates the addresses and the public address, and drops a trailing slash', async () => {
+    expect((await settings({ to: ['nope'] })).status).toBe(400);
+    expect((await settings({ publicBaseUrl: 'ftp://x' })).status).toBe(400);
+    expect((await settings({ retentionMonths: 1 })).status).toBe(400);
+    expect((await settings({ publicBaseUrl: `${BASE}/` })).body.publicBaseUrl).toBe(BASE);
+    expect((await operator.call('GET', '/api/notifications/config')).body).toMatchObject({ zone: ZONE, defaults: { to: ['team@example.com'] }, publicUrlSet: true });
+  });
+});
+
+describe('sending', () => {
+  it('asks for what is missing before anything is saved', async () => {
+    await clear();
+    expect((await send(admin, 'outage', outage({ services: '' }))).body).toMatchObject({ error: 'field_required', field: 'services' });
+    expect((await send(admin, 'dlp', { sender_email: 'not an email', email_subject: 's' })).body).toMatchObject({ error: 'invalid_field', field: 'sender_email' });
+    expect((await send(admin, 'maintenance', { services: 'VPN', description: 'x', starts_at: '2026-12-09T14:00', ends_at: '2026-12-09T13:00' })).body).toMatchObject({ error: 'window_invalid' });
+    expect((await send(admin, 'maintenance', { services: 'VPN', description: 'x', starts_at: 'tomorrow', ends_at: '2026-12-09T13:00' })).body).toMatchObject({ error: 'invalid_field', field: 'starts_at' });
+    expect((await send(admin, 'outage', outage(), { to: [] })).body.error).toBe('recipients_required');
+    await settings({ publicBaseUrl: '' });
+    expect((await send(admin, 'outage', outage())).body.error).toBe('public_url_required');
+    expect((await send(admin, 'general', { title: 'x', body: 'y' })).status).toBe(201);
+    await settings();
+    expect(await sql('select 1 from notifications_incidents')).toHaveLength(1);
+  });
+
+  it('gives each notice its number, and never reuses one', async () => {
+    await clear();
+    const day = new Date().toLocaleDateString('sv-SE', { timeZone: ZONE }).replaceAll('-', '');
+    const first = (await send(admin, 'outage', outage())).body;
+    const second = (await send(admin, 'outage', outage())).body;
+    const mine = (await send(admin, 'general', { title: 'x', body: 'y' }, { number: 'CHG-1234' })).body;
+    expect([first.number, second.number, mine.number]).toEqual([`INC-${day}-01`, `INC-${day}-02`, 'CHG-1234']);
+    expect((await send(admin, 'outage', outage(), { number: 'chg-1234' })).body.error).toBe('number_in_use');
+    expect(await sql('select 1 from notifications_incidents')).toHaveLength(3);
+  });
+
+  it('finds the first send again when it arrives twice, even at once', async () => {
+    await clear();
+    const id = crypto.randomUUID();
+    const body = { id, type: 'outage', fields: outage() };
+    const results = await Promise.all([admin.call('POST', '/api/notifications/incidents', body), admin.call('POST', '/api/notifications/incidents', body)]);
+    expect(results.every((result) => result.body.id === id)).toBe(true);
+    expect(results.map((result) => result.status).sort()).toEqual([201, 201]);
+    expect(await sql('select 1 from notifications_incidents where id = $1', [id])).toHaveLength(1);
+    expect(await sql('select 1 from notifications_emails where incident_id = $1', [id])).toHaveLength(1);
+    expect((await admin.call('POST', '/api/notifications/incidents', { ...body, fields: outage({ priority: 'P2' }) })).body.error).toBe('submission_id_used');
+  });
+
+  it('shows the notice as it will go, and the test goes to the sender only', async () => {
+    await clear();
+    const view = (await operator.call('POST', '/api/notifications/incidents/preview', { type: 'outage', fields: outage({ description: '' }) })).body;
+    expect(view).toMatchObject({ missing: ['description'], to: ['team@example.com'], publicUrlMissing: false });
+    expect(view.subject).toContain('R&D file share');
+    expect(view.html).toContain('R&amp;D file share');
+    const test = (await admin.call('POST', '/api/notifications/incidents/test', { type: 'outage', fields: outage() })).body;
+    await deliver(context, test.id, 'test');
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ to: 'admin@example.com' });
+    expect(sent[0]!.subject).toMatch(/^\[Test\] /);
+    expect((await admin.call('POST', '/api/notifications/incidents/test', { type: 'outage', fields: outage({ description: '' }) })).body.error).toBe('field_required');
+  });
+});
+
+describe('the email', () => {
+  it('escapes text once, keeps the subject plain and carries the live link', async () => {
+    await clear();
+    const { id } = (await send(admin, 'outage', outage({ started_at: '2026-12-09T14:00' }))).body;
+    await run(id);
+    expect(sent).toHaveLength(1);
+    const message = sent[0]!;
+    expect(message.to).toBe('team@example.com');
+    expect(message.subject).toContain('R&D file share');
+    expect(message.subject).not.toContain('&amp;');
+    expect(message.html).toContain('R&amp;D file share');
+    expect(message.html).not.toContain('&amp;amp;');
+    expect(message.html).toContain('The share is down.<br>We are on it.');
+    // The start was typed on the company's clock (New York) and is shown on it.
+    expect(message.html).toContain('2026-12-09 14:00');
+    const link = (await detail(id)).link as string;
+    expect(link).toMatch(new RegExp(`^${BASE}/status/[0-9a-f]{48}$`));
+    expect(message.html).toContain(link);
+    expect(message.text).toContain('The share is down.');
+    expect(message.messageId).toMatch(/^<[0-9a-f-]+@status\.example\.com>$/);
+    expect(message.inReplyTo).toBeUndefined();
+    expect(await detail(id)).toMatchObject({ email: 'sent' });
+  });
+
+  it('stores times as instants of the company clock', async () => {
+    await clear();
+    const { id } = (await send(admin, 'maintenance', { services: 'VPN', description: 'Patching', starts_at: '2026-12-09T14:00', ends_at: '2026-12-09T16:30' })).body;
+    expect((await detail(id)).fields).toMatchObject({ starts_at: '2026-12-09T19:00:00.000Z', ends_at: '2026-12-09T21:30:00.000Z' });
+    await run(id);
+    expect(sent[0]!.html).toContain('2026-12-09 14:00 EST - 2026-12-09 16:30 EST');
+  });
+
+  it('sends once, and keeps a failure, a rejection and a missing mail setup visible', async () => {
+    await clear();
+    const { id } = (await send(admin, 'general', { title: 'Wi-Fi', body: 'Maintenance tonight' })).body;
+    await run(id);
+    await run(id);
+    const [emailId] = (await sql<{ id: string }>('select id from notifications_emails where incident_id = $1', [id])).map((row) => row.id);
+    await deliver(context, emailId!, 'again');
+    expect(sent).toHaveLength(1);
+
+    mail = 'throw';
+    const failed = (await send(admin, 'general', { title: 'a', body: 'b' })).body.id;
+    await run(failed);
+    expect(await detail(failed)).toMatchObject({ email: 'failed' });
+    expect((await detail(failed)).emails[0]).toMatchObject({ error: 'The mail server refused the message' });
+
+    mail = 'reject-all';
+    const nobody = (await send(admin, 'general', { title: 'a', body: 'b' })).body.id;
+    await run(nobody);
+    expect((await detail(nobody)).emails[0]).toMatchObject({ status: 'failed', rejected: ['team@example.com'] });
+
+    mail = 'reject-some';
+    const some = (await send(admin, 'general', { title: 'a', body: 'b' }, { to: ['team@example.com', 'gone@example.com'] })).body.id;
+    await run(some);
+    expect((await detail(some)).emails[0]).toMatchObject({ status: 'sent', rejected: ['gone@example.com'] });
+
+    mail = 'off';
+    const unset = (await send(admin, 'general', { title: 'a', body: 'b' })).body.id;
+    await run(unset);
+    expect(await detail(unset)).toMatchObject({ email: 'not_configured' });
+    mail = 'ok';
+  });
+
+  it('never sends again by itself what may already have left', async () => {
+    await clear();
+    const { id } = (await send(admin, 'general', { title: 'a', body: 'b' }, { sendAt: '2000-01-01T00:00' })).body;
+    await sql("update notifications_emails set status = 'sending' where incident_id = $1", [id]);
+    await sql("update notifications_emails set created_at = now() - interval '1 hour', due_at = now() - interval '1 hour' where incident_id = $1", [id]);
+    await frequent.run(context);
+    expect(sent).toHaveLength(0);
+    expect((await detail(id)).emails[0].status).toBe('sending');
+  });
+});
+
+describe('updates', () => {
+  it('answers in the same thread, with the latest update and the timeline', async () => {
+    await clear();
+    const { id } = (await send(admin, 'outage', outage())).body;
+    await run(id);
+    const initial = sent[0]!;
+    expect((await admin.call('POST', `/api/notifications/incidents/${id}/updates`, { text: 'Cause found: a full disk.', visibility: 'public', status: 'identified' })).status).toBe(201);
+    await run(id);
+    const second = sent[1]!;
+    expect(second.subject).toBe(`Re: ${initial.subject}`);
+    expect(second.inReplyTo).toBe(initial.messageId);
+    expect(second.references).toEqual([initial.messageId]);
+    expect(second.html).toContain('Cause found: a full disk.');
+    expect(second.html).toContain('Identified');
+    expect(await detail(id)).toMatchObject({ status: 'identified' });
+    await admin.call('POST', `/api/notifications/incidents/${id}/updates`, { text: 'Restarted.', visibility: 'public', status: 'monitoring' });
+    await run(id);
+    expect(sent[2]!.references).toEqual([initial.messageId, second.messageId]);
+    expect(sent[2]!.html).toContain('Cause found: a full disk.');
+  });
+
+  it('follows the states: nothing closes before it is resolved, nothing finished changes without saying so', async () => {
+    await clear();
+    const { id } = (await send(admin, 'outage', outage())).body;
+    const post = (body: object) => admin.call('POST', `/api/notifications/incidents/${id}/updates`, { visibility: 'public', text: 'x', email: false, ...body });
+    expect((await post({ status: 'closed' })).body.error).toBe('must_resolve_first');
+    expect((await post({ status: 'banana' })).body.error).toBe('invalid_status');
+    expect((await post({ status: 'resolved' })).status).toBe(201);
+    expect((await post({ status: 'investigating' })).body.error).toBe('reopen_required');
+    expect((await post({})).body.error).toBe('reopen_required');
+    expect((await post({ status: 'investigating', reopen: true })).status).toBe(201);
+    expect((await detail(id)).status).toBe('investigating');
+    await post({ status: 'resolved' });
+    expect((await post({ status: 'closed' })).status).toBe(201);
+  });
+
+  it('keeps internal notes out of the public page and out of the states', async () => {
+    await clear();
+    const { id } = (await send(admin, 'outage', outage())).body;
+    expect((await admin.call('POST', `/api/notifications/incidents/${id}/updates`, { text: 'Vendor says it is the controller', visibility: 'internal', status: 'resolved' })).body.error).toBe('internal_cannot_change_status');
+    await admin.call('POST', `/api/notifications/incidents/${id}/updates`, { text: 'Vendor says it is the controller', visibility: 'internal' });
+    await admin.call('POST', `/api/notifications/incidents/${id}/updates`, { text: 'We are still working on it.', visibility: 'public', email: false });
+    await run(id);
+    const link = (await detail(id)).link as string;
+    const page = (await publicOf(link)).body;
+    expect(JSON.stringify(page)).not.toContain('Vendor says');
+    expect(page.updates.map((entry: { text: string }) => entry.text)).toEqual(['We are still working on it.']);
+    expect(sent).toHaveLength(1);
+    const one = (await send(admin, 'general', { title: 'x', body: 'y' })).body.id;
+    expect((await admin.call('POST', `/api/notifications/incidents/${one}/updates`, { text: 'z', visibility: 'public' })).body.error).toBe('not_live');
+    expect((await admin.call('POST', `/api/notifications/incidents/${one}/updates`, { text: 'z', visibility: 'internal' })).status).toBe(201);
+  });
+});
+
+describe('the public page', () => {
+  it('shows what is public, hides who and to whom, and closes with the link', async () => {
+    await clear();
+    const { id } = (await send(admin, 'outage', outage())).body;
+    const link = (await detail(id)).link as string;
+    const client = platform.client();
+    const page = await client.call('GET', `/api/notifications/public/${link.split('/').pop()}`);
+    expect(page.status).toBe(200);
+    expect(page.headers['cache-control']).toBe('no-store');
+    expect(page.headers['x-robots-tag']).toBe('noindex');
+    expect(page.body).toMatchObject({ organization: 'Example Co', type: 'outage', status: 'investigating', fields: { services: 'R&D file share', description: 'The share is down.\nWe are on it.' } });
+    expect(JSON.stringify(page.body)).not.toMatch(/admin@example|team@example|author|createdBy/);
+    expect((await client.call('GET', `/api/notifications/public/${'0'.repeat(48)}`)).status).toBe(404);
+    expect((await client.call('GET', '/api/notifications/public/short')).status).toBe(404);
+
+    expect((await operator.call('DELETE', `/api/notifications/incidents/${id}/link`)).status).toBe(403);
+    expect((await admin.call('DELETE', `/api/notifications/incidents/${id}/link`)).status).toBe(200);
+    expect((await publicOf(link)).status).toBe(404);
+    expect(await detail(id)).toMatchObject({ link: null, linkRevoked: true });
+    const renewed = (await admin.call('POST', `/api/notifications/incidents/${id}/link`)).body.link as string;
+    expect(renewed).not.toBe(link);
+    expect((await publicOf(renewed)).status).toBe(200);
+    expect((await publicOf(link)).status).toBe(404);
+  });
+
+  it('gives nothing for a single message, an archived notice or a module that is off', async () => {
+    await clear();
+    const one = (await send(admin, 'general', { title: 'x', body: 'y' })).body.id;
+    expect((await sql<{ public_token: string | null }>('select public_token from notifications_incidents where id = $1', [one]))[0]!.public_token).toBeNull();
+    expect((await admin.call('POST', `/api/notifications/incidents/${one}/link`)).body.error).toBe('not_live');
+    const { id } = (await send(admin, 'outage', outage())).body;
+    const link = (await detail(id)).link as string;
+    await admin.call('POST', '/api/notifications/incidents/archive', { ids: [id], reason: 'Duplicate' });
+    expect((await publicOf(link)).status).toBe(404);
+    await admin.call('POST', '/api/notifications/incidents/restore', { ids: [id] });
+    expect((await publicOf(link)).status).toBe(200);
+    await writeSetting(database.db, orgId, 'module.notifications.enabled', false);
+    expect((await publicOf(link)).status).toBe(404);
+    await writeSetting(database.db, orgId, 'module.notifications.enabled', true);
+  });
+});
+
+describe('resend, schedule and archive', () => {
+  it('sends again only on purpose, never twice at once', async () => {
+    await clear();
+    const { id } = (await send(admin, 'outage', outage())).body;
+    expect((await admin.call('POST', `/api/notifications/incidents/${id}/resend`, {})).body.error).toBe('already_waiting');
+    await run(id);
+    expect((await operator.call('POST', `/api/notifications/incidents/${id}/resend`, {})).status).toBe(403);
+    expect((await admin.call('POST', `/api/notifications/incidents/${id}/resend`, { to: ['one@example.com'] })).status).toBe(201);
+    await run(id);
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toMatchObject({ to: 'one@example.com' });
+    expect(sent[1]!.inReplyTo).toBe(sent[0]!.messageId);
+  });
+
+  it('holds a scheduled notice until its time, then sends it', async () => {
+    await clear();
+    const ahead = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
+    const { id } = (await send(admin, 'general', { title: 'Later', body: 'b' }, { sendAt: `${ahead}T09:00` })).body;
+    // Typed as nine in the morning in New York.
+    expect((await detail(id)).scheduledFor).toMatch(/T1[34]:00:00.000Z$/);
+    expect(await detail(id)).toMatchObject({ email: 'pending' });
+    await run(id);
+    await frequent.run(context);
+    expect(sent).toHaveLength(0);
+    await sql("update notifications_emails set due_at = now() - interval '1 minute' where incident_id = $1", [id]);
+    await frequent.run(context);
+    expect(sent).toHaveLength(1);
+    expect(await detail(id)).toMatchObject({ email: 'sent', scheduledFor: null });
+    expect((await send(admin, 'general', { title: 'x', body: 'y' }, { sendAt: '2200-01-01T09:00' })).body.error).toBe('invalid_field');
+    expect((await send(admin, 'general', { title: 'x', body: 'y' }, { sendAt: 'someday' })).body.error).toBe('invalid_field');
+  });
+
+  it('archives with a reason instead of deleting, and lists open notices first', async () => {
+    await clear();
+    const done = (await send(admin, 'outage', outage({ services: 'Printing' }))).body.id;
+    await admin.call('POST', `/api/notifications/incidents/${done}/updates`, { text: 'Fixed', visibility: 'public', status: 'resolved', email: false });
+    const open = (await send(admin, 'outage', outage({ services: 'Wi-Fi' }))).body.id;
+    const note = (await send(admin, 'general', { title: 'Reminder', body: 'b' })).body.id;
+    const find = async (query: string) => ((await operator.call('GET', `/api/notifications/incidents?${query}`)).body.items as { id: string }[]).map((item) => item.id);
+    expect((await find('')).slice(0, 1)).toEqual([open]);
+    expect(await find('state=open')).toEqual([open]);
+    expect((await find('state=finished')).sort()).toEqual([done, note].sort());
+    expect(await find('type=general')).toEqual([note]);
+    expect(await find('q=PRINTING')).toEqual([done]);
+    expect(await find(`from=2000-01-01&to=2000-01-02`)).toEqual([]);
+    expect((await admin.call('POST', '/api/notifications/incidents/archive', { ids: [done] })).status).toBe(400);
+    expect((await admin.call('POST', '/api/notifications/incidents/archive', { ids: [done], reason: 'Test notice' })).body).toEqual({ archived: 1 });
+    expect(await find('state=archived')).toEqual([done]);
+    expect(await find('')).not.toContain(done);
+    expect(await detail(done)).toMatchObject({ archived: true, archiveReason: 'Test notice' });
+    expect((await admin.call('POST', `/api/notifications/incidents/${done}/updates`, { text: 'x', visibility: 'internal' })).body.error).toBe('archived');
+    expect((await operator.call('POST', '/api/notifications/incidents/archive', { ids: [done], reason: 'x' })).status).toBe(403);
+  });
+
+  it('forgets old finished notices and keeps the open ones', async () => {
+    await clear();
+    const old = (await send(admin, 'general', { title: 'Old', body: 'b' })).body.id;
+    const openOld = (await send(admin, 'outage', outage())).body.id;
+    await sql("update notifications_incidents set created_at = now() - interval '60 months'");
+    await daily.run(context);
+    expect(await sql('select 1 from notifications_incidents where id = $1', [old])).toHaveLength(0);
+    expect(await sql('select 1 from notifications_incidents where id = $1', [openOld])).toHaveLength(1);
+    expect(await sql('select 1 from audit_events where action = $1', ['notifications.retention'])).toHaveLength(1);
+  });
+});
+
+describe('import from V7', () => {
+  it('brings templates, notices, updates, the email log and the public links, once, without sending anything', async () => {
+    await clear();
+    await sql('delete from notifications_templates');
+    await settings({ to: [], publicBaseUrl: '' });
+    const folder = await mkdtemp(join(tmpdir(), 'v7-notifications-'));
+    await mkdir(join(folder, 'it-service-notifications'), { recursive: true });
+    const v7 = new DatabaseSync(join(folder, 'it-service-notifications', 'database.db'));
+    v7.exec(`
+      create table templates (id integer primary key, name text, type text, subject text, html text, is_default integer);
+      create table smtp_settings (id integer primary key, to_emails text, cc_emails text, bcc_emails text, reply_to text, public_base_url text, host text, password_enc text);
+      create table notifications (id integer primary key, incident_number text, template_id integer, status text, payload_json text, sent_at text, created_at text, updated_at text,
+        public_token text, archived_at text, archived_by text, public_link_revoked_at text);
+      create table notification_updates (id integer primary key, notification_id integer, note text, created_at text, update_type text, visibility text, author_name text, author_email text, status_snapshot text);
+      create table notification_email_log (id integer primary key, notification_id integer, email_kind text, email_type text, recipients_to text, recipients_cc text, recipients_bcc text,
+        subject text, message_id text, success integer, error_message text, sent_at text, created_at text);
+      create table notification_audit_logs (id integer primary key, notification_id integer);
+    `);
+    v7.prepare("insert into templates values (1, 'Outage', 'OUTAGE', 'IT Service Notification - {{incident_number}} - {{services_impacted}}', '<p>{{incident_description_html}}</p><img src=\"{{logo_url}}\"><p>{{status_label}}</p>', 1)").run();
+    v7.prepare("insert into templates values (2, 'Mine', 'GENERAL', 'IT - {{notification_title}}', '<p>{{message_body}}</p>', 1)").run();
+    v7.prepare("insert into smtp_settings values (1, 'ops@example.com; it@example.com', '', '', 'help@example.com', 'https://old.example.com/', 'smtp.example.com', 'secret')").run();
+    const token = 'ab'.repeat(24);
+    const payload = JSON.stringify({
+      template_type: 'OUTAGE', recipients: { to: 'ops@example.com, it@example.com', cc: '', bcc: '' }, placeholders_format: 'text',
+      placeholders: { services_impacted: 'Mail & calendar', message_body: 'Mail is slow', priority: 'P2', outage_start: '2026-11-05 14:00 EST', users_impacted: 'All' },
+      template_snapshot: { name: 'Outage', subject: 'IT - {{incident_number}}', html: '<p>{{message_body}}</p>' },
+    });
+    v7.prepare("insert into notifications values (1, 'INC-1001', 1, 'Monitoring', ?, '2026-11-05 19:05:00', '2026-11-05 19:00:00', '2026-11-06 10:00:00', ?, null, null, null)").run(payload, token);
+    v7.prepare("insert into notifications values (2, 'GEN-7', 2, 'Draft', ?, '2026-11-07 12:00:00', '2026-11-07 12:00:00', '2026-11-07 12:00:00', null, '2026-11-20 08:00:00', 'someone', null)")
+      .run(JSON.stringify({ template_type: 'GENERAL', placeholders: { message_body: 'R&amp;D &lt;maintenance&gt;', notification_title: 'R&amp;D notice' } }));
+    v7.prepare("insert into notification_updates values (1, 1, 'Initial notification sent.', '2026-11-05 19:05:00', 'initial', 'public', 'A. Person', 'a@example.com', 'Investigating')").run();
+    v7.prepare("insert into notification_updates values (2, 1, 'Cause found', '2026-11-05 20:00:00', 'status_change', 'public', 'A. Person', 'a@example.com', 'Identified')").run();
+    v7.prepare("insert into notification_updates values (3, 1, 'Internal remark', '2026-11-05 20:10:00', 'internal_note', 'internal', 'A. Person', 'a@example.com', 'Identified')").run();
+    v7.prepare("insert into notification_email_log values (1, 1, 'initial', 'initial', 'ops@example.com', '', '', 'IT - INC-1001', '<abc@old.example.com>', 1, null, '2026-11-05 19:05:10', '2026-11-05 19:05:10')").run();
+    v7.prepare("insert into notification_email_log values (2, 1, 'update', 'update', 'ops@example.com', '', '', 'Re: IT - INC-1001', '<def@old.example.com>', 0, 'Timed out', '2026-11-05 20:01:00', '2026-11-05 20:01:00')").run();
+    v7.prepare('insert into notification_audit_logs values (1, 1)').run();
+    v7.close();
+
+    const importRun = (apply: boolean) => v7Import.run({ db: database.db, orgId, secrets: context.secrets, folder, apply });
+    const trial = await importRun(false);
+    expect(trial.counts).toMatchObject({ 'templates found': 2, 'templates to import': 2, 'notices found': 2, 'notices to import': 2, 'updates to import': 3, 'emails to import': 2, 'public links kept': 1, 'template variables dropped': 1 });
+    expect(await sql('select 1 from notifications_incidents')).toHaveLength(0);
+    await importRun(true);
+    expect((await importRun(true)).counts).toMatchObject({ 'notices to import': 0, 'notices already here': 2, 'templates to import': 0 });
+
+    const config = (await admin.call('GET', '/api/notifications/settings')).body;
+    expect(config).toMatchObject({ to: ['ops@example.com', 'it@example.com'], replyTo: 'help@example.com', publicBaseUrl: 'https://old.example.com' });
+    const templatesNow = (await admin.call('GET', '/api/notifications/templates')).body as { name: string; type: string; isDefault: boolean; subject: string; html: string }[];
+    const mine = templatesNow.find((entry) => entry.name === 'Outage')!;
+    expect(mine).toMatchObject({ type: 'outage', isDefault: true, subject: 'IT Service Notification - {{number}} - {{services}}' });
+    expect(mine.html).toContain('{{description}}');
+    expect(mine.html).not.toContain('logo_url');
+
+    const list = (await admin.call('GET', '/api/notifications/incidents?state=all')).body.items as { id: string; number: string; imported: boolean }[];
+    const incident = await detail(list.find((entry) => entry.number === 'INC-1001')!.id);
+    expect(incident).toMatchObject({ type: 'outage', status: 'monitoring', imported: true, to: ['ops@example.com', 'it@example.com'], fields: { services: 'Mail & calendar', description: 'Mail is slow', priority: 'P2' } });
+    // The start was free text in V7: it stays as it was written.
+    expect(incident.fields.started_at).toBe('2026-11-05 14:00 EST');
+    expect(incident.updates.map((entry: { visibility: string; kind: string }) => [entry.kind, entry.visibility])).toEqual([['initial', 'public'], ['status', 'public'], ['internal', 'internal']]);
+    expect(incident.emails.map((entry: { status: string }) => entry.status).sort()).toEqual(['failed', 'sent']);
+    expect(incident.link).toBe(`https://old.example.com/status/${token}`);
+    const page = await platform.client().call('GET', `/api/notifications/public/${token}`);
+    expect(page.body).toMatchObject({ number: 'INC-1001', status: 'monitoring' });
+
+    const archived = await detail(list.find((entry) => entry.number === 'GEN-7')!.id);
+    expect(archived).toMatchObject({ archived: true, status: 'sent', fields: { title: 'R&D notice', body: 'R&D <maintenance>' } });
+
+    await frequent.run(context);
+    expect(sent).toHaveLength(0);
+    await rm(folder, { recursive: true, force: true });
+    await settings();
+  });
+});
+
+describe('the public page under load', () => {
+  it('slows down whoever keeps asking', async () => {
+    const client = platform.client();
+    const statuses: number[] = [];
+    for (let index = 0; index < 70; index += 1) statuses.push((await client.call('GET', `/api/notifications/public/${'1'.repeat(48)}`)).status);
+    expect(statuses.filter((status) => status === 429).length).toBeGreaterThan(0);
+    expect(statuses[0]).toBe(404);
+  });
+});

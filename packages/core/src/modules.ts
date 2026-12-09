@@ -13,12 +13,33 @@ export interface MailAttachment {
   contentType: string;
 }
 
+/** One email. Optional parts are for modules that mail in threads or with layout. */
+export interface MailMessage {
+  to: string;
+  subject: string;
+  text: string;
+  html?: string;
+  cc?: string;
+  bcc?: string;
+  replyTo?: string;
+  messageId?: string;
+  inReplyTo?: string;
+  references?: string[];
+  attachments?: MailAttachment[];
+}
+
+/** What the mail server did with each address. */
+export interface MailResult {
+  accepted: string[];
+  rejected: string[];
+}
+
 export interface TaskContext {
   db: Db;
   orgId: string;
   secrets: SecretStore;
-  /** False when the company has no mail settings. */
-  sendMail(message: { to: string; subject: string; text: string; attachments?: MailAttachment[] }): Promise<boolean>;
+  /** False when the company has no mail settings; otherwise what the server did with each address (true where only a yes was needed). */
+  sendMail(message: MailMessage): Promise<boolean | MailResult>;
 }
 
 /** What a source found, written for a report: never "ok" without data behind it. */

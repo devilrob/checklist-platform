@@ -20,8 +20,7 @@ export async function startWorker(config: Config, logger: Logger): Promise<{ sto
     if (!smtp) return false;
     const password = smtp.passwordRef ? await secrets.get(orgId, smtp.passwordRef) : null;
     if (smtp.passwordRef && password === null) throw new Error('The mail settings changed while sending. Try again.');
-    await sendMail(smtp, password, message);
-    return true;
+    return sendMail(smtp, password, message);
   };
 
   await jobs.work(MAIL_TEST, async ({ orgId, to, requestId }) => {
