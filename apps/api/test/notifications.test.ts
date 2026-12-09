@@ -573,10 +573,10 @@ describe('review round two', () => {
     const post = (status: string) => admin.call('POST', `/api/notifications/incidents/${id}/updates`, { text: status, visibility: 'public', status, email: false });
     const results = await Promise.all([post('resolved'), post('identified')]);
     const final = (await detail(id)).status as string;
-    // Whichever committed last saw the first one: nothing finished is silently reopened.
+    // Either order ends resolved: resolved first refuses the reopening, identified first allows resolving after it.
+    expect(final).toBe('resolved');
     const codes = results.map((result) => result.status).sort();
-    if (final === 'resolved') expect(codes).toEqual([201, 409]);
-    else expect(codes).toEqual([201, 201]);
+    expect([[201, 201], [201, 409]]).toContainEqual(codes);
   });
 
   it('records the creation of the starting templates and sends them again with the update', async () => {
@@ -618,5 +618,16 @@ describe('review round three', () => {
     const before = (await sql('select 1 from audit_events where action = $1', ['notifications.template.saved'])).length;
     await admin.call('POST', `/api/notifications/templates/${one!.id}/duplicate`);
     expect((await sql('select 1 from audit_events where action = $1', ['notifications.template.saved'])).length).toBe(before + 1);
+  });
+});
+
+describe('review round four', () => {
+  it('makes one email out of two simultaneous resends', async () => {
+    await clear();
+    const { id } = (await send(admin, 'general', { title: 'x', body: 'y' })).body;
+    await run(id);
+    const both = await Promise.all([admin.call('POST', `/api/notifications/incidents/${id}/resend`, {}), admin.call('POST', `/api/notifications/incidents/${id}/resend`, {})]);
+    expect(both.map((result) => result.status).sort()).toEqual([201, 409]);
+    expect(await sql("select 1 from notifications_emails where incident_id = $1 and kind = 'resend'", [id])).toHaveLength(1);
   });
 });

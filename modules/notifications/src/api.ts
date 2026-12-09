@@ -395,13 +395,17 @@ class NotificationsController {
   ) {
     const [incident] = await this.db.select().from(incidents).where(and(eq(incidents.id, id), eq(incidents.orgId, session.orgId)));
     if (!incident) throw notFound();
-    const [open] = await this.db.select({ id: emails.id }).from(emails).where(and(eq(emails.incidentId, id), inArray(emails.status, ['pending', 'sending']))).limit(1);
-    if (open) throw new ConflictException({ error: 'already_waiting' });
     const settings = await readSettings(this.db, session.orgId);
     const emailId = crypto.randomUUID();
-    await this.db.insert(emails).values({
-      id: emailId, orgId: session.orgId, incidentId: id, kind: 'resend', toList: body.to?.length ? body.to : incident.toList, ccList: body.to?.length ? [] : incident.ccList, bccList: body.to?.length ? [] : incident.bccList,
-      messageId: `<${emailId}@${domainOf(settings.publicBaseUrl)}>`, createdBy: session.email,
+    // Looking for a waiting email and making the new one happen together, so two clicks make one.
+    await this.db.transaction(async (tx) => {
+      await tx.select({ id: incidents.id }).from(incidents).where(and(eq(incidents.id, id), eq(incidents.orgId, session.orgId))).for('update');
+      const [open] = await tx.select({ id: emails.id }).from(emails).where(and(eq(emails.incidentId, id), inArray(emails.status, ['pending', 'sending']))).limit(1);
+      if (open) throw new ConflictException({ error: 'already_waiting' });
+      await tx.insert(emails).values({
+        id: emailId, orgId: session.orgId, incidentId: id, kind: 'resend', toList: body.to?.length ? body.to : incident.toList, ccList: body.to?.length ? [] : incident.ccList, bccList: body.to?.length ? [] : incident.bccList,
+        messageId: `<${emailId}@${domainOf(settings.publicBaseUrl)}>`, createdBy: session.email,
+      });
     });
     await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'notifications.resent', target: id, requestId });
     await this.jobs.send(MODULE_JOB, { moduleId: manifest.id, orgId: session.orgId, data: { emailId }, requestId }).catch(() => undefined);
