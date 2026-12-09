@@ -7,12 +7,34 @@ export async function isModuleEnabled(db: Db, orgId: string, id: string): Promis
   return (await readSetting<boolean>(db, orgId, `module.${id}.enabled`)) ?? true;
 }
 
+export interface MailAttachment {
+  filename: string;
+  content: Buffer;
+  contentType: string;
+}
+
 export interface TaskContext {
   db: Db;
   orgId: string;
   secrets: SecretStore;
   /** False when the company has no mail settings. */
-  sendMail(message: { to: string; subject: string; text: string }): Promise<boolean>;
+  sendMail(message: { to: string; subject: string; text: string; attachments?: MailAttachment[] }): Promise<boolean>;
+}
+
+/** What a source found, written for a report: never "ok" without data behind it. */
+export interface Evidence {
+  status: 'ok' | 'attention' | 'unverified';
+  summary: string;
+  /** One line per device or finding. */
+  lines: string[];
+  at: string;
+}
+
+/** Data a module lends to the daily checklist, taken by the server when the checklist is sent. */
+export interface EvidenceSource {
+  id: string;
+  moduleId: string;
+  capture(context: { db: Db; orgId: string; secrets: SecretStore }, requestedBy: string): Promise<Evidence>;
 }
 
 export interface ScheduledTask {

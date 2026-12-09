@@ -4,7 +4,7 @@
  * Ids, dates and authors are kept. Running it again refreshes what was imported and never edited here.
  */
 import type { ImportReport, ModuleImport } from '@platform/core';
-import { audit } from '@platform/core';
+import { audit, mimeFor } from '@platform/core';
 import { and, eq, inArray, isNotNull, isNull, notInArray, sql } from 'drizzle-orm';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -12,7 +12,6 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { type Severity, SEVERITIES } from './article.js';
-import { mimeFor } from './file-types.js';
 import { manifest } from './manifest.js';
 import { articleFiles, articles, terms } from './schema.js';
 import { searchColumns, setFiles, storeFile, today, type Tx } from './store.js';
