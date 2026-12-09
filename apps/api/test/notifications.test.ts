@@ -718,3 +718,28 @@ describe('review round ten', () => {
     expect(sent.map((message) => message.subject.startsWith('Re:'))).toEqual([false, true]);
   });
 });
+
+describe('review round eleven', () => {
+  it('delivers updates in the order they were posted', async () => {
+    await clear();
+    const { id } = (await send(admin, 'outage', outage())).body;
+    await run(id);
+    const post = (status: string) => admin.call('POST', `/api/notifications/incidents/${id}/updates`, { text: status, visibility: 'public', status });
+    await post('identified');
+    await post('monitoring');
+    await sql("update notifications_emails set due_at = now() - interval '1 minute' where incident_id = $1 and kind = 'update'", [id]);
+    const [older, newer] = (await sql<{ id: string }>("select id from notifications_emails where incident_id = $1 and kind = 'update' order by created_at", [id])).map((row) => row.id);
+    await deliver(context, newer!, 'test');
+    expect(sent).toHaveLength(1);
+    await deliver(context, older!, 'test');
+    await deliver(context, newer!, 'test');
+    expect(sent).toHaveLength(3);
+  });
+
+  it('refuses to remove the template that was just made the default', async () => {
+    const [made] = (await admin.call('GET', '/api/notifications/templates')).body as { id: string; isDefault: boolean }[];
+    const copy = (await admin.call('POST', `/api/notifications/templates/${made!.id}/duplicate`)).body;
+    await admin.call('POST', `/api/notifications/templates/${copy.id}/default`);
+    expect((await admin.call('DELETE', `/api/notifications/templates/${copy.id}`)).body.error).toBe('default_template');
+  });
+});

@@ -152,7 +152,9 @@ class NotificationsController {
     if (!row) throw notFound();
     if (row.isDefault) throw new ConflictException({ error: 'default_template' });
     // Notices keep the copy they were sent with, so a template that was used can still go.
-    await this.db.delete(templates).where(and(eq(templates.id, id), eq(templates.orgId, session.orgId)));
+    // The default is judged in the same statement that deletes, so a template made the default a moment ago is never removed.
+    const gone = await this.db.delete(templates).where(and(eq(templates.id, id), eq(templates.orgId, session.orgId), eq(templates.isDefault, false))).returning({ id: templates.id });
+    if (!gone.length) throw new ConflictException({ error: 'default_template' });
     await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'notifications.template.removed', target: id, detail: { name: row.name }, requestId });
     return { ok: true };
   }

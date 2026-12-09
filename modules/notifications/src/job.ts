@@ -1,6 +1,6 @@
 /** Mails a notice from the queue, outside the request that saved it. */
 import { audit, type ModuleJob, type TaskContext } from '@platform/core';
-import { and, asc, desc, eq, lt, lte, ne, notExists, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, lt, lte, ne, notExists, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { INITIAL_STATUS, isLive } from './model.js';
 import { manifest } from './manifest.js';
@@ -47,9 +47,9 @@ export async function deliver(context: TaskContext, id: string, requestId: strin
   const first = alias(emails, 'first_notice');
   const [claimed] = await db.update(emails).set({ status: 'sending', error: null, attemptedAt: new Date() })
     .where(and(eq(emails.id, id), eq(emails.orgId, orgId), eq(emails.status, 'pending'), lte(emails.dueAt, new Date()),
-      // An update never overtakes the first notice: it waits while that one is queued or being sent (a sending that stalled for ten minutes was abandoned).
+      // An update never overtakes an earlier notice or update: it waits while that one is queued or being sent (a sending that stalled for ten minutes was abandoned).
       or(ne(emails.kind, 'update'), notExists(db.select({ one: sql`1` }).from(first).where(and(
-        eq(first.incidentId, emails.incidentId), eq(first.kind, 'initial'),
+        eq(first.incidentId, emails.incidentId), inArray(first.kind, ['initial', 'update']), lt(first.createdAt, emails.createdAt),
         or(eq(first.status, 'pending'), and(eq(first.status, 'sending'), sql`${first.attemptedAt} > now() - interval '10 minutes'`)),
       )))))).returning();
   if (!claimed) return;
