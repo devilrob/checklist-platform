@@ -7,7 +7,7 @@ const en = {
   },
   status_: {
     investigating: 'Investigating', identified: 'Identified', monitoring: 'Monitoring', resolved: 'Resolved', closed: 'Closed',
-    scheduled: 'Scheduled', in_progress: 'In progress', completed: 'Completed', cancelled: 'Cancelled', sent: 'Sent',
+    scheduled: 'Scheduled', delayed: 'Delayed', in_progress: 'In progress', completed: 'Completed', cancelled: 'Cancelled', sent: 'Sent',
   },
   states: { default: 'Not archived', open: 'Open', finished: 'Finished', archived: 'Archived', all: 'Everything' },
   emailState: { pending: 'Email waiting', sending: 'Sending…', sent: 'Email sent', failed: 'Email failed', not_configured: 'No mail settings' },
@@ -53,7 +53,7 @@ const es: typeof en = {
   },
   status_: {
     investigating: 'Investigando', identified: 'Identificado', monitoring: 'En vigilancia', resolved: 'Resuelto', closed: 'Cerrado',
-    scheduled: 'Programado', in_progress: 'En curso', completed: 'Completado', cancelled: 'Cancelado', sent: 'Enviado',
+    scheduled: 'Programado', delayed: 'Retrasado', in_progress: 'En curso', completed: 'Completado', cancelled: 'Cancelado', sent: 'Enviado',
   },
   states: { default: 'Sin archivar', open: 'Abiertos', finished: 'Terminados', archived: 'Archivados', all: 'Todos' },
   emailState: { pending: 'Correo en espera', sending: 'Enviando…', sent: 'Correo enviado', failed: 'El correo falló', not_configured: 'Sin ajustes de correo' },

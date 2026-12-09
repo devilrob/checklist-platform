@@ -703,3 +703,18 @@ describe('review round nine', () => {
     expect(sent[0]!.subject).not.toMatch(/^Re:/);
   });
 });
+
+describe('review round ten', () => {
+  it('never lets an update overtake the first notice, even when both are due', async () => {
+    await clear();
+    const { id } = (await send(admin, 'outage', outage())).body;
+    await admin.call('POST', `/api/notifications/incidents/${id}/updates`, { text: 'Quick fix', visibility: 'public' });
+    await sql("update notifications_emails set due_at = now() - interval '1 minute' where incident_id = $1 and kind = 'update'", [id]);
+    const [update] = await sql<{ id: string }>("select id from notifications_emails where incident_id = $1 and kind = 'update'", [id]);
+    await deliver(context, update!.id, 'test');
+    expect(sent).toHaveLength(0);
+    await run(id);
+    await deliver(context, update!.id, 'test');
+    expect(sent.map((message) => message.subject.startsWith('Re:'))).toEqual([false, true]);
+  });
+});
