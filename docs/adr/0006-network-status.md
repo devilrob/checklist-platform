@@ -11,8 +11,11 @@ Phase 4 is delivered in three parts: network status, the daily checklist, and cl
 
 - The module stores a check every 15 minutes and on request, for 30 days. Screens read stored
   checks; only a POST asks LibreNMS and writes.
-- V7's rules for scope, health and power readings are ported unchanged. They were compared with V7's
-  own code on invented data before the first release.
+- V7's rules for scope, health and power readings are ported. With both device kinds watched they
+  gave the same verdicts as V7's own code on invented data.
+- Stricter than V7 on purpose: a reading without a time is old; a failed sensor query (other than
+  "not found") is unread, not "no sensor"; a power group with no usable reading is not verified; and
+  switching off switches or firewalls also keeps them out of the accepted types.
 - V7 had company host name prefixes in its code. Here they are settings: separate firewall and switch
   name patterns, empty at first.
 - The V7 import brings the rules and the LibreNMS address, never the token.

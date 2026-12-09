@@ -8,7 +8,7 @@ const TIMEOUT_MS = 8000;
 const MAX_BYTES = 50 * 1024 * 1024;
 
 export class LibreNmsError extends Error {
-  constructor(readonly reason: Unavailable, message: string) {
+  constructor(readonly reason: Unavailable, message: string, readonly status?: number) {
     super(message);
   }
 }
@@ -23,7 +23,7 @@ export interface Target {
 export const client = (target: Target) => (path: string): Promise<unknown> =>
   new Promise((resolve, reject) => {
     const url = new URL(`${target.url}${path}`);
-    const fail = (reason: Unavailable, message: string) => reject(new LibreNmsError(reason, message));
+    const fail = (reason: Unavailable, message: string, status?: number) => reject(new LibreNmsError(reason, message, status));
     const call = (url.protocol === 'https:' ? https : http)(url, {
       headers: { 'x-auth-token': target.token, accept: 'application/json' },
       rejectUnauthorized: target.verifyTls,
@@ -33,7 +33,7 @@ export const client = (target: Target) => (path: string): Promise<unknown> =>
       const status = response.statusCode ?? 0;
       if (status !== 200) {
         response.resume();
-        fail(status === 401 || status === 403 ? 'unauthorized' : 'bad_response', `LibreNMS answered HTTP ${status}`);
+        fail(status === 401 || status === 403 ? 'unauthorized' : 'bad_response', `LibreNMS answered HTTP ${status}`, status);
         return;
       }
       const chunks: Buffer[] = [];

@@ -28,7 +28,8 @@ function classify(raw: Raw, rules: Rules): { role: Role; rule: ScopeRule } {
   }
 
   const describedFirewall = FIREWALL.test(description);
-  if (rules.includeFirewalls && (describedFirewall || matches(rules.firewallPatterns, hostname))) {
+  const firewall = describedFirewall || matches(rules.firewallPatterns, hostname);
+  if (rules.includeFirewalls && firewall) {
     return { role: 'firewall', rule: describedFirewall ? 'firewall_metadata' : 'firewall_name' };
   }
   const describedSwitch = SWITCH.test(description);
@@ -36,7 +37,7 @@ function classify(raw: Raw, rules: Rules): { role: Role; rule: ScopeRule } {
     return { role: 'switch', rule: describedSwitch ? 'switch_metadata' : 'switch_name' };
   }
   const accepted = new Set(rules.acceptedTypes.map((value) => value.toLowerCase()));
-  if ((rules.includeSwitches || rules.includeFirewalls) && ['type', 'os', 'hardware'].some((key) => accepted.has(text(raw[key]).toLowerCase()))) {
+  if (rules.includeSwitches && !firewall && ['type', 'os', 'hardware'].some((key) => accepted.has(text(raw[key]).toLowerCase()))) {
     return { role: 'switch', rule: 'accepted_type' };
   }
   return out('not_in_scope');

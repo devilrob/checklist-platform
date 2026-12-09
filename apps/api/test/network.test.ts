@@ -132,6 +132,14 @@ describe('switches and firewalls', () => {
     await admin.call('PUT', '/api/network/connection', connection({ token: TOKEN }));
   });
 
+  it('keeps a switched-off kind out, whatever its type says', async () => {
+    lnms.devices = [sw(1, { type: 'network' }), { device_id: 2, hostname: 'edge', type: 'firewall', status: true, last_polled: now() }];
+    const preview = async (changes: object) =>
+      (await admin.call('POST', '/api/network/rules/preview', { ...(await rules()), ...changes })).body.devices.map((item: { role: string }) => item.role);
+    expect(await preview({ includeSwitches: false })).toEqual(['excluded', 'firewall']);
+    expect(await preview({ includeFirewalls: false })).toEqual(['switch', 'excluded']);
+  });
+
   it('previews rules without saving them and applies saved ones', async () => {
     lnms.devices = [sw(1), { device_id: 9, hostname: 'edge-gw-01', os: 'other', status: true, last_polled: now() }];
     const proposed = { ...(await rules()), firewallPatterns: ['^edge-gw-'], excludedDeviceIds: ['1'] };
@@ -173,6 +181,20 @@ describe('power', () => {
     expect(of('idf-07pdu-01')).toMatchObject({ status: 'unsupported' });
     const [today] = (await viewer.call('GET', '/api/network/overview')).body.days;
     expect(today.maxTemperature).toBe(45);
+  });
+
+  it('needs a time, an answer and at least one reading to call power good', async () => {
+    lnms.group = [device(1, 'idf-04pdu-01', { last_polled: null })];
+    lnms.sensors = [sensor(1, 'temperature', 22)];
+    expect((await check()).power).toMatchObject({ status: 'unverified', devices: [{ temperature: { state: 'stale' } }] });
+
+    lnms.group = [device(1, 'idf-04pdu-01')];
+    lnms.sensors = [];
+    // The fake answers "not found" for a device without that sensor.
+    expect((await check()).power).toMatchObject({ status: 'unverified', devices: [{ status: 'unsupported' }] });
+    lnms.failing.add('/api/v0/devices/1/health/temperature');
+    expect((await check()).power).toMatchObject({ status: 'unverified', devices: [{ temperature: { state: 'unread' } }] });
+    lnms.failing.clear();
   });
 
   it('does not take an old or unread value as good', async () => {

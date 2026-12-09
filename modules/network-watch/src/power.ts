@@ -2,6 +2,7 @@
  * Temperature, humidity and battery charge of the PDUs and UPSs of one LibreNMS group, ported from V7.
  * `get` reads a LibreNMS API path.
  */
+import { LibreNmsError } from './librenms.js';
 import type { Power, PowerDevice, PowerStatus, Reading, ReadingState, Rules, Unavailable } from './model.js';
 import { isDown, type Raw } from './scope.js';
 
@@ -54,7 +55,7 @@ function reading(sensor: Raw, device: Raw, staleMs: number, now: number): Readin
   const [high, low, highWarn, lowWarn] = [sensor.sensor_limit, sensor.sensor_limit_low, sensor.sensor_limit_warn, sensor.sensor_limit_low_warn].map(limit);
   const above = (bound: number | null | undefined) => bound != null && value >= bound;
   const below = (bound: number | null | undefined) => bound != null && value <= bound;
-  const state: ReadingState = at && now - Date.parse(at) > staleMs
+  const state: ReadingState = !at || now - Date.parse(at) > staleMs
     ? 'stale'
     : !Number.isFinite(value)
       ? 'unsupported'
@@ -132,8 +133,9 @@ export async function readPower(get: Get, rules: Rules, now: number): Promise<Po
       const answer = (await get(`${path}/${encodeURIComponent(String(sensor.sensor_id))}`)) as Raw | null;
       const detail = has(answer) ? answer : firstSensor(answer);
       sensors.set(key(id, sensorClass), { ...sensor, ...detail });
-    } catch {
-      if (bulkFailed || known) unread.add(key(id, sensorClass));
+    } catch (error) {
+      const notFound = error instanceof LibreNmsError && error.status === 404;
+      if (bulkFailed || known || !notFound) unread.add(key(id, sensorClass));
     }
   };
   for (let index = 0; index < wantedReadings.length; index += AT_ONCE) {
@@ -181,5 +183,6 @@ export async function readPower(get: Get, rules: Rules, now: number): Promise<Po
   devices.sort((a, b) => `${a.location}|${a.name}`.toLowerCase().localeCompare(`${b.location}|${b.name}`.toLowerCase()));
 
   const worst = (['critical', 'warning', 'unverified'] as const).find((status) => devices.some((device) => device.status === status));
-  return { status: devices.length ? (worst ?? 'ok') : 'empty', devices, unrecognized };
+  const nothingRead = devices.every((device) => device.status === 'unsupported');
+  return { status: !devices.length ? 'empty' : (worst ?? (nothingRead ? 'unverified' : 'ok')), devices, unrecognized };
 }
