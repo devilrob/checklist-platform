@@ -242,6 +242,59 @@ test('closet inspections from setup to report', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('IT notices from the address to the public status page', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await signIn(page);
+  await page.getByRole('link', { name: 'IT notifications' }).click();
+  await expect(page.getByText('No notices have been sent.')).toBeVisible();
+
+  await page.getByRole('link', { name: 'New notice' }).click();
+  await page.getByLabel('Services affected').fill('Wi-Fi & VPN');
+  await page.getByLabel('Description *').fill('The wireless network is down.');
+  await page.getByLabel('To', { exact: true }).fill('team@example.com');
+  await page.getByRole('button', { name: 'Send notice' }).click();
+  await expect(page.getByText('Set the public address under Settings first').first()).toBeVisible();
+
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByLabel('Public address of this application').fill('https://status.example.com');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Saved.')).toBeVisible();
+
+  await page.getByRole('link', { name: 'New notice' }).click();
+  await page.getByLabel('Services affected').fill('Wi-Fi & VPN');
+  await page.getByLabel('Description *').fill('The wireless network is down.');
+  await page.getByLabel('To', { exact: true }).fill('team@example.com');
+  await page.getByRole('button', { name: 'Preview' }).click();
+  await expect(page.frameLocator('iframe').getByText('Wi-Fi & VPN').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Send notice' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: /Outage/ })).toBeVisible();
+  await expect(page.getByText(/Email waiting|No mail settings|Email failed|Email sent/).first()).toBeVisible();
+
+  const link = await page.getByRole('link', { name: /\/status\/[0-9a-f]{48}/ }).textContent();
+  const path = new URL(link!).pathname;
+  await page.getByLabel('Update', { exact: true }).fill('We found the cause.');
+  await page.getByLabel('Status', { exact: true }).selectOption('identified');
+  await page.getByRole('button', { name: 'Post update' }).click();
+  await expect(page.getByText('We found the cause.')).toBeVisible();
+
+  // Anyone with the link reads it without signing in; the internal remark never shows.
+  const stranger = await page.context().browser()!.newContext();
+  const anon = await stranger.newPage();
+  await anon.goto(new URL(path, page.url()).toString());
+  await expect(anon.getByRole('heading', { name: 'Wi-Fi & VPN' })).toBeVisible();
+  await expect(anon.getByText('We found the cause.')).toBeVisible();
+  await expect(anon.getByText('Identified').first()).toBeVisible();
+
+  await page.getByRole('button', { name: 'Revoke the link' }).click();
+  await page.getByRole('button', { name: 'Revoke the link' }).last().click();
+  await expect(page.getByText('The link was revoked')).toBeVisible();
+  await anon.reload();
+  await expect(anon.getByText('This page is not available.')).toBeVisible();
+  await stranger.close();
+  expect(errors).toEqual([]);
+});
+
 test('fits a phone and follows the chosen language', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);

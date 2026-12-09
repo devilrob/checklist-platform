@@ -67,7 +67,9 @@ platform.cmd import checklist --root C:\Platform --from <copy folder>
 
 Each is a trial run that writes nothing and prints the counts; add `--apply` to import. No email is
 sent. For Network status only the device rules and the LibreNMS address come across: type the token
-in its settings, and check the name patterns with the preview.
+in its settings, and check the name patterns with the preview. For IT notifications the mail server
+settings are not imported (set them under Mail); the public links already sent keep working once the
+public address under the module Settings points to this server.
 
 To move a module: trial run and compare the counts, switch the module off in V7, copy again, import
 with `--apply`, check, and start using it here. Running it again follows V7 (new, changed and deleted

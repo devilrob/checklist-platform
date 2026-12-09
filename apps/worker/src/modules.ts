@@ -2,12 +2,14 @@ import { daily as checklistDaily, frequent as checklistFrequent } from '@modules
 import { job as checklist } from '@modules/checklist/job';
 import { daily as inspectionsDaily, frequent as inspectionsFrequent } from '@modules/inspections/tasks';
 import { job as inspections } from '@modules/inspections/job';
+import { job as notifications } from '@modules/notifications/job';
+import { daily as notificationsDaily, frequent as notificationsFrequent } from '@modules/notifications/tasks';
 import { daily as knowledgeBase } from '@modules/knowledge-base/daily';
 import { daily as networkWatch, frequent as networkWatchChecks } from '@modules/network-watch/tasks';
 import { job as printerPins } from '@modules/printer-pins/job';
 
 /** The one place where the worker learns which modules have scheduled or queued work. */
-export const dailyTasks = [knowledgeBase, networkWatch, checklistDaily, inspectionsDaily];
+export const dailyTasks = [knowledgeBase, networkWatch, checklistDaily, inspectionsDaily, notificationsDaily];
 /** Run every quarter hour. */
-export const frequentTasks = [networkWatchChecks, checklistFrequent, inspectionsFrequent];
-export const moduleJobs = [printerPins, checklist, inspections];
+export const frequentTasks = [networkWatchChecks, checklistFrequent, inspectionsFrequent, notificationsFrequent];
+export const moduleJobs = [printerPins, checklist, inspections, notifications];

@@ -41,6 +41,7 @@
     {
       "path": "../../modules/checklist"
     },
-    { "path": "../../modules/inspections" }
+    { "path": "../../modules/inspections" },
+    { "path": "../../modules/notifications" }
   ]
 }

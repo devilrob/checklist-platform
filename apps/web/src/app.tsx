@@ -1,3 +1,4 @@
+import { StatusPage as NoticeStatusPage } from '@modules/notifications/web';
 import type { Me } from '@platform/contracts';
 import { api, ApiError, Notice, Page, setCsrfToken } from '@platform/ui';
 import { useQuery } from '@tanstack/react-query';
@@ -47,8 +48,12 @@ function SignedIn({ me }: { me: Me }) {
   return <RouterProvider router={router} />;
 }
 
+/** The public status page of a notice opens for anyone with the link, before any sign-in. */
+const STATUS_LINK = /^\/status\/([0-9a-f]{48})\/?$/;
+
 export function App() {
   const { t, i18n } = useTranslation();
+  const status = STATUS_LINK.exec(window.location.pathname);
   const setup = useQuery({ queryKey: ['setup'], queryFn: () => api<{ needsSetup: boolean }>('GET', '/api/setup') });
   const me = useQuery({
     queryKey: ['me'],
@@ -64,6 +69,7 @@ export function App() {
     if (locale && !hasLanguageChoice && !localStorage.getItem('language')) void i18n.changeLanguage(locale);
   }, [locale, i18n]);
 
+  if (status) return <NoticeStatusPage token={status[1]!} />;
   if (setup.data?.needsSetup) return <SetupPage />;
   if (me.error instanceof ApiError && me.error.status === 401) return <LoginPage />;
   if (setup.isError || me.isError) return <Notice tone="error">{t('app.unreachable')}</Notice>;
