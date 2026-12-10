@@ -143,10 +143,13 @@ class MembershipController {
       throw error;
     }
     const finish = async (status: ChangeRow['status'], message: string | null) => {
-      const [row] = await this.db.update(changes).set({ status, message, updatedAt: new Date() }).where(and(eq(changes.id, id), eq(changes.orgId, session.orgId))).returning();
-      await audit(this.db, { orgId: session.orgId, actor: session.email, action: `provisioning.change.${status}`, target: id, detail: { identity: rest.identity, source: rest.source, action: rest.action, group: name, reason: rest.reason }, requestId });
-      await this.db.delete(reviews).where(and(eq(reviews.orgId, session.orgId), eq(reviews.key, rest.identity.toLowerCase())));
-      return toChange(row!);
+      // The outcome and its audit entry are written together or not at all.
+      return this.db.transaction(async (tx) => {
+        const [row] = await tx.update(changes).set({ status, message, updatedAt: new Date() }).where(and(eq(changes.id, id), eq(changes.orgId, session.orgId))).returning();
+        await audit(tx, { orgId: session.orgId, actor: session.email, action: `provisioning.change.${status}`, target: id, detail: { identity: rest.identity, source: rest.source, action: rest.action, group: name, reason: rest.reason }, requestId });
+        await tx.delete(reviews).where(and(eq(reviews.orgId, session.orgId), eq(reviews.key, rest.identity.toLowerCase())));
+        return toChange(row!);
+      });
     };
     if (settings.mode !== 'live') return finish('simulated', null);
 

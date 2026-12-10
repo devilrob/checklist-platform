@@ -127,7 +127,14 @@ if ($u.primaryGroupID) {
   $pp = @{ Identity = "$domainSid-$($u.primaryGroupID)"; Properties = @('adminCount','groupCategory','groupScope','groupType','objectSid','isCriticalSystemObject') }
   Add-Common $pp
   try { $primary = Get-ADGroup @pp } catch { $primary = $null }
-  if ($primary) { $byDn[[string]$primary.DistinguishedName] = $primary }
+  if ($primary) {
+    $byDn[[string]$primary.DistinguishedName] = $primary
+    # Users are not listed in their primary group's member attribute, so its parents are found from the group itself.
+    $primaryDn = ([string]$primary.DistinguishedName).Replace('\','\5c').Replace('*','\2a').Replace('(','\28').Replace(')','\29')
+    $pa = @{ LDAPFilter = "(member:1.2.840.113556.1.4.1941:=$primaryDn)"; Properties = @('adminCount','groupCategory','groupScope','groupType','objectSid','isCriticalSystemObject') }
+    Add-Common $pa
+    foreach ($x in @(Get-ADGroup @pa)) { $byDn[[string]$x.DistinguishedName] = $x }
+  }
 }
 $items = @($byDn.Values | ForEach-Object {
   @{ dn = [string]$_.DistinguishedName; cn = [string]$_.Name; adminCount = $(if ($null -eq $_.adminCount) { $null } else { [int]$_.adminCount }); category = [string]$_.GroupCategory; scope = [string]$_.GroupScope; groupType = [int64]$_.groupType; sid = [string]$_.objectSid.Value; critical = [bool]$_.isCriticalSystemObject }

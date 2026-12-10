@@ -77,7 +77,7 @@ export class GraphClient {
   private async call(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown) {
     const response = await this.http(`${this.options.api ?? 'https://graph.microsoft.com/v1.0'}${path}`, {
       method,
-      headers: { authorization: `Bearer ${await this.bearer()}`, 'content-type': 'application/json' },
+      headers: { authorization: `Bearer ${await this.bearer()}`, 'content-type': 'application/json', ConsistencyLevel: 'eventual' },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(30_000),
     });
@@ -111,7 +111,7 @@ export class GraphClient {
     const user = await this.call('GET', `/users/${encodeURIComponent(upn)}?$select=id,userPrincipalName`);
     if (user.status === 404) return null;
     if (user.status !== 200 || !user.json.id) throw new Error(`Microsoft could not look the user up (${user.status}).`);
-    const select = '$select=id,displayName,groupTypes,mailEnabled,securityEnabled,membershipRule,onPremisesSyncEnabled&$top=100';
+    const select = '$select=id,displayName,groupTypes,mailEnabled,securityEnabled,membershipRule,onPremisesSyncEnabled&$top=100&$count=true';
     const direct = await this.collect(`/users/${user.json.id}/memberOf/microsoft.graph.group?${select}`);
     const all = await this.collect(`/users/${user.json.id}/transitiveMemberOf/microsoft.graph.group?${select}`);
     if (direct.status !== 200 || all.status !== 200) throw new Error(`Microsoft could not list the groups (${direct.status === 200 ? all.status : direct.status}).`);

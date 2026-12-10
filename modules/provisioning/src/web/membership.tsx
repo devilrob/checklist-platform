@@ -40,7 +40,7 @@ function Review({ permissions }: { permissions: string[] }) {
   const [done, setDone] = useState<ChangeRow | null>(null);
   const [query, setQuery] = useState('');
   const canChange = permissions.includes('provisioning.change');
-  const look = useMutation({ mutationFn: (refresh: boolean) => api<ReviewAnswer>('POST', '/api/provisioning/membership/review', { identity: identity.trim(), refresh }), onSuccess: (body) => { setAnswer(body); setDone(null); setPending(null); found.reset(); } });
+  const look = useMutation({ mutationFn: (refresh: boolean) => api<ReviewAnswer>('POST', '/api/provisioning/membership/review', { identity: identity.trim(), refresh }), onSuccess: (body) => { setAnswer(body); setPending(null); found.reset(); } });
   const found = useMutation({ mutationFn: () => api<{ dn: string; cn: string; copy: boolean }[]>('GET', `/api/provisioning/lookup/groups?q=${encodeURIComponent(query.trim())}`) });
   // One id per attempt: a second click or a retry after a lost answer finds the same change.
   const [attempt, setAttempt] = useState(() => crypto.randomUUID());
@@ -59,7 +59,7 @@ function Review({ permissions }: { permissions: string[] }) {
   const heldDns = new Set((answer?.ad ?? []).map((entry) => entry.resourceId.toLowerCase()));
   return (
     <>
-      <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); look.mutate(false); }}>
+      <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); setDone(null); look.mutate(false); }}>
         <Field label={t('provisioning.templateUser')} value={identity} onChange={(event) => { setIdentity(event.target.value); setPending(null); }} />
         <Button type="submit" disabled={!identity.trim() || look.isPending}>{t('provisioning.lookUp')}</Button>
       </form>
@@ -71,7 +71,7 @@ function Review({ permissions }: { permissions: string[] }) {
           <p className="flex flex-wrap items-center gap-3">
             <strong>{answer.user.displayName}</strong> <span>{answer.user.upn}</span>
             <span className="text-sm opacity-80">{t('provisioning.readAt', { when: when(answer.readAt, i18n.language) })}</span>
-            <Button variant="secondary" disabled={look.isPending} onClick={() => look.mutate(true)}>{t('provisioning.readAgain')}</Button>
+            <Button variant="secondary" disabled={look.isPending} onClick={() => { setDone(null); look.mutate(true); }}>{t('provisioning.readAgain')}</Button>
           </p>
           <Table_ title={t('provisioning.adGroups')} rows={answer.ad} canChange={canChange} onRemove={(membership) => begin({ membership, action: 'remove' })} />
           {answer.cloud ? <Table_ title={t('provisioning.cloudGroups')} rows={answer.cloud} canChange={canChange} onRemove={(membership) => begin({ membership, action: 'remove' })} />
