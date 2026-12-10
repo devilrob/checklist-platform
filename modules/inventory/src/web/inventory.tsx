@@ -61,9 +61,12 @@ function Source({ status, canUpload }: { status: SourceStatus; canUpload: boolea
 
 const first = (value: unknown) => (Array.isArray(value) ? value.join(', ') : String(value ?? ''));
 
-function Detail({ asset, onClose }: { asset: Asset; onClose: () => void }) {
+function Detail({ assetKey, onClose }: { assetKey: string; onClose: () => void }) {
   const { t, i18n } = useTranslation();
-  const detail = useQuery({ queryKey: ['inventory', 'asset', asset.key], queryFn: () => api<{ records: { source: SourceKey; record: SourceRecord }[] }>('GET', `/api/inventory/assets/${encodeURIComponent(asset.key)}`) });
+  const detail = useQuery({ queryKey: ['inventory', 'asset', assetKey], queryFn: () => api<{ asset: Asset; records: { source: SourceKey; record: SourceRecord }[] }>('GET', `/api/inventory/assets/${encodeURIComponent(assetKey)}`) });
+  // What is shown comes from this answer, so an upload made while it is open refreshes it.
+  const asset = detail.data?.asset;
+  if (!asset) return <Problem error={detail.error} />;
   const [kind, value] = asset.evidence.split(':');
   return (
     <Card title={`${t('inventory.detail')}: ${asset.name}`}>
@@ -72,7 +75,7 @@ function Detail({ asset, onClose }: { asset: Asset; onClose: () => void }) {
       {asset.ip && <p>{t('inventory.addressFrom', { source: asset.ipSource ? t(`inventory.sources.${asset.ipSource}`) : '', state: t(`inventory.ipStates.${asset.ipValidation}`) })}: {asset.ip}</p>}
       {asset.os && <p>{t('inventory.osFrom', { source: asset.osSource ? t(`inventory.sources.${asset.osSource}`) : '' })}: {asset.os}</p>}
       <h3 className="font-semibold">{t('inventory.byEachSystem')}</h3>
-      {detail.data?.records.map(({ source, record }) => (
+      {detail.data!.records.map(({ source, record }) => (
         <div key={source} className="rounded border border-slate-300 p-2 dark:border-slate-700">
           <p className="font-medium">{t(`inventory.sources.${source}`)}</p>
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-sm">
@@ -91,7 +94,7 @@ export function InventoryPage({ permissions }: { permissions: string[] }) {
   const { t } = useTranslation();
   const [filters, setFilters] = useState({ q: '', source: '', missing: '', issue: '', class: '' });
   const [page, setPage] = useState(1);
-  const [open, setOpen] = useState<Asset | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
   const sources = useQuery({ queryKey: ['inventory', 'sources'], queryFn: () => api<SourceStatus[]>('GET', '/api/inventory/sources') });
   const query = new URLSearchParams({ ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value)), page: String(page) }).toString();
   const assets = useQuery({ queryKey: ['inventory', 'assets', query], queryFn: () => api<AssetPage & { empty: SourceKey[] }>('GET', `/api/inventory/assets?${query}`), placeholderData: (previous) => previous });
@@ -148,7 +151,7 @@ export function InventoryPage({ permissions }: { permissions: string[] }) {
             {data.items.length > 0 && <Table headings={[t('inventory.name'), t('inventory.kind'), t('inventory.os'), t('inventory.address'), t('inventory.present'), t('inventory.gaps'), t('inventory.person')]}>
               {data.items.map((asset) => (
                 <tr key={asset.key}>
-                  <td><button type="button" className="underline" onClick={() => setOpen(asset)}>{asset.name}</button></td>
+                  <td><button type="button" className="underline" onClick={() => setOpen(asset.key)}>{asset.name}</button></td>
                   <td>{t(`inventory.classes.${asset.assetClass}`)}</td>
                   <td>{asset.os || '—'}{asset.osConflict && ' ⚠'}</td>
                   <td>{asset.ip || '—'}</td>
@@ -165,7 +168,7 @@ export function InventoryPage({ permissions }: { permissions: string[] }) {
             </div>
           </>
         )}
-        {open && <Detail asset={open} onClose={() => setOpen(null)} />}
+        {open && <Detail assetKey={open} onClose={() => setOpen(null)} />}
       </section>
     </Page>
   );

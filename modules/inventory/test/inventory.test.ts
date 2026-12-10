@@ -104,6 +104,7 @@ describe('classification', () => {
   it('uses type, then OS, then the host name, and never calls a server "unknown"', () => {
     expect(classify({ type: 'Laptop', os: 'Windows Server 2019', name: 'X' }, patterns)).toMatchObject({ subClass: 'laptop', source: 'type' });
     expect(classify({ type: '', os: 'Windows Server 2019', name: 'X' }, patterns)).toMatchObject({ isServer: true, matrixKey: 'physical_server', source: 'os' });
+    expect(classify({ type: '', os: 'WindowsServer2022', name: 'X' }, patterns)).toMatchObject({ isServer: true });
     expect(classify({ type: '', os: '', name: 'SRV-DB1' }, patterns)).toMatchObject({ isServer: true, matrixKey: 'physical_server', source: 'hostname' });
     expect(classify({ type: '', os: 'VMware ESXi 7', name: 'X' }, patterns)).toMatchObject({ isServer: true, matrixKey: 'esxi_appliance' });
     expect(classify({ type: '', os: 'Ubuntu 22.04', name: 'X' }, patterns)).toMatchObject({ isServer: true });
@@ -160,6 +161,11 @@ describe('consolidation', () => {
     expect(ips(run([{ source: 'ad', records: [record('A', { ips: ['10.0.0.3'] })] }, { source: 'locationLogic', records: [record('A', { ips: ['10.0.0.4'] })] }]))).toEqual(['10.0.0.3', 'ad', 'From AD']);
     expect(ips(run([{ source: 'locationLogic', records: [record('A', { ips: ['10.0.0.4'] })] }]))).toEqual(['10.0.0.4', 'locationLogic', 'From Location Logic']);
     expect(ips(run([{ source: 'ad', records: [record('A')] }]))).toEqual(['', '', 'Missing']);
+  });
+
+  it('does not call a less detailed OS a conflict, but a different version is', () => {
+    const [vague] = run([{ source: 'intune', records: [record('A', { os: 'Windows' })] }, { source: 'ad', records: [record('A', { os: 'Windows 11 Pro' })] }]);
+    expect(vague!.osConflict).toBe(false);
   });
 
   it('chooses the OS by source priority and flags a real disagreement', () => {

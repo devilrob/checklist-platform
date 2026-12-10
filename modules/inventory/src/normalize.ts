@@ -46,8 +46,23 @@ export const isoOf = (text: string): string => {
   return Number.isFinite(time) ? new Date(time).toISOString() : '';
 };
 
+/** "WindowsServer2022" is written "Windows Server 2022", so every rule sees words. */
+export function spaced(text: string): string {
+  return text.replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2').replace(/(\p{L})(\d)/gu, '$1 $2').replace(/\s+/g, ' ').trim();
+}
+
 export function cleanOs(value: unknown): string {
-  return clean(value).replace(/\s+/g, ' ');
+  return spaced(clean(value));
+}
+
+/** Whether two descriptions of an OS contradict each other: another family, or two different versions of one family. */
+export function osDiffers(first: string, second: string): boolean {
+  const split = (family: string) => {
+    const match = /^(windows server|windows|macos|linux)\s*(\d+)?$/.exec(family);
+    return match ? { name: match[1]!, version: match[2] ?? '' } : { name: family, version: '' };
+  };
+  const [x, y] = [split(osFamily(first)), split(osFamily(second))];
+  return x.name !== y.name || Boolean(x.version && y.version && x.version !== y.version);
 }
 
 /** The family and generation, so "Microsoft Windows 11 Pro" and "Windows 11 Enterprise" do not read as a conflict. */

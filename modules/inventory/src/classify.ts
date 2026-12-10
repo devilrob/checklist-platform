@@ -1,3 +1,4 @@
+import { spaced } from './normalize.js';
 import type { AssetClass, MatrixKey, Settings } from './model.js';
 
 export interface Classification {
@@ -81,7 +82,8 @@ function byType(type: string): Omit<Classification, 'matrixKey' | 'isServer'> | 
   return null;
 }
 
-function byOs(os: string): Omit<Classification, 'matrixKey' | 'isServer'> | null {
+function byOs(raw: string): Omit<Classification, 'matrixKey' | 'isServer'> | null {
+  const os = spaced(raw);
   const low = os.toLowerCase().trim();
   if (!low) return null;
   if (isEsxi(low)) return { assetClass: 'server', subClass: 'esxi', confidence: 0.6, evidence: 'os:esxi', source: 'os' };

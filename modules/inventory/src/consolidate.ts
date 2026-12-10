@@ -2,7 +2,7 @@ import { classify, isWindowsClient } from './classify.js';
 import {
   type Asset, type AssetClass, type ExpectedColumn, EXPECTED_COLUMNS, type Issue, ISSUES, type Settings, type SourceKey, type SourceRecord, SOURCES,
 } from './model.js';
-import { osFamily, timeOf } from './normalize.js';
+import { osDiffers, timeOf } from './normalize.js';
 
 export interface SourceInput {
   source: SourceKey;
@@ -23,7 +23,7 @@ function chooseOs(records: Partial<Record<SourceKey, SourceRecord>>): Pick<Asset
   if (!options.length) return { os: '', osSource: '', osConflict: false };
   // The first source in priority order that reports one.
   const best = options[0]!;
-  return { os: best.os, osSource: best.source, osConflict: new Set(options.map((option) => osFamily(option.os))).size > 1 };
+  return { os: best.os, osSource: best.source, osConflict: options.some((option) => osDiffers(best.os, option.os)) };
 }
 
 /** The address of the agent that spoke last (Sophos or ManageEngine), then the directory, then the asset record. */
