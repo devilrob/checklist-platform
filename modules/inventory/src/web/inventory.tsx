@@ -77,7 +77,7 @@ function Detail({ asset, onClose }: { asset: Asset; onClose: () => void }) {
           <p className="font-medium">{t(`inventory.sources.${source}`)}</p>
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-sm">
             {SOURCE_FIELDS.filter((field) => first(record[field])).map((field) => (
-              <div key={field} className="contents"><dt className="opacity-70">{field}</dt><dd>{field === 'lastSeen' ? when(record.lastSeen, i18n.language) : first(record[field])}</dd></div>
+              <div key={field} className="contents"><dt className="opacity-70">{t(`inventory.fields.${field}`)}</dt><dd>{field === 'lastSeen' ? when(record.lastSeen, i18n.language) : first(record[field])}</dd></div>
             ))}
           </dl>
         </div>
@@ -141,10 +141,11 @@ export function InventoryPage({ permissions }: { permissions: string[] }) {
         </div>
         <Problem error={assets.error} />
         {Object.values(filters).some(Boolean) && <Button variant="secondary" onClick={() => change({ q: '', source: '', missing: '', issue: '', class: '' })}>{t('inventory.clear')}</Button>}
-        {data && data.items.length === 0 && <p>{t('inventory.none')}</p>}
-        {data && data.items.length > 0 && (
+        {data && data.total === 0 && <p>{t('inventory.none')}</p>}
+        {data && data.total > 0 && (
           <>
-            <Table headings={[t('inventory.name'), t('inventory.kind'), t('inventory.os'), t('inventory.address'), t('inventory.present'), t('inventory.gaps'), t('inventory.person')]}>
+            {data.items.length === 0 && <Button variant="secondary" onClick={() => setPage(pages)}>{t('inventory.lastPage')}</Button>}
+            {data.items.length > 0 && <Table headings={[t('inventory.name'), t('inventory.kind'), t('inventory.os'), t('inventory.address'), t('inventory.present'), t('inventory.gaps'), t('inventory.person')]}>
               {data.items.map((asset) => (
                 <tr key={asset.key}>
                   <td><button type="button" className="underline" onClick={() => setOpen(asset)}>{asset.name}</button></td>
@@ -156,7 +157,7 @@ export function InventoryPage({ permissions }: { permissions: string[] }) {
                   <td>{asset.user || '—'}</td>
                 </tr>
               ))}
-            </Table>
+            </Table>}
             <div className="flex items-center gap-3">
               <Button variant="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>{t('inventory.previous')}</Button>
               <span className="text-sm">{t('inventory.page', { page, pages })}</span>

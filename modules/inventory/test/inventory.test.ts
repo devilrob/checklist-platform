@@ -72,6 +72,12 @@ describe('records of a source', () => {
     expect(parsed.warnings).toEqual(expect.arrayContaining(['older_row_kept_out', 'repeated_devices']));
   });
 
+  it('sees two domains even when the name column holds the full name', async () => {
+    const parsed = parseRows('defender', await rowsOf('Device name\npc-01.a.example.com\npc-01.b.example.com\n'));
+    expect(parsed.records).toHaveLength(1);
+    expect(parsed.warnings).toContain('different_domains');
+  });
+
   it('warns when one name has two domains', async () => {
     const parsed = parseRows('ad', await rowsOf('Name,DNS Host Name\nPC-01,pc-01.a.example.com\nPC-01,pc-01.b.example.com\n'));
     expect(parsed.warnings).toContain('different_domains');

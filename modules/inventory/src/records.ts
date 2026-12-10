@@ -48,7 +48,7 @@ export function parseRows(source: SourceKey, rows: Row[]): Parsed {
       continue;
     }
     const record: SourceRecord = {
-      name, display: name, fqdn: pick('fqdn'), os: cleanOs(pick('os')), osVersion: pick('osVersion'), ips: extractIps(pick('ip')), lastSeen: isoOf(pick('lastSeen')),
+      name, display: name, fqdn: pick('fqdn') || (/^[^.]+.[^.]/.test(host) && !/^d{1,3}(.d{1,3}){3}$/.test(host) ? host : ''), os: cleanOs(pick('os')), osVersion: pick('osVersion'), ips: extractIps(pick('ip')), lastSeen: isoOf(pick('lastSeen')),
       user: pick('user'), type: pick('type'), model: pick('model'), manufacturer: pick('manufacturer'), serial: pick('serial'), assetTag: pick('assetTag'),
     };
     const current = records.get(name);
