@@ -46,12 +46,12 @@ $limit = [int]$in.limit
 if ($limit -lt 1 -or $limit -gt 200) { $limit = 50 }
 $p = @{
   LDAPFilter = "(|(name=*$safe*)(sAMAccountName=*$safe*))"
-  Properties = @('adminCount','groupCategory','groupScope')
+  Properties = @('adminCount','groupCategory','groupScope','groupType','objectSid','isCriticalSystemObject')
   ResultSetSize = $limit
 }
 Add-Common $p
 $items = @(Get-ADGroup @p | ForEach-Object {
-  @{ dn = [string]$_.DistinguishedName; cn = [string]$_.Name; adminCount = $(if ($null -eq $_.adminCount) { $null } else { [int]$_.adminCount }); category = [string]$_.GroupCategory; scope = [string]$_.GroupScope }
+  @{ dn = [string]$_.DistinguishedName; cn = [string]$_.Name; adminCount = $(if ($null -eq $_.adminCount) { $null } else { [int]$_.adminCount }); category = [string]$_.GroupCategory; scope = [string]$_.GroupScope; groupType = [int64]$_.groupType; sid = [string]$_.objectSid.Value; critical = [bool]$_.isCriticalSystemObject }
 })
 Out-Json @{ items = $items }
 `),
@@ -59,10 +59,10 @@ Out-Json @{ items = $items }
 $items = @()
 foreach ($dn in @($in.dns)) {
   try {
-    $p = @{ Identity = [string]$dn; Properties = @('adminCount','groupCategory','groupScope'); ErrorAction = 'Stop' }
+    $p = @{ Identity = [string]$dn; Properties = @('adminCount','groupCategory','groupScope','groupType','objectSid','isCriticalSystemObject'); ErrorAction = 'Stop' }
     Add-Common $p
     $g = Get-ADGroup @p
-    $items += @{ dn = [string]$g.DistinguishedName; cn = [string]$g.Name; adminCount = $(if ($null -eq $g.adminCount) { $null } else { [int]$g.adminCount }); category = [string]$g.GroupCategory; scope = [string]$g.GroupScope }
+    $items += @{ dn = [string]$g.DistinguishedName; cn = [string]$g.Name; adminCount = $(if ($null -eq $g.adminCount) { $null } else { [int]$g.adminCount }); category = [string]$g.GroupCategory; scope = [string]$g.GroupScope; groupType = [int64]$g.groupType; sid = [string]$g.objectSid.Value; critical = [bool]$g.isCriticalSystemObject }
   } catch {
     # A group that cannot be read is left out: the caller treats it as unconfirmed.
   }
@@ -100,6 +100,61 @@ $g = @{ Identity = [string]$in.sam; Properties = @('DistinguishedName','UserPrin
 Add-Common $g
 $u = Get-ADUser @g
 Out-Json @{ sam = [string]$u.SamAccountName; upn = [string]$u.UserPrincipalName; dn = [string]$u.DistinguishedName }
+`),
+  'get-memberships.ps1': body(String.raw`
+$safe = Escape-Ldap ([string]$in.identity)
+$p = @{
+  LDAPFilter = "(&(objectCategory=person)(objectClass=user)(|(sAMAccountName=$safe)(userPrincipalName=$safe)))"
+  Properties = @('sAMAccountName','userPrincipalName','distinguishedName','memberOf','primaryGroupID')
+  ResultSetSize = 2
+}
+Add-Common $p
+$u = @(Get-ADUser @p) | Select-Object -First 1
+if (-not $u) { Out-Json @{ found = $false }; exit 0 }
+$escapedDn = $u.DistinguishedName.Replace('\','\5c').Replace('*','\2a').Replace('(','\28').Replace(')','\29')
+# Direct and inherited memberships in one query (the chain matching rule), plus the primary group below.
+$g = @{
+  LDAPFilter = "(member:1.2.840.113556.1.4.1941:=$escapedDn)"
+  Properties = @('adminCount','groupCategory','groupScope','groupType','objectSid','isCriticalSystemObject')
+}
+Add-Common $g
+$all = @(Get-ADGroup @g)
+$byDn = @{}
+foreach ($x in $all) { $byDn[[string]$x.DistinguishedName] = $x }
+$primary = $null
+if ($u.primaryGroupID) {
+  $domainSid = ([string]$u.SID.Value).Substring(0, ([string]$u.SID.Value).LastIndexOf('-'))
+  $pp = @{ Identity = "$domainSid-$($u.primaryGroupID)"; Properties = @('adminCount','groupCategory','groupScope','groupType','objectSid','isCriticalSystemObject') }
+  Add-Common $pp
+  try { $primary = Get-ADGroup @pp } catch { $primary = $null }
+  if ($primary) {
+    $byDn[[string]$primary.DistinguishedName] = $primary
+    # Users are not listed in their primary group's member attribute, so its parents are found from the group itself.
+    $primaryDn = ([string]$primary.DistinguishedName).Replace('\','\5c').Replace('*','\2a').Replace('(','\28').Replace(')','\29')
+    $pa = @{ LDAPFilter = "(member:1.2.840.113556.1.4.1941:=$primaryDn)"; Properties = @('adminCount','groupCategory','groupScope','groupType','objectSid','isCriticalSystemObject') }
+    Add-Common $pa
+    foreach ($x in @(Get-ADGroup @pa)) { $byDn[[string]$x.DistinguishedName] = $x }
+  }
+}
+$items = @($byDn.Values | ForEach-Object {
+  @{ dn = [string]$_.DistinguishedName; cn = [string]$_.Name; adminCount = $(if ($null -eq $_.adminCount) { $null } else { [int]$_.adminCount }); category = [string]$_.GroupCategory; scope = [string]$_.GroupScope; groupType = [int64]$_.groupType; sid = [string]$_.objectSid.Value; critical = [bool]$_.isCriticalSystemObject }
+})
+Out-Json @{ found = $true; sam = [string]$u.SamAccountName; upn = [string]$u.UserPrincipalName; dn = [string]$u.DistinguishedName; primaryGroupId = $(if ($u.primaryGroupID) { [int]$u.primaryGroupID } else { $null }); direct = @($u.memberOf | ForEach-Object { [string]$_ }); items = $items }
+`),
+  'remove-groups.ps1': body(String.raw`
+$applied = @()
+$errors = @()
+foreach ($group in @($in.groups)) {
+  try {
+    $p = @{ Identity = [string]$group; Members = [string]$in.sam; Confirm = $false; ErrorAction = 'Stop' }
+    Add-Common $p
+    Remove-ADGroupMember @p
+    $applied += [string]$group
+  } catch {
+    $errors += @{ group = [string]$group; error = [string]$_.Exception.Message }
+  }
+}
+Out-Json @{ applied = $applied; errors = $errors }
 `),
   'add-groups.ps1': body(String.raw`
 $applied = @()

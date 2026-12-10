@@ -176,3 +176,59 @@ describe('Microsoft Graph', () => {
     expect(seen).toHaveLength(0);
   });
 });
+
+describe('Microsoft Graph memberships', () => {
+  const GROUP_A = '11111111-2222-3333-4444-555555555555';
+  const GROUP_B = '66666666-7777-8888-9999-000000000000';
+  const answering = (answers: { status: number; body?: unknown }[], seen: { method: string; url: string }[] = []) => {
+    const queue = [{ status: 200, body: { access_token: 't', expires_in: 3600 } }, ...answers];
+    return new GraphClient({
+      tenantId: 'tenant', clientId: 'id', clientSecret: 's',
+      fetch: (async (url: string, init?: RequestInit) => {
+        seen.push({ method: init?.method ?? 'GET', url: String(url) });
+        const next = queue.shift()!;
+        return new Response(next.status === 204 ? null : JSON.stringify(next.body ?? {}), { status: next.status });
+      }) as unknown as typeof fetch,
+    });
+  };
+
+  it('reads direct and inherited groups, follows pages and knows which cannot be changed one by one', async () => {
+    const client = answering([
+      { status: 200, body: { id: 'u1' } },
+      { status: 200, body: { value: [{ id: GROUP_A, displayName: 'Staff', securityEnabled: true }], '@odata.nextLink': 'https://graph.microsoft.com/v1.0/next-page' } },
+      { status: 200, body: { value: [{ id: GROUP_B, displayName: 'Everyone', groupTypes: ['Unified', 'DynamicMembership'], membershipRule: 'user.x', onPremisesSyncEnabled: true }] } },
+      { status: 200, body: { value: [{ id: GROUP_A, displayName: 'Staff', securityEnabled: true }, { id: GROUP_B, displayName: 'Everyone', groupTypes: ['Unified'], membershipRule: 'user.x', onPremisesSyncEnabled: true }] } },
+    ]);
+    const found = (await client.memberships('a@x.test'))!;
+    expect(found.direct).toEqual([GROUP_A, GROUP_B]);
+    expect(found.groups.map((group) => [group.name, group.type, group.dynamic, group.syncedFromAd])).toEqual([['Staff', 'CloudSecurityGroup', false, false], ['Everyone', 'M365Group', true, true]]);
+  });
+
+  it('treats the dynamic marker as dynamic even without a rule', async () => {
+    const client = answering([
+      { status: 200, body: { id: 'u1' } },
+      { status: 200, body: { value: [{ id: GROUP_A, displayName: 'D', groupTypes: ['Unified', 'DynamicMembership'] }] } },
+      { status: 200, body: { value: [{ id: GROUP_A, displayName: 'D', groupTypes: ['Unified', 'DynamicMembership'] }] } },
+    ]);
+    expect((await client.memberships('a@x.test'))!.groups[0]!.dynamic).toBe(true);
+  });
+
+  it('says there is no such user, and fails loudly instead of answering with half a list', async () => {
+    expect(await answering([{ status: 404 }]).memberships('a@x.test')).toBeNull();
+    await expect(answering([{ status: 200, body: { id: 'u1' } }, { status: 500 }, { status: 200, body: { value: [] } }]).memberships('a@x.test')).rejects.toThrow(/could not list/);
+  });
+
+  it('fails instead of returning a partial list past the page limit', async () => {
+    const page = { status: 200, body: { value: [], '@odata.nextLink': 'https://graph.microsoft.com/v1.0/more' } };
+    await expect(answering([{ status: 200, body: { id: 'u1' } }, ...Array.from({ length: 10 }, () => page)]).memberships('a@x.test')).rejects.toThrow(/more groups/);
+  });
+
+  it('removes a member, treats a person who was not a member as done, and waits on throttling', async () => {
+    const seen: { method: string; url: string }[] = [];
+    expect(await answering([{ status: 200, body: { id: 'u1' } }, { status: 204 }], seen).removeMember('a@x.test', GROUP_A)).toEqual({ result: 'added' });
+    expect(seen.at(-1)).toEqual({ method: 'DELETE', url: `https://graph.microsoft.com/v1.0/groups/${GROUP_A}/members/u1/$ref` });
+    expect(await answering([{ status: 200, body: { id: 'u1' } }, { status: 404 }]).removeMember('a@x.test', GROUP_A)).toEqual({ result: 'already' });
+    expect((await answering([{ status: 200, body: { id: 'u1' } }, { status: 429 }]).removeMember('a@x.test', GROUP_A)).result).toBe('wait');
+    expect((await answering([{ status: 200, body: { id: 'u1' } }, { status: 403, body: { error: { message: 'No' } } }]).removeMember('a@x.test', GROUP_A)).result).toBe('refused');
+  });
+});

@@ -31,6 +31,10 @@
     "./directory": {
       "types": "./dist/directory.d.ts",
       "default": "./dist/directory.js"
+    },
+    "./membership": {
+      "types": "./dist/membership.d.ts",
+      "default": "./dist/membership.js"
     }
   },
   "dependencies": {

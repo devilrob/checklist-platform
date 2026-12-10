@@ -1,5 +1,5 @@
 import { cnFromDn } from './naming.js';
-import { type CreatedUser, type Directory, DirectoryError, type DirectoryGroup, type DirectoryUser, type GroupResult, type NewUser, type OrganizationalUnit } from './types.js';
+import { type AdMemberships, type CreatedUser, type Directory, DirectoryError, type DirectoryGroup, type DirectoryUser, type GroupResult, type NewUser, type OrganizationalUnit } from './types.js';
 
 /** An in-memory directory for tests and demonstrations. It behaves like a real one that is allowed to write. */
 export class FakeDirectory implements Directory {
@@ -12,6 +12,10 @@ export class FakeDirectory implements Directory {
   added: { sam: string; group: string }[] = [];
   /** Set to make the next calls fail. */
   failWith: { method: keyof Directory; error: DirectoryError } | null = null;
+  /** Groups the user belongs to only through other groups, by user. */
+  inherited = new Map<string, string[]>();
+  primaryGroup = new Map<string, string>();
+  removed: { sam: string; group: string }[] = [];
   /** Groups whose addition is refused, with the reason. */
   refuse = new Map<string, string>();
 
@@ -47,6 +51,28 @@ export class FakeDirectory implements Directory {
     this.check('listOus');
     return this.ous.filter((ou) => ou.name.toLowerCase().includes(query.toLowerCase()));
   }
+  async memberships(identity: string): Promise<AdMemberships | null> {
+    this.check('memberships');
+    const user = await this.findUser(identity);
+    if (!user) return null;
+    const dns = [...new Set([...user.memberOf, ...(this.inherited.get(user.sam.toLowerCase()) ?? []), ...(this.primaryGroup.has(user.sam.toLowerCase()) ? [this.primaryGroup.get(user.sam.toLowerCase())!] : [])])];
+    return { user: { sam: user.sam, upn: user.upn, dn: user.dn, primaryGroupId: this.primaryGroup.has(user.sam.toLowerCase()) ? 513 : null }, direct: [...user.memberOf], groups: dns.flatMap((dn) => this.groups.get(dn.toLowerCase()) ?? []) };
+  }
+  async removeFromGroups(sam: string, groupDns: string[]): Promise<GroupResult> {
+    this.check('removeFromGroups');
+    const result: GroupResult = { applied: [], errors: [] };
+    const user = this.users.get(sam.toLowerCase());
+    for (const group of groupDns) {
+      const why = this.refuse.get(group.toLowerCase());
+      if (why) result.errors.push({ group, error: why });
+      else {
+        if (user) user.memberOf = user.memberOf.filter((entry) => entry.toLowerCase() !== group.toLowerCase());
+        this.removed.push({ sam, group });
+        result.applied.push(group);
+      }
+    }
+    return result;
+  }
   async createUser(user: NewUser): Promise<CreatedUser> {
     this.check('createUser');
     if (this.users.has(user.sam.toLowerCase())) throw new DirectoryError('The specified account already exists', 'refused');
@@ -63,6 +89,7 @@ export class FakeDirectory implements Directory {
       if (why) result.errors.push({ group, error: why });
       else {
         this.added.push({ sam, group });
+        this.users.get(sam.toLowerCase())?.memberOf.push(group);
         result.applied.push(group);
       }
     }
