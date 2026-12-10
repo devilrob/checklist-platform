@@ -50,8 +50,9 @@ export class SecretStore {
     return (await this.get(orgId, name))!;
   }
 
-  async get(orgId: string, name: string): Promise<string | null> {
-    const [row] = await this.db.select().from(secrets).where(and(eq(secrets.orgId, orgId), eq(secrets.key, name)));
+  /** `db` lets a read use the caller's transaction connection instead of taking another from the pool. */
+  async get(orgId: string, name: string, db: Pick<Db, 'select'> = this.db): Promise<string | null> {
+    const [row] = await db.select().from(secrets).where(and(eq(secrets.orgId, orgId), eq(secrets.key, name)));
     if (!row) return null;
     const [version, keyId, iv, tag, data] = row.ciphertext.split(':');
     const key = this.keys.find((candidate) => candidate.id === keyId);

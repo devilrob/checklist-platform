@@ -1,0 +1,121 @@
+/**
+ * The PowerShell the platform runs against Active Directory. Each script reads one base64 JSON document from
+ * standard input (so accents and passwords never touch the command line or the console code page) and prints one
+ * line of JSON. They are embedded here so a release needs no loose files.
+ */
+
+const PRELUDE = String.raw`$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+Import-Module ActiveDirectory -ErrorAction Stop
+$raw = [Console]::In.ReadToEnd().Trim()
+$in = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($raw)) | ConvertFrom-Json
+$cred = $null
+if ($in.credentialUsername -and $in.credentialPassword) {
+  $cred = [pscredential]::new([string]$in.credentialUsername, (ConvertTo-SecureString ([string]$in.credentialPassword) -AsPlainText -Force))
+}
+$in.credentialPassword = $null
+$server = [string]$in.server
+function Add-Common($h) { if ($cred) { $h.Credential = $cred }; if ($server) { $h.Server = $server } }
+function Escape-Ldap([string]$v) { return $v.Replace('\','\5c').Replace('*','\2a').Replace('(','\28').Replace(')','\29').Replace(([string][char]0),'\00') }
+function Out-Json($o) { $o | ConvertTo-Json -Depth 6 -Compress }
+`;
+
+const body = (text: string) => `${PRELUDE}${text}`;
+
+export const SCRIPTS = {
+  'get-user.ps1': body(String.raw`
+$safe = Escape-Ldap ([string]$in.identity)
+$p = @{
+  LDAPFilter = "(&(objectCategory=person)(objectClass=user)(|(sAMAccountName=$safe)(userPrincipalName=$safe)))"
+  Properties = @('sAMAccountName','userPrincipalName','distinguishedName','displayName','department','physicalDeliveryOfficeName','title','company','description','memberOf','proxyAddresses')
+  ResultSetSize = 2
+}
+Add-Common $p
+$u = @(Get-ADUser @p) | Select-Object -First 1
+if (-not $u) { Out-Json @{ found = $false }; exit 0 }
+Out-Json @{
+  found = $true
+  sam = [string]$u.SamAccountName; upn = [string]$u.UserPrincipalName; dn = [string]$u.DistinguishedName; displayName = [string]$u.DisplayName
+  department = [string]$u.Department; office = [string]$u.physicalDeliveryOfficeName; title = [string]$u.Title; company = [string]$u.Company; description = [string]$u.Description
+  memberOf = @($u.MemberOf | ForEach-Object { [string]$_ }); proxyAddresses = @($u.proxyAddresses | ForEach-Object { [string]$_ })
+}
+`),
+  'search-groups.ps1': body(String.raw`
+$safe = Escape-Ldap ([string]$in.query)
+$limit = [int]$in.limit
+if ($limit -lt 1 -or $limit -gt 200) { $limit = 50 }
+$p = @{
+  LDAPFilter = "(|(name=*$safe*)(sAMAccountName=*$safe*))"
+  Properties = @('adminCount','groupCategory','groupScope')
+  ResultSetSize = $limit
+}
+Add-Common $p
+$items = @(Get-ADGroup @p | ForEach-Object {
+  @{ dn = [string]$_.DistinguishedName; cn = [string]$_.Name; adminCount = $(if ($null -eq $_.adminCount) { $null } else { [int]$_.adminCount }); category = [string]$_.GroupCategory; scope = [string]$_.GroupScope }
+})
+Out-Json @{ items = $items }
+`),
+  'get-groups.ps1': body(String.raw`
+$items = @()
+foreach ($dn in @($in.dns)) {
+  try {
+    $p = @{ Identity = [string]$dn; Properties = @('adminCount','groupCategory','groupScope'); ErrorAction = 'Stop' }
+    Add-Common $p
+    $g = Get-ADGroup @p
+    $items += @{ dn = [string]$g.DistinguishedName; cn = [string]$g.Name; adminCount = $(if ($null -eq $g.adminCount) { $null } else { [int]$g.adminCount }); category = [string]$g.GroupCategory; scope = [string]$g.GroupScope }
+  } catch {
+    # A group that cannot be read is left out: the caller treats it as unconfirmed.
+  }
+}
+Out-Json @{ items = $items }
+`),
+  'list-ous.ps1': body(String.raw`
+$p = @{ Filter = '*'; Properties = @('DistinguishedName','Name') }
+if ($in.baseDn) { $p.SearchBase = [string]$in.baseDn }
+Add-Common $p
+$q = ([string]$in.query).ToLowerInvariant()
+$all = @(Get-ADOrganizationalUnit @p | Where-Object { -not $q -or $_.Name.ToLowerInvariant().Contains($q) -or $_.DistinguishedName.ToLowerInvariant().Contains($q) } | Select-Object -First 100)
+Out-Json @{ items = @($all | ForEach-Object { @{ dn = [string]$_.DistinguishedName; name = [string]$_.Name } }) }
+`),
+  'create-user.ps1': body(String.raw`
+$securePassword = ConvertTo-SecureString ([string]$in.password) -AsPlainText -Force
+$in.password = $null
+$props = @{
+  SamAccountName = [string]$in.sam; UserPrincipalName = [string]$in.upn; Name = [string]$in.displayName; DisplayName = [string]$in.displayName
+  GivenName = [string]$in.givenName; Surname = [string]$in.surname; Path = [string]$in.targetOu
+  AccountPassword = $securePassword; Enabled = $true; ChangePasswordAtLogon = $true
+}
+foreach ($pair in @(@('Department','department'),@('Office','office'),@('Title','title'),@('Company','company'),@('Description','description'))) {
+  if ($in.($pair[1])) { $props[$pair[0]] = [string]$in.($pair[1]) }
+}
+Add-Common $props
+$proxy = @($in.proxyAddresses | Where-Object { $_ })
+# Set at creation so a failure afterwards cannot leave an account that is reported as failed.
+if ($proxy.Count -gt 0) { $props.OtherAttributes = @{ proxyAddresses = [string[]]$proxy } }
+New-ADUser @props
+# The account exists from here: say so before anything else can fail or time out.
+[Console]::Out.WriteLine('CUH_ACCOUNT_CREATED')
+[Console]::Out.Flush()
+$g = @{ Identity = [string]$in.sam; Properties = @('DistinguishedName','UserPrincipalName') }
+Add-Common $g
+$u = Get-ADUser @g
+Out-Json @{ sam = [string]$u.SamAccountName; upn = [string]$u.UserPrincipalName; dn = [string]$u.DistinguishedName }
+`),
+  'add-groups.ps1': body(String.raw`
+$applied = @()
+$errors = @()
+foreach ($group in @($in.groups)) {
+  try {
+    $p = @{ Identity = [string]$group; Members = [string]$in.sam; ErrorAction = 'Stop' }
+    Add-Common $p
+    Add-ADGroupMember @p
+    $applied += [string]$group
+  } catch {
+    $errors += @{ group = [string]$group; error = [string]$_.Exception.Message }
+  }
+}
+Out-Json @{ applied = $applied; errors = $errors }
+`),
+} as const;
+
+export type ScriptName = keyof typeof SCRIPTS;

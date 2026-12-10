@@ -1,0 +1,173 @@
+/** Requests to create a user, and the rules for accepting them, shared by the server and the screens. */
+import { z } from 'zod';
+
+export const SETTINGS_KEY = 'provisioning.settings';
+
+const FREE_TEXT = /^[\p{L}\p{M}\p{N}_ .@+\-(),'’&:/=\\]+$/u;
+const PERSON_NAME = /^[\p{L}\p{M}'’ .-]+$/u;
+const USERNAME = /^[A-Za-z][A-Za-z0-9._-]{1,19}$/;
+const DN = /^(CN|OU|DC)=[^`|$<>\0]+$/i;
+
+const text = (max: number) => z.string().trim().max(max).regex(FREE_TEXT, 'unsupported_characters').or(z.literal(''));
+const dn = z.string().trim().max(500).regex(DN, 'invalid_dn');
+const optionalDn = dn.or(z.literal(''));
+
+export const MODES = ['simulated', 'live'] as const;
+export type Mode = (typeof MODES)[number];
+
+export const settingsSchema = z.object({
+  /** Until an administrator switches to `live`, nothing in any directory is changed. */
+  mode: z.enum(MODES),
+  /** A domain controller to talk to; empty lets Windows choose. */
+  server: z.string().trim().max(200).regex(/^[A-Za-z0-9.-]*$/, 'invalid_server'),
+  baseDn: optionalDn,
+  defaultOu: optionalDn,
+  upnSuffix: z.string().trim().max(200).regex(/^[A-Za-z0-9.-]*$/, 'invalid_suffix'),
+  company: text(120),
+  /** Empty: the service runs as an account that is already allowed to do this. */
+  credentialUsername: z.string().trim().max(200).regex(/^[^\0]*$/),
+  /** Groups the company also keeps out of reach, besides the ones Active Directory itself protects. */
+  protectedGroups: z.array(dn).max(200),
+  powershellPath: z.string().trim().max(300).regex(/^[^\0]*$/),
+  retentionMonths: z.number().int().min(12).max(240),
+  graphTenantId: z.string().trim().max(100).regex(/^[A-Za-z0-9.-]*$/),
+  graphClientId: z.string().trim().max(100).regex(/^[A-Za-z0-9.-]*$/),
+});
+export type Settings = z.infer<typeof settingsSchema>;
+export const DEFAULT_SETTINGS: Settings = {
+  mode: 'simulated', server: '', baseDn: '', defaultOu: '', upnSuffix: '', company: '', credentialUsername: '', protectedGroups: [], powershellPath: '', retentionMonths: 60, graphTenantId: '', graphClientId: '',
+};
+
+export const CLOUD_KINDS = ['security', 'm365'] as const;
+export type CloudKind = (typeof CLOUD_KINDS)[number];
+export const cloudItemSchema = z.object({
+  /** The group's identifier in Microsoft Graph: items without one are refused, never guessed. */
+  graphId: z.string().trim().regex(/^[0-9a-fA-F-]{36}$/, 'invalid_graph_id'),
+  name: z.string().trim().min(1).max(200),
+  kind: z.enum(CLOUD_KINDS),
+});
+export type CloudItem = z.infer<typeof cloudItemSchema>;
+
+export const planSchema = z.object({
+  mode: z.enum(['template', 'manual']),
+  /** The person whose groups were copied: kept to explain where the plan came from. */
+  templateSam: z.string().trim().max(80).regex(/^[^\0]*$/).optional(),
+  firstName: z.string().trim().min(1).max(60).regex(PERSON_NAME, 'unsupported_characters'),
+  lastName: z.string().trim().min(1).max(60).regex(PERSON_NAME, 'unsupported_characters'),
+  /** Empty: made from the name. */
+  sam: z.string().trim().max(20).regex(USERNAME, 'invalid_username').or(z.literal('')).default(''),
+  admin: z.boolean().default(false),
+  targetOu: optionalDn.default(''),
+  department: text(120).default(''),
+  office: text(120).default(''),
+  title: text(120).default(''),
+  company: text(120).default(''),
+  description: text(300).default(''),
+  adGroups: z.array(dn).max(200),
+  cloudItems: z.array(cloudItemSchema).max(100),
+});
+export type PlanInput = z.infer<typeof planSchema>;
+
+export const createSchema = planSchema.extend({
+  /** Chosen by the browser, so a second click or a retry never makes a second account. */
+  id: z.uuid(),
+  /** The version of the plan that was reviewed on screen. */
+  planVersion: z.string().trim().min(1).max(40),
+  /** Typed by the person, or empty to have one made. Never stored. */
+  password: z.string().max(128).refine((value) => value === '' || value.length >= 12, 'password_too_short').default(''),
+});
+export type CreateInput = z.infer<typeof createSchema>;
+
+/** A plan with everything decided: what would actually be created. */
+export interface NormalizedPlan {
+  sam: string;
+  upn: string;
+  displayName: string;
+  givenName: string;
+  surname: string;
+  targetOu: string;
+  department: string;
+  office: string;
+  title: string;
+  company: string;
+  description: string;
+  adGroups: string[];
+  cloudItems: CloudItem[];
+}
+
+/** A short fingerprint of what a plan would create. It lets the server refuse a request that is not what was reviewed. */
+export function planVersionOf(plan: NormalizedPlan): string {
+  const canonical = JSON.stringify([
+    plan.sam, plan.upn, plan.displayName, plan.givenName, plan.surname, plan.targetOu, plan.department, plan.office, plan.title, plan.company, plan.description,
+    [...plan.adGroups].map((entry) => entry.toLowerCase()).sort(), [...plan.cloudItems].map((entry) => entry.graphId.toLowerCase()).sort(),
+  ]);
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < canonical.length; index += 1) {
+    hash ^= canonical.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, '0');
+}
+
+/** Outcomes the application words itself: stored as codes so each screen can show them in its own language. */
+export const MESSAGE_CODES = ['groups_missing', 'mode_changed', 'record_failed', 'groups_unfinished', 'never_started', 'outcome_unknown'] as const;
+
+export type RequestStatus = 'creating' | 'created' | 'partial' | 'failed' | 'simulated';
+export type TaskStatus = 'waiting' | 'applying' | 'applied' | 'failed' | 'cancelled' | 'simulated';
+
+export interface GroupOutcome {
+  applied: string[];
+  errors: { group: string; error: string }[];
+}
+
+export interface RequestRow {
+  id: string;
+  status: RequestStatus;
+  sam: string;
+  upn: string;
+  displayName: string;
+  simulated: boolean;
+  actor: string;
+  at: string;
+  imported: boolean;
+  /** Tasks still to do for this user. */
+  open: number;
+}
+export interface RequestList {
+  items: RequestRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+export interface TaskRow {
+  id: string;
+  name: string;
+  kind: CloudKind;
+  status: TaskStatus;
+  attempts: number;
+  error: string | null;
+  updatedAt: string;
+}
+export interface RequestDetail extends RequestRow {
+  dn: string;
+  mode: string;
+  templateSam: string | null;
+  plan: NormalizedPlan;
+  groups: GroupOutcome;
+  message: string | null;
+  tasks: TaskRow[];
+}
+export const PAGE_SIZE = 25;
+
+/** What the creation screen needs to know before it shows the plan. */
+export interface LookedUpUser {
+  sam: string;
+  upn: string;
+  displayName: string;
+  department: string;
+  office: string;
+  title: string;
+  company: string;
+  /** The user's direct groups, each marked with whether it may be copied. */
+  groups: { dn: string; cn: string; copy: boolean; why: string | null }[];
+}

@@ -63,13 +63,16 @@ platform.cmd import knowledge-base --root C:\Platform --from <copy folder>
 platform.cmd import printer-pins --root C:\Platform --from <copy folder>
 platform.cmd import network-watch --root C:\Platform --from <copy folder>
 platform.cmd import checklist --root C:\Platform --from <copy folder>
+platform.cmd import provisioning --root C:\Platform --from <copy folder>
 ```
 
 Each is a trial run that writes nothing and prints the counts; add `--apply` to import. No email is
 sent. For Network status only the device rules and the LibreNMS address come across: type the token
 in its settings, and check the name patterns with the preview. For IT notifications the mail server
 settings are not imported (set them under Mail); the public links already sent keep working once the
-public address under the module Settings points to this server.
+public address under the module Settings points to this server. For user provisioning only the history of
+accounts created comes across, as read-only records: cloud groups still waiting in V7 and saved rules are
+counted in the trial run and not imported, and nothing is ever created or changed in a directory by an import.
 
 To move a module: trial run and compare the counts, switch the module off in V7, copy again, import
 with `--apply`, check, and start using it here. Running it again follows V7 (new, changed and deleted

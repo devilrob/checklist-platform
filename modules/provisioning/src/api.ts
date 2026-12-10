@@ -1,0 +1,295 @@
+import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode, Inject, Module, NotFoundException, Param, ParseUUIDPipe, Post, Put, Query, ServiceUnavailableException, UnprocessableEntityException } from '@nestjs/common';
+import { audit, type SecretStore, writeSetting } from '@platform/core';
+import { type CurrentSession, DB, JOBS, Permission, RequestId, RequiresModule, SECRETS, Session, Validate } from '@platform/core/nest';
+import type { Db } from '@platform/db';
+import { classifyGroups, cnFromDn, DirectoryError, generatePassword } from '@platform/directory';
+import { type Jobs, MODULE_JOB } from '@platform/jobs';
+import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
+import { createHash } from 'node:crypto';
+import { z } from 'zod';
+import { connections } from './directory.js';
+import { manifest } from './manifest.js';
+import {
+  type CreateInput, createSchema, type LookedUpUser, type NormalizedPlan, PAGE_SIZE, type PlanInput, planSchema, planVersionOf, type RequestDetail, type RequestList, type RequestRow, SETTINGS_KEY, type Settings, settingsSchema,
+  type TaskRow,
+} from './model.js';
+import { requests, tasks } from './schema.js';
+import { inspect, normalize } from './service.js';
+import { CREDENTIAL_SECRET, GRAPH_SECRET, passwordSecret, readSettings } from './store.js';
+
+export { manifest } from './manifest.js';
+export { migrations } from './migrations.js';
+
+const notFound = () => new NotFoundException({ error: 'not_found' });
+const isUnique = (error: unknown) => (error as { code?: string })?.code === '23505' || (error as { cause?: { code?: string } })?.cause?.code === '23505';
+const secretSchema = z.object({ value: z.string().min(1).max(500) });
+
+/** The version a person reviews also names the mode, so a plan reviewed as a simulation cannot become a real account. */
+const versionOf = (plan: NormalizedPlan, mode: Settings['mode']) => `${planVersionOf(plan)}-${mode === 'live' ? 'l' : 's'}`;
+
+const toRow = (row: typeof requests.$inferSelect, open: number): RequestRow => ({
+  id: row.id, status: row.status, sam: row.sam, upn: row.upn, displayName: row.displayName, simulated: row.simulated, actor: row.actor, at: row.createdAt.toISOString(), imported: row.imported, open,
+});
+const toTask = (row: typeof tasks.$inferSelect): TaskRow => ({ id: row.id, name: row.name, kind: row.kind, status: row.status, attempts: row.attempts, error: row.error, updatedAt: row.updatedAt.toISOString() });
+
+@Controller('api/provisioning')
+@RequiresModule(manifest.id)
+class ProvisioningController {
+  constructor(@Inject(DB) private readonly db: Db, @Inject(JOBS) private readonly jobs: Jobs, @Inject(SECRETS) private readonly secrets: SecretStore) {}
+
+  private async directory(orgId: string, settings?: Settings) {
+    return connections().directory(orgId, settings ?? await readSettings(this.db, orgId), this.secrets);
+  }
+
+  /** A directory that cannot be reached is the person's problem to see, not a server error. */
+  private async asking<T>(work: () => Promise<T>): Promise<T> {
+    try {
+      return await work();
+    } catch (error) {
+      if (error instanceof DirectoryError) throw new ServiceUnavailableException({ error: 'directory_unavailable', message: error.message, code: error.code });
+      throw error;
+    }
+  }
+
+  // ---- Settings ----
+
+  /** What the creation screen needs: whether changes are real, and what is missing before a user can be created. */
+  @Get('config')
+  @Permission('provisioning.read')
+  async config(@Session() session: CurrentSession) {
+    const settings = await readSettings(this.db, session.orgId);
+    const reading = settings.server !== '' || settings.baseDn !== '';
+    return {
+      mode: settings.mode, reading, upnSuffix: settings.upnSuffix, defaultOu: settings.defaultOu, company: settings.company,
+      cloud: Boolean(settings.graphTenantId && settings.graphClientId && (await this.secrets.get(session.orgId, GRAPH_SECRET))),
+      ready: Boolean(settings.upnSuffix && settings.defaultOu),
+    };
+  }
+
+  @Get('settings')
+  @Permission('provisioning.manage')
+  async settings(@Session() session: CurrentSession) {
+    const settings = await readSettings(this.db, session.orgId);
+    return {
+      ...settings,
+      hasCredential: Boolean(await this.secrets.get(session.orgId, CREDENTIAL_SECRET)),
+      hasGraphSecret: Boolean(await this.secrets.get(session.orgId, GRAPH_SECRET)),
+    };
+  }
+
+  @Put('settings')
+  @Permission('provisioning.manage')
+  async saveSettings(@Body(new Validate(settingsSchema)) input: Settings, @Session() session: CurrentSession, @RequestId() requestId: string) {
+    const before = await readSettings(this.db, session.orgId);
+    if (input.mode === 'live' && !(input.server || input.baseDn)) throw new BadRequestException({ error: 'live_needs_connection' });
+    await writeSetting(this.db, session.orgId, SETTINGS_KEY, { ...input, upnSuffix: input.upnSuffix.replace(/^@/, '') });
+    await audit(this.db, { orgId: session.orgId, actor: session.email, action: before.mode === input.mode ? 'provisioning.settings.saved' : `provisioning.mode.${input.mode}`, requestId });
+    return this.settings(session);
+  }
+
+  /** The password of the service account and the Microsoft client secret are written here and never read back. */
+  @Put('secrets/:name')
+  @Permission('provisioning.manage')
+  async saveSecret(@Param('name') name: string, @Body(new Validate(secretSchema)) body: { value: string }, @Session() session: CurrentSession, @RequestId() requestId: string) {
+    const key = name === 'credential' ? CREDENTIAL_SECRET : name === 'graph' ? GRAPH_SECRET : null;
+    if (!key) throw notFound();
+    await this.secrets.set(session.orgId, key, body.value);
+    await audit(this.db, { orgId: session.orgId, actor: session.email, action: `provisioning.secret.${name}`, requestId });
+    return { ok: true };
+  }
+
+  // ---- Looking things up ----
+
+  @Get('lookup/user')
+  @Permission('provisioning.create')
+  async lookupUser(@Query('identity') identity: string | undefined, @Session() session: CurrentSession): Promise<LookedUpUser> {
+    const wanted = (identity ?? '').trim();
+    if (!wanted || wanted.length > 200) throw new BadRequestException({ error: 'identity_required' });
+    const settings = await readSettings(this.db, session.orgId);
+    return this.asking(async () => {
+      const directory = await this.directory(session.orgId, settings);
+      const user = await directory.findUser(wanted);
+      if (!user) throw notFound();
+      const known = await directory.groupsByDn(user.memberOf);
+      const { privileged, unverified } = classifyGroups(user.memberOf, known, settings.protectedGroups);
+      const why = new Map<string, string>([...privileged.map((entry) => [entry.dn.toLowerCase(), 'privileged'] as const), ...unverified.map((entry) => [entry.dn.toLowerCase(), 'unverified'] as const)]);
+      return {
+        sam: user.sam, upn: user.upn, displayName: user.displayName, department: user.department, office: user.office, title: user.title, company: user.company,
+        groups: user.memberOf.map((dn) => ({ dn, cn: cnFromDn(dn), copy: !why.has(dn.toLowerCase()), why: why.get(dn.toLowerCase()) ?? null })),
+      };
+    });
+  }
+
+  @Get('lookup/groups')
+  @Permission('provisioning.create')
+  async lookupGroups(@Query('q') q: string | undefined, @Session() session: CurrentSession) {
+    const query = (q ?? '').trim();
+    if (query.length < 2 || query.length > 100) throw new BadRequestException({ error: 'query_too_short' });
+    const settings = await readSettings(this.db, session.orgId);
+    return this.asking(async () => {
+      const groups = await (await this.directory(session.orgId, settings)).searchGroups(query, 50);
+      const { privileged } = classifyGroups(groups.map((group) => group.dn), groups, settings.protectedGroups);
+      const blocked = new Set(privileged.map((entry) => entry.dn.toLowerCase()));
+      return groups.map((group) => ({ dn: group.dn, cn: group.cn, copy: !blocked.has(group.dn.toLowerCase()) }));
+    });
+  }
+
+  @Get('lookup/ous')
+  @Permission('provisioning.create')
+  async lookupOus(@Query('q') q: string | undefined, @Session() session: CurrentSession) {
+    return this.asking(async () => (await this.directory(session.orgId)).listOus((q ?? '').trim().slice(0, 100)));
+  }
+
+  // ---- The plan and the request ----
+
+  /** Nothing is written: what would be created, with its version and anything that would stop it. */
+  @Post('plan')
+  @HttpCode(200)
+  @Permission('provisioning.create')
+  async plan(@Body(new Validate(planSchema)) input: PlanInput, @Session() session: CurrentSession) {
+    const settings = await readSettings(this.db, session.orgId);
+    const made = normalize(input, settings);
+    if ('problem' in made) throw new UnprocessableEntityException({ error: made.problem });
+    return this.asking(async () => {
+      const found = await inspect(await this.directory(session.orgId, settings), made.plan, settings);
+      return { plan: made.plan, version: versionOf(made.plan, settings.mode), ...found, simulated: settings.mode !== 'live' };
+    });
+  }
+
+  @Post('requests')
+  @Permission('provisioning.create')
+  async create(@Body(new Validate(createSchema)) input: CreateInput, @Session() session: CurrentSession, @RequestId() requestId: string) {
+    const { id, planVersion, password: typed, ...rest } = input;
+    const hash = createHash('sha256').update(JSON.stringify([rest, planVersion])).digest('hex');
+    const [existing] = await this.db.select().from(requests).where(and(eq(requests.id, id), eq(requests.orgId, session.orgId)));
+    if (existing) {
+      // The same click sent again returns the same request; the same id with other content is a mistake.
+      if (existing.requestHash !== hash) throw new ConflictException({ error: 'id_reused' });
+      // A password typed the second time must be the one already waiting; once it has been used it can no longer be compared, so it is refused.
+      if (typed !== '') {
+        const waiting = await this.secrets.get(session.orgId, passwordSecret(id));
+        if (waiting !== `t:${typed}`) throw new ConflictException({ error: 'id_reused' });
+      }
+      return { id: existing.id, status: existing.status };
+    }
+    const settings = await readSettings(this.db, session.orgId);
+    const made = normalize(rest, settings);
+    if ('problem' in made) throw new UnprocessableEntityException({ error: made.problem });
+    const plan = made.plan;
+    if (versionOf(plan, settings.mode) !== planVersion) throw new ConflictException({ error: 'plan_changed' });
+    const directory = await this.asking(() => this.directory(session.orgId, settings));
+    const found = await this.asking(() => inspect(directory, plan, settings));
+    // Privileged groups are refused here whoever asks and whatever the screen said.
+    if (found.privileged.length) throw new UnprocessableEntityException({ error: 'privileged_groups', groups: found.privileged });
+    if (found.unverified.length) throw new UnprocessableEntityException({ error: 'unverified_groups', groups: found.unverified });
+    if (found.taken) throw new ConflictException({ error: 'username_taken' });
+    const simulated = directory.simulated;
+    const generated = typed === '';
+    try {
+      // The password, the request, its groups and the audit entry are saved together or not at all; two submissions with the same id are taken one at a time.
+      const again = await this.db.transaction(async (tx) => {
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`provisioning.request.${id}`}))`);
+        const [dup] = await tx.select({ id: requests.id, status: requests.status, requestHash: requests.requestHash }).from(requests).where(and(eq(requests.id, id), eq(requests.orgId, session.orgId)));
+        if (dup) {
+          // The same checks as for a repeat that came in earlier: another plan or another password under the same id is a mistake.
+          if (dup.requestHash !== hash || (typed !== '' && (await this.secrets.get(session.orgId, passwordSecret(id), tx)) !== `t:${typed}`)) throw new ConflictException({ error: 'id_reused' });
+          return dup;
+        }
+        await this.secrets.set(session.orgId, passwordSecret(id), `${generated ? 'g' : 't'}:${generated ? generatePassword() : typed}`, tx);
+        await tx.insert(requests).values({
+          id, orgId: session.orgId, status: 'creating', sam: plan.sam, upn: plan.upn, displayName: plan.displayName, simulated, actor: session.email, templateSam: rest.templateSam ?? null, plan,
+          planVersion, requestHash: hash, groups: { applied: [], errors: [] },
+        });
+        if (plan.cloudItems.length) {
+          await tx.insert(tasks).values(plan.cloudItems.map((item) => ({
+            orgId: session.orgId, requestId: id, graphId: item.graphId, name: item.name, kind: item.kind, status: simulated ? ('simulated' as const) : ('waiting' as const),
+          })));
+        }
+        await audit(tx, { orgId: session.orgId, actor: session.email, action: 'provisioning.request.created', target: id, detail: { sam: plan.sam, simulated, groups: plan.adGroups.length, cloud: plan.cloudItems.length }, requestId });
+        return null;
+      });
+      if (again) return { id: again.id, status: again.status };
+    } catch (error) {
+      if (isUnique(error)) throw new ConflictException({ error: 'username_taken' });
+      throw error;
+    }
+    // If this is lost, the quarter-hour task starts the saved request.
+    await this.jobs.send(MODULE_JOB, { moduleId: manifest.id, orgId: session.orgId, data: { requestId: id }, requestId }).catch(() => undefined);
+    return { id, status: 'creating' as const };
+  }
+
+  @Get('requests')
+  @Permission('provisioning.read')
+  async list(@Query('page') pageText: string | undefined, @Query('status') status: string | undefined, @Session() session: CurrentSession): Promise<RequestList> {
+    const page = Math.max(1, Math.floor(Number(pageText)) || 1);
+    const where = and(eq(requests.orgId, session.orgId), status ? eq(requests.status, status as never) : undefined);
+    const [{ total }] = await this.db.select({ total: count() }).from(requests).where(where) as [{ total: number }];
+    const rows = await this.db.select().from(requests).where(where).orderBy(desc(requests.createdAt)).limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE);
+    const open = rows.length
+      ? await this.db.select({ id: tasks.requestId, n: count() }).from(tasks).where(and(eq(tasks.orgId, session.orgId), inArray(tasks.status, ['waiting', 'applying']), sql`${tasks.requestId} in ${rows.map((row) => row.id)}`)).groupBy(tasks.requestId)
+      : [];
+    const waiting = new Map(open.map((entry) => [entry.id, Number(entry.n)]));
+    return { items: rows.map((row) => toRow(row, waiting.get(row.id) ?? 0)), total: Number(total), page, pageSize: PAGE_SIZE };
+  }
+
+  @Get('requests/:id')
+  @Permission('provisioning.read')
+  async detail(@Param('id', ParseUUIDPipe) id: string, @Session() session: CurrentSession): Promise<RequestDetail & { passwordAvailable: boolean }> {
+    const [row] = await this.db.select().from(requests).where(and(eq(requests.id, id), eq(requests.orgId, session.orgId)));
+    if (!row) throw notFound();
+    const list = await this.db.select().from(tasks).where(eq(tasks.requestId, id)).orderBy(tasks.name);
+    const stored = await this.secrets.get(session.orgId, passwordSecret(id));
+    return {
+      ...toRow(row, list.filter((task) => task.status === 'waiting' || task.status === 'applying').length), dn: row.dn, mode: row.simulated ? 'simulated' : 'live', templateSam: row.templateSam, plan: row.plan, groups: row.groups,
+      message: row.message === 'started' || row.message === 'account_created' ? null : row.message, tasks: list.map(toTask), passwordAvailable: Boolean(stored?.startsWith('g:')) && (row.status === 'created' || row.status === 'partial'),
+    };
+  }
+
+  /** The password that was made for the person, shown once and then forgotten. */
+  @Post('requests/:id/password')
+  @HttpCode(200)
+  @Permission('provisioning.create')
+  async reveal(@Param('id', ParseUUIDPipe) id: string, @Session() session: CurrentSession, @RequestId() requestId: string) {
+    const [row] = await this.db.select({ id: requests.id, status: requests.status }).from(requests).where(and(eq(requests.id, id), eq(requests.orgId, session.orgId)));
+    if (!row) throw notFound();
+    // Reading and forgetting happen under one lock, so two people asking at once cannot both be given it.
+    const stored = await this.db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${passwordSecret(id)}))`);
+      const value = await this.secrets.get(session.orgId, passwordSecret(id), tx);
+      if (!value?.startsWith('g:') || (row.status !== 'created' && row.status !== 'partial')) return null;
+      await this.secrets.remove(session.orgId, passwordSecret(id), tx);
+      // Written in the same transaction: if it cannot be recorded, the password is not consumed.
+      await audit(tx, { orgId: session.orgId, actor: session.email, action: 'provisioning.password.revealed', target: id, requestId });
+      return value;
+    });
+    if (!stored) throw new ConflictException({ error: 'password_not_available' });
+    return { password: stored.slice(2) };
+  }
+
+  /** Puts a group that failed back in the queue for another round of attempts. */
+  @Post('tasks/:id/retry')
+  @HttpCode(200)
+  @Permission('provisioning.create')
+  async retry(@Param('id', ParseUUIDPipe) id: string, @Session() session: CurrentSession, @RequestId() requestId: string) {
+    const [task] = await this.db.update(tasks).set({ status: 'waiting', attempts: 0, error: null, nextAt: new Date(), updatedAt: new Date() })
+      .where(and(eq(tasks.id, id), eq(tasks.orgId, session.orgId), eq(tasks.status, 'failed'))).returning({ requestId: tasks.requestId, name: tasks.name });
+    if (!task) throw new ConflictException({ error: 'not_failed' });
+    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'provisioning.cloud.retry', target: task.requestId, detail: { group: task.name }, requestId });
+    await this.jobs.send(MODULE_JOB, { moduleId: manifest.id, orgId: session.orgId, data: { cloud: true }, requestId }).catch(() => undefined);
+    return { ok: true };
+  }
+
+  @Post('tasks/:id/cancel')
+  @HttpCode(200)
+  @Permission('provisioning.create')
+  async cancel(@Param('id', ParseUUIDPipe) id: string, @Session() session: CurrentSession, @RequestId() requestId: string) {
+    const [task] = await this.db.update(tasks).set({ status: 'cancelled', updatedAt: new Date() })
+      .where(and(eq(tasks.id, id), eq(tasks.orgId, session.orgId), sql`${tasks.status} in ('waiting', 'failed')`)).returning({ requestId: tasks.requestId, name: tasks.name });
+    if (!task) throw new ConflictException({ error: 'not_open' });
+    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'provisioning.cloud.cancelled', target: task.requestId, detail: { group: task.name }, requestId });
+    return { ok: true };
+  }
+}
+
+@Module({ controllers: [ProvisioningController] })
+export class ProvisioningModule {}

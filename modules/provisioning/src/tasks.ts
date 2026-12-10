@@ -1,0 +1,31 @@
+import { audit, type ScheduledTask } from '@platform/core';
+import { secrets as secretRows } from '@platform/db';
+import { and, eq, like, lt, sql } from 'drizzle-orm';
+import { applyCloudTasks, closeStuck, startWaiting } from './job.js';
+import { manifest } from './manifest.js';
+import { requests } from './schema.js';
+import { readSettings } from './store.js';
+
+/** Every quarter hour: finish cloud groups that had to wait, and report creations that never finished. */
+export const frequent: ScheduledTask = {
+  moduleId: manifest.id,
+  async run(context) {
+    await startWaiting(context, 'frequent');
+    await closeStuck(context);
+    await applyCloudTasks(context, 'frequent');
+  },
+};
+
+/** Daily: forget passwords nobody collected and requests past their retention. */
+export const daily: ScheduledTask = {
+  moduleId: manifest.id,
+  async run(context) {
+    const { db, orgId } = context;
+    await db.delete(secretRows).where(and(eq(secretRows.orgId, orgId), like(secretRows.key, 'provisioning.password.%'), lt(secretRows.updatedAt, sql`now() - interval '24 hours'`)));
+    const settings = await readSettings(db, orgId);
+    const cutoff = new Date();
+    cutoff.setMonth(cutoff.getMonth() - settings.retentionMonths);
+    const old = await db.delete(requests).where(and(eq(requests.orgId, orgId), lt(requests.createdAt, cutoff), sql`${requests.status} <> 'creating'`)).returning({ id: requests.id });
+    if (old.length) await audit(db, { orgId, actor: 'system', action: 'provisioning.retention', detail: { requests: old.length }, requestId: 'daily' });
+  },
+};

@@ -1,0 +1,534 @@
+import { type Connections, realConnections, useConnections } from '@modules/provisioning/directory';
+import { v7Import } from '@modules/provisioning/import';
+import { applyCloudTasks, closeStuck, createAccount, startWaiting } from '@modules/provisioning/job';
+import { daily } from '@modules/provisioning/tasks';
+import { SecretStore, type TaskContext } from '@platform/core';
+import { connect, organizations } from '@platform/db';
+import { DirectoryError, DryRunDirectory, FakeDirectory, type GraphOutcome } from '@platform/directory';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import pg from 'pg';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { PASSWORD, startPlatform } from './harness.js';
+
+type Platform = Awaited<ReturnType<typeof startPlatform>>;
+type Client = ReturnType<Platform['client']>;
+
+const OU = 'OU=Staff,DC=example,DC=test';
+const SALES = 'CN=Sales,OU=Groups,DC=example,DC=test';
+const FINANCE = 'CN=Finance,OU=Groups,DC=example,DC=test';
+const GUID = '11111111-2222-3333-4444-555555555555';
+const GUID2 = '66666666-7777-8888-9999-000000000000';
+
+let platform: Platform;
+let admin: Client;
+let operator: Client;
+let viewer: Client;
+let context: TaskContext;
+let database: ReturnType<typeof connect>;
+let orgId: string;
+let secrets: SecretStore;
+
+const fake = new FakeDirectory();
+let cloudAnswer: GraphOutcome = { result: 'added' };
+const cloudCalls: { upn: string; group: string }[] = [];
+let cloudOff = false;
+
+const connections: Connections = {
+  async directory(_org, settings) {
+    return settings.mode === 'live' ? fake : new DryRunDirectory(fake);
+  },
+  async cloud() {
+    if (cloudOff) return null;
+    return { addMember: async (upn, group) => { cloudCalls.push({ upn, group }); return cloudAnswer; } };
+  },
+};
+
+async function sql<T extends object>(text: string, values: unknown[] = []): Promise<T[]> {
+  const client = new pg.Client({ connectionString: platform.config.DATABASE_URL });
+  await client.connect();
+  try {
+    return (await client.query<T>(text, values)).rows;
+  } finally {
+    await client.end();
+  }
+}
+
+beforeAll(async () => {
+  platform = await startPlatform();
+  admin = platform.client();
+  const code = await platform.setupCode();
+  await admin.call('POST', '/api/setup', { organizationName: 'Example Co', displayName: 'Admin', email: 'admin@example.com', password: PASSWORD, code });
+  await admin.signIn('admin@example.com');
+  operator = await platform.account(admin, 'operator', 'operator@example.com');
+  viewer = await platform.account(admin, 'viewer', 'viewer@example.com');
+  database = connect(platform.config.DATABASE_URL);
+  [{ id: orgId }] = (await database.db.select().from(organizations)) as [{ id: string }];
+  secrets = new SecretStore(database.db, platform.config.APP_MASTER_KEY);
+  context = { db: database.db, orgId, secrets, sendMail: async () => true };
+  useConnections(connections);
+  fake.addGroup(SALES).addGroup(FINANCE).addGroup('CN=Domain Admins,CN=Users,DC=example,DC=test').addGroup('CN=Helpdesk Ops,OU=Groups,DC=example,DC=test', { adminCount: 1 });
+  fake.addUser({ sam: 'template', department: 'Sales', office: 'HQ', title: 'Rep', memberOf: [SALES, 'CN=Domain Admins,CN=Users,DC=example,DC=test', 'CN=Gone,OU=Groups,DC=example,DC=test'] });
+});
+
+afterAll(async () => {
+  useConnections(realConnections);
+  database.close();
+  await platform.stop();
+});
+
+afterEach(() => {
+  fake.failWith = null;
+  fake.refuse.clear();
+  cloudAnswer = { result: 'added' };
+  cloudOff = false;
+});
+
+const settings = (changes: object = {}) => admin.call('PUT', '/api/provisioning/settings', {
+  mode: 'simulated', server: 'dc1.example.test', baseDn: 'DC=example,DC=test', defaultOu: OU, upnSuffix: 'example.test', company: 'Example Co', credentialUsername: '', protectedGroups: [],
+  powershellPath: '', retentionMonths: 60, graphTenantId: '', graphClientId: '', ...changes,
+});
+const planOf = (changes: object = {}) => ({
+  mode: 'manual', firstName: 'José', lastName: 'Muñoz', sam: '', admin: false, targetOu: '', department: 'Sales', office: 'HQ', title: 'Rep', company: '', description: '', adGroups: [SALES], cloudItems: [], ...changes,
+});
+const preview = async (changes: object = {}) => (await admin.call('POST', '/api/provisioning/plan', planOf(changes))).body;
+async function make(changes: object = {}, extra: object = {}, client: Client = admin) {
+  const plan = planOf(changes);
+  const shown = (await client.call('POST', '/api/provisioning/plan', plan)).body as { version: string };
+  return client.call('POST', '/api/provisioning/requests', { ...plan, id: crypto.randomUUID(), planVersion: shown.version, password: '', ...extra });
+}
+const run = async (id: string) => createAccount(context, 'test', id);
+const detail = async (id: string) => (await admin.call('GET', `/api/provisioning/requests/${id}`)).body;
+
+describe('access and settings', () => {
+  it('lets only the right roles in', async () => {
+    expect((await viewer.call('GET', '/api/provisioning/requests')).status).toBe(403);
+    expect((await operator.call('GET', '/api/provisioning/requests')).status).toBe(200);
+    expect((await operator.call('POST', '/api/provisioning/plan', planOf())).status).toBe(403);
+    expect((await operator.call('GET', '/api/provisioning/settings')).status).toBe(403);
+    expect((await operator.call('PUT', '/api/provisioning/secrets/graph', { value: 'x' })).status).toBe(403);
+  });
+
+  it('starts simulated, and refuses live changes without a connection', async () => {
+    expect((await admin.call('GET', '/api/provisioning/config')).body).toMatchObject({ mode: 'simulated', ready: false });
+    expect((await settings({ mode: 'live', server: '', baseDn: '' })).status).toBe(400);
+    expect((await settings()).status).toBe(200);
+    expect((await admin.call('GET', '/api/provisioning/config')).body).toMatchObject({ mode: 'simulated', ready: true, reading: true, cloud: false });
+  });
+
+  it('never gives a stored secret back', async () => {
+    expect((await admin.call('PUT', '/api/provisioning/secrets/credential', { value: 'Sup3rSecret!' })).status).toBe(200);
+    expect((await admin.call('PUT', '/api/provisioning/secrets/other', { value: 'x' })).status).toBe(404);
+    const body = JSON.stringify((await admin.call('GET', '/api/provisioning/settings')).body);
+    expect(body).not.toContain('Sup3rSecret');
+    expect(JSON.parse(body)).toMatchObject({ hasCredential: true, hasGraphSecret: false });
+  });
+});
+
+describe('looking things up', () => {
+  it('marks privileged and unconfirmed groups of the template user as not copyable', async () => {
+    const found = (await admin.call('GET', '/api/provisioning/lookup/user?identity=template')).body as { groups: { cn: string; copy: boolean; why: string | null }[] };
+    expect(found.groups.map((group) => [group.cn, group.copy, group.why])).toEqual([['Sales', true, null], ['Domain Admins', false, 'privileged'], ['Gone', false, 'unverified']]);
+    expect((await admin.call('GET', '/api/provisioning/lookup/user?identity=nobody')).status).toBe(404);
+    expect((await admin.call('GET', '/api/provisioning/lookup/user?identity=')).status).toBe(400);
+  });
+
+  it('searches groups and says when the directory cannot be reached', async () => {
+    const groups = (await admin.call('GET', '/api/provisioning/lookup/groups?q=ad')).body as { cn: string; copy: boolean }[];
+    expect(groups.find((group) => group.cn === 'Domain Admins')?.copy).toBe(false);
+    expect((await admin.call('GET', '/api/provisioning/lookup/groups?q=a')).status).toBe(400);
+    fake.failWith = { method: 'searchGroups', error: new DirectoryError('Server down', 'timeout') };
+    const down = await admin.call('GET', '/api/provisioning/lookup/groups?q=sales');
+    expect(down.status).toBe(503);
+    expect(down.body).toMatchObject({ error: 'directory_unavailable', code: 'timeout' });
+  });
+});
+
+describe('the plan', () => {
+  it('builds the username and address from a name with accents and gives the plan a version', async () => {
+    const shown = await preview();
+    expect(shown.plan).toMatchObject({ sam: 'josemunoz', upn: 'josemunoz@example.test', displayName: 'José Muñoz', targetOu: OU, company: 'Example Co' });
+    expect(shown.version).toMatch(/^[0-9a-f]{8}-[sl]$/);
+    expect(shown.simulated).toBe(true);
+    expect((await preview({ firstName: 'Ann', lastName: 'Lee', admin: true })).plan).toMatchObject({ sam: 'aleeadmin', displayName: 'Ann Lee (Admin)' });
+    expect((await preview({ adGroups: [FINANCE] })).version).not.toBe(shown.version);
+  });
+
+  it('reports what would stop it, without writing anything', async () => {
+    const shown = await preview({ adGroups: [SALES, 'CN=Domain Admins,CN=Users,DC=example,DC=test', 'CN=Helpdesk Ops,OU=Groups,DC=example,DC=test', 'CN=Gone,OU=Groups,DC=example,DC=test'] });
+    expect(shown.privileged.map((entry: { cn: string; why: string }) => [entry.cn, entry.why])).toEqual([['Domain Admins', 'builtin'], ['Helpdesk Ops', 'protected']]);
+    expect(shown.unverified.map((entry: { cn: string }) => entry.cn)).toEqual(['Gone']);
+    expect((await preview({ sam: 'template' })).taken).toBe(true);
+    expect((await sql('select 1 from provisioning_requests')).length).toBe(0);
+  });
+
+  it('says what is missing instead of guessing', async () => {
+    expect((await admin.call('POST', '/api/provisioning/plan', planOf({ firstName: '李', lastName: '王' }))).body).toMatchObject({ error: 'no_username' });
+    await settings({ upnSuffix: '' });
+    expect((await admin.call('POST', '/api/provisioning/plan', planOf())).body).toMatchObject({ error: 'no_suffix' });
+    await settings({ defaultOu: '' });
+    expect((await admin.call('POST', '/api/provisioning/plan', planOf())).body).toMatchObject({ error: 'no_ou' });
+    await settings();
+  });
+});
+
+describe('simulated creation', () => {
+  it('changes nothing in the directory and says so', async () => {
+    const created = await make();
+    expect(created.status).toBe(201);
+    const id = created.body.id as string;
+    await run(id);
+    const row = await detail(id);
+    expect(row).toMatchObject({ status: 'simulated', simulated: true, sam: 'josemunoz', passwordAvailable: false });
+    expect(fake.created).toHaveLength(0);
+    expect(fake.added).toHaveLength(0);
+    expect(await secrets.get(orgId, `provisioning.password.${id}`)).toBeNull();
+  });
+
+  it('does not block the real account of the same person', async () => {
+    expect((await make()).status).toBe(201);
+    expect((await make()).status).toBe(201);
+  });
+});
+
+describe('refusing what is not allowed', () => {
+  it('refuses privileged and unconfirmed groups on the server, whatever the screen said', async () => {
+    const privileged = await make({ adGroups: [SALES, 'CN=Domain Admins,CN=Users,DC=example,DC=test'] });
+    expect(privileged.status).toBe(422);
+    expect(privileged.body).toMatchObject({ error: 'privileged_groups' });
+    const company = await make({ adGroups: [FINANCE] }, {});
+    expect(company.status).toBe(201);
+    await settings({ protectedGroups: [FINANCE] });
+    expect((await make({ adGroups: [FINANCE] })).body).toMatchObject({ error: 'privileged_groups' });
+    await settings();
+    expect((await make({ adGroups: ['CN=Gone,OU=Groups,DC=example,DC=test'] })).body).toMatchObject({ error: 'unverified_groups' });
+  });
+
+  it('refuses a retry that carries another typed password', async () => {
+    const plan = planOf({ firstName: 'Typed', lastName: 'Retry' });
+    const shown = (await admin.call('POST', '/api/provisioning/plan', plan)).body as { version: string };
+    const body = { ...plan, id: crypto.randomUUID(), planVersion: shown.version, password: 'First-Password-1234' };
+    expect((await admin.call('POST', '/api/provisioning/requests', body)).status).toBe(201);
+    expect((await admin.call('POST', '/api/provisioning/requests', body)).status).toBe(201);
+    expect((await admin.call('POST', '/api/provisioning/requests', { ...body, password: 'Other-Password-5678' })).body).toMatchObject({ error: 'id_reused' });
+  });
+
+  it('keeps one request and its password when the same submission arrives twice at once', async () => {
+    const plan = planOf({ firstName: 'Both', lastName: 'Clicks' });
+    const shown = (await admin.call('POST', '/api/provisioning/plan', plan)).body as { version: string };
+    const body = { ...plan, id: crypto.randomUUID(), planVersion: shown.version, password: '' };
+    const answers = await Promise.all([admin.call('POST', '/api/provisioning/requests', body), admin.call('POST', '/api/provisioning/requests', body)]);
+    expect(answers.map((answer) => answer.body.id)).toEqual([body.id, body.id]);
+    expect((await sql('select 1 from provisioning_requests where id = $1', [body.id])).length).toBe(1);
+    expect(await secrets.get(orgId, `provisioning.password.${body.id}`)).toMatch(/^g:.{16,}/);
+    const other = await Promise.all([admin.call('POST', '/api/provisioning/requests', { ...body, department: 'Other' }), admin.call('POST', '/api/provisioning/requests', { ...body, department: 'Another' })]);
+    expect(other.map((answer) => answer.body.error)).toEqual(['id_reused', 'id_reused']);
+    await run(body.id);
+    expect((await detail(body.id)).status).not.toBe('failed');
+  });
+
+  it('refuses a plan that is not the one that was reviewed, and unsafe text', async () => {
+    const plan = planOf();
+    expect((await admin.call('POST', '/api/provisioning/requests', { ...plan, id: crypto.randomUUID(), planVersion: 'deadbeef', password: '' })).body).toMatchObject({ error: 'plan_changed' });
+    expect((await admin.call('POST', '/api/provisioning/requests', { ...plan, id: crypto.randomUUID(), planVersion: 'x', password: 'short' })).status).toBe(400);
+    expect((await admin.call('POST', '/api/provisioning/plan', planOf({ targetOu: 'OU=x`;calc' }))).status).toBe(400);
+    expect((await admin.call('POST', '/api/provisioning/plan', planOf({ cloudItems: [{ graphId: 'not-a-guid', name: 'x', kind: 'security' }] }))).status).toBe(400);
+  });
+
+  it('answers the same click once, and refuses an id used for something else', async () => {
+    const plan = planOf({ firstName: 'Twice', lastName: 'Click' });
+    const shown = (await admin.call('POST', '/api/provisioning/plan', plan)).body as { version: string };
+    const body = { ...plan, id: crypto.randomUUID(), planVersion: shown.version, password: '' };
+    const first = await admin.call('POST', '/api/provisioning/requests', body);
+    const again = await admin.call('POST', '/api/provisioning/requests', body);
+    expect([first.status, again.status, again.body.id]).toEqual([201, 201, body.id]);
+    expect((await sql('select 1 from provisioning_requests where sam = $1', ['twiceclick'])).length).toBe(1);
+    expect((await admin.call('POST', '/api/provisioning/requests', { ...body, department: 'Other' })).body).toMatchObject({ error: 'id_reused' });
+  });
+});
+
+describe('live creation', () => {
+  it('creates the account with a password that is only ever shown once', async () => {
+    await settings({ mode: 'live' });
+    const created = await make({ firstName: 'Live', lastName: 'Person', adGroups: [SALES, FINANCE] });
+    const id = created.body.id as string;
+    expect((await detail(id)).status).toBe('creating');
+    await run(id);
+    const row = await detail(id);
+    expect(row).toMatchObject({ status: 'created', simulated: false, groups: { applied: [SALES, FINANCE], errors: [] }, passwordAvailable: true });
+    const account = fake.created.find((entry) => entry.sam === 'liveperson')!;
+    expect(account).toMatchObject({ upn: 'liveperson@example.test', targetOu: OU, department: 'Sales', proxyAddresses: ['SMTP:liveperson@example.test'] });
+    expect(account.password.length).toBeGreaterThanOrEqual(16);
+    expect(JSON.stringify(row)).not.toContain(account.password);
+    const shown = await admin.call('POST', `/api/provisioning/requests/${id}/password`);
+    expect(shown.body).toEqual({ password: account.password });
+    expect((await admin.call('POST', `/api/provisioning/requests/${id}/password`)).status).toBe(409);
+    expect((await detail(id)).passwordAvailable).toBe(false);
+    expect((await operator.call('POST', `/api/provisioning/requests/${id}/password`)).status).toBe(403);
+    const logged = JSON.stringify(await sql('select * from audit_events'));
+    expect(logged).not.toContain(account.password);
+    expect(logged).toContain('provisioning.password.revealed');
+  });
+
+  it('forgets a password the person typed as soon as the account exists', async () => {
+    const typed = 'Typed-Password-123';
+    const created = await make({ firstName: 'Typed', lastName: 'Secret' }, { password: typed });
+    const id = created.body.id as string;
+    await run(id);
+    expect(fake.created.find((entry) => entry.sam === 'typedsecret')?.password).toBe(typed);
+    expect(await secrets.get(orgId, `provisioning.password.${id}`)).toBeNull();
+    expect((await admin.call('POST', `/api/provisioning/requests/${id}/password`)).status).toBe(409);
+  });
+
+  it('runs a creation only once even if the job is delivered twice', async () => {
+    const id = (await make({ firstName: 'Once', lastName: 'Only' })).body.id as string;
+    await Promise.all([run(id), run(id), run(id)]);
+    expect(fake.created.filter((entry) => entry.sam === 'onceonly')).toHaveLength(1);
+  });
+
+  it('says "partial" when the account exists but a group was refused', async () => {
+    fake.refuse.set(FINANCE.toLowerCase(), 'Insufficient access rights');
+    const id = (await make({ firstName: 'Part', lastName: 'Ial', adGroups: [SALES, FINANCE] })).body.id as string;
+    await run(id);
+    expect(await detail(id)).toMatchObject({ status: 'partial', message: 'groups_missing', groups: { applied: [SALES], errors: [{ group: FINANCE, error: 'Insufficient access rights' }] } });
+  });
+
+  it('says "failed" when the directory refuses, and lets the same person be created again', async () => {
+    fake.failWith = { method: 'createUser', error: new DirectoryError('Access denied', 'refused') };
+    const first = (await make({ firstName: 'Fail', lastName: 'Then' })).body.id as string;
+    await run(first);
+    expect(await detail(first)).toMatchObject({ status: 'failed', message: 'Access denied' });
+    expect(await secrets.get(orgId, `provisioning.password.${first}`)).toBeNull();
+    fake.failWith = null;
+    const second = await make({ firstName: 'Fail', lastName: 'Then' });
+    expect(second.status).toBe(201);
+    await run(second.body.id);
+    expect((await detail(second.body.id)).status).toBe('created');
+  });
+
+  it('refuses a username that already exists in the directory, and one that is being created', async () => {
+    expect((await make({ firstName: 'Live', lastName: 'Person' })).body).toMatchObject({ error: 'username_taken' });
+    const pending = await make({ firstName: 'Race', lastName: 'Car' });
+    expect(pending.status).toBe(201);
+    expect((await make({ firstName: 'Race', lastName: 'Car' })).body).toMatchObject({ error: 'username_taken' });
+  });
+
+  it('does not create anything if the connection changed while the request waited', async () => {
+    const id = (await make({ firstName: 'Switch', lastName: 'Mode' })).body.id as string;
+    await settings({ mode: 'simulated' });
+    await run(id);
+    expect(await detail(id)).toMatchObject({ status: 'failed' });
+    expect(fake.created.some((entry) => entry.sam === 'switchmode')).toBe(false);
+    await settings({ mode: 'live' });
+  });
+});
+
+describe('mode changes after a review', () => {
+  it('refuses a plan reviewed as a simulation once real changes are on', async () => {
+    await settings({ mode: 'simulated' });
+    const plan = planOf({ firstName: 'Mode', lastName: 'Flip' });
+    const shown = (await admin.call('POST', '/api/provisioning/plan', plan)).body as { version: string; simulated: boolean };
+    expect(shown.simulated).toBe(true);
+    await settings({ mode: 'live' });
+    const sent = await admin.call('POST', '/api/provisioning/requests', { ...plan, id: crypto.randomUUID(), planVersion: shown.version, password: '' });
+    expect(sent.body).toMatchObject({ error: 'plan_changed' });
+  });
+
+  it('gives a password to only one of two people asking at the same time', async () => {
+    const id = (await make({ firstName: 'Race', lastName: 'Reveal' })).body.id as string;
+    await run(id);
+    const ask = () => admin.call('POST', `/api/provisioning/requests/${id}/password`);
+    const answers = await Promise.all([ask(), ask(), ask()]);
+    expect(answers.map((answer) => answer.status).sort()).toEqual([200, 409, 409]);
+  });
+});
+
+describe('cloud groups', () => {
+  const group = (graphId: string, name: string) => ({ graphId, name, kind: 'security' });
+  const tasksOf = (id: string) => sql<{ id: string; status: string; attempts: number; error: string | null }>('select id, status, attempts, error from provisioning_tasks where request_id = $1 order by name', [id]);
+  const due = () => sql('update provisioning_tasks set next_at = now() - interval \'1 minute\'');
+
+  it('waits for the account to reach the cloud, then adds it', async () => {
+    cloudCalls.length = 0;
+    const id = (await make({ firstName: 'Cloud', lastName: 'One', cloudItems: [group(GUID, 'All staff'), group(GUID2, 'Sales team')] })).body.id as string;
+    expect((await tasksOf(id)).map((task) => task.status)).toEqual(['waiting', 'waiting']);
+    await run(id);
+    await applyCloudTasks(context, 'test');
+    expect(cloudCalls).toHaveLength(0);
+    cloudAnswer = { result: 'wait', reason: 'The account is not in Microsoft 365 yet.' };
+    await due();
+    await applyCloudTasks(context, 'test');
+    expect(await tasksOf(id)).toMatchObject([{ status: 'waiting', attempts: 1, error: 'The account is not in Microsoft 365 yet.' }, { status: 'waiting', attempts: 1 }]);
+    await applyCloudTasks(context, 'test');
+    expect(cloudCalls).toHaveLength(2);
+    cloudAnswer = { result: 'added' };
+    await due();
+    await applyCloudTasks(context, 'test');
+    expect((await tasksOf(id)).map((task) => task.status)).toEqual(['applied', 'applied']);
+    expect((await detail(id)).open).toBe(0);
+  });
+
+  it('stops after a refusal, and a person can retry or cancel it', async () => {
+    const id = (await make({ firstName: 'Cloud', lastName: 'Two', cloudItems: [group(GUID, 'All staff')] })).body.id as string;
+    await run(id);
+    cloudAnswer = { result: 'refused', reason: 'Insufficient privileges' };
+    await due();
+    await applyCloudTasks(context, 'test');
+    const [task] = await tasksOf(id);
+    expect(task).toMatchObject({ status: 'failed', error: 'Insufficient privileges' });
+    expect((await operator.call('POST', `/api/provisioning/tasks/${task!.id}/retry`)).status).toBe(403);
+    expect((await admin.call('POST', `/api/provisioning/tasks/${task!.id}/retry`)).status).toBe(200);
+    expect((await admin.call('POST', `/api/provisioning/tasks/${task!.id}/retry`)).status).toBe(409);
+    expect((await tasksOf(id))[0]).toMatchObject({ status: 'waiting', attempts: 0 });
+    expect((await admin.call('POST', `/api/provisioning/tasks/${task!.id}/cancel`)).status).toBe(200);
+    expect((await admin.call('POST', `/api/provisioning/tasks/${task!.id}/cancel`)).status).toBe(409);
+    expect((await tasksOf(id))[0]!.status).toBe('cancelled');
+  });
+
+  it('tries again later when Microsoft 365 is not connected, and gives up after many tries', async () => {
+    const id = (await make({ firstName: 'Cloud', lastName: 'Three', cloudItems: [group(GUID, 'All staff')] })).body.id as string;
+    await run(id);
+    cloudOff = true;
+    await due();
+    await applyCloudTasks(context, 'test');
+    expect((await tasksOf(id))[0]).toMatchObject({ status: 'waiting', attempts: 1, error: expect.stringContaining('not connected') as string });
+    await sql('update provisioning_tasks set attempts = 11, next_at = now() - interval \'1 minute\' where request_id = $1', [id]);
+    await applyCloudTasks(context, 'test');
+    expect((await tasksOf(id))[0]).toMatchObject({ status: 'failed', attempts: 12 });
+  });
+
+  it('stops all cloud writes while the simulation is selected', async () => {
+    const id = (await make({ firstName: 'Cloud', lastName: 'Paused', cloudItems: [group(GUID, 'All staff')] })).body.id as string;
+    await run(id);
+    cloudCalls.length = 0;
+    await settings({ mode: 'simulated' });
+    await due();
+    await applyCloudTasks(context, 'test');
+    expect(cloudCalls).toHaveLength(0);
+    await settings({ mode: 'live' });
+    await applyCloudTasks(context, 'test');
+    expect(cloudCalls.length).toBeGreaterThan(0);
+  });
+
+  it('does not touch the cloud for a simulated request or a request that failed', async () => {
+    cloudCalls.length = 0;
+    fake.failWith = { method: 'createUser', error: new DirectoryError('Access denied', 'refused') };
+    const id = (await make({ firstName: 'Cloud', lastName: 'Four', cloudItems: [group(GUID, 'All staff')] })).body.id as string;
+    await run(id);
+    expect((await tasksOf(id))[0]!.status).toBe('cancelled');
+    await due();
+    await applyCloudTasks(context, 'test');
+    expect(cloudCalls).toHaveLength(0);
+  });
+});
+
+describe('unfinished creations and retention', () => {
+  it('reports a creation that never finished instead of repeating it', async () => {
+    const started = (await make({ firstName: 'Stuck', lastName: 'Started' })).body.id as string;
+    const waiting = (await make({ firstName: 'Stuck', lastName: 'Waiting' })).body.id as string;
+    await sql("update provisioning_requests set message = 'started' where id = $1", [started]);
+    await sql("update provisioning_requests set updated_at = now() - interval '20 minutes' where id = $1", [started]);
+    await sql("update provisioning_requests set updated_at = now() - interval '7 hours' where id = $1", [waiting]);
+    await closeStuck(context);
+    expect(await detail(started)).toMatchObject({ status: 'failed', message: 'outcome_unknown' });
+    expect(await detail(waiting)).toMatchObject({ status: 'failed', message: 'never_started' });
+    await run(started);
+    expect(fake.created.some((entry) => entry.sam === 'stuckstarted')).toBe(false);
+  });
+
+  it('starts a saved request whose job never ran, once', async () => {
+    const id = (await make({ firstName: 'Lost', lastName: 'Job' })).body.id as string;
+    await startWaiting(context, 'test');
+    expect((await detail(id)).status).toBe('creating');
+    await sql("update provisioning_requests set updated_at = now() - interval '2 minutes' where id = $1", [id]);
+    await Promise.all([startWaiting(context, 'test'), startWaiting(context, 'test')]);
+    expect((await detail(id)).status).toBe('created');
+    expect(fake.created.filter((entry) => entry.sam === 'lostjob')).toHaveLength(1);
+  });
+
+  it('keeps an account that is known to exist when the worker stopped before finishing', async () => {
+    const id = (await make({ firstName: 'Half', lastName: 'Done' })).body.id as string;
+    await sql("update provisioning_requests set message = 'account_created', updated_at = now() - interval '20 minutes' where id = $1", [id]);
+    await secrets.set(orgId, `provisioning.password.${id}`, 'g:keep-me-please');
+    await closeStuck(context);
+    expect(await detail(id)).toMatchObject({ status: 'partial', passwordAvailable: true });
+    await sql("update provisioning_requests set updated_at = now() where id = $1", [id]);
+  });
+
+  it('puts a membership that never reported back in the queue again', async () => {
+    const id = (await make({ firstName: 'Lost', lastName: 'Write', cloudItems: [{ graphId: GUID, name: 'All staff', kind: 'security' }] })).body.id as string;
+    await sql("update provisioning_tasks set status = 'applying', updated_at = now() - interval '20 minutes' where request_id = $1", [id]);
+    await closeStuck(context);
+    expect((await sql<{ status: string }>('select status from provisioning_tasks where request_id = $1', [id]))[0]!.status).toBe('waiting');
+  });
+
+  it('forgets uncollected passwords and old requests every day', async () => {
+    const id = (await make({ firstName: 'Old', lastName: 'Password' })).body.id as string;
+    await run(id);
+    expect(await secrets.get(orgId, `provisioning.password.${id}`)).not.toBeNull();
+    await sql("update secrets set updated_at = now() - interval '2 days' where key = $1", [`provisioning.password.${id}`]);
+    await sql("update provisioning_requests set created_at = now() - interval '6 years' where id = $1", [id]);
+    await daily.run(context);
+    expect(await secrets.get(orgId, `provisioning.password.${id}`)).toBeNull();
+    expect((await sql('select 1 from provisioning_requests where id = $1', [id])).length).toBe(0);
+  });
+});
+
+describe('lists', () => {
+  it('pages the requests, newest first, and never leaks another company', async () => {
+    const list = (await admin.call('GET', '/api/provisioning/requests?page=1')).body as { items: { sam: string }[]; total: number; pageSize: number };
+    expect(list.total).toBeGreaterThan(5);
+    expect(list.items.length).toBeLessThanOrEqual(list.pageSize);
+    expect((await admin.call('GET', '/api/provisioning/requests?status=failed')).body.items.every((item: { status: string }) => item.status === 'failed')).toBe(true);
+    expect((await admin.call('GET', `/api/provisioning/requests/${crypto.randomUUID()}`)).status).toBe(404);
+  });
+});
+
+describe('import from V7', () => {
+  let folder: string;
+  beforeAll(async () => {
+    folder = await mkdtemp(join(tmpdir(), 'v7-cuh-'));
+    await mkdir(join(folder, 'data'));
+    const old = new DatabaseSync(join(folder, 'data', 'create-user-hybrid.sqlite'));
+    old.exec(`
+      create table cuh_audit_log (id integer primary key, timestamp text, actor text, action text, target_user text, result text, metadata_json text);
+      create table cuh_pending_cloud_tasks (id integer primary key, status text);
+      create table cuh_rule_recommendations (id integer primary key);
+      insert into cuh_audit_log values (1, '2026-01-05 10:00:00', 'boss@example.test', 'user.create', 'old.one@example.test', 'ad_created_cloud_pending', '{"template":"tpl","adGroups":["CN=Sales,OU=G,DC=x"]}');
+      insert into cuh_audit_log values (2, '2026-01-06 10:00:00', 'boss@example.test', 'user.create', 'old.two@example.test', 'failed', '{}');
+      insert into cuh_audit_log values (3, '2026-01-07 10:00:00', 'boss@example.test', 'user.create', 'old.three@example.test', 'ad_created_partial', 'not json');
+      insert into cuh_audit_log values (4, '2026-01-08 10:00:00', 'boss@example.test', 'user.create.dry_run', 'dry@example.test', 'ok', '{}');
+      insert into cuh_audit_log values (5, '2026-01-09 10:00:00', 'boss@example.test', 'auth.ad.login', 'boss', 'ok', '{}');
+      insert into cuh_pending_cloud_tasks values (1, 'waiting_for_cloud_sync'), (2, 'completed');
+      insert into cuh_rule_recommendations values (1), (2), (3);
+    `);
+    old.close();
+  });
+  afterAll(() => rm(folder, { recursive: true, force: true }));
+
+  it('shows what it would do without writing, then imports history only and applies nothing', async () => {
+    const dry = await v7Import.run({ db: database.db, orgId, secrets, folder, apply: false });
+    expect(dry.applied).toBe(false);
+    expect(dry.counts).toMatchObject({ 'creations found': 3, 'creations to import': 3, 'dry runs left behind': 1, 'pending cloud tasks not imported': 1, 'saved rules not imported': 3 });
+    expect((await sql("select 1 from provisioning_requests where imported")).length).toBe(0);
+    const done = await v7Import.run({ db: database.db, orgId, secrets, folder, apply: true });
+    expect(done.counts).toMatchObject({ 'creations to import': 3 });
+    const rows = await sql<{ sam: string; status: string; imported: boolean; simulated: boolean }>("select sam, status, imported, simulated from provisioning_requests where imported order by sam");
+    expect(rows).toEqual([
+      { sam: 'old.one', status: 'created', imported: true, simulated: false },
+      { sam: 'old.three', status: 'partial', imported: true, simulated: false },
+      { sam: 'old.two', status: 'failed', imported: true, simulated: false },
+    ]);
+    expect((await sql('select 1 from provisioning_tasks where request_id in (select id from provisioning_requests where imported)')).length).toBe(0);
+    const again = await v7Import.run({ db: database.db, orgId, secrets, folder, apply: true });
+    expect(again.counts).toMatchObject({ 'creations already here': 3, 'creations to import': 0 });
+  });
+
+  it('says so when there is nothing to import', async () => {
+    const empty = await mkdtemp(join(tmpdir(), 'v7-none-'));
+    expect((await v7Import.run({ db: database.db, orgId, secrets, folder: empty, apply: true })).notes[0]).toMatch(/No Create User Hybrid data/);
+    await rm(empty, { recursive: true, force: true });
+  });
+});

@@ -1,0 +1,32 @@
+import { type CreatedUser, type Directory, DirectoryError, type DirectoryGroup, type DirectoryUser, type GroupResult, type NewUser, type OrganizationalUnit } from './types.js';
+
+/** A directory that may be read but never written: what the platform uses until someone switches writes on. */
+export class DryRunDirectory implements Directory {
+  readonly simulated = true;
+
+  constructor(private readonly reader: Directory | null) {}
+
+  private need(): Directory {
+    if (!this.reader) throw new DirectoryError('Active Directory is not set up yet: set the connection under Settings.');
+    return this.reader;
+  }
+
+  async findUser(identity: string): Promise<DirectoryUser | null> {
+    return this.need().findUser(identity);
+  }
+  async searchGroups(query: string, limit?: number): Promise<DirectoryGroup[]> {
+    return this.need().searchGroups(query, limit);
+  }
+  async groupsByDn(dns: string[]): Promise<DirectoryGroup[]> {
+    return this.need().groupsByDn(dns);
+  }
+  async listOus(query?: string): Promise<OrganizationalUnit[]> {
+    return this.need().listOus(query);
+  }
+  async createUser(user: NewUser): Promise<CreatedUser> {
+    return { sam: user.sam, upn: user.upn, dn: `CN=${user.displayName},${user.targetOu}` };
+  }
+  async addToGroups(_sam: string, groupDns: string[]): Promise<GroupResult> {
+    return { applied: [...groupDns], errors: [] };
+  }
+}

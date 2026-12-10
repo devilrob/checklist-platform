@@ -8,6 +8,9 @@
       "path": "packages/db"
     },
     {
+      "path": "packages/directory"
+    },
+    {
       "path": "packages/core"
     },
     {
@@ -40,7 +43,14 @@
     {
       "path": "modules/checklist"
     },
-    { "path": "modules/inspections" },
-    { "path": "modules/notifications" }
+    {
+      "path": "modules/inspections"
+    },
+    {
+      "path": "modules/notifications"
+    },
+    {
+      "path": "modules/provisioning"
+    }
   ]
 }

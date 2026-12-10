@@ -2,6 +2,7 @@ import { manifest as checklist, pages as checklistPages, texts as checklistTexts
 import { manifest as inspections, pages as inspectionsPages, texts as inspectionsTexts } from '@modules/inspections/web';
 import { manifest as knowledgeBase, pages as knowledgeBasePages, texts as knowledgeBaseTexts } from '@modules/knowledge-base/web';
 import { manifest as networkWatch, pages as networkWatchPages, texts as networkWatchTexts } from '@modules/network-watch/web';
+import { manifest as provisioning, pages as provisioningPages, texts as provisioningTexts } from '@modules/provisioning/web';
 import { manifest as notifications, pages as notificationsPages, texts as notificationsTexts } from '@modules/notifications/web';
 import { manifest as printerPins, pages as printerPinsPages, texts as printerPinsTexts } from '@modules/printer-pins/web';
 import type { Me, ModuleManifest } from '@platform/contracts';
@@ -44,5 +45,10 @@ export const webModules: WebModule[] = [
     manifest: notifications,
     texts: notificationsTexts,
     pages: notificationsPages,
+  },
+  {
+    manifest: provisioning,
+    texts: provisioningTexts,
+    pages: provisioningPages,
   },
 ];

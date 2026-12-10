@@ -13,6 +13,7 @@
     "@modules/checklist": "workspace:*",
     "@modules/inspections": "workspace:*",
     "@modules/notifications": "workspace:*",
+    "@modules/provisioning": "workspace:*",
     "@modules/network-watch": "workspace:*",
     "@modules/printer-pins": "workspace:*",
     "@platform/contracts": "workspace:*",
