@@ -1,6 +1,6 @@
 import { audit, type ModuleJob, type TaskContext } from '@platform/core';
 import type { GraphOutcome } from '@platform/directory';
-import { and, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 import { connections } from './directory.js';
 import { manifest } from './manifest.js';
 import type { NormalizedPlan } from './model.js';
@@ -113,7 +113,7 @@ export async function applyCloudTasks(context: TaskContext, requestId: string): 
 export async function startWaiting(context: TaskContext, requestId: string): Promise<void> {
   const { db, orgId } = context;
   const waiting = await db.select({ id: requests.id }).from(requests)
-    .where(and(eq(requests.orgId, orgId), eq(requests.status, 'creating'), isNull(requests.message), lte(requests.updatedAt, sql`now() - interval '1 minute'`))).limit(10);
+    .where(and(eq(requests.orgId, orgId), eq(requests.status, 'creating'), isNull(requests.message), lte(requests.updatedAt, sql`now() - interval '1 minute'`))).limit(50);
   for (const { id } of waiting) await createAccount(context, requestId, id);
 }
 
@@ -130,7 +130,11 @@ export async function closeStuck(context: TaskContext): Promise<void> {
     status: 'failed',
     message: sql`case when ${requests.message} is null then 'never_started' else 'outcome_unknown' end`,
     updatedAt: new Date(),
-  }).where(and(eq(requests.orgId, orgId), eq(requests.status, 'creating'), lte(requests.updatedAt, sql`now() - make_interval(mins => ${STUCK_AFTER_MINUTES})`))).returning({ id: requests.id, actor: requests.actor, sam: requests.sam });
+  }).where(and(eq(requests.orgId, orgId), eq(requests.status, 'creating'), or(
+    // One that started and did not report back; one that never started is given a long time for the queue to come back first.
+    and(isNotNull(requests.message), lte(requests.updatedAt, sql`now() - make_interval(mins => ${STUCK_AFTER_MINUTES})`)),
+    lte(requests.updatedAt, sql`now() - interval '6 hours'`),
+  ))).returning({ id: requests.id, actor: requests.actor, sam: requests.sam });
   for (const row of stuck) {
     await context.secrets.remove(context.orgId, passwordSecret(row.id));
     await audit(db, { orgId, actor: 'system', action: 'provisioning.request.stuck', detail: { id: row.id, sam: row.sam }, requestId: 'frequent' });

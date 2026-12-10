@@ -98,7 +98,7 @@ export interface NormalizedPlan {
 /** A short fingerprint of what a plan would create. It lets the server refuse a request that is not what was reviewed. */
 export function planVersionOf(plan: NormalizedPlan): string {
   const canonical = JSON.stringify([
-    plan.sam, plan.upn, plan.displayName, plan.targetOu, plan.department, plan.office, plan.title, plan.company, plan.description,
+    plan.sam, plan.upn, plan.displayName, plan.givenName, plan.surname, plan.targetOu, plan.department, plan.office, plan.title, plan.company, plan.description,
     [...plan.adGroups].map((entry) => entry.toLowerCase()).sort(), [...plan.cloudItems].map((entry) => entry.graphId.toLowerCase()).sort(),
   ]);
   let hash = 0x811c9dc5;

@@ -429,7 +429,8 @@ describe('unfinished creations and retention', () => {
     const started = (await make({ firstName: 'Stuck', lastName: 'Started' })).body.id as string;
     const waiting = (await make({ firstName: 'Stuck', lastName: 'Waiting' })).body.id as string;
     await sql("update provisioning_requests set message = 'started' where id = $1", [started]);
-    await sql("update provisioning_requests set updated_at = now() - interval '20 minutes' where id in ($1, $2)", [started, waiting]);
+    await sql("update provisioning_requests set updated_at = now() - interval '20 minutes' where id = $1", [started]);
+    await sql("update provisioning_requests set updated_at = now() - interval '7 hours' where id = $1", [waiting]);
     await closeStuck(context);
     expect(await detail(started)).toMatchObject({ status: 'failed', message: 'outcome_unknown' });
     expect(await detail(waiting)).toMatchObject({ status: 'failed', message: 'never_started' });
