@@ -66,6 +66,7 @@ export class GraphClient {
     if (!GUID.test(groupId)) return { result: 'refused', reason: 'The group has no valid identifier.' };
     const user = await this.call('GET', `/users/${encodeURIComponent(upn)}?$select=id`);
     if (user.status === 404) return { result: 'wait', reason: 'The account is not in Microsoft 365 yet.' };
+    if (user.status === 429 || user.status >= 500) return { result: 'wait', reason: `Microsoft answered ${user.status}.` };
     if (user.status !== 200 || !user.json.id) return { result: 'refused', reason: `Microsoft could not look the user up (${user.status}).` };
     const added = await this.call('POST', `/groups/${groupId}/members/$ref`, { '@odata.id': `https://graph.microsoft.com/v1.0/directoryObjects/${user.json.id}` });
     if (added.status === 204 || added.status === 200) return { result: 'added' };

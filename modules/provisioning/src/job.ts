@@ -24,6 +24,8 @@ export async function createAccount(context: TaskContext, requestId: string, id:
   const generated = stored?.startsWith('g:') ?? false;
   const password = stored ? stored.slice(2) : generatePassword();
   const settings = await readSettings(db, orgId);
+  // Once the account exists nothing may overwrite that fact, whatever fails afterwards.
+  let exists = false;
   const finish = async (status: 'created' | 'partial' | 'failed' | 'simulated', message: string | null, extra: Partial<typeof requests.$inferInsert> = {}) => {
     await db.update(requests).set({ status, message, updatedAt: new Date(), ...extra }).where(eq(requests.id, id));
     // A password only outlives the request when it was made for the person and still has to be shown to them once.
@@ -42,6 +44,7 @@ export async function createAccount(context: TaskContext, requestId: string, id:
       office: plan.office, title: plan.title, company: plan.company, description: plan.description, password, proxyAddresses: [`SMTP:${plan.upn}`],
     });
     // From here the account exists: whatever fails next is reported as "partial", never as "failed".
+    exists = true;
     await db.update(requests).set({ dn: created.dn, message: 'account_created', updatedAt: new Date() }).where(eq(requests.id, id));
     let groups = { applied: [] as string[], errors: [] as { group: string; error: string }[] };
     try {
@@ -54,6 +57,10 @@ export async function createAccount(context: TaskContext, requestId: string, id:
     await db.update(tasks).set({ nextAt: sql`now() + interval '5 minutes'`, updatedAt: new Date() }).where(and(eq(tasks.requestId, id), eq(tasks.status, 'waiting')));
     await finish(directory.simulated ? 'simulated' : ok ? 'created' : 'partial', ok ? null : 'Some groups were not added.', { groups });
   } catch (error) {
+    if (exists) {
+      await db.update(requests).set({ status: 'partial', message: `The account was created, but the result could not be recorded: ${textOf(error)}`, updatedAt: new Date() }).where(eq(requests.id, id)).catch(() => undefined);
+      return;
+    }
     await finish('failed', textOf(error));
   }
 }
@@ -68,6 +75,8 @@ export async function applyCloudTasks(context: TaskContext, requestId: string): 
     .where(and(eq(tasks.orgId, orgId), eq(tasks.status, 'waiting'), lte(tasks.nextAt, new Date()), inArray(requests.status, ['created', 'partial']))).limit(25);
   if (!due.length) return;
   const settings = await readSettings(db, orgId);
+  // Choosing the simulation stops every write to a provider, including the ones already queued.
+  if (settings.mode !== 'live') return;
   const cloud = await connections().cloud(orgId, settings, secrets);
   for (const { task, upn, sam, actor } of due) {
     let outcome: GraphOutcome;

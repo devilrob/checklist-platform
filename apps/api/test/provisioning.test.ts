@@ -150,7 +150,7 @@ describe('the plan', () => {
   it('builds the username and address from a name with accents and gives the plan a version', async () => {
     const shown = await preview();
     expect(shown.plan).toMatchObject({ sam: 'josemunoz', upn: 'josemunoz@example.test', displayName: 'José Muñoz', targetOu: OU, company: 'Example Co' });
-    expect(shown.version).toMatch(/^[0-9a-f]{8}$/);
+    expect(shown.version).toMatch(/^[0-9a-f]{8}-[sl]$/);
     expect(shown.simulated).toBe(true);
     expect((await preview({ firstName: 'Ann', lastName: 'Lee', admin: true })).plan).toMatchObject({ sam: 'aleeadmin', displayName: 'Ann Lee (Admin)' });
     expect((await preview({ adGroups: [FINANCE] })).version).not.toBe(shown.version);
@@ -302,6 +302,26 @@ describe('live creation', () => {
   });
 });
 
+describe('mode changes after a review', () => {
+  it('refuses a plan reviewed as a simulation once real changes are on', async () => {
+    await settings({ mode: 'simulated' });
+    const plan = planOf({ firstName: 'Mode', lastName: 'Flip' });
+    const shown = (await admin.call('POST', '/api/provisioning/plan', plan)).body as { version: string; simulated: boolean };
+    expect(shown.simulated).toBe(true);
+    await settings({ mode: 'live' });
+    const sent = await admin.call('POST', '/api/provisioning/requests', { ...plan, id: crypto.randomUUID(), planVersion: shown.version, password: '' });
+    expect(sent.body).toMatchObject({ error: 'plan_changed' });
+  });
+
+  it('gives a password to only one of two people asking at the same time', async () => {
+    const id = (await make({ firstName: 'Race', lastName: 'Reveal' })).body.id as string;
+    await run(id);
+    const ask = () => admin.call('POST', `/api/provisioning/requests/${id}/password`);
+    const answers = await Promise.all([ask(), ask(), ask()]);
+    expect(answers.map((answer) => answer.status).sort()).toEqual([200, 409, 409]);
+  });
+});
+
 describe('cloud groups', () => {
   const group = (graphId: string, name: string) => ({ graphId, name, kind: 'security' });
   const tasksOf = (id: string) => sql<{ id: string; status: string; attempts: number; error: string | null }>('select id, status, attempts, error from provisioning_tasks where request_id = $1 order by name', [id]);
@@ -354,6 +374,19 @@ describe('cloud groups', () => {
     await sql('update provisioning_tasks set attempts = 11, next_at = now() - interval \'1 minute\' where request_id = $1', [id]);
     await applyCloudTasks(context, 'test');
     expect((await tasksOf(id))[0]).toMatchObject({ status: 'failed', attempts: 12 });
+  });
+
+  it('stops all cloud writes while the simulation is selected', async () => {
+    const id = (await make({ firstName: 'Cloud', lastName: 'Paused', cloudItems: [group(GUID, 'All staff')] })).body.id as string;
+    await run(id);
+    cloudCalls.length = 0;
+    await settings({ mode: 'simulated' });
+    await due();
+    await applyCloudTasks(context, 'test');
+    expect(cloudCalls).toHaveLength(0);
+    await settings({ mode: 'live' });
+    await applyCloudTasks(context, 'test');
+    expect(cloudCalls.length).toBeGreaterThan(0);
   });
 
   it('does not touch the cloud for a simulated request or a request that failed', async () => {

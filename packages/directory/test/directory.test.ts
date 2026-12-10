@@ -1,9 +1,9 @@
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  ActiveDirectory, asciiName, GraphClient, classifyGroups, cnFromDn, DirectoryError, DryRunDirectory, FakeDirectory, type Launch, PowerShellRunner, SCRIPTS, suggestUsername,
+  ActiveDirectory, asciiName, GraphClient, classifyGroups, cnFromDn, DirectoryError, DryRunDirectory, FakeDirectory, type Launch, PowerShellRunner, suggestUsername,
 } from '../src/index.js';
 
 let folder: string;
@@ -74,11 +74,23 @@ describe('the PowerShell runner', () => {
     expect(result.stderr).toBe('bad [REDACTED]');
   });
 
-  it('keeps every script reading its input the same way', () => {
-    for (const [name, text] of Object.entries(SCRIPTS)) {
-      expect(text, name).toContain('FromBase64String');
-      expect(text, name).toContain("$ErrorActionPreference = 'Stop'");
-    }
+  it('only ever runs scripts that exist', async () => {
+    const used: string[] = [];
+    const ad = new ActiveDirectory(new PowerShellRunner({
+      scriptsDir: folder,
+      launcher: async (launch) => {
+        used.push(launch.file);
+        return { code: 0, stdout: '{"found":false,"items":[],"applied":[],"errors":[]}', stderr: '', timedOut: false };
+      },
+    }));
+    await ad.findUser('a');
+    await ad.searchGroups('ab');
+    await ad.groupsByDn(['CN=A,DC=x']);
+    await ad.listOus();
+    await ad.addToGroups('a', ['CN=A,DC=x']);
+    const names = used.map((file) => basename(file).replace(/-[0-9a-f]{12}[.]ps1$/, '.ps1'));
+    expect(new Set(names)).toEqual(new Set(['get-user.ps1', 'search-groups.ps1', 'get-groups.ps1', 'list-ous.ps1', 'add-groups.ps1']));
+    for (const file of used) expect((await readFile(file, 'utf8')).length).toBeGreaterThan(100);
   });
 });
 

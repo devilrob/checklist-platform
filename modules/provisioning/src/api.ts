@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { connections } from './directory.js';
 import { manifest } from './manifest.js';
 import {
-  type CreateInput, createSchema, type LookedUpUser, PAGE_SIZE, type PlanInput, planSchema, planVersionOf, type RequestDetail, type RequestList, type RequestRow, SETTINGS_KEY, type Settings, settingsSchema,
+  type CreateInput, createSchema, type LookedUpUser, type NormalizedPlan, PAGE_SIZE, type PlanInput, planSchema, planVersionOf, type RequestDetail, type RequestList, type RequestRow, SETTINGS_KEY, type Settings, settingsSchema,
   type TaskRow,
 } from './model.js';
 import { requests, tasks } from './schema.js';
@@ -23,6 +23,9 @@ export { migrations } from './migrations.js';
 const notFound = () => new NotFoundException({ error: 'not_found' });
 const isUnique = (error: unknown) => (error as { code?: string })?.code === '23505' || (error as { cause?: { code?: string } })?.cause?.code === '23505';
 const secretSchema = z.object({ value: z.string().min(1).max(500) });
+
+/** The version a person reviews also names the mode, so a plan reviewed as a simulation cannot become a real account. */
+const versionOf = (plan: NormalizedPlan, mode: Settings['mode']) => `${planVersionOf(plan)}-${mode === 'live' ? 'l' : 's'}`;
 
 const toRow = (row: typeof requests.$inferSelect, open: number): RequestRow => ({
   id: row.id, status: row.status, sam: row.sam, upn: row.upn, displayName: row.displayName, simulated: row.simulated, actor: row.actor, at: row.createdAt.toISOString(), imported: row.imported, open,
@@ -149,7 +152,7 @@ class ProvisioningController {
     if ('problem' in made) throw new UnprocessableEntityException({ error: made.problem });
     return this.asking(async () => {
       const found = await inspect(await this.directory(session.orgId, settings), made.plan, settings);
-      return { plan: made.plan, version: planVersionOf(made.plan), ...found, simulated: settings.mode !== 'live' };
+      return { plan: made.plan, version: versionOf(made.plan, settings.mode), ...found, simulated: settings.mode !== 'live' };
     });
   }
 
@@ -168,7 +171,7 @@ class ProvisioningController {
     const made = normalize(rest, settings);
     if ('problem' in made) throw new UnprocessableEntityException({ error: made.problem });
     const plan = made.plan;
-    if (planVersionOf(plan) !== planVersion) throw new ConflictException({ error: 'plan_changed' });
+    if (versionOf(plan, settings.mode) !== planVersion) throw new ConflictException({ error: 'plan_changed' });
     const directory = await this.asking(() => this.directory(session.orgId, settings));
     const found = await this.asking(() => inspect(directory, plan, settings));
     // Privileged groups are refused here whoever asks and whatever the screen said.
@@ -234,9 +237,15 @@ class ProvisioningController {
   async reveal(@Param('id', ParseUUIDPipe) id: string, @Session() session: CurrentSession, @RequestId() requestId: string) {
     const [row] = await this.db.select({ id: requests.id, status: requests.status }).from(requests).where(and(eq(requests.id, id), eq(requests.orgId, session.orgId)));
     if (!row) throw notFound();
-    const stored = await this.secrets.get(session.orgId, passwordSecret(id));
-    if (!stored?.startsWith('g:') || (row.status !== 'created' && row.status !== 'partial')) throw new ConflictException({ error: 'password_not_available' });
-    await this.secrets.remove(session.orgId, passwordSecret(id));
+    // Reading and forgetting happen under one lock, so two people asking at once cannot both be given it.
+    const stored = await this.db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${passwordSecret(id)}))`);
+      const value = await this.secrets.get(session.orgId, passwordSecret(id));
+      if (!value?.startsWith('g:') || (row.status !== 'created' && row.status !== 'partial')) return null;
+      await this.secrets.remove(session.orgId, passwordSecret(id), tx);
+      return value;
+    });
+    if (!stored) throw new ConflictException({ error: 'password_not_available' });
     await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'provisioning.password.revealed', target: id, requestId });
     return { password: stored.slice(2) };
   }
