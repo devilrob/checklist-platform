@@ -79,6 +79,9 @@ export async function applyCloudTasks(context: TaskContext, requestId: string): 
   if (settings.mode !== 'live') return;
   const cloud = await connections().cloud(orgId, settings, secrets);
   for (const { task, upn, sam, actor } of due) {
+    // Claiming first means a task cancelled in the meantime is never written to the provider.
+    const [claimed] = await db.update(tasks).set({ status: 'applying', updatedAt: new Date() }).where(and(eq(tasks.id, task.id), eq(tasks.status, 'waiting'))).returning({ id: tasks.id });
+    if (!claimed) continue;
     let outcome: GraphOutcome;
     try {
       outcome = cloud ? await cloud.addMember(upn, task.graphId) : { result: 'wait', reason: 'Microsoft 365 is not connected yet: set it under Settings.' };
@@ -88,17 +91,17 @@ export async function applyCloudTasks(context: TaskContext, requestId: string): 
     const attempts = task.attempts + 1;
     const now = new Date();
     if (outcome.result === 'added' || outcome.result === 'already') {
-      await db.update(tasks).set({ status: 'applied', attempts, error: null, updatedAt: now }).where(and(eq(tasks.id, task.id), eq(tasks.status, 'waiting')));
+      await db.update(tasks).set({ status: 'applied', attempts, error: null, updatedAt: now }).where(and(eq(tasks.id, task.id), eq(tasks.status, 'applying')));
       await audit(db, { orgId, actor, action: 'provisioning.cloud.applied', detail: { requestId: task.requestId, sam, group: task.name }, requestId });
       continue;
     }
     const reason = outcome.result === 'refused' || outcome.result === 'wait' ? outcome.reason : '';
     if (outcome.result === 'refused' || attempts >= MAX_ATTEMPTS) {
-      await db.update(tasks).set({ status: 'failed', attempts, error: reason, updatedAt: now }).where(and(eq(tasks.id, task.id), eq(tasks.status, 'waiting')));
+      await db.update(tasks).set({ status: 'failed', attempts, error: reason, updatedAt: now }).where(and(eq(tasks.id, task.id), eq(tasks.status, 'applying')));
       await audit(db, { orgId, actor, action: 'provisioning.cloud.failed', detail: { requestId: task.requestId, sam, group: task.name, reason: reason }, requestId });
     } else {
-      await db.update(tasks).set({ attempts, error: reason, nextAt: new Date(now.getTime() + backoffMinutes(attempts) * 60_000), updatedAt: now })
-        .where(and(eq(tasks.id, task.id), eq(tasks.status, 'waiting')));
+      await db.update(tasks).set({ status: 'waiting', attempts, error: reason, nextAt: new Date(now.getTime() + backoffMinutes(attempts) * 60_000), updatedAt: now })
+        .where(and(eq(tasks.id, task.id), eq(tasks.status, 'applying')));
     }
   }
 }
@@ -106,6 +109,12 @@ export async function applyCloudTasks(context: TaskContext, requestId: string): 
 /** A creation that started and never finished is reported, not repeated: only a person can tell what happened in the directory. */
 export async function closeStuck(context: TaskContext): Promise<void> {
   const { db, orgId } = context;
+  const old = sql`now() - make_interval(mins => ${STUCK_AFTER_MINUTES})`;
+  // The account is known to exist: keep it, its password and its groups, and say what is missing.
+  await db.update(requests).set({ status: 'partial', message: 'The account was created, but the groups were not finished. Add the missing groups by hand.', updatedAt: new Date() })
+    .where(and(eq(requests.orgId, orgId), eq(requests.status, 'creating'), eq(requests.message, 'account_created'), lte(requests.updatedAt, old)));
+  // Adding a member is safe to repeat, so a write that never reported back is simply tried again.
+  await db.update(tasks).set({ status: 'waiting', updatedAt: new Date() }).where(and(eq(tasks.orgId, orgId), eq(tasks.status, 'applying'), lte(tasks.updatedAt, old)));
   const stuck = await db.update(requests).set({
     status: 'failed',
     message: sql`case when ${requests.message} is null then 'The request never started, so nothing was created. Try again.' else 'The creation did not finish and its outcome is unknown. Check the directory before trying again.' end`,

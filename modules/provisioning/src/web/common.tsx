@@ -26,7 +26,7 @@ const TONES = {
   warn: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200',
   none: 'bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200',
 };
-const TONE_OF: Record<string, keyof typeof TONES> = { created: 'good', applied: 'good', failed: 'bad', cancelled: 'bad', partial: 'warn', creating: 'warn', waiting: 'warn' };
+const TONE_OF: Record<string, keyof typeof TONES> = { created: 'good', applied: 'good', failed: 'bad', cancelled: 'bad', partial: 'warn', creating: 'warn', waiting: 'warn', applying: 'warn' };
 
 /** The state is always written; the colour only helps to find it. */
 export function Badge({ state, label }: { state: string; label: string }) {

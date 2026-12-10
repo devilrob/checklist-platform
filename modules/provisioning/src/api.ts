@@ -160,11 +160,16 @@ class ProvisioningController {
   @Permission('provisioning.create')
   async create(@Body(new Validate(createSchema)) input: CreateInput, @Session() session: CurrentSession, @RequestId() requestId: string) {
     const { id, planVersion, password: typed, ...rest } = input;
-    const hash = createHash('sha256').update(JSON.stringify([rest, planVersion, typed !== ''])).digest('hex');
+    const hash = createHash('sha256').update(JSON.stringify([rest, planVersion])).digest('hex');
     const [existing] = await this.db.select().from(requests).where(and(eq(requests.id, id), eq(requests.orgId, session.orgId)));
     if (existing) {
       // The same click sent again returns the same request; the same id with other content is a mistake.
       if (existing.requestHash !== hash) throw new ConflictException({ error: 'id_reused' });
+      // A password typed the second time must be the one already waiting; once it has been used it can no longer be compared, so it is refused.
+      if (typed !== '') {
+        const waiting = await this.secrets.get(session.orgId, passwordSecret(id));
+        if (waiting !== `t:${typed}`) throw new ConflictException({ error: 'id_reused' });
+      }
       return { id: existing.id, status: existing.status };
     }
     const settings = await readSettings(this.db, session.orgId);

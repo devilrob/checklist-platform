@@ -110,7 +110,7 @@ export function planVersionOf(plan: NormalizedPlan): string {
 }
 
 export type RequestStatus = 'creating' | 'created' | 'partial' | 'failed' | 'simulated';
-export type TaskStatus = 'waiting' | 'applied' | 'failed' | 'cancelled' | 'simulated';
+export type TaskStatus = 'waiting' | 'applying' | 'applied' | 'failed' | 'cancelled' | 'simulated';
 
 export interface GroupOutcome {
   applied: string[];

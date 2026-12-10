@@ -1,4 +1,5 @@
 import { spawn, execFile } from 'node:child_process';
+import { StringDecoder } from 'node:string_decoder';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -49,10 +50,13 @@ export function powerShellLauncher(executable?: string): Launcher {
     child.stdin.on('error', () => undefined);
     child.stdin.end(stdin, 'utf8');
     const timer = setTimeout(() => { timedOut = true; kill(child); }, timeoutMs);
-    child.stdout.on('data', (chunk: Buffer) => { stdout += chunk.toString('utf8'); });
-    child.stderr.on('data', (chunk: Buffer) => { stderr += chunk.toString('utf8'); });
+    // A character can be split between two chunks: the decoders hold the half until the rest arrives.
+    const out = new StringDecoder('utf8');
+    const err = new StringDecoder('utf8');
+    child.stdout.on('data', (chunk: Buffer) => { stdout += out.write(chunk); });
+    child.stderr.on('data', (chunk: Buffer) => { stderr += err.write(chunk); });
     child.on('error', (error) => { stderr += error.message; });
-    child.on('close', (code) => { clearTimeout(timer); resolve({ code: timedOut ? null : code, stdout, stderr, timedOut }); });
+    child.on('close', (code) => { clearTimeout(timer); stdout += out.end(); stderr += err.end(); resolve({ code: timedOut ? null : code, stdout, stderr, timedOut }); });
   });
 }
 

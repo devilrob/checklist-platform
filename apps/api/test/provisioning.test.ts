@@ -206,6 +206,15 @@ describe('refusing what is not allowed', () => {
     expect((await make({ adGroups: ['CN=Gone,OU=Groups,DC=example,DC=test'] })).body).toMatchObject({ error: 'unverified_groups' });
   });
 
+  it('refuses a retry that carries another typed password', async () => {
+    const plan = planOf({ firstName: 'Typed', lastName: 'Retry' });
+    const shown = (await admin.call('POST', '/api/provisioning/plan', plan)).body as { version: string };
+    const body = { ...plan, id: crypto.randomUUID(), planVersion: shown.version, password: 'First-Password-1234' };
+    expect((await admin.call('POST', '/api/provisioning/requests', body)).status).toBe(201);
+    expect((await admin.call('POST', '/api/provisioning/requests', body)).status).toBe(201);
+    expect((await admin.call('POST', '/api/provisioning/requests', { ...body, password: 'Other-Password-5678' })).body).toMatchObject({ error: 'id_reused' });
+  });
+
   it('refuses a plan that is not the one that was reviewed, and unsafe text', async () => {
     const plan = planOf();
     expect((await admin.call('POST', '/api/provisioning/requests', { ...plan, id: crypto.randomUUID(), planVersion: 'deadbeef', password: '' })).body).toMatchObject({ error: 'plan_changed' });
@@ -412,6 +421,22 @@ describe('unfinished creations and retention', () => {
     expect(await detail(waiting)).toMatchObject({ status: 'failed', message: expect.stringContaining('nothing was created') as string });
     await run(started);
     expect(fake.created.some((entry) => entry.sam === 'stuckstarted')).toBe(false);
+  });
+
+  it('keeps an account that is known to exist when the worker stopped before finishing', async () => {
+    const id = (await make({ firstName: 'Half', lastName: 'Done' })).body.id as string;
+    await sql("update provisioning_requests set message = 'account_created', updated_at = now() - interval '20 minutes' where id = $1", [id]);
+    await secrets.set(orgId, `provisioning.password.${id}`, 'g:keep-me-please');
+    await closeStuck(context);
+    expect(await detail(id)).toMatchObject({ status: 'partial', passwordAvailable: true });
+    await sql("update provisioning_requests set updated_at = now() where id = $1", [id]);
+  });
+
+  it('puts a membership that never reported back in the queue again', async () => {
+    const id = (await make({ firstName: 'Lost', lastName: 'Write', cloudItems: [{ graphId: GUID, name: 'All staff', kind: 'security' }] })).body.id as string;
+    await sql("update provisioning_tasks set status = 'applying', updated_at = now() - interval '20 minutes' where request_id = $1", [id]);
+    await closeStuck(context);
+    expect((await sql<{ status: string }>('select status from provisioning_tasks where request_id = $1', [id]))[0]!.status).toBe('waiting');
   });
 
   it('forgets uncollected passwords and old requests every day', async () => {
