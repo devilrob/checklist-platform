@@ -258,10 +258,11 @@ class ProvisioningController {
       const value = await this.secrets.get(session.orgId, passwordSecret(id), tx);
       if (!value?.startsWith('g:') || (row.status !== 'created' && row.status !== 'partial')) return null;
       await this.secrets.remove(session.orgId, passwordSecret(id), tx);
+      // Written in the same transaction: if it cannot be recorded, the password is not consumed.
+      await audit(tx, { orgId: session.orgId, actor: session.email, action: 'provisioning.password.revealed', target: id, requestId });
       return value;
     });
     if (!stored) throw new ConflictException({ error: 'password_not_available' });
-    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'provisioning.password.revealed', target: id, requestId });
     return { password: stored.slice(2) };
   }
 
