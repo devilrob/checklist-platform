@@ -38,6 +38,7 @@ class InventoryController {
     const [current, settings] = await Promise.all([currentSnapshots(this.db, session.orgId), readSettings(this.db, session.orgId)]);
     return SOURCES.map((source) => ({
       source, required: requiredColumns(source), current: current[source] ?? null,
+      staleDays: settings.staleDays,
       stale: current[source] ? Date.now() - Date.parse(current[source]!.at) > settings.staleDays * DAY : false,
     }));
   }

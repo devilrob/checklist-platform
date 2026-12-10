@@ -25,7 +25,7 @@ function Source({ status, canUpload }: { status: SourceStatus; canUpload: boolea
         <>
           <p>{t('inventory.fileInfo', { name: current.fileName, kept: current.kept, rows: current.rowsRead })}</p>
           <p className="text-sm opacity-80">{t('inventory.uploadedAt', { when: when(current.at, i18n.language), who: current.uploadedBy })}</p>
-          {status.stale && <p className="text-sm font-medium">{t('inventory.stale', { days: 30 })}</p>}
+          {status.stale && <p className="text-sm font-medium">{t('inventory.stale', { days: status.staleDays })}</p>}
           {current.warnings.map((warning) => (
             <p key={warning} className="text-sm">{t(`inventory.warnings.${warning}`, { count: warning === 'rows_without_name' ? current.dropped : current.repeated })}</p>
           ))}

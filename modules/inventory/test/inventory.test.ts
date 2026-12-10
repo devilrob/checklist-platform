@@ -166,6 +166,8 @@ describe('consolidation', () => {
   it('does not call a less detailed OS a conflict, but a different version is', () => {
     const [vague] = run([{ source: 'intune', records: [record('A', { os: 'Windows' })] }, { source: 'ad', records: [record('A', { os: 'Windows 11 Pro' })] }]);
     expect(vague!.osConflict).toBe(false);
+    const [pair] = run([{ source: 'manageEngine', records: [record('A', { os: 'Windows' })] }, { source: 'ad', records: [record('A', { os: 'Windows 10 Pro' })] }, { source: 'intune', records: [record('A', { os: 'Windows 11' })] }]);
+    expect(pair!.osConflict).toBe(true);
   });
 
   it('chooses the OS by source priority and flags a real disagreement', () => {

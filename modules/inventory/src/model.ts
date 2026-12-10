@@ -130,6 +130,8 @@ export interface SourceStatus {
   current: SnapshotInfo | null;
   /** The current upload is older than the stale limit. */
   stale: boolean;
+  /** The limit that "stale" was judged against. */
+  staleDays: number;
 }
 
 export type AssetClass = 'endpoint' | 'server' | 'network' | 'peripheral' | 'unknown';
