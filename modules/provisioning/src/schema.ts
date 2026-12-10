@@ -1,7 +1,8 @@
 import { organizations } from '@platform/db';
 import { sql } from 'drizzle-orm';
 import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
-import type { GroupOutcome, NormalizedPlan, RequestStatus, TaskStatus, CloudKind } from './model.js';
+import type { Source } from './membership.js';
+import type { ChangeStatus, CloudKind, GroupOutcome, NormalizedPlan, RequestStatus, ReviewSnapshot, TaskStatus } from './model.js';
 
 const at = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 const orgId = () => uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' });
@@ -52,3 +53,32 @@ export const tasks = pgTable('provisioning_tasks', {
   uniqueIndex('provisioning_tasks_once').on(table.requestId, table.graphId),
   index('provisioning_tasks_due').on(table.orgId, table.status, table.nextAt),
 ]);
+
+/** What was last read about a person: shown at once, with the time it was read, until someone asks for a fresh read. */
+export const reviews = pgTable('provisioning_reviews', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: orgId(),
+  /** The username or address as typed, lower case. */
+  key: text('key').notNull(),
+  snapshot: jsonb('snapshot').$type<ReviewSnapshot>().notNull(),
+  readAt: at('read_at').notNull().defaultNow(),
+}, (table) => [uniqueIndex('provisioning_reviews_key').on(table.orgId, table.key)]);
+
+/** Every manual change to a person's groups, kept for as long as requests are. */
+export const changes = pgTable('provisioning_changes', {
+  /** Chosen by the screen, so a repeated click finds the same change. */
+  id: uuid('id').primaryKey(),
+  orgId: orgId(),
+  requestHash: text('request_hash').notNull(),
+  actor: text('actor').notNull(),
+  identity: text('identity').notNull(),
+  source: text('source').$type<Source>().notNull(),
+  action: text('action').$type<'add' | 'remove'>().notNull(),
+  resourceId: text('resource_id').notNull(),
+  resourceName: text('resource_name').notNull(),
+  reason: text('reason').notNull(),
+  status: text('status').$type<ChangeStatus>().notNull(),
+  message: text('message'),
+  createdAt: at('created_at').notNull().defaultNow(),
+  updatedAt: at('updated_at').notNull().defaultNow(),
+}, (table) => [index('provisioning_changes_recent').on(table.orgId, table.createdAt)]);

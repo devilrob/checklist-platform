@@ -265,6 +265,12 @@ test('user provisioning says it is a simulation and asks for the connection befo
   await page.getByRole('button', { name: 'Review' }).click();
   // No domain controller is set, so the directory cannot be read: the screen says so instead of guessing.
   await expect(page.getByText('Active Directory did not answer').first()).toBeVisible();
+
+  await page.getByRole('link', { name: 'Memberships' }).click();
+  await expect(page.getByText('No changes have been made.')).toBeVisible();
+  await page.getByLabel('Username or address').fill('ana');
+  await page.getByRole('button', { name: 'Look up' }).click();
+  await expect(page.getByText('Active Directory did not answer').first()).toBeVisible();
   expect(errors).toEqual([]);
 });
 

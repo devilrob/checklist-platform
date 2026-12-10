@@ -4,10 +4,13 @@ import { join } from 'node:path';
 import type { Settings } from './model.js';
 import { CREDENTIAL_SECRET, GRAPH_SECRET } from './store.js';
 
+/** What the module needs from Microsoft 365. */
+export type Cloud = Pick<GraphClient, 'addMember' | 'removeMember' | 'memberships'>;
+
 /** What the module needs from the outside world. Tests replace it; production builds it from the saved settings. */
 export interface Connections {
   directory(orgId: string, settings: Settings, secrets: SecretStore): Promise<Directory>;
-  cloud(orgId: string, settings: Settings, secrets: SecretStore): Promise<{ addMember(upn: string, groupId: string): ReturnType<GraphClient['addMember']> } | null>;
+  cloud(orgId: string, settings: Settings, secrets: SecretStore): Promise<Cloud | null>;
 }
 
 const scriptsDir = () => join(process.env.DATA_DIR || './data', 'provisioning-scripts');

@@ -40,6 +40,7 @@ export function Tabs({ permissions, current }: { permissions: string[]; current:
   const tabs = [
     { to: '/provisioning', label: t('provisioning.list') },
     permissions.includes('provisioning.create') && { to: '/provisioning/new', label: t('provisioning.new') },
+    permissions.includes('provisioning.review') && { to: '/provisioning/membership', label: t('provisioning.membership') },
     permissions.includes('provisioning.manage') && { to: '/provisioning/settings', label: t('provisioning.settings') },
   ].filter(Boolean) as { to: string; label: string }[];
   return (

@@ -1,5 +1,5 @@
 import type { PowerShellRunner, RunResult } from './powershell.js';
-import { type CreatedUser, type Directory, DirectoryError, type DirectoryGroup, type DirectoryUser, type GroupResult, type NewUser, type OrganizationalUnit } from './types.js';
+import { type AdMemberships, type CreatedUser, type Directory, DirectoryError, type DirectoryGroup, type DirectoryUser, type GroupResult, type NewUser, type OrganizationalUnit } from './types.js';
 
 export interface ActiveDirectoryOptions {
   /** A domain controller to talk to; empty lets Windows choose. */
@@ -80,6 +80,17 @@ export class ActiveDirectory implements Directory {
       }
     }
     throw new DirectoryError(reason(result), result.timedOut ? 'timeout' : 'refused');
+  }
+
+  async memberships(identity: string): Promise<AdMemberships | null> {
+    const found = await this.call<{ found: boolean; sam?: string; upn?: string; dn?: string; primaryGroupId?: number | null; direct?: string[]; items?: DirectoryGroup[] }>('get-memberships.ps1', { identity });
+    if (!found.found) return null;
+    return { user: { sam: found.sam ?? '', upn: found.upn ?? '', dn: found.dn ?? '', primaryGroupId: found.primaryGroupId ?? null }, direct: found.direct ?? [], groups: found.items ?? [] };
+  }
+
+  async removeFromGroups(sam: string, groupDns: string[]): Promise<GroupResult> {
+    if (!groupDns.length) return { applied: [], errors: [] };
+    return this.call<GroupResult>('remove-groups.ps1', { sam, groups: groupDns });
   }
 
   async addToGroups(sam: string, groupDns: string[]): Promise<GroupResult> {

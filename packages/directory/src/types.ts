@@ -22,6 +22,20 @@ export interface DirectoryGroup {
   adminCount: number | null;
   category: string;
   scope: string;
+  /** The raw groupType bit field (security groups have the high bit set); 0 or missing when unknown. */
+  groupType?: number;
+  sid?: string;
+  /** Marked by Active Directory as critical to the system. */
+  critical?: boolean;
+}
+
+/** One person's group memberships as the directory reports them. */
+export interface AdMemberships {
+  user: { sam: string; upn: string; dn: string; primaryGroupId: number | null };
+  /** Distinguished names of the groups the user belongs to directly. */
+  direct: string[];
+  /** Every group the user belongs to, directly or through other groups, and the primary group. */
+  groups: DirectoryGroup[];
 }
 
 export interface OrganizationalUnit {
@@ -67,6 +81,9 @@ export interface Directory {
   listOus(query?: string): Promise<OrganizationalUnit[]>;
   createUser(user: NewUser): Promise<CreatedUser>;
   addToGroups(sam: string, groupDns: string[]): Promise<GroupResult>;
+  /** Null when there is no user with exactly this username or address. */
+  memberships(identity: string): Promise<AdMemberships | null>;
+  removeFromGroups(sam: string, groupDns: string[]): Promise<GroupResult>;
 }
 
 export class DirectoryError extends Error {

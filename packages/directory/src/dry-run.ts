@@ -1,4 +1,4 @@
-import { type CreatedUser, type Directory, DirectoryError, type DirectoryGroup, type DirectoryUser, type GroupResult, type NewUser, type OrganizationalUnit } from './types.js';
+import { type AdMemberships, type CreatedUser, type Directory, DirectoryError, type DirectoryGroup, type DirectoryUser, type GroupResult, type NewUser, type OrganizationalUnit } from './types.js';
 
 /** A directory that may be read but never written: what the platform uses until someone switches writes on. */
 export class DryRunDirectory implements Directory {
@@ -22,6 +22,12 @@ export class DryRunDirectory implements Directory {
   }
   async listOus(query?: string): Promise<OrganizationalUnit[]> {
     return this.need().listOus(query);
+  }
+  async memberships(identity: string): Promise<AdMemberships | null> {
+    return this.need().memberships(identity);
+  }
+  async removeFromGroups(_sam: string, groupDns: string[]): Promise<GroupResult> {
+    return { applied: [...groupDns], errors: [] };
   }
   async createUser(user: NewUser): Promise<CreatedUser> {
     return { sam: user.sam, upn: user.upn, dn: `CN=${user.displayName},${user.targetOu}` };

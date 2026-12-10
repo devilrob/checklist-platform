@@ -1,5 +1,6 @@
 /** Requests to create a user, and the rules for accepting them, shared by the server and the screens. */
 import { z } from 'zod';
+import type { Membership, Source } from './membership.js';
 
 export const SETTINGS_KEY = 'provisioning.settings';
 
@@ -171,3 +172,56 @@ export interface LookedUpUser {
   /** The user's direct groups, each marked with whether it may be copied. */
   groups: { dn: string; cn: string; copy: boolean; why: string | null }[];
 }
+
+// ---- Membership review ----
+
+export type ChangeStatus = 'applying' | 'applied' | 'simulated' | 'failed' | 'uncertain';
+
+export interface ReviewSnapshot {
+  user: { sam: string; upn: string; displayName: string };
+  ad: import('./membership.js').Membership[];
+  /** Null when Microsoft 365 is not connected or the user is not in the cloud. */
+  cloud: import('./membership.js').Membership[] | null;
+  /** Why the cloud part is missing, as a code the screen can word. */
+  cloudNote: 'not_connected' | 'not_in_cloud' | 'unavailable' | null;
+}
+export interface ReviewAnswer extends ReviewSnapshot {
+  readAt: string;
+  cached: boolean;
+  mode: Mode;
+}
+
+export const reviewSchema = z.object({
+  identity: z.string().trim().min(1).max(200).regex(/^[^\0]+$/),
+  /** Read again from the directories instead of showing what was read a few minutes ago. */
+  refresh: z.boolean().default(false),
+});
+export type ReviewInput = z.infer<typeof reviewSchema>;
+
+export const changeSchema = z.object({
+  id: z.uuid(),
+  identity: z.string().trim().min(1).max(200).regex(/^[^\0]+$/),
+  source: z.enum(['ad', 'graph']),
+  action: z.enum(['add', 'remove']),
+  resourceId: z.string().trim().min(1).max(500).regex(/^[^`|$<>\0]+$/),
+  /** The fingerprint of the membership as it was shown: a change of anything it depends on refuses the request. */
+  fingerprint: z.string().trim().max(40).default(''),
+  reason: z.string().trim().min(10).max(300),
+  /** The person's own password, asked again for every change. Never stored. */
+  password: z.string().min(1).max(200),
+});
+export type ChangeInput = z.infer<typeof changeSchema>;
+
+export interface ChangeRow {
+  id: string;
+  actor: string;
+  identity: string;
+  source: Source;
+  action: 'add' | 'remove';
+  resourceName: string;
+  reason: string;
+  status: ChangeStatus;
+  message: string | null;
+  at: string;
+}
+export type { Membership };

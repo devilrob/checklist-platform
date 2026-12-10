@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { connections } from './directory.js';
 import { manifest } from './manifest.js';
+import { MembershipController } from './membership-api.js';
 import {
   type CreateInput, createSchema, type LookedUpUser, type NormalizedPlan, PAGE_SIZE, type PlanInput, planSchema, planVersionOf, type RequestDetail, type RequestList, type RequestRow, SETTINGS_KEY, type Settings, settingsSchema,
   type TaskRow,
@@ -291,5 +292,5 @@ class ProvisioningController {
   }
 }
 
-@Module({ controllers: [ProvisioningController] })
+@Module({ controllers: [ProvisioningController, MembershipController] })
 export class ProvisioningModule {}

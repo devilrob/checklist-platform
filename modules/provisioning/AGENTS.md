@@ -25,3 +25,18 @@ for the create flow. Membership Review (reading and changing existing membership
 - Cloud groups are tasks with backoff (5 min doubling to 6 h, 12 tries). A missing account waits; a
   refusal stops. People can retry or cancel a task.
 - `import.ts` brings V7's `user.create` audit rows as read-only history. It applies nothing.
+
+## Membership review
+
+- `membership.ts` is the one place that decides what may be removed: only a direct, ordinary, security group
+  (AD) or a direct, static, cloud-mastered Microsoft 365/security group (Graph). Inherited, dynamic, primary,
+  protected (critical, `adminCount`, well-known SID, built-in name, company list), distribution and unknown
+  groups are never removable, and every reason is a code the screen words. Anything unproven is blocked.
+- `review` is a POST: it keeps the last read (`provisioning_reviews`, five minutes) and shows when it was read.
+- A change (`membership/changes`) asks for the person's own password again (counted, 5 wrong in 15 minutes
+  stop it), a reason of at least ten characters, and the fingerprint of what was shown. It re-reads both
+  directories, applies the same rules, records the attempt as `applying` before writing, writes only in
+  live mode, then reads again to confirm. Provider errors are settled by looking: `applied`, `failed` or
+  `uncertain`; an uncertain one is never retried by itself.
+- Adding is Active Directory only, with the same refusals as at creation. Exchange and shared mailboxes stay read-only
+  and are not in this module yet.

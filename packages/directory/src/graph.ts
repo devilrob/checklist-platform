@@ -19,6 +19,36 @@ export interface GraphOptions {
 
 const GUID = /^[0-9a-fA-F-]{36}$/;
 
+export interface CloudGroup {
+  id: string;
+  name: string;
+  /** Microsoft 365 group, cloud security group, mail-enabled security group, distribution list or unknown. */
+  type: 'M365Group' | 'CloudSecurityGroup' | 'MailEnabledSecurityGroup' | 'DistributionList' | 'Unknown';
+  /** The group's membership follows a rule, so it cannot be changed one person at a time. */
+  dynamic: boolean;
+  /** Mastered in the on-premises directory: it can only be corrected there. */
+  syncedFromAd: boolean;
+}
+
+export interface CloudMemberships {
+  userId: string;
+  upn: string;
+  /** Groups the user is a direct member of. */
+  direct: string[];
+  /** Every group, direct or inherited. */
+  groups: CloudGroup[];
+}
+
+interface RawGroup { id?: string; displayName?: string; groupTypes?: string[]; mailEnabled?: boolean; securityEnabled?: boolean; membershipRule?: string | null; onPremisesSyncEnabled?: boolean | null }
+
+const typeOf = (group: RawGroup): CloudGroup['type'] => {
+  if (group.groupTypes?.includes('Unified')) return 'M365Group';
+  if (group.mailEnabled && group.securityEnabled) return 'MailEnabledSecurityGroup';
+  if (group.mailEnabled) return 'DistributionList';
+  if (group.securityEnabled) return 'CloudSecurityGroup';
+  return 'Unknown';
+};
+
 export class GraphClient {
   private token: { value: string; until: number } | null = null;
   private readonly http: typeof fetch;
@@ -44,7 +74,7 @@ export class GraphClient {
     return this.token.value;
   }
 
-  private async call(method: 'GET' | 'POST', path: string, body?: unknown) {
+  private async call(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown) {
     const response = await this.http(`${this.options.api ?? 'https://graph.microsoft.com/v1.0'}${path}`, {
       method,
       headers: { authorization: `Bearer ${await this.bearer()}`, 'content-type': 'application/json' },
@@ -52,13 +82,58 @@ export class GraphClient {
       signal: AbortSignal.timeout(30_000),
     });
     const text = await response.text();
-    let json: { id?: string; error?: { message?: string } } = {};
+    let json: { id?: string; value?: RawGroup[]; '@odata.nextLink'?: string; error?: { message?: string } } = {};
     try {
       json = text ? JSON.parse(text) : {};
     } catch {
       // Not JSON: the status says enough.
     }
     return { status: response.status, json };
+  }
+
+  /** Pages of a collection, followed to the end (at most ten pages). */
+  private async collect(path: string): Promise<{ status: number; items: RawGroup[] }> {
+    const items: RawGroup[] = [];
+    let next: string | null = path;
+    for (let page = 0; next && page < 10; page += 1) {
+      const response: { status: number; json: { value?: RawGroup[]; '@odata.nextLink'?: string } } = await this.call('GET', next);
+      if (response.status !== 200) return { status: response.status, items: [] };
+      items.push(...(response.json.value ?? []));
+      const link = response.json['@odata.nextLink'];
+      next = link ? link.replace(this.options.api ?? 'https://graph.microsoft.com/v1.0', '') : null;
+    }
+    return { status: 200, items };
+  }
+
+  /** Null when the user is not in the cloud. Throws when Microsoft cannot be asked. */
+  async memberships(upn: string): Promise<CloudMemberships | null> {
+    const user = await this.call('GET', `/users/${encodeURIComponent(upn)}?$select=id,userPrincipalName`);
+    if (user.status === 404) return null;
+    if (user.status !== 200 || !user.json.id) throw new Error(`Microsoft could not look the user up (${user.status}).`);
+    const select = '$select=id,displayName,groupTypes,mailEnabled,securityEnabled,membershipRule,onPremisesSyncEnabled&$top=100';
+    const direct = await this.collect(`/users/${user.json.id}/memberOf/microsoft.graph.group?${select}`);
+    const all = await this.collect(`/users/${user.json.id}/transitiveMemberOf/microsoft.graph.group?${select}`);
+    if (direct.status !== 200 || all.status !== 200) throw new Error(`Microsoft could not list the groups (${direct.status === 200 ? all.status : direct.status}).`);
+    const known = new Map<string, CloudGroup>();
+    for (const group of [...all.items, ...direct.items]) {
+      if (!group.id) continue;
+      known.set(group.id.toLowerCase(), { id: group.id, name: group.displayName ?? group.id, type: typeOf(group), dynamic: Boolean(group.membershipRule?.trim()), syncedFromAd: group.onPremisesSyncEnabled === true });
+    }
+    return { userId: user.json.id, upn, direct: direct.items.flatMap((group) => (group.id ? [group.id] : [])), groups: [...known.values()] };
+  }
+
+  /** Removes the person from the group. A person who was not a member counts as done. */
+  async removeMember(upn: string, groupId: string): Promise<GraphOutcome> {
+    if (!GUID.test(groupId)) return { result: 'refused', reason: 'The group has no valid identifier.' };
+    const user = await this.call('GET', `/users/${encodeURIComponent(upn)}?$select=id`);
+    if (user.status === 404) return { result: 'already' };
+    if (user.status === 429 || user.status >= 500) return { result: 'wait', reason: `Microsoft answered ${user.status}.` };
+    if (user.status !== 200 || !user.json.id) return { result: 'refused', reason: `Microsoft could not look the user up (${user.status}).` };
+    const removed = await this.call('DELETE', `/groups/${groupId}/members/${user.json.id}/$ref`);
+    if (removed.status === 204 || removed.status === 200) return { result: 'added' };
+    if (removed.status === 404) return { result: 'already' };
+    if (removed.status === 429 || removed.status >= 500) return { result: 'wait', reason: `Microsoft answered ${removed.status}.` };
+    return { result: 'refused', reason: `Microsoft refused (${removed.status}): ${removed.json.error?.message ?? ''}`.slice(0, 300) };
   }
 
   /** Adds the person (by UPN) to the group. Never throws for what Graph answers; only for a network or sign-in failure. */
