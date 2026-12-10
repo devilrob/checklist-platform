@@ -223,6 +223,8 @@ describe('refusing what is not allowed', () => {
     expect(answers.map((answer) => answer.body.id)).toEqual([body.id, body.id]);
     expect((await sql('select 1 from provisioning_requests where id = $1', [body.id])).length).toBe(1);
     expect(await secrets.get(orgId, `provisioning.password.${body.id}`)).toMatch(/^g:.{16,}/);
+    const other = await Promise.all([admin.call('POST', '/api/provisioning/requests', { ...body, department: 'Other' }), admin.call('POST', '/api/provisioning/requests', { ...body, department: 'Another' })]);
+    expect(other.map((answer) => answer.body.error)).toEqual(['id_reused', 'id_reused']);
     await run(body.id);
     expect((await detail(body.id)).status).not.toBe('failed');
   });

@@ -189,8 +189,12 @@ class ProvisioningController {
       // The password, the request, its groups and the audit entry are saved together or not at all; two submissions with the same id are taken one at a time.
       const again = await this.db.transaction(async (tx) => {
         await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`provisioning.request.${id}`}))`);
-        const [dup] = await tx.select({ id: requests.id, status: requests.status }).from(requests).where(and(eq(requests.id, id), eq(requests.orgId, session.orgId)));
-        if (dup) return dup;
+        const [dup] = await tx.select({ id: requests.id, status: requests.status, requestHash: requests.requestHash }).from(requests).where(and(eq(requests.id, id), eq(requests.orgId, session.orgId)));
+        if (dup) {
+          // The same checks as for a repeat that came in earlier: another plan or another password under the same id is a mistake.
+          if (dup.requestHash !== hash || (typed !== '' && (await this.secrets.get(session.orgId, passwordSecret(id), tx)) !== `t:${typed}`)) throw new ConflictException({ error: 'id_reused' });
+          return dup;
+        }
         await this.secrets.set(session.orgId, passwordSecret(id), `${generated ? 'g' : 't'}:${generated ? generatePassword() : typed}`, tx);
         await tx.insert(requests).values({
           id, orgId: session.orgId, status: 'creating', sam: plan.sam, upn: plan.upn, displayName: plan.displayName, simulated, actor: session.email, templateSam: rest.templateSam ?? null, plan,
