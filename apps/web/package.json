@@ -9,6 +9,7 @@
     "dev": "vite"
   },
   "dependencies": {
+    "@modules/inventory": "workspace:*",
     "@modules/knowledge-base": "workspace:*",
     "@modules/checklist": "workspace:*",
     "@modules/inspections": "workspace:*",

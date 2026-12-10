@@ -1,0 +1,183 @@
+import { describe, expect, it } from 'vitest';
+import { classify, hasWord } from '../src/classify.js';
+import { consolidate, issuesOf, summarize } from '../src/consolidate.js';
+import { DEFAULT_SETTINGS, type SourceKey, type SourceRecord } from '../src/model.js';
+import { normalizeName, osFamily, timeOf } from '../src/normalize.js';
+import { readTable, Refused } from '../src/readers.js';
+import { parseRows } from '../src/records.js';
+
+const record = (name: string, extra: Partial<SourceRecord> = {}): SourceRecord => ({
+  name, display: name, fqdn: '', os: '', osVersion: '', ips: [], lastSeen: '', user: '', type: '', model: '', manufacturer: '', serial: '', assetTag: '', ...extra,
+});
+const NOW = Date.parse('2026-12-10T12:00:00Z');
+const run = (inputs: { source: SourceKey; records: SourceRecord[] }[], settings = DEFAULT_SETTINGS) => consolidate(inputs, settings, NOW);
+const csv = (text: string) => Buffer.from(text, 'utf8');
+const rowsOf = (text: string, name = 'file.csv') => readTable(csv(text), name);
+
+describe('names', () => {
+  it('joins on the exact name, without the domain, and keeps real accents', () => {
+    expect(normalizeName('pc-01.corp.example.com')).toBe('PC-01');
+    expect(normalizeName('PC_RECEPCIÓN 1$')).toBe('PC-RECEPCIÓN-1');
+    expect(normalizeName('10.1.2.3')).toBe('10.1.2.3');
+    expect(normalizeName('  ')).toBe('');
+    expect(normalizeName('--')).toBe('');
+  });
+
+  it('reads dates written the way exports write them', () => {
+    expect(timeOf('2026-12-01T10:00:00Z')).toBe(Date.parse('2026-12-01T10:00:00Z'));
+    expect(timeOf('25/12/2026 10:30')).toBe(Date.UTC(2026, 11, 25, 10, 30));
+    expect(timeOf('12/25/2026')).toBe(Date.UTC(2026, 11, 25));
+    expect(timeOf('soon')).toBeNaN();
+  });
+
+  it('does not call two wordings of the same system a conflict', () => {
+    expect(osFamily('Microsoft Windows 11 Pro')).toBe(osFamily('Windows 11 Enterprise'));
+    expect(osFamily('Windows Server 2019 Standard')).not.toBe(osFamily('Windows 10 Pro'));
+  });
+});
+
+describe('reading files', () => {
+  it('reads UTF-8, Windows-1252, UTF-16 with a mark, and semicolon files', async () => {
+    expect((await rowsOf('Name;Operating System\nPC-RECEPCIÓN;Windows 11\n'))[0]).toMatchObject({ Name: 'PC-RECEPCIÓN' });
+    const latin = Buffer.from('Name,Operating System\nPC-RECEPCI\xd3N,Windows 11\n', 'latin1');
+    expect((await readTable(latin, 'a.csv'))[0]!.Name).toBe('PC-RECEPCIÓN');
+    const marked = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('Name,OS\nPC-1,x\n')]);
+    expect(Object.keys((await readTable(marked, 'a.csv'))[0]!)[0]).toBe('Name');
+    const utf16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('Name,OS\nPC-1,Windows\n', 'utf16le')]);
+    expect(await readTable(utf16, 'a.csv')).toHaveLength(1);
+  });
+
+  it('refuses what it cannot read instead of returning no devices', async () => {
+    await expect(readTable(Buffer.from('Name,OS\nPC-1,x\n', 'utf16le'), 'a.csv')).rejects.toMatchObject({ code: 'encoding' });
+    await expect(readTable(csv('x'), 'a.xls')).rejects.toMatchObject({ code: 'unreadable' });
+    await expect(readTable(csv('not a zip'), 'a.xlsx')).rejects.toMatchObject({ code: 'unreadable' });
+    await expect(readTable(Buffer.alloc(0), 'a.csv')).rejects.toBeInstanceOf(Refused);
+  });
+});
+
+describe('records of a source', () => {
+  it('keeps the devices, counts the rows that name nothing, and says so', async () => {
+    const parsed = parseRows('ad', await rowsOf('Name,Operating System,IPv4 Address\nPC-01,Windows 11 Pro,10.0.0.5\n,Windows 10,10.0.0.6\n"$",,\nSRV-01,Windows Server 2019,\n'));
+    expect(parsed.records.map((entry) => entry.name)).toEqual(['PC-01', 'SRV-01']);
+    expect(parsed).toMatchObject({ rowsRead: 4, dropped: 2 });
+    expect(parsed.warnings).toContain('rows_without_name');
+    expect(parsed.records[0]!.ips).toEqual(['10.0.0.5']);
+  });
+
+  it('keeps the row that was active later, whatever its place in the file', async () => {
+    const parsed = parseRows('sophos', await rowsOf('Name,Last active,IP address\nPC-01,2026-12-01T00:00:00Z,10.0.0.1\nPC-01,2026-10-01T00:00:00Z,10.0.0.2\n'));
+    expect(parsed.records).toHaveLength(1);
+    expect(parsed.records[0]!.ips).toEqual(['10.0.0.1']);
+    expect(parsed).toMatchObject({ repeated: 1 });
+    expect(parsed.warnings).toEqual(expect.arrayContaining(['older_row_kept_out', 'repeated_devices']));
+  });
+
+  it('warns when one name has two domains', async () => {
+    const parsed = parseRows('ad', await rowsOf('Name,DNS Host Name\nPC-01,pc-01.a.example.com\nPC-01,pc-01.b.example.com\n'));
+    expect(parsed.warnings).toContain('different_domains');
+  });
+
+  it('refuses the wrong export and a file that has rows but no devices', async () => {
+    expect(() => parseRows('intune', [{ Name: 'x' }])).toThrowError(expect.objectContaining({ code: 'wrong_columns' }));
+    expect(() => parseRows('ad', [{ Name: '', 'Operating System': 'Windows' }])).toThrowError(expect.objectContaining({ code: 'no_devices' }));
+    expect(() => parseRows('ad', [])).toThrowError(expect.objectContaining({ code: 'no_devices' }));
+  });
+});
+
+describe('classification', () => {
+  const patterns = DEFAULT_SETTINGS.hostnamePatterns;
+  it('matches whole words, and a server word outranks an endpoint word', () => {
+    expect(hasWord('backups server', ['ups'])).toBeNull();
+    expect(hasWord('pci gateway', ['pc'])).toBeNull();
+    expect(hasWord('ups unit', ['ups'])).toBe('ups');
+    expect(classify({ type: 'Terminal Server', os: '', name: 'X' }, patterns)).toMatchObject({ assetClass: 'server', isServer: true });
+    expect(classify({ type: 'Backups Server', os: '', name: 'X' }, patterns).subClass).not.toBe('ups');
+    expect(classify({ type: 'PCI Gateway', os: '', name: 'X' }, patterns).subClass).not.toBe('workstation');
+  });
+
+  it('uses type, then OS, then the host name, and never calls a server "unknown"', () => {
+    expect(classify({ type: 'Laptop', os: 'Windows Server 2019', name: 'X' }, patterns)).toMatchObject({ subClass: 'laptop', source: 'type' });
+    expect(classify({ type: '', os: 'Windows Server 2019', name: 'X' }, patterns)).toMatchObject({ isServer: true, matrixKey: 'physical_server', source: 'os' });
+    expect(classify({ type: '', os: '', name: 'SRV-DB1' }, patterns)).toMatchObject({ isServer: true, matrixKey: 'physical_server', source: 'hostname' });
+    expect(classify({ type: '', os: 'VMware ESXi 7', name: 'X' }, patterns)).toMatchObject({ isServer: true, matrixKey: 'esxi_appliance' });
+    expect(classify({ type: '', os: 'Ubuntu 22.04', name: 'X' }, patterns)).toMatchObject({ isServer: true });
+    expect(classify({ type: '', os: '', name: 'MYSTERY' }, patterns)).toMatchObject({ assetClass: 'unknown', source: 'none' });
+    expect(classify({ type: '', os: '', name: 'lpt-1' }, { ...patterns, laptop: ['('] }).assetClass).toBe('unknown');
+  });
+});
+
+describe('consolidation', () => {
+  const laptop = { type: 'Laptop', os: 'Windows 11 Pro' };
+
+  it('joins devices by exact name only and never by likeness', () => {
+    const assets = run([
+      { source: 'ad', records: [record('FRONTDESK01', { os: 'Windows 11' })] },
+      { source: 'sophos', records: [record('FRONTDESK02', { ips: ['10.0.0.2'] })] },
+    ]);
+    expect(assets.map((asset) => [asset.name, Object.keys(asset.presence)])).toEqual([['FRONTDESK01', ['ad']], ['FRONTDESK02', ['sophos']]]);
+    expect(assets.find((asset) => asset.name === 'FRONTDESK01')!.ip).toBe('');
+  });
+
+  it('says what a device must be in and where it is missing', () => {
+    const [asset] = run([
+      { source: 'locationLogic', records: [record('LPT-1', laptop)] },
+      { source: 'ad', records: [record('LPT-1')] },
+    ]);
+    expect(asset!.expected).toEqual(['locationLogic', 'ad', 'manageEngine', 'intune', 'mdr']);
+    expect(asset!.missing).toEqual(['manageEngine', 'intune', 'mdr']);
+    expect(issuesOf(asset!)).toContain('missing');
+  });
+
+  it('counts either MDR provider as MDR, and reports which', () => {
+    const only = (source: SourceKey) => run([{ source: 'locationLogic', records: [record('LPT-1', laptop)] }, { source, records: [record('LPT-1')] }])[0]!;
+    expect(only('sophos')).toMatchObject({ mdr: 'Sophos' });
+    expect(only('defender').missing).not.toContain('mdr');
+    expect(run([{ source: 'sophos', records: [record('A')] }, { source: 'defender', records: [record('A')] }])[0]!.mdr).toBe('Sophos + Defender');
+  });
+
+  it('expects nothing from network gear and peripherals, and Intune only for Windows clients', () => {
+    const [firewall] = run([{ source: 'locationLogic', records: [record('FW-1', { type: 'Firewall' })] }]);
+    expect(firewall!.expected).toEqual([]);
+    const [mac] = run([{ source: 'locationLogic', records: [record('MAC-1', { type: 'Laptop', os: 'macOS 14' })] }]);
+    expect(mac!.expected).not.toContain('intune');
+    const [server] = run([{ source: 'ad', records: [record('SRV-1', { os: 'Windows Server 2022' })] }]);
+    expect(server).toMatchObject({ isServer: true, expected: ['locationLogic', 'ad'], missing: ['locationLogic'] });
+  });
+
+  it('picks the address of the agent that spoke last, then the directory, then the asset record', () => {
+    const ips = (assets: ReturnType<typeof run>) => [assets[0]!.ip, assets[0]!.ipSource, assets[0]!.ipValidation];
+    expect(ips(run([
+      { source: 'sophos', records: [record('A', { ips: ['10.0.0.1'], lastSeen: '2026-12-01T00:00:00Z' })] },
+      { source: 'manageEngine', records: [record('A', { ips: ['10.0.0.2'], lastSeen: '2026-12-05T00:00:00Z' })] },
+    ]))).toEqual(['10.0.0.2', 'manageEngine', 'OK']);
+    expect(ips(run([{ source: 'sophos', records: [record('A', { ips: ['10.0.0.1'] })] }, { source: 'manageEngine', records: [record('A', { ips: ['10.0.0.2'] })] }]))).toEqual(['10.0.0.1', 'sophos', 'OK']);
+    expect(ips(run([{ source: 'ad', records: [record('A', { ips: ['10.0.0.3'] })] }, { source: 'locationLogic', records: [record('A', { ips: ['10.0.0.4'] })] }]))).toEqual(['10.0.0.3', 'ad', 'From AD']);
+    expect(ips(run([{ source: 'locationLogic', records: [record('A', { ips: ['10.0.0.4'] })] }]))).toEqual(['10.0.0.4', 'locationLogic', 'From Location Logic']);
+    expect(ips(run([{ source: 'ad', records: [record('A')] }]))).toEqual(['', '', 'Missing']);
+  });
+
+  it('chooses the OS by source priority and flags a real disagreement', () => {
+    const [agree] = run([{ source: 'ad', records: [record('A', { os: 'Windows 11 Enterprise' })] }, { source: 'manageEngine', records: [record('A', { os: 'Microsoft Windows 11 Pro' })] }]);
+    expect(agree).toMatchObject({ os: 'Microsoft Windows 11 Pro', osSource: 'manageEngine', osConflict: false });
+    const [differ] = run([{ source: 'ad', records: [record('A', { os: 'Windows 10 Pro' })] }, { source: 'intune', records: [record('A', { os: 'Windows 11' })] }]);
+    expect(differ).toMatchObject({ osSource: 'ad', osConflict: true });
+  });
+
+  it('flags a source that has not seen the device for a long time, without dropping it', () => {
+    const [asset] = run([{ source: 'sophos', records: [record('A', { lastSeen: '2026-01-01T00:00:00Z' })] }, { source: 'ad', records: [record('A')] }]);
+    expect(asset!.staleIn).toEqual(['sophos']);
+    expect(asset!.presence.sophos).toMatchObject({ stale: true });
+    expect(issuesOf(asset!)).toContain('stale');
+  });
+
+  it('can leave out devices only Intune or only Defender knows', () => {
+    const inputs = [{ source: 'intune' as const, records: [record('PHONE-1')] }, { source: 'defender' as const, records: [record('STRAY-1')] }, { source: 'ad' as const, records: [record('PC-1')] }];
+    expect(run(inputs)).toHaveLength(3);
+    expect(run(inputs, { ...DEFAULT_SETTINGS, includeIntuneOnly: false, includeDefenderOnly: false }).map((asset) => asset.name)).toEqual(['PC-1']);
+  });
+
+  it('summarizes the whole picture, and lists sources nobody uploaded', () => {
+    const assets = run([{ source: 'ad', records: [record('SRV-1', { os: 'Windows Server 2019' }), record('MYSTERY')] }]);
+    expect(summarize(assets)).toMatchObject({ devices: 2, bySource: { ad: 2, sophos: 0 }, byClass: { server: 1, unknown: 1 }, byIssue: { unknownClass: 1, missing: 1 }, missingBy: { locationLogic: 1 } });
+  });
+});

@@ -1,0 +1,116 @@
+import { classify, isWindowsClient } from './classify.js';
+import {
+  type Asset, type AssetClass, type ExpectedColumn, EXPECTED_COLUMNS, type Issue, ISSUES, type Settings, type SourceKey, type SourceRecord, SOURCES,
+} from './model.js';
+import { osFamily, timeOf } from './normalize.js';
+
+export interface SourceInput {
+  source: SourceKey;
+  records: SourceRecord[];
+}
+
+/** Name shown for a device: the first source in this order that has it. */
+const NAME_ORDER: SourceKey[] = ['ad', 'manageEngine', 'sophos', 'locationLogic', 'intune', 'defender'];
+/** Whose OS wins: the management agent knows best, a directory attribute least. */
+const OS_ORDER: SourceKey[] = ['manageEngine', 'sophos', 'ad', 'locationLogic', 'intune', 'defender'];
+const DAY = 86_400_000;
+
+function chooseOs(records: Partial<Record<SourceKey, SourceRecord>>): Pick<Asset, 'os' | 'osSource' | 'osConflict'> {
+  const options = OS_ORDER.flatMap((source) => {
+    const os = records[source]?.os;
+    return os ? [{ source, os }] : [];
+  });
+  if (!options.length) return { os: '', osSource: '', osConflict: false };
+  // The first source in priority order that reports one.
+  const best = options[0]!;
+  return { os: best.os, osSource: best.source, osConflict: new Set(options.map((option) => osFamily(option.os))).size > 1 };
+}
+
+/** The address of the agent that spoke last (Sophos or ManageEngine), then the directory, then the asset record. */
+function chooseIp(records: Partial<Record<SourceKey, SourceRecord>>): Pick<Asset, 'ip' | 'ipSource' | 'ipValidation'> {
+  const agents = (['sophos', 'manageEngine'] as const)
+    .flatMap((source) => (records[source]?.ips[0] ? [{ source, ip: records[source]!.ips[0]!, at: timeOf(records[source]!.lastSeen) }] : []))
+    // The one with a later date first; undated loses to dated; a tie goes to Sophos, the more real-time agent.
+    .sort((a, b) => (Number.isFinite(b.at) ? b.at : -Infinity) - (Number.isFinite(a.at) ? a.at : -Infinity) || (a.source === 'sophos' ? -1 : 1));
+  if (agents[0]) return { ip: agents[0].ip, ipSource: agents[0].source, ipValidation: 'OK' };
+  if (records.ad?.ips[0]) return { ip: records.ad.ips[0], ipSource: 'ad', ipValidation: 'From AD' };
+  if (records.locationLogic?.ips[0]) return { ip: records.locationLogic.ips[0], ipSource: 'locationLogic', ipValidation: 'From Location Logic' };
+  return { ip: '', ipSource: '', ipValidation: 'Missing' };
+}
+
+/**
+ * One row per device, joined on the exact normalized name. A name that merely looks alike is another device:
+ * nothing is merged by similarity.
+ */
+export function consolidate(inputs: SourceInput[], settings: Settings, now = Date.now()): Asset[] {
+  const byName = new Map<string, Partial<Record<SourceKey, SourceRecord>>>();
+  for (const { source, records } of inputs) {
+    for (const record of records) {
+      const device = byName.get(record.name) ?? {};
+      device[source] = record;
+      byName.set(record.name, device);
+    }
+  }
+
+  const assets: Asset[] = [];
+  for (const [key, records] of byName) {
+    const sources = SOURCES.filter((source) => records[source]);
+    // A device only Intune or only Defender knows is often a phone or a stray: listed unless the company turned that off.
+    if (sources.length === 1 && ((sources[0] === 'intune' && !settings.includeIntuneOnly) || (sources[0] === 'defender' && !settings.includeDefenderOnly))) continue;
+
+    const presence: Asset['presence'] = {};
+    const staleIn: SourceKey[] = [];
+    for (const source of sources) {
+      const seen = timeOf(records[source]!.lastSeen);
+      const stale = Number.isFinite(seen) && now - seen > settings.staleDays * DAY;
+      presence[source] = { lastSeen: records[source]!.lastSeen, stale };
+      if (stale) staleIn.push(source);
+    }
+    const first = (field: 'user' | 'model' | 'serial' | 'type') => NAME_ORDER.map((source) => records[source]?.[field]).find(Boolean) ?? '';
+    const name = NAME_ORDER.map((source) => records[source]?.display).find(Boolean) ?? key;
+    const os = chooseOs(records);
+    const type = records.locationLogic?.type ?? '';
+    const kind = classify({ type, os: os.os, name: key }, settings.hostnamePatterns);
+    const mdr = records.sophos && records.defender ? 'Sophos + Defender' : records.sophos ? 'Sophos' : records.defender ? 'Defender' : '';
+
+    const row = settings.expectations[kind.matrixKey];
+    const expected = EXPECTED_COLUMNS.filter((column) => {
+      if (!row[column]) return false;
+      // Intune only manages Windows clients; a device whose OS is known to be something else is not expected there.
+      return !(column === 'intune' && os.os && !isWindowsClient(os.os));
+    });
+    const present = (column: ExpectedColumn) => (column === 'mdr' ? Boolean(records.sophos || records.defender) : Boolean(records[column]));
+    assets.push({
+      key, name, presence, mdr, ...os, ...chooseIp(records),
+      assetClass: kind.assetClass, subClass: kind.subClass, matrixKey: kind.matrixKey, isServer: kind.isServer, evidence: kind.evidence, confidence: kind.confidence,
+      expected, missing: expected.filter((column) => !present(column)), staleIn,
+      user: first('user'), model: first('model'), serial: first('serial'),
+    });
+  }
+  // The most complete devices first, then by name: a stable order, so a page does not shuffle between reads.
+  return assets.sort((a, b) => Object.keys(b.presence).length - Object.keys(a.presence).length || a.name.localeCompare(b.name));
+}
+
+export function issuesOf(asset: Asset): Issue[] {
+  return ISSUES.filter((issue) => {
+    if (issue === 'missing') return asset.missing.length > 0;
+    if (issue === 'stale') return asset.staleIn.length > 0;
+    if (issue === 'osConflict') return asset.osConflict;
+    if (issue === 'noIp') return asset.ipValidation === 'Missing' && asset.assetClass !== 'unknown';
+    return asset.assetClass === 'unknown';
+  });
+}
+
+export function summarize(assets: Asset[]) {
+  const bySource = Object.fromEntries(SOURCES.map((source) => [source, 0])) as Record<SourceKey, number>;
+  const byClass: Record<AssetClass, number> = { endpoint: 0, server: 0, network: 0, peripheral: 0, unknown: 0 };
+  const byIssue = Object.fromEntries(ISSUES.map((issue) => [issue, 0])) as Record<Issue, number>;
+  const missingBy = Object.fromEntries(EXPECTED_COLUMNS.map((column) => [column, 0])) as Record<ExpectedColumn, number>;
+  for (const asset of assets) {
+    for (const source of Object.keys(asset.presence) as SourceKey[]) bySource[source] += 1;
+    byClass[asset.assetClass] += 1;
+    for (const issue of issuesOf(asset)) byIssue[issue] += 1;
+    for (const column of asset.missing) missingBy[column] += 1;
+  }
+  return { devices: assets.length, bySource, byClass, byIssue, missingBy };
+}

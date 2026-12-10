@@ -1,0 +1,41 @@
+import { readSetting } from '@platform/core';
+import type { Db } from '@platform/db';
+import { and, desc, eq } from 'drizzle-orm';
+import { DEFAULT_SETTINGS, SETTINGS_KEY, type Settings, SOURCES, type SnapshotInfo, type SourceKey, type SourceRecord } from './model.js';
+import { snapshots } from './schema.js';
+
+export async function readSettings(db: Pick<Db, 'select'>, orgId: string): Promise<Settings> {
+  return { ...DEFAULT_SETTINGS, ...(await readSetting<Partial<Settings>>(db, orgId, SETTINGS_KEY)) };
+}
+
+export const infoOf = (row: Omit<typeof snapshots.$inferSelect, 'records'>): SnapshotInfo => ({
+  id: row.id, source: row.source, fileName: row.fileName, uploadedBy: row.uploadedBy, at: row.createdAt.toISOString(),
+  rowsRead: row.rowsRead, kept: row.kept, dropped: row.dropped, repeated: row.repeated, warnings: row.warnings,
+});
+
+const withoutRecords = {
+  id: snapshots.id, orgId: snapshots.orgId, source: snapshots.source, fileName: snapshots.fileName, uploadedBy: snapshots.uploadedBy, createdAt: snapshots.createdAt,
+  rowsRead: snapshots.rowsRead, kept: snapshots.kept, dropped: snapshots.dropped, repeated: snapshots.repeated, warnings: snapshots.warnings,
+};
+
+/** The newest upload of each source, without its devices. */
+export async function currentSnapshots(db: Pick<Db, 'select'>, orgId: string): Promise<Partial<Record<SourceKey, SnapshotInfo>>> {
+  const current: Partial<Record<SourceKey, SnapshotInfo>> = {};
+  for (const source of SOURCES) {
+    const [row] = await db.select(withoutRecords).from(snapshots).where(and(eq(snapshots.orgId, orgId), eq(snapshots.source, source))).orderBy(desc(snapshots.createdAt)).limit(1);
+    if (row) current[source] = infoOf(row);
+  }
+  return current;
+}
+
+/** The devices of the newest upload of each source. */
+export async function currentRecords(db: Pick<Db, 'select'>, orgId: string): Promise<{ source: SourceKey; records: SourceRecord[] }[]> {
+  const found: { source: SourceKey; records: SourceRecord[] }[] = [];
+  for (const source of SOURCES) {
+    const [row] = await db.select({ records: snapshots.records }).from(snapshots).where(and(eq(snapshots.orgId, orgId), eq(snapshots.source, source))).orderBy(desc(snapshots.createdAt)).limit(1);
+    if (row) found.push({ source, records: row.records });
+  }
+  return found;
+}
+
+export { withoutRecords };
