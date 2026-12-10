@@ -65,7 +65,7 @@ export function matrixKeyOf(assetClass: AssetClass, subClass: string, os: string
   if (subClass === 'ups' || subClass === 'pdu') return 'ups_pdu';
   if (assetClass === 'network') return 'network';
   if (assetClass === 'peripheral') return 'peripheral';
-  if (assetClass === 'server') return subClass === 'linux' || isEsxi(os.toLowerCase()) || isAppliance(os.toLowerCase()) ? 'esxi_appliance' : 'physical_server';
+  if (assetClass === 'server') return subClass === 'linux' || isLinux(os.toLowerCase()) || isEsxi(os.toLowerCase()) || isAppliance(os.toLowerCase()) ? 'esxi_appliance' : 'physical_server';
   return 'unknown';
 }
 

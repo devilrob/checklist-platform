@@ -72,6 +72,11 @@ describe('records of a source', () => {
     expect(parsed.warnings).toEqual(expect.arrayContaining(['older_row_kept_out', 'repeated_devices']));
   });
 
+  it('stores a full name only when the host column really holds one', async () => {
+    const parsed = parseRows('defender', await rowsOf(`Device name\nPC-01\nPC-02.a.example.com\n10.0.0.1\n`));
+    expect(parsed.records.map((entry) => entry.fqdn)).toEqual(['', 'PC-02.a.example.com', '']);
+  });
+
   it('sees two domains even when the name column holds the full name', async () => {
     const parsed = parseRows('defender', await rowsOf('Device name\npc-01.a.example.com\npc-01.b.example.com\n'));
     expect(parsed.records).toHaveLength(1);
@@ -113,6 +118,8 @@ describe('classification', () => {
     expect(classify({ type: '', os: '', name: 'SRV-DB1' }, patterns)).toMatchObject({ isServer: true, matrixKey: 'physical_server', source: 'hostname' });
     expect(classify({ type: '', os: 'VMware ESXi 7', name: 'X' }, patterns)).toMatchObject({ isServer: true, matrixKey: 'esxi_appliance' });
     expect(classify({ type: '', os: 'Ubuntu 22.04', name: 'X' }, patterns)).toMatchObject({ isServer: true });
+    expect(classify({ type: '', os: 'Ubuntu Server 22.04', name: 'X' }, patterns).matrixKey).toBe('esxi_appliance');
+    expect(classify({ type: 'Server', os: 'Red Hat Enterprise Linux 9', name: 'X' }, patterns).matrixKey).toBe('esxi_appliance');
     expect(classify({ type: '', os: '', name: 'MYSTERY' }, patterns)).toMatchObject({ assetClass: 'unknown', source: 'none' });
     expect(classify({ type: '', os: '', name: 'lpt-1' }, { ...patterns, laptop: ['('] }).assetClass).toBe('unknown');
   });
