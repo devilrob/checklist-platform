@@ -4,7 +4,7 @@ import { type CurrentSession, DB, JOBS, Permission, RequestId, RequiresModule, S
 import type { Db } from '@platform/db';
 import { classifyGroups, cnFromDn, DirectoryError, generatePassword } from '@platform/directory';
 import { type Jobs, MODULE_JOB } from '@platform/jobs';
-import { and, count, desc, eq, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { connections } from './directory.js';
@@ -216,7 +216,7 @@ class ProvisioningController {
     const [{ total }] = await this.db.select({ total: count() }).from(requests).where(where) as [{ total: number }];
     const rows = await this.db.select().from(requests).where(where).orderBy(desc(requests.createdAt)).limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE);
     const open = rows.length
-      ? await this.db.select({ id: tasks.requestId, n: count() }).from(tasks).where(and(eq(tasks.orgId, session.orgId), eq(tasks.status, 'waiting'), sql`${tasks.requestId} in ${rows.map((row) => row.id)}`)).groupBy(tasks.requestId)
+      ? await this.db.select({ id: tasks.requestId, n: count() }).from(tasks).where(and(eq(tasks.orgId, session.orgId), inArray(tasks.status, ['waiting', 'applying']), sql`${tasks.requestId} in ${rows.map((row) => row.id)}`)).groupBy(tasks.requestId)
       : [];
     const waiting = new Map(open.map((entry) => [entry.id, Number(entry.n)]));
     return { items: rows.map((row) => toRow(row, waiting.get(row.id) ?? 0)), total: Number(total), page, pageSize: PAGE_SIZE };
@@ -230,7 +230,7 @@ class ProvisioningController {
     const list = await this.db.select().from(tasks).where(eq(tasks.requestId, id)).orderBy(tasks.name);
     const stored = await this.secrets.get(session.orgId, passwordSecret(id));
     return {
-      ...toRow(row, list.filter((task) => task.status === 'waiting').length), dn: row.dn, mode: row.simulated ? 'simulated' : 'live', templateSam: row.templateSam, plan: row.plan, groups: row.groups,
+      ...toRow(row, list.filter((task) => task.status === 'waiting' || task.status === 'applying').length), dn: row.dn, mode: row.simulated ? 'simulated' : 'live', templateSam: row.templateSam, plan: row.plan, groups: row.groups,
       message: row.message === 'started' || row.message === 'account_created' ? null : row.message, tasks: list.map(toTask), passwordAvailable: Boolean(stored?.startsWith('g:')) && (row.status === 'created' || row.status === 'partial'),
     };
   }
@@ -245,7 +245,7 @@ class ProvisioningController {
     // Reading and forgetting happen under one lock, so two people asking at once cannot both be given it.
     const stored = await this.db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${passwordSecret(id)}))`);
-      const value = await this.secrets.get(session.orgId, passwordSecret(id));
+      const value = await this.secrets.get(session.orgId, passwordSecret(id), tx);
       if (!value?.startsWith('g:') || (row.status !== 'created' && row.status !== 'partial')) return null;
       await this.secrets.remove(session.orgId, passwordSecret(id), tx);
       return value;
