@@ -1,0 +1,76 @@
+import { api, Button, Card, Field, Notice, Page, Select, TextArea } from '@platform/ui';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { Settings } from '../model.js';
+import { Problem, Tabs } from './common.js';
+
+type Loaded = Settings & { hasCredential: boolean; hasGraphSecret: boolean };
+
+function Form({ initial }: { initial: Loaded }) {
+  const { t } = useTranslation();
+  const queries = useQueryClient();
+  const [form, setForm] = useState({ ...initial, protectedGroups: initial.protectedGroups.join('\n') });
+  const [saved, setSaved] = useState(false);
+  const [credential, setCredential] = useState('');
+  const [graph, setGraph] = useState('');
+  const change = (changes: Partial<typeof form>) => { setSaved(false); setForm((current) => ({ ...current, ...changes })); };
+  const save = useMutation({
+    mutationFn: async () => {
+      await api('PUT', '/api/provisioning/settings', { ...form, protectedGroups: form.protectedGroups.split('\n').map((line) => line.trim()).filter(Boolean) });
+      if (credential) await api('PUT', '/api/provisioning/secrets/credential', { value: credential });
+      if (graph) await api('PUT', '/api/provisioning/secrets/graph', { value: graph });
+    },
+    onSuccess: () => { setSaved(true); setCredential(''); setGraph(''); void queries.invalidateQueries({ queryKey: ['provisioning'] }); },
+  });
+  return (
+    <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
+      <Card title={t('provisioning.modeTitle')}>
+        <Select label={t('provisioning.mode')} value={form.mode} onChange={(event) => change({ mode: event.target.value as Settings['mode'] })}>
+          <option value="simulated">{t('provisioning.modes.simulated')}</option>
+          <option value="live">{t('provisioning.modes.live')}</option>
+        </Select>
+        <p className="text-sm opacity-80">{t('provisioning.modeHelp')}</p>
+      </Card>
+      <Card title={t('provisioning.directory')}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label={t('provisioning.server')} hint={t('provisioning.serverHint')} value={form.server} onChange={(event) => change({ server: event.target.value })} />
+          <Field label={t('provisioning.baseDn')} value={form.baseDn} onChange={(event) => change({ baseDn: event.target.value })} />
+          <Field label={t('provisioning.defaultOu')} value={form.defaultOu} onChange={(event) => change({ defaultOu: event.target.value })} />
+          <Field label={t('provisioning.upnSuffix')} placeholder="example.com" value={form.upnSuffix} onChange={(event) => change({ upnSuffix: event.target.value })} />
+          <Field label={t('provisioning.company')} value={form.company} onChange={(event) => change({ company: event.target.value })} />
+          <Field label={t('provisioning.powershell')} hint={t('provisioning.powershellHint')} value={form.powershellPath} onChange={(event) => change({ powershellPath: event.target.value })} />
+          <Field label={t('provisioning.serviceAccount')} hint={t('provisioning.serviceAccountHint')} value={form.credentialUsername} onChange={(event) => change({ credentialUsername: event.target.value })} />
+          <Field label={t('provisioning.servicePassword')} hint={initial.hasCredential ? t('provisioning.secretKept') : undefined} type="password" autoComplete="new-password" value={credential} onChange={(event) => setCredential(event.target.value)} />
+        </div>
+        <TextArea label={t('provisioning.protectedGroups')} rows={3} value={form.protectedGroups} onChange={(event) => change({ protectedGroups: event.target.value })} />
+        <p className="text-sm opacity-80">{t('provisioning.protectedHelp')}</p>
+      </Card>
+      <Card title={t('provisioning.cloud')}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label={t('provisioning.tenantId')} value={form.graphTenantId} onChange={(event) => change({ graphTenantId: event.target.value })} />
+          <Field label={t('provisioning.clientId')} value={form.graphClientId} onChange={(event) => change({ graphClientId: event.target.value })} />
+          <Field label={t('provisioning.clientSecret')} hint={initial.hasGraphSecret ? t('provisioning.secretKept') : undefined} type="password" autoComplete="new-password" value={graph} onChange={(event) => setGraph(event.target.value)} />
+        </div>
+      </Card>
+      <Card title={t('provisioning.keeping')}>
+        <Field label={t('provisioning.retention')} type="number" min={12} max={240} value={form.retentionMonths} onChange={(event) => change({ retentionMonths: Number(event.target.value) })} />
+      </Card>
+      <Problem error={save.error} />
+      {saved && <Notice tone="success">{t('provisioning.saved')}</Notice>}
+      <Button type="submit" disabled={save.isPending}>{t('provisioning.save')}</Button>
+    </form>
+  );
+}
+
+export function SettingsPage({ permissions }: { permissions: string[] }) {
+  const { t } = useTranslation();
+  const settings = useQuery({ queryKey: ['provisioning', 'settings'], queryFn: () => api<Loaded>('GET', '/api/provisioning/settings'), staleTime: Infinity });
+  return (
+    <Page title={t('provisioning.title')}>
+      <Tabs permissions={permissions} current="/provisioning/settings" />
+      <Problem error={settings.error} />
+      {settings.data && <Form initial={settings.data} />}
+    </Page>
+  );
+}

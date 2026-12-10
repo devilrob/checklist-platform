@@ -1,0 +1,166 @@
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  ActiveDirectory, asciiName, GraphClient, classifyGroups, cnFromDn, DirectoryError, DryRunDirectory, FakeDirectory, type Launch, PowerShellRunner, SCRIPTS, suggestUsername,
+} from '../src/index.js';
+
+let folder: string;
+beforeAll(async () => {
+  folder = await mkdtemp(join(tmpdir(), 'directory-'));
+});
+afterAll(() => rm(folder, { recursive: true, force: true }));
+
+describe('names', () => {
+  it('builds usernames from names with accents and other alphabets', () => {
+    expect(suggestUsername('José', 'Muñoz')).toBe('josemunoz');
+    expect(suggestUsername('Zoë', 'Łukasz')).toBe('zoelukasz');
+    expect(suggestUsername('Jürgen', 'Straße')).toBe('jurgenstrasse');
+    expect(suggestUsername('Ann', 'Lee', true)).toBe('aleeadmin');
+    expect(suggestUsername('Alexandria', 'Montgomery-Featherstonehaugh')).toHaveLength(20);
+    expect(suggestUsername('李', '王')).toBeNull();
+    expect(asciiName('  O\'Brien ')).toBe('obrien');
+  });
+
+  it('reads the common name out of a distinguished name', () => {
+    expect(cnFromDn('CN=Sales Team,OU=Groups,DC=example,DC=test')).toBe('Sales Team');
+    expect(cnFromDn('CN=Smith\\, John,OU=Users,DC=x')).toBe('Smith, John');
+  });
+});
+
+describe('privileged groups', () => {
+  const known = [
+    { dn: 'CN=Sales,OU=G,DC=x', cn: 'Sales', adminCount: null, category: 'Security', scope: 'Global' },
+    { dn: 'CN=Helpdesk Ops,OU=G,DC=x', cn: 'Helpdesk Ops', adminCount: 1, category: 'Security', scope: 'Global' },
+  ];
+
+  it('refuses by name, by protection and by the company list, and flags what it cannot confirm', () => {
+    const result = classifyGroups(
+      ['CN=Sales,OU=G,DC=x', 'CN=Domain Admins,CN=Users,DC=x', 'CN=Helpdesk Ops,OU=G,DC=x', 'CN=Finance,OU=G,DC=x', 'CN=Payroll,OU=G,DC=x'],
+      [...known, { dn: 'CN=Payroll,OU=G,DC=x', cn: 'Payroll', adminCount: null, category: 'Security', scope: 'Global' }],
+      ['cn=payroll,ou=g,dc=x'],
+    );
+    expect(result.privileged.map((entry) => [entry.cn, entry.why])).toEqual([['Domain Admins', 'builtin'], ['Helpdesk Ops', 'protected'], ['Payroll', 'company_list']]);
+    expect(result.unverified.map((entry) => entry.cn)).toEqual(['Finance']);
+  });
+});
+
+describe('the PowerShell runner', () => {
+  const calls: Launch[] = [];
+  const runner = (output: { code?: number | null; stdout?: string; stderr?: string; timedOut?: boolean }) => new PowerShellRunner({
+    scriptsDir: folder,
+    launcher: async (launch) => {
+      calls.push(launch);
+      return { code: output.code ?? 0, stdout: output.stdout ?? '', stderr: output.stderr ?? '', timedOut: output.timedOut ?? false };
+    },
+  });
+
+  it('writes each script once with a byte order mark and sends data as base64, never as arguments', async () => {
+    calls.length = 0;
+    await runner({ stdout: '{"found":false}' }).run('get-user.ps1', { identity: 'josé' });
+    const files = await readdir(folder);
+    expect(files.some((name) => name.startsWith('get-user-'))).toBe(true);
+    const text = await readFile(calls[0]!.file, 'utf8');
+    expect(text.charCodeAt(0)).toBe(0xfeff);
+    expect(JSON.parse(Buffer.from(calls[0]!.stdin, 'base64').toString('utf8'))).toEqual({ identity: 'josé' });
+    expect(calls[0]!.stdin).toMatch(/^[A-Za-z0-9+/=]+$/);
+  });
+
+  it('refuses a script that is not in the list and masks secrets in what comes back', async () => {
+    await expect(runner({}).run('rm-everything.ps1' as never, {})).rejects.toThrow(/not allowed/);
+    const result = await runner({ stdout: 'password hunter2 ok', stderr: 'bad hunter2' }).run('get-user.ps1', {}, ['hunter2']);
+    expect(result.stdout).toBe('password [REDACTED] ok');
+    expect(result.stderr).toBe('bad [REDACTED]');
+  });
+
+  it('keeps every script reading its input the same way', () => {
+    for (const [name, text] of Object.entries(SCRIPTS)) {
+      expect(text, name).toContain('FromBase64String');
+      expect(text, name).toContain("$ErrorActionPreference = 'Stop'");
+    }
+  });
+});
+
+describe('Active Directory through the runner', () => {
+  const directory = (output: { code?: number | null; stdout?: string; stderr?: string; timedOut?: boolean }, sent: Launch[] = []) =>
+    new ActiveDirectory(new PowerShellRunner({
+      scriptsDir: folder,
+      launcher: async (launch) => {
+        sent.push(launch);
+        return { code: output.code ?? 0, stdout: output.stdout ?? '', stderr: output.stderr ?? '', timedOut: output.timedOut ?? false };
+      },
+    }), { server: 'dc1.example.test', credential: { username: 'svc', password: 'p@ss' } });
+
+  it('reads a user and a missing user', async () => {
+    const found = await directory({ stdout: JSON.stringify({ found: true, sam: 'jdoe', upn: 'jdoe@example.test', dn: 'CN=J,DC=x', memberOf: ['CN=A,DC=x'] }) }).findUser('jdoe');
+    expect(found).toMatchObject({ sam: 'jdoe', memberOf: ['CN=A,DC=x'], department: '' });
+    expect(await directory({ stdout: '{"found":false}' }).findUser('nobody')).toBeNull();
+  });
+
+  it('sends the server and the credential as data and never leaks the password into an error', async () => {
+    const sent: Launch[] = [];
+    await expect(directory({ code: 1, stderr: 'Access denied for p@ss' }, sent).searchGroups('sales')).rejects.toThrow('Access denied for [REDACTED]');
+    const input = JSON.parse(Buffer.from(sent[0]!.stdin, 'base64').toString('utf8')) as Record<string, string>;
+    expect(input).toMatchObject({ server: 'dc1.example.test', credentialUsername: 'svc', query: 'sales' });
+  });
+
+  it('says it timed out instead of showing a script error', async () => {
+    const error = await directory({ timedOut: true, code: null }).listOus().catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(DirectoryError);
+    expect((error as DirectoryError).code).toBe('timeout');
+  });
+
+  it('counts an account as created as soon as the script says so, even if the read-back fails', async () => {
+    const user = { sam: 'jdoe', upn: 'jdoe@example.test', displayName: 'J Doe', givenName: 'J', surname: 'Doe', targetOu: 'OU=U,DC=x', department: '', office: '', title: '', company: '', description: '', password: 'Secret1!', proxyAddresses: [] };
+    expect(await directory({ stdout: 'CUH_ACCOUNT_CREATED\n{"sam":"jdoe","upn":"jdoe@example.test","dn":"CN=J Doe,OU=U,DC=x"}' }).createUser(user)).toMatchObject({ dn: 'CN=J Doe,OU=U,DC=x' });
+    expect(await directory({ code: 1, stdout: 'CUH_ACCOUNT_CREATED\n', stderr: 'timeout reading back' }).createUser(user)).toEqual({ sam: 'jdoe', upn: 'jdoe@example.test', dn: '' });
+    await expect(directory({ code: 1, stderr: 'The specified account already exists' }).createUser(user)).rejects.toMatchObject({ code: 'refused' });
+  });
+});
+
+describe('dry run', () => {
+  it('reads from the real directory but changes nothing', async () => {
+    const real = new FakeDirectory().addUser({ sam: 'template' }).addGroup('CN=Sales,OU=G,DC=x');
+    const dry = new DryRunDirectory(real);
+    expect(dry.simulated).toBe(true);
+    expect((await dry.findUser('template'))?.sam).toBe('template');
+    const made = await dry.createUser({ sam: 'new', upn: 'new@x', displayName: 'New One', givenName: 'New', surname: 'One', targetOu: 'OU=U,DC=x', department: '', office: '', title: '', company: '', description: '', password: 'x', proxyAddresses: [] });
+    expect(made.dn).toBe('CN=New One,OU=U,DC=x');
+    expect(await dry.addToGroups('new', ['CN=Sales,OU=G,DC=x'])).toEqual({ applied: ['CN=Sales,OU=G,DC=x'], errors: [] });
+    expect(real.created).toHaveLength(0);
+    expect(real.added).toHaveLength(0);
+  });
+
+  it('explains that reading needs the connection to be set up', async () => {
+    await expect(new DryRunDirectory(null).findUser('x')).rejects.toThrow(/not set up/);
+  });
+});
+
+describe('Microsoft Graph', () => {
+  const client = (answers: { status: number; body?: unknown }[], seen: string[] = []) => {
+    const queue = [{ status: 200, body: { access_token: 't', expires_in: 3600 } }, ...answers];
+    return new GraphClient({
+      tenantId: 'tenant', clientId: 'id', clientSecret: 's3cret',
+      fetch: (async (url: string) => {
+        seen.push(String(url));
+        const next = queue.shift()!;
+        return new Response(next.status === 204 ? null : JSON.stringify(next.body ?? {}), { status: next.status });
+      }) as unknown as typeof fetch,
+    });
+  };
+  const GROUP = '11111111-2222-3333-4444-555555555555';
+
+  it('adds a member, tells apart "already there" and waits when the account is not in the cloud yet', async () => {
+    expect(await client([{ status: 200, body: { id: 'u1' } }, { status: 204 }]).addMember('a@x.test', GROUP)).toEqual({ result: 'added' });
+    expect(await client([{ status: 200, body: { id: 'u1' } }, { status: 400, body: { error: { message: 'One or more added object references already exist' } } }]).addMember('a@x.test', GROUP)).toEqual({ result: 'already' });
+    expect((await client([{ status: 404 }]).addMember('a@x.test', GROUP)).result).toBe('wait');
+    expect((await client([{ status: 200, body: { id: 'u1' } }, { status: 403, body: { error: { message: 'Insufficient privileges' } } }]).addMember('a@x.test', GROUP)).result).toBe('refused');
+  });
+
+  it('refuses a group without a real identifier before calling anything', async () => {
+    const seen: string[] = [];
+    expect((await client([], seen).addMember('a@x.test', 'not-a-guid')).result).toBe('refused');
+    expect(seen).toHaveLength(0);
+  });
+});

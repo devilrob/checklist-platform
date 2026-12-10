@@ -242,6 +242,32 @@ test('closet inspections from setup to report', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('user provisioning says it is a simulation and asks for the connection before creating', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await signIn(page);
+  await page.getByRole('link', { name: 'User provisioning' }).click();
+  await expect(page.getByText('Simulation: nothing is created in Active Directory')).toBeVisible();
+  await expect(page.getByText('No users have been created yet.')).toBeVisible();
+
+  await page.getByRole('link', { name: 'New user' }).click();
+  await expect(page.getByText('Before creating users, an administrator must set')).toBeVisible();
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByLabel('Sign-in address suffix').fill('example.com');
+  await page.getByLabel('Default organizational unit (DN)').fill('OU=Staff,DC=example,DC=com');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Saved.')).toBeVisible();
+
+  await page.getByRole('link', { name: 'New user' }).click();
+  await expect(page.getByText('Before creating users, an administrator must set')).toBeHidden();
+  await page.getByLabel('First name *').fill('José');
+  await page.getByLabel('Last name *').fill('Muñoz');
+  await page.getByRole('button', { name: 'Review' }).click();
+  // No domain controller is set, so the directory cannot be read: the screen says so instead of guessing.
+  await expect(page.getByText('Active Directory did not answer').first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('IT notices from the address to the public status page', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));

@@ -1,0 +1,71 @@
+import { cnFromDn } from './naming.js';
+import { type CreatedUser, type Directory, DirectoryError, type DirectoryGroup, type DirectoryUser, type GroupResult, type NewUser, type OrganizationalUnit } from './types.js';
+
+/** An in-memory directory for tests and demonstrations. It behaves like a real one that is allowed to write. */
+export class FakeDirectory implements Directory {
+  readonly simulated = false;
+  users = new Map<string, DirectoryUser>();
+  groups = new Map<string, DirectoryGroup>();
+  ous: OrganizationalUnit[] = [];
+  created: NewUser[] = [];
+  /** Group memberships added through `addToGroups`, in order. */
+  added: { sam: string; group: string }[] = [];
+  /** Set to make the next calls fail. */
+  failWith: { method: keyof Directory; error: DirectoryError } | null = null;
+  /** Groups whose addition is refused, with the reason. */
+  refuse = new Map<string, string>();
+
+  addUser(user: Partial<DirectoryUser> & { sam: string }): this {
+    this.users.set(user.sam.toLowerCase(), {
+      upn: `${user.sam}@example.test`, dn: `CN=${user.sam},OU=Users,DC=example,DC=test`, displayName: user.sam, department: '', office: '', title: '', company: '', description: '', memberOf: [], proxyAddresses: [], ...user,
+    });
+    return this;
+  }
+  addGroup(dn: string, extra: Partial<DirectoryGroup> = {}): this {
+    this.groups.set(dn.toLowerCase(), { dn, cn: cnFromDn(dn), adminCount: null, category: 'Security', scope: 'Global', ...extra });
+    return this;
+  }
+
+  private check(method: keyof Directory) {
+    if (this.failWith?.method === method) throw this.failWith.error;
+  }
+
+  async findUser(identity: string): Promise<DirectoryUser | null> {
+    this.check('findUser');
+    const wanted = identity.toLowerCase();
+    return [...this.users.values()].find((user) => user.sam.toLowerCase() === wanted || user.upn.toLowerCase() === wanted) ?? null;
+  }
+  async searchGroups(query: string, limit = 50): Promise<DirectoryGroup[]> {
+    this.check('searchGroups');
+    return [...this.groups.values()].filter((group) => group.cn.toLowerCase().includes(query.toLowerCase())).slice(0, limit);
+  }
+  async groupsByDn(dns: string[]): Promise<DirectoryGroup[]> {
+    this.check('groupsByDn');
+    return dns.flatMap((dn) => this.groups.get(dn.toLowerCase()) ?? []);
+  }
+  async listOus(query = ''): Promise<OrganizationalUnit[]> {
+    this.check('listOus');
+    return this.ous.filter((ou) => ou.name.toLowerCase().includes(query.toLowerCase()));
+  }
+  async createUser(user: NewUser): Promise<CreatedUser> {
+    this.check('createUser');
+    if (this.users.has(user.sam.toLowerCase())) throw new DirectoryError('The specified account already exists', 'refused');
+    this.created.push(user);
+    const dn = `CN=${user.displayName},${user.targetOu}`;
+    this.addUser({ sam: user.sam, upn: user.upn, dn, displayName: user.displayName, department: user.department, office: user.office, title: user.title, company: user.company });
+    return { sam: user.sam, upn: user.upn, dn };
+  }
+  async addToGroups(sam: string, groupDns: string[]): Promise<GroupResult> {
+    this.check('addToGroups');
+    const result: GroupResult = { applied: [], errors: [] };
+    for (const group of groupDns) {
+      const why = this.refuse.get(group.toLowerCase());
+      if (why) result.errors.push({ group, error: why });
+      else {
+        this.added.push({ sam, group });
+        result.applied.push(group);
+      }
+    }
+    return result;
+  }
+}

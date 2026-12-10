@@ -1,0 +1,141 @@
+import { api, Button, Card, Field, Notice, Page, Select } from '@platform/ui';
+import { useMutation } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
+import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { CLOUD_KINDS, type CloudItem, type LookedUpUser, type NormalizedPlan } from '../model.js';
+import { ModeBanner, Problem, Tabs, useConfig } from './common.js';
+
+interface Reviewed { plan: NormalizedPlan; version: string; privileged: { dn: string; cn: string }[]; unverified: { dn: string; cn: string }[]; taken: boolean; simulated: boolean }
+interface Found { dn: string; cn: string; copy: boolean }
+
+const BLANK = { firstName: '', lastName: '', sam: '', admin: false, targetOu: '', department: '', office: '', title: '', company: '', description: '' };
+
+function Creator({ permissions }: { permissions: string[] }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const config = useConfig();
+  const [form, setForm] = useState(BLANK);
+  const [groups, setGroups] = useState<string[]>([]);
+  const [cloud, setCloud] = useState<CloudItem[]>([]);
+  const [template, setTemplate] = useState('');
+  const [copied, setCopied] = useState<LookedUpUser | null>(null);
+  const [query, setQuery] = useState('');
+  const [found, setFound] = useState<Found[]>([]);
+  const [draft, setDraft] = useState({ graphId: '', name: '', kind: 'security' as CloudItem['kind'] });
+  const [password, setPassword] = useState('');
+  const [reviewed, setReviewed] = useState<Reviewed | null>(null);
+  // One id per creation: a second click or a retry after a lost answer finds the same request.
+  const id = useRef(crypto.randomUUID());
+  const change = (changes: Partial<typeof form>) => { setReviewed(null); setForm((current) => ({ ...current, ...changes })); };
+  const body = () => ({ mode: copied ? 'template' : 'manual', templateSam: copied?.sam, ...form, adGroups: groups, cloudItems: cloud });
+
+  const lookup = useMutation({
+    mutationFn: () => api<LookedUpUser>('GET', `/api/provisioning/lookup/user?identity=${encodeURIComponent(template.trim())}`),
+    onSuccess: (user) => {
+      setCopied(user);
+      setReviewed(null);
+      setGroups(user.groups.filter((group) => group.copy).map((group) => group.dn));
+      setForm((current) => ({ ...current, department: user.department, office: user.office, title: user.title, company: user.company }));
+    },
+  });
+  const search = useMutation({ mutationFn: () => api<Found[]>('GET', `/api/provisioning/lookup/groups?q=${encodeURIComponent(query.trim())}`), onSuccess: setFound });
+  const review = useMutation({ mutationFn: () => api<Reviewed>('POST', '/api/provisioning/plan', body()), onSuccess: setReviewed });
+  const create = useMutation({
+    mutationFn: () => api<{ id: string }>('POST', '/api/provisioning/requests', { ...body(), id: id.current, planVersion: reviewed?.version, password }),
+    onSuccess: (made) => void navigate({ to: '/provisioning/$id', params: { id: made.id } }),
+  });
+  const toggle = (dn: string) => { setReviewed(null); setGroups((current) => (current.includes(dn) ? current.filter((entry) => entry !== dn) : [...current, dn])); };
+  const blocked = reviewed && (reviewed.taken || reviewed.privileged.length > 0 || reviewed.unverified.length > 0);
+  const cn = (dn: string) => /^CN=((?:\\.|[^,\\])*)/i.exec(dn)?.[1] ?? dn;
+
+  return (
+    <Page title={t('provisioning.title')}>
+      <Tabs permissions={permissions} current="/provisioning/new" />
+      {config.data && <ModeBanner mode={config.data.mode} />}
+      {config.data && !config.data.ready && <Notice tone="error">{t('provisioning.notReady')}</Notice>}
+      <Card title={t('provisioning.copyTitle')}>
+        <p className="text-sm opacity-80">{t('provisioning.copyHelp')}</p>
+        <div className="flex flex-wrap items-end gap-2">
+          <Field label={t('provisioning.templateUser')} value={template} onChange={(event) => setTemplate(event.target.value)} />
+          <Button variant="secondary" disabled={!template.trim() || lookup.isPending} onClick={() => lookup.mutate()}>{t('provisioning.lookUp')}</Button>
+        </div>
+        <Problem error={lookup.error} />
+        {copied && (
+          <p className="text-sm">{t('provisioning.copiedFromUser', { name: copied.displayName, count: copied.groups.filter((group) => group.copy).length })}
+            {copied.groups.some((group) => !group.copy) && <> {t('provisioning.notCopied', { groups: copied.groups.filter((group) => !group.copy).map((group) => `${group.cn} (${t(`provisioning.why.${group.why}`)})`).join(', ') })}</>}
+          </p>
+        )}
+      </Card>
+      <Card title={t('provisioning.person')}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label={`${t('provisioning.firstName')} *`} value={form.firstName} onChange={(event) => change({ firstName: event.target.value })} />
+          <Field label={`${t('provisioning.lastName')} *`} value={form.lastName} onChange={(event) => change({ lastName: event.target.value })} />
+          <Field label={t('provisioning.username')} hint={t('provisioning.usernameHint')} value={form.sam} maxLength={20} onChange={(event) => change({ sam: event.target.value })} />
+          <Field label={t('provisioning.ou')} hint={t('provisioning.ouHint', { ou: config.data?.defaultOu ?? '' })} value={form.targetOu} onChange={(event) => change({ targetOu: event.target.value })} />
+          <Field label={t('provisioning.department')} value={form.department} onChange={(event) => change({ department: event.target.value })} />
+          <Field label={t('provisioning.office')} value={form.office} onChange={(event) => change({ office: event.target.value })} />
+          <Field label={t('provisioning.jobTitle')} value={form.title} onChange={(event) => change({ title: event.target.value })} />
+          <Field label={t('provisioning.company')} value={form.company} onChange={(event) => change({ company: event.target.value })} />
+        </div>
+        <Field label={t('provisioning.description')} value={form.description} onChange={(event) => change({ description: event.target.value })} />
+        <label className="flex items-center gap-2"><input type="checkbox" checked={form.admin} onChange={(event) => change({ admin: event.target.checked })} /> {t('provisioning.adminAccount')}</label>
+      </Card>
+      <Card title={t('provisioning.adGroups')}>
+        {groups.length === 0 && <p>{t('provisioning.none')}</p>}
+        <ul className="space-y-1">
+          {groups.map((dn) => <li key={dn} className="flex items-center gap-2"><span>{cn(dn)}</span><Button variant="secondary" onClick={() => toggle(dn)}>{t('provisioning.remove')}</Button></li>)}
+        </ul>
+        <div className="flex flex-wrap items-end gap-2">
+          <Field label={t('provisioning.findGroup')} value={query} onChange={(event) => setQuery(event.target.value)} />
+          <Button variant="secondary" disabled={query.trim().length < 2 || search.isPending} onClick={() => search.mutate()}>{t('provisioning.search')}</Button>
+        </div>
+        <Problem error={search.error} />
+        <ul className="space-y-1">
+          {found.map((group) => (
+            <li key={group.dn} className="flex items-center gap-2">
+              <span>{group.cn}</span>
+              {group.copy ? <Button variant="secondary" disabled={groups.includes(group.dn)} onClick={() => toggle(group.dn)}>{t('provisioning.add')}</Button> : <span className="text-sm opacity-80">{t('provisioning.why.privileged')}</span>}
+            </li>
+          ))}
+        </ul>
+      </Card>
+      <Card title={t('provisioning.cloudGroups')}>
+        <p className="text-sm opacity-80">{t('provisioning.cloudHelp')}</p>
+        <ul className="space-y-1">
+          {cloud.map((item) => <li key={item.graphId} className="flex items-center gap-2"><span>{item.name}</span><Button variant="secondary" onClick={() => { setReviewed(null); setCloud(cloud.filter((entry) => entry.graphId !== item.graphId)); }}>{t('provisioning.remove')}</Button></li>)}
+        </ul>
+        <div className="grid items-end gap-2 sm:grid-cols-4">
+          <Field label={t('provisioning.groupName')} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
+          <Field label={t('provisioning.groupId')} value={draft.graphId} onChange={(event) => setDraft({ ...draft, graphId: event.target.value })} />
+          <Select label={t('provisioning.kind')} value={draft.kind} onChange={(event) => setDraft({ ...draft, kind: event.target.value as CloudItem['kind'] })}>
+            {CLOUD_KINDS.map((kind) => <option key={kind} value={kind}>{t(`provisioning.kinds.${kind}`)}</option>)}
+          </Select>
+          <Button variant="secondary" disabled={!draft.name.trim() || !draft.graphId.trim()} onClick={() => { setReviewed(null); setCloud([...cloud.filter((entry) => entry.graphId !== draft.graphId.trim()), { ...draft, name: draft.name.trim(), graphId: draft.graphId.trim() }]); setDraft({ graphId: '', name: '', kind: 'security' }); }}>{t('provisioning.add')}</Button>
+        </div>
+      </Card>
+      <Field label={t('provisioning.passwordOptional')} hint={t('provisioning.passwordOptionalHint')} type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} />
+      <Button disabled={review.isPending || !form.firstName.trim() || !form.lastName.trim()} onClick={() => review.mutate()}>{t('provisioning.review')}</Button>
+      <Problem error={review.error ?? create.error} />
+      {reviewed && (
+        <Card title={t('provisioning.willCreate')}>
+          <dl className="grid gap-1 sm:grid-cols-2">
+            <dt>{t('provisioning.displayName')}</dt><dd>{reviewed.plan.displayName}</dd>
+            <dt>{t('provisioning.username')}</dt><dd>{reviewed.plan.sam}</dd>
+            <dt>{t('provisioning.address')}</dt><dd>{reviewed.plan.upn}</dd>
+            <dt>{t('provisioning.ou')}</dt><dd>{reviewed.plan.targetOu}</dd>
+            <dt>{t('provisioning.adGroups')}</dt><dd>{reviewed.plan.adGroups.map(cn).join(', ') || t('provisioning.none')}</dd>
+            <dt>{t('provisioning.cloudGroups')}</dt><dd>{reviewed.plan.cloudItems.map((item) => item.name).join(', ') || t('provisioning.none')}</dd>
+          </dl>
+          {reviewed.taken && <Notice tone="error">{t('provisioning.errors.username_taken')}</Notice>}
+          {reviewed.privileged.length > 0 && <Notice tone="error">{t('provisioning.errors.privileged_groups')} {reviewed.privileged.map((group) => group.cn).join(', ')}</Notice>}
+          {reviewed.unverified.length > 0 && <Notice tone="error">{t('provisioning.errors.unverified_groups')} {reviewed.unverified.map((group) => group.cn).join(', ')}</Notice>}
+          <Notice tone={reviewed.simulated ? 'success' : 'info'}>{t(reviewed.simulated ? 'provisioning.willSimulate' : 'provisioning.willCreateReal')}</Notice>
+          <Button disabled={Boolean(blocked) || create.isPending} onClick={() => create.mutate()}>{t(reviewed.simulated ? 'provisioning.simulate' : 'provisioning.create')}</Button>
+        </Card>
+      )}
+    </Page>
+  );
+}
+
+export const NewPage = Creator;

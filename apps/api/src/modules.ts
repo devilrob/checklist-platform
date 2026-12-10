@@ -1,5 +1,6 @@
 import { ChecklistModule, manifest as checklist, migrations as checklistMigrations } from '@modules/checklist/api';
 import { InspectionsModule, manifest as inspections, migrations as inspectionsMigrations } from '@modules/inspections/api';
+import { manifest as provisioning, migrations as provisioningMigrations, ProvisioningModule } from '@modules/provisioning/api';
 import { manifest as notifications, migrations as notificationsMigrations, NotificationsModule } from '@modules/notifications/api';
 import { KnowledgeBaseModule, manifest as knowledgeBase, migrations as knowledgeBaseMigrations } from '@modules/knowledge-base/api';
 import { manifest as networkWatch, migrations as networkWatchMigrations, NetworkWatchModule } from '@modules/network-watch/api';
@@ -10,9 +11,9 @@ import { CORE_PERMISSIONS } from '@platform/contracts';
 import { coreMigrations } from '@platform/db';
 
 /** The one place where the server learns which modules exist. */
-export const moduleManifests = [knowledgeBase, printerPins, networkWatch, checklist, inspections, notifications];
-export const nestModules = [KnowledgeBaseModule, PrinterPinsModule, NetworkWatchModule, ChecklistModule, InspectionsModule, NotificationsModule];
-export const migrationSets = [coreMigrations, knowledgeBaseMigrations, printerPinsMigrations, networkWatchMigrations, checklistMigrations, inspectionsMigrations, notificationsMigrations];
+export const moduleManifests = [knowledgeBase, printerPins, networkWatch, checklist, inspections, notifications, provisioning];
+export const nestModules = [KnowledgeBaseModule, PrinterPinsModule, NetworkWatchModule, ChecklistModule, InspectionsModule, NotificationsModule, ProvisioningModule];
+export const migrationSets = [coreMigrations, knowledgeBaseMigrations, printerPinsMigrations, networkWatchMigrations, checklistMigrations, inspectionsMigrations, notificationsMigrations, provisioningMigrations];
 /** What modules lend to the daily checklist. */
 export const evidenceSources = [...networkEvidence];
 /** What modules lend to the closet inspections. */

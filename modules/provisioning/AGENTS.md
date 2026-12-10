@@ -1,0 +1,27 @@
+# User provisioning
+
+Creates a person's account in Active Directory, adds it to groups, and queues the Microsoft 365
+groups that can only be added once the account reaches the cloud. Replaces V7 "Create User Hybrid"
+for the create flow. Membership Review (reading and changing existing memberships) comes later.
+
+- Permissions: `provisioning.read` (admin, operator), `provisioning.create` (admin), `provisioning.manage` (admin).
+- Two modes in settings: `simulated` (default) and `live`. In simulated mode the directory is a
+  `DryRunDirectory`: reads may reach the real directory (only if a server or base DN is set), writes are
+  pretended and the request says so everywhere (banner, tag, status `simulated`). Never change the
+  default, and never contact a real AD, Exchange or Graph from a test: `useConnections()` swaps in a fake.
+- The directory comes from `connections()` (`directory.ts`); production builds `ActiveDirectory` over
+  `PowerShellRunner` from `@platform/directory`. That package runs only its embedded, allow-listed
+  scripts, sends data as base64 JSON on standard input (never arguments) and masks secrets in output.
+- Privileged groups are refused by the server (`create`), whatever the screen said: built-in names,
+  `adminCount = 1`, and the company list in settings. Groups the directory cannot confirm are refused too.
+- A request has a client id (idempotent), a plan version (the plan that was reviewed) and a hash. The
+  username is unique among real, non-failed requests.
+- The job claims a request once (`message` null to `started`); it never retries a started creation. A
+  creation that started and did not finish is reported as failed with an unknown outcome by `closeStuck`.
+  "Created" means the account exists; group failures make it `partial`, never `failed`.
+- Passwords are never stored in a table or audit. They wait encrypted in the secret store until the
+  job uses them; one made by the server is kept to be shown once (`requests/:id/password`) and purged
+  after 24 hours by `tasks.ts` daily.
+- Cloud groups are tasks with backoff (5 min doubling to 6 h, 12 tries). A missing account waits; a
+  refusal stops. People can retry or cancel a task.
+- `import.ts` brings V7's `user.create` audit rows as read-only history. It applies nothing.
