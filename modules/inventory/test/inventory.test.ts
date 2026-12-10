@@ -28,6 +28,7 @@ describe('names', () => {
     expect(timeOf('25/12/2026 10:30')).toBe(Date.UTC(2026, 11, 25, 10, 30));
     expect(timeOf('12/25/2026')).toBe(Date.UTC(2026, 11, 25));
     expect(timeOf('soon')).toBeNaN();
+    expect(timeOf('134116992000000000')).toBe(Date.UTC(2026, 0, 1));
   });
 
   it('does not call two wordings of the same system a conflict', () => {

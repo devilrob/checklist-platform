@@ -30,6 +30,8 @@ export function extractIps(value: unknown): string[] {
 /** Milliseconds, or NaN when the text is not a date. */
 export function timeOf(text: string): number {
   if (!text) return Number.NaN;
+  // A raw Windows FILETIME (100 ns ticks since 1601), as Active Directory stores lastLogonTimestamp.
+  if (/^\d{17,19}$/.test(text)) return Number(BigInt(text) / 10000n) - 11644473600000;
   // Day/month/year and month/day/year, with optional time, as exports in the wild write them (always as UTC).
   const match = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(text);
   if (!match) return Date.parse(text);
