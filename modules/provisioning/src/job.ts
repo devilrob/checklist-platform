@@ -61,6 +61,7 @@ export async function createAccount(context: TaskContext, requestId: string, id:
   } catch (error) {
     if (exists) {
       await db.update(requests).set({ status: 'partial', message: 'record_failed', updatedAt: new Date() }).where(eq(requests.id, id)).catch(() => undefined);
+      await audit(db, { orgId, actor: claimed.actor, action: 'provisioning.request.partial', detail: { id, sam: plan.sam, simulated: claimed.simulated }, requestId }).catch(() => undefined);
       return;
     }
     await finish('failed', textOf(error));
