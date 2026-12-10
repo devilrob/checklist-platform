@@ -118,7 +118,7 @@ export class GraphClient {
     const known = new Map<string, CloudGroup>();
     for (const group of [...all.items, ...direct.items]) {
       if (!group.id) continue;
-      known.set(group.id.toLowerCase(), { id: group.id, name: group.displayName ?? group.id, type: typeOf(group), dynamic: Boolean(group.membershipRule?.trim()), syncedFromAd: group.onPremisesSyncEnabled === true });
+      known.set(group.id.toLowerCase(), { id: group.id, name: group.displayName ?? group.id, type: typeOf(group), dynamic: Boolean(group.membershipRule?.trim()) || Boolean(group.groupTypes?.includes('DynamicMembership')), syncedFromAd: group.onPremisesSyncEnabled === true });
     }
     return { userId: user.json.id, upn, direct: direct.items.flatMap((group) => (group.id ? [group.id] : [])), groups: [...known.values()] };
   }

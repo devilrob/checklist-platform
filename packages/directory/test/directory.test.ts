@@ -204,6 +204,15 @@ describe('Microsoft Graph memberships', () => {
     expect(found.groups.map((group) => [group.name, group.type, group.dynamic, group.syncedFromAd])).toEqual([['Staff', 'CloudSecurityGroup', false, false], ['Everyone', 'M365Group', true, true]]);
   });
 
+  it('treats the dynamic marker as dynamic even without a rule', async () => {
+    const client = answering([
+      { status: 200, body: { id: 'u1' } },
+      { status: 200, body: { value: [{ id: GROUP_A, displayName: 'D', groupTypes: ['Unified', 'DynamicMembership'] }] } },
+      { status: 200, body: { value: [{ id: GROUP_A, displayName: 'D', groupTypes: ['Unified', 'DynamicMembership'] }] } },
+    ]);
+    expect((await client.memberships('a@x.test'))!.groups[0]!.dynamic).toBe(true);
+  });
+
   it('says there is no such user, and fails loudly instead of answering with half a list', async () => {
     expect(await answering([{ status: 404 }]).memberships('a@x.test')).toBeNull();
     await expect(answering([{ status: 200, body: { id: 'u1' } }, { status: 500 }, { status: 200, body: { value: [] } }]).memberships('a@x.test')).rejects.toThrow(/could not list/);
