@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { ChangeRow, Membership, ReviewAnswer } from '../model.js';
 import { Badge, Problem, Tabs, when } from './common.js';
 
-interface Pending { membership: Membership; action: 'add' | 'remove' }
+interface Pending { membership: Membership; action: 'add' | 'remove'; identity: string; mode: 'simulated' | 'live' }
 
 function Table_({ title, rows, canChange, onRemove }: { title: string; rows: Membership[]; canChange: boolean; onRemove: (membership: Membership) => void }) {
   const { t } = useTranslation();
@@ -40,13 +40,13 @@ function Review({ permissions }: { permissions: string[] }) {
   const [done, setDone] = useState<ChangeRow | null>(null);
   const [query, setQuery] = useState('');
   const canChange = permissions.includes('provisioning.change');
-  const look = useMutation({ mutationFn: (refresh: boolean) => api<ReviewAnswer>('POST', '/api/provisioning/membership/review', { identity: identity.trim(), refresh }), onSuccess: (body) => { setAnswer(body); setDone(null); } });
+  const look = useMutation({ mutationFn: (refresh: boolean) => api<ReviewAnswer>('POST', '/api/provisioning/membership/review', { identity: identity.trim(), refresh }), onSuccess: (body) => { setAnswer(body); setDone(null); setPending(null); found.reset(); } });
   const found = useMutation({ mutationFn: () => api<{ dn: string; cn: string; copy: boolean }[]>('GET', `/api/provisioning/lookup/groups?q=${encodeURIComponent(query.trim())}`) });
   // One id per attempt: a second click or a retry after a lost answer finds the same change.
   const [attempt, setAttempt] = useState(() => crypto.randomUUID());
   const apply = useMutation({
     mutationFn: () => api<ChangeRow>('POST', '/api/provisioning/membership/changes', {
-      id: attempt, identity: identity.trim(), source: pending!.membership.source, action: pending!.action, resourceId: pending!.membership.resourceId,
+      id: attempt, identity: pending!.identity, mode: pending!.mode, source: pending!.membership.source, action: pending!.action, resourceId: pending!.membership.resourceId,
       fingerprint: pending!.membership.fingerprint, reason, password,
     }),
     onSuccess: (row) => {
@@ -55,12 +55,12 @@ function Review({ permissions }: { permissions: string[] }) {
       look.mutate(true);
     },
   });
-  const begin = (next: Pending) => { setPending(next); setReason(''); setPassword(''); setAttempt(crypto.randomUUID()); apply.reset(); };
+  const begin = (next: Omit<Pending, 'identity' | 'mode'>) => { setPending({ ...next, identity: answer!.user.sam, mode: answer!.mode }); setReason(''); setPassword(''); setAttempt(crypto.randomUUID()); apply.reset(); };
   const heldDns = new Set((answer?.ad ?? []).map((entry) => entry.resourceId.toLowerCase()));
   return (
     <>
       <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); look.mutate(false); }}>
-        <Field label={t('provisioning.templateUser')} value={identity} onChange={(event) => setIdentity(event.target.value)} />
+        <Field label={t('provisioning.templateUser')} value={identity} onChange={(event) => { setIdentity(event.target.value); setPending(null); }} />
         <Button type="submit" disabled={!identity.trim() || look.isPending}>{t('provisioning.lookUp')}</Button>
       </form>
       <Problem error={look.error} />

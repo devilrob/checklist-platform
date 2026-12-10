@@ -63,7 +63,7 @@ export function classifyAd(snapshot: AdMemberships, companyList: string[]): Memb
     const relation: Relation = isDirect ? 'direct' : 'inherited';
     return {
       resourceId: group.dn, name: group.cn || cnFromDn(group.dn), source: 'ad', type, relation, removable: blocked === null, blocked,
-      fingerprint: fingerprintOf(['ad', group.dn.toLowerCase(), relation, type, primary, Boolean(protection), complete]),
+      fingerprint: fingerprintOf(['ad', snapshot.user.sam.toLowerCase(), group.dn.toLowerCase(), relation, type, primary, Boolean(protection), complete]),
     };
   });
 }
@@ -82,7 +82,7 @@ export function classifyGraph(snapshot: CloudMemberships): Membership[] {
     const relation: Relation = isDirect ? 'direct' : 'inherited';
     return {
       resourceId: group.id, name: group.name, source: 'graph', type: group.type, relation, removable: blocked === null, blocked,
-      fingerprint: fingerprintOf(['graph', group.id.toLowerCase(), relation, group.type, group.dynamic, group.syncedFromAd]),
+      fingerprint: fingerprintOf(['graph', snapshot.upn.toLowerCase(), group.id.toLowerCase(), relation, group.type, group.dynamic, group.syncedFromAd]),
     };
   });
 }

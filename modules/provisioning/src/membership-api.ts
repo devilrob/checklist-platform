@@ -109,6 +109,7 @@ class MembershipController {
     }
     await this.reauthenticate(session, password, requestId);
     const settings = await readSettings(this.db, session.orgId);
+    if (rest.mode !== settings.mode) throw new ConflictException({ error: 'mode_changed' });
     if (rest.action === 'add' && rest.source !== 'ad') throw new BadRequestException({ error: 'add_not_supported' });
     const { snapshot, directory, cloud } = await this.asking(() => this.read(session.orgId, rest.identity, settings));
     const list = rest.source === 'ad' ? snapshot.ad : snapshot.cloud;
@@ -142,7 +143,7 @@ class MembershipController {
       throw error;
     }
     const finish = async (status: ChangeRow['status'], message: string | null) => {
-      const [row] = await this.db.update(changes).set({ status, message, updatedAt: new Date() }).where(eq(changes.id, id)).returning();
+      const [row] = await this.db.update(changes).set({ status, message, updatedAt: new Date() }).where(and(eq(changes.id, id), eq(changes.orgId, session.orgId))).returning();
       await audit(this.db, { orgId: session.orgId, actor: session.email, action: `provisioning.change.${status}`, target: id, detail: { identity: rest.identity, source: rest.source, action: rest.action, group: name, reason: rest.reason }, requestId });
       await this.db.delete(reviews).where(and(eq(reviews.orgId, session.orgId), eq(reviews.key, rest.identity.toLowerCase())));
       return toChange(row!);
@@ -166,7 +167,10 @@ class MembershipController {
     let verifyError: string | null = null;
     try {
       const after = (await this.read(session.orgId, rest.identity, settings)).snapshot;
-      confirmed = reached((rest.source === 'ad' ? after.ad : after.cloud) ?? [], rest.resourceId, rest.action);
+      const seen = rest.source === 'ad' ? after.ad : after.cloud;
+      // A read that could not be made is not proof that the person is gone.
+      if (!seen) verifyError = 'cloud_unavailable';
+      else confirmed = reached(seen, rest.resourceId, rest.action);
     } catch (error) {
       verifyError = textOf(error);
     }

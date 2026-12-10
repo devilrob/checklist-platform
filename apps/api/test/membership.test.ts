@@ -51,7 +51,7 @@ const connections: Connections = {
     if (cloudOff) return null;
     return {
       addMember: async () => ({ result: 'added' }) as GraphOutcome,
-      removeMember: async (_upn: string, id: string) => { cloudRemoved.push(id); if (cloudAnswer.result === 'added') cloudGroups!.direct = cloudGroups!.direct.filter((entry) => entry !== id); return cloudAnswer; },
+      removeMember: async (_upn: string, id: string) => { cloudRemoved.push(id); afterWrite?.(); if (cloudAnswer.result === 'added') cloudGroups!.direct = cloudGroups!.direct.filter((entry) => entry !== id); return cloudAnswer; },
       memberships: async () => { if (cloudBroken) throw new Error('Microsoft is down'); return cloudGroups; },
     };
   },
@@ -123,10 +123,11 @@ afterEach(() => {
   cloudAnswer = { result: 'added' };
 });
 
-const mode = (value: 'simulated' | 'live') => admin.call('PUT', '/api/provisioning/settings', {
+let currentMode: 'simulated' | 'live' = 'simulated';
+const mode = (value: 'simulated' | 'live') => (currentMode = value, admin.call('PUT', '/api/provisioning/settings', {
   mode: value, server: 'dc1.example.test', baseDn: 'DC=example,DC=test', defaultOu: 'OU=Staff,DC=example,DC=test', upnSuffix: 'example.test', company: '', credentialUsername: '',
   protectedGroups: [dn('Marketing')], powershellPath: '', retentionMonths: 60, graphTenantId: '', graphClientId: '',
-});
+}));
 const review = (identity = 'ana', refresh = true, client: Client = admin) => client.call('POST', '/api/provisioning/membership/review', { identity, refresh });
 const find = (answer: { body: { ad: { name: string }[]; cloud: { name: string }[] | null } }, name: string, side: 'ad' | 'cloud' = 'ad') =>
   (answer.body[side] as { name: string; resourceId: string; relation: string; removable: boolean; blocked: string | null; fingerprint: string }[]).find((entry) => entry.name === name)!;
@@ -136,7 +137,7 @@ async function change(overrides: object = {}, client: Client = admin) {
   const side = (overrides as { source?: string }).source === 'graph' ? 'cloud' : 'ad';
   const entry = find(shown, name, side);
   return client.call('POST', '/api/provisioning/membership/changes', {
-    id: crypto.randomUUID(), identity: 'ana', source: 'ad', action: 'remove', resourceId: entry?.resourceId ?? dn(name), fingerprint: entry?.fingerprint ?? '', reason: 'No longer in the sales team', password: PASSWORD, ...overrides,
+    id: crypto.randomUUID(), identity: 'ana', source: 'ad', action: 'remove', resourceId: entry?.resourceId ?? dn(name), fingerprint: entry?.fingerprint ?? '', reason: 'No longer in the sales team', password: PASSWORD, mode: currentMode, ...overrides,
   });
 }
 
@@ -231,6 +232,17 @@ describe('reviewing a person', () => {
 });
 
 describe('changing memberships', () => {
+  it('refuses a change reviewed under another mode, and one that cannot be verified', async () => {
+    await mode('live');
+    expect((await change({ mode: 'simulated' })).body).toMatchObject({ error: 'mode_changed' });
+    expect(fake.removed).toHaveLength(0);
+    resetDirectory();
+    resetCloud();
+    afterWrite = () => { cloudBroken = true; };
+    const unknown = await change({ source: 'graph', name: 'All staff' });
+    expect(unknown.body).toMatchObject({ status: 'uncertain' });
+  });
+
   it('asks for the password again, counts the wrong ones, and needs a reason', async () => {
     expect((await change({ password: 'wrong-password-1' })).status).toBe(401);
     expect((await change({ reason: 'short' })).status).toBe(400);
@@ -277,7 +289,7 @@ describe('changing memberships', () => {
     resetDirectory();
     await review();
     const entry = find(await review(), 'Sales');
-    const body = { id: crypto.randomUUID(), identity: 'ana', source: 'ad', action: 'remove', resourceId: entry.resourceId, fingerprint: entry.fingerprint, reason: 'Moved to another team', password: PASSWORD };
+    const body = { id: crypto.randomUUID(), identity: 'ana', source: 'ad', action: 'remove', resourceId: entry.resourceId, fingerprint: entry.fingerprint, reason: 'Moved to another team', password: PASSWORD, mode: currentMode };
     expect((await admin.call('POST', '/api/provisioning/membership/changes', body)).body.status).toBe('applied');
     expect((await admin.call('POST', '/api/provisioning/membership/changes', body)).body.status).toBe('applied');
     expect(fake.removed).toHaveLength(1);
@@ -302,7 +314,7 @@ describe('changing memberships', () => {
     expect(done.body).toMatchObject({ status: 'applied', source: 'graph' });
     expect(cloudRemoved).toContain(GUID_A);
     cloudOff = true;
-    const body = { id: crypto.randomUUID(), identity: 'ana', source: 'graph', action: 'remove', resourceId: GUID_A, fingerprint: '', reason: 'No longer needed here', password: PASSWORD };
+    const body = { id: crypto.randomUUID(), identity: 'ana', source: 'graph', action: 'remove', resourceId: GUID_A, fingerprint: '', reason: 'No longer needed here', password: PASSWORD, mode: currentMode };
     expect((await admin.call('POST', '/api/provisioning/membership/changes', body)).body).toMatchObject({ error: 'cloud_not_connected' });
   });
 

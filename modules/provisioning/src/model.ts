@@ -207,6 +207,8 @@ export const changeSchema = z.object({
   /** The fingerprint of the membership as it was shown: a change of anything it depends on refuses the request. */
   fingerprint: z.string().trim().max(40).default(''),
   reason: z.string().trim().min(10).max(300),
+  /** The mode the screen showed when it was read: a different one now means it must be read and confirmed again. */
+  mode: z.enum(['simulated', 'live']),
   /** The person's own password, asked again for every change. Never stored. */
   password: z.string().min(1).max(200),
 });

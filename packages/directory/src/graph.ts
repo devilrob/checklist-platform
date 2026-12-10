@@ -102,6 +102,7 @@ export class GraphClient {
       const link = response.json['@odata.nextLink'];
       next = link ? link.replace(this.options.api ?? 'https://graph.microsoft.com/v1.0', '') : null;
     }
+    if (next) throw new Error('Microsoft returned more groups than can be read safely.');
     return { status: 200, items };
   }
 

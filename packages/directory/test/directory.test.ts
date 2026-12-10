@@ -209,6 +209,11 @@ describe('Microsoft Graph memberships', () => {
     await expect(answering([{ status: 200, body: { id: 'u1' } }, { status: 500 }, { status: 200, body: { value: [] } }]).memberships('a@x.test')).rejects.toThrow(/could not list/);
   });
 
+  it('fails instead of returning a partial list past the page limit', async () => {
+    const page = { status: 200, body: { value: [], '@odata.nextLink': 'https://graph.microsoft.com/v1.0/more' } };
+    await expect(answering([{ status: 200, body: { id: 'u1' } }, ...Array.from({ length: 10 }, () => page)]).memberships('a@x.test')).rejects.toThrow(/more groups/);
+  });
+
   it('removes a member, treats a person who was not a member as done, and waits on throttling', async () => {
     const seen: { method: string; url: string }[] = [];
     expect(await answering([{ status: 200, body: { id: 'u1' } }, { status: 204 }], seen).removeMember('a@x.test', GROUP_A)).toEqual({ result: 'added' });
