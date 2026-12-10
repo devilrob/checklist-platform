@@ -1,5 +1,5 @@
 import { audit, type ModuleJob, type TaskContext } from '@platform/core';
-import { generatePassword, type GraphOutcome } from '@platform/directory';
+import type { GraphOutcome } from '@platform/directory';
 import { and, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
 import { connections } from './directory.js';
 import { manifest } from './manifest.js';
@@ -22,7 +22,7 @@ export async function createAccount(context: TaskContext, requestId: string, id:
   const plan: NormalizedPlan = claimed.plan;
   const stored = await secrets.get(orgId, passwordSecret(id));
   const generated = stored?.startsWith('g:') ?? false;
-  const password = stored ? stored.slice(2) : generatePassword();
+  const password = stored ? stored.slice(2) : '';
   const settings = await readSettings(db, orgId);
   // Once the account exists nothing may overwrite that fact, whatever fails afterwards.
   let exists = false;
@@ -34,6 +34,8 @@ export async function createAccount(context: TaskContext, requestId: string, id:
     await audit(db, { orgId, actor: claimed.actor, action: `provisioning.request.${status}`, detail: { id, sam: plan.sam, simulated: claimed.simulated }, requestId });
   };
   try {
+    // A request without its password was never fully saved: nothing is made up for it.
+    if (!stored) throw new Error('never_started');
     const directory = await connections().directory(orgId, settings, secrets);
     if (directory.simulated !== claimed.simulated) {
       await finish('failed', 'mode_changed');

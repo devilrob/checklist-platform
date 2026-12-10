@@ -184,11 +184,14 @@ class ProvisioningController {
     if (found.unverified.length) throw new UnprocessableEntityException({ error: 'unverified_groups', groups: found.unverified });
     if (found.taken) throw new ConflictException({ error: 'username_taken' });
     const simulated = directory.simulated;
-    // The password is saved before the request, so a request that exists can always be started again.
     const generated = typed === '';
-    await this.secrets.set(session.orgId, passwordSecret(id), `${generated ? 'g' : 't'}:${generated ? generatePassword() : typed}`);
     try {
-      await this.db.transaction(async (tx) => {
+      // The password, the request, its groups and the audit entry are saved together or not at all; two submissions with the same id are taken one at a time.
+      const again = await this.db.transaction(async (tx) => {
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`provisioning.request.${id}`}))`);
+        const [dup] = await tx.select({ id: requests.id, status: requests.status }).from(requests).where(and(eq(requests.id, id), eq(requests.orgId, session.orgId)));
+        if (dup) return dup;
+        await this.secrets.set(session.orgId, passwordSecret(id), `${generated ? 'g' : 't'}:${generated ? generatePassword() : typed}`, tx);
         await tx.insert(requests).values({
           id, orgId: session.orgId, status: 'creating', sam: plan.sam, upn: plan.upn, displayName: plan.displayName, simulated, actor: session.email, templateSam: rest.templateSam ?? null, plan,
           planVersion, requestHash: hash, groups: { applied: [], errors: [] },
@@ -198,13 +201,15 @@ class ProvisioningController {
             orgId: session.orgId, requestId: id, graphId: item.graphId, name: item.name, kind: item.kind, status: simulated ? ('simulated' as const) : ('waiting' as const),
           })));
         }
+        await audit(tx, { orgId: session.orgId, actor: session.email, action: 'provisioning.request.created', target: id, detail: { sam: plan.sam, simulated, groups: plan.adGroups.length, cloud: plan.cloudItems.length }, requestId });
+        return null;
       });
+      if (again) return { id: again.id, status: again.status };
     } catch (error) {
-      await this.secrets.remove(session.orgId, passwordSecret(id));
       if (isUnique(error)) throw new ConflictException({ error: 'username_taken' });
       throw error;
     }
-    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'provisioning.request.created', target: id, detail: { sam: plan.sam, simulated, groups: plan.adGroups.length, cloud: plan.cloudItems.length }, requestId });
+    // If this is lost, the quarter-hour task starts the saved request.
     await this.jobs.send(MODULE_JOB, { moduleId: manifest.id, orgId: session.orgId, data: { requestId: id }, requestId }).catch(() => undefined);
     return { id, status: 'creating' as const };
   }

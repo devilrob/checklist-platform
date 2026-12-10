@@ -215,6 +215,18 @@ describe('refusing what is not allowed', () => {
     expect((await admin.call('POST', '/api/provisioning/requests', { ...body, password: 'Other-Password-5678' })).body).toMatchObject({ error: 'id_reused' });
   });
 
+  it('keeps one request and its password when the same submission arrives twice at once', async () => {
+    const plan = planOf({ firstName: 'Both', lastName: 'Clicks' });
+    const shown = (await admin.call('POST', '/api/provisioning/plan', plan)).body as { version: string };
+    const body = { ...plan, id: crypto.randomUUID(), planVersion: shown.version, password: '' };
+    const answers = await Promise.all([admin.call('POST', '/api/provisioning/requests', body), admin.call('POST', '/api/provisioning/requests', body)]);
+    expect(answers.map((answer) => answer.body.id)).toEqual([body.id, body.id]);
+    expect((await sql('select 1 from provisioning_requests where id = $1', [body.id])).length).toBe(1);
+    expect(await secrets.get(orgId, `provisioning.password.${body.id}`)).toMatch(/^g:.{16,}/);
+    await run(body.id);
+    expect((await detail(body.id)).status).not.toBe('failed');
+  });
+
   it('refuses a plan that is not the one that was reviewed, and unsafe text', async () => {
     const plan = planOf();
     expect((await admin.call('POST', '/api/provisioning/requests', { ...plan, id: crypto.randomUUID(), planVersion: 'deadbeef', password: '' })).body).toMatchObject({ error: 'plan_changed' });
