@@ -3,7 +3,7 @@ import { audit, type SecretStore, verifyPassword } from '@platform/core';
 import { type CurrentSession, DB, Permission, RequestId, RequiresModule, SECRETS, Session, Validate } from '@platform/core/nest';
 import { type Db, loginAttempts, users } from '@platform/db';
 import { classifyGroups, type Directory, DirectoryError } from '@platform/directory';
-import { and, count, desc, eq, gt, lt } from 'drizzle-orm';
+import { and, count, desc, eq, gt, inArray, lt } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import { type Cloud, connections } from './directory.js';
 import { manifest } from './manifest.js';
@@ -147,7 +147,8 @@ class MembershipController {
       return this.db.transaction(async (tx) => {
         const [row] = await tx.update(changes).set({ status, message, updatedAt: new Date() }).where(and(eq(changes.id, id), eq(changes.orgId, session.orgId))).returning();
         await audit(tx, { orgId: session.orgId, actor: session.email, action: `provisioning.change.${status}`, target: id, detail: { identity: rest.identity, source: rest.source, action: rest.action, group: name, reason: rest.reason }, requestId });
-        await tx.delete(reviews).where(and(eq(reviews.orgId, session.orgId), eq(reviews.key, rest.identity.toLowerCase())));
+        // The person may have been looked up by username or by address: forget both.
+        await tx.delete(reviews).where(and(eq(reviews.orgId, session.orgId), inArray(reviews.key, [rest.identity, snapshot.user.sam, snapshot.user.upn].map((key) => key.toLowerCase()))));
         return toChange(row!);
       });
     };

@@ -1,6 +1,8 @@
 import { type Connections, realConnections, useConnections } from '@modules/provisioning/directory';
 import { adKind, classifyAd, classifyGraph, protectedBy } from '@modules/provisioning/membership';
-import { connect } from '@platform/db';
+import { daily } from '@modules/provisioning/tasks';
+import { SecretStore } from '@platform/core';
+import { connect, organizations } from '@platform/db';
 import { type CloudMemberships, DirectoryError, DryRunDirectory, FakeDirectory, type GraphOutcome } from '@platform/directory';
 import pg from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -228,6 +230,25 @@ describe('reviewing a person', () => {
     expect((await review('nobody')).status).toBe(404);
     fake.failWith = { method: 'memberships', error: new DirectoryError('Server down', 'timeout') };
     expect((await review()).body).toMatchObject({ error: 'directory_unavailable' });
+  });
+});
+
+describe('what is kept', () => {
+  it('forgets a read under both the username and the address after a change, and purges old changes with the requests', async () => {
+    await mode('live');
+    resetDirectory();
+    await review('ana@example.test');
+    await review('ana');
+    expect((await review('ana@example.test', false)).body.cached).toBe(true);
+    expect((await change()).body.status).toBe('applied');
+    expect((await review('ana@example.test', false)).body.cached).toBe(false);
+    await sql("update provisioning_changes set created_at = now() - interval '70 months'");
+    const [org] = await database.db.select().from(organizations);
+    await daily.run({ db: database.db, orgId: org!.id, secrets: new SecretStore(database.db, platform.config.APP_MASTER_KEY), sendMail: async () => true });
+    expect(await sql('select id from provisioning_changes')).toHaveLength(0);
+    await mode('simulated');
+    resetDirectory();
+    resetCloud();
   });
 });
 

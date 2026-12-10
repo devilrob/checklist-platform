@@ -3,7 +3,7 @@ import { secrets as secretRows } from '@platform/db';
 import { and, eq, like, lt, sql } from 'drizzle-orm';
 import { applyCloudTasks, closeStuck, startWaiting } from './job.js';
 import { manifest } from './manifest.js';
-import { requests } from './schema.js';
+import { changes, requests, reviews } from './schema.js';
 import { readSettings } from './store.js';
 
 /** Every quarter hour: finish cloud groups that had to wait, and report creations that never finished. */
@@ -26,6 +26,8 @@ export const daily: ScheduledTask = {
     const cutoff = new Date();
     cutoff.setMonth(cutoff.getMonth() - settings.retentionMonths);
     const old = await db.delete(requests).where(and(eq(requests.orgId, orgId), lt(requests.createdAt, cutoff), sql`${requests.status} <> 'creating'`)).returning({ id: requests.id });
-    if (old.length) await audit(db, { orgId, actor: 'system', action: 'provisioning.retention', detail: { requests: old.length }, requestId: 'daily' });
+    const oldChanges = await db.delete(changes).where(and(eq(changes.orgId, orgId), lt(changes.createdAt, cutoff), sql`${changes.status} <> 'applying'`)).returning({ id: changes.id });
+    await db.delete(reviews).where(and(eq(reviews.orgId, orgId), lt(reviews.readAt, cutoff)));
+    if (old.length || oldChanges.length) await audit(db, { orgId, actor: 'system', action: 'provisioning.retention', detail: { requests: old.length, changes: oldChanges.length }, requestId: 'daily' });
   },
 };
