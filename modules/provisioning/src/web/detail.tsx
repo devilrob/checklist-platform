@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { RequestDetail } from '../model.js';
+import { MESSAGE_CODES, type RequestDetail } from '../model.js';
 import { Badge, Problem, when } from './common.js';
 
 type Detail = RequestDetail & { passwordAvailable: boolean };
@@ -31,7 +31,7 @@ export function DetailPage({ permissions }: { permissions: string[] }) {
           <p><Badge state={row.status} label={t(`provisioning.statuses.${row.status}`)} />{' '}{row.simulated ? t('provisioning.simulatedTag') : t('provisioning.realTag')}</p>
           {row.simulated && <Notice tone="success">{t('provisioning.simulatedResult')}</Notice>}
           {row.status === 'creating' && <Notice tone="info">{t('provisioning.creatingNow')}</Notice>}
-          {row.message && <Notice tone={row.status === 'failed' ? 'error' : 'info'}>{row.message}</Notice>}
+          {row.message && <Notice tone={row.status === 'failed' ? 'error' : 'info'}>{(MESSAGE_CODES as readonly string[]).includes(row.message) ? t(`provisioning.messages.${row.message}`) : row.message}</Notice>}
           <Card title={t('provisioning.account')}>
             <dl className="grid gap-1 sm:grid-cols-2">
               <dt>{t('provisioning.username')}</dt><dd>{row.sam}</dd>

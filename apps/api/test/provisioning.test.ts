@@ -1,6 +1,6 @@
 import { type Connections, realConnections, useConnections } from '@modules/provisioning/directory';
 import { v7Import } from '@modules/provisioning/import';
-import { applyCloudTasks, closeStuck, createAccount } from '@modules/provisioning/job';
+import { applyCloudTasks, closeStuck, createAccount, startWaiting } from '@modules/provisioning/job';
 import { daily } from '@modules/provisioning/tasks';
 import { SecretStore, type TaskContext } from '@platform/core';
 import { connect, organizations } from '@platform/db';
@@ -278,7 +278,7 @@ describe('live creation', () => {
     fake.refuse.set(FINANCE.toLowerCase(), 'Insufficient access rights');
     const id = (await make({ firstName: 'Part', lastName: 'Ial', adGroups: [SALES, FINANCE] })).body.id as string;
     await run(id);
-    expect(await detail(id)).toMatchObject({ status: 'partial', message: 'Some groups were not added.', groups: { applied: [SALES], errors: [{ group: FINANCE, error: 'Insufficient access rights' }] } });
+    expect(await detail(id)).toMatchObject({ status: 'partial', message: 'groups_missing', groups: { applied: [SALES], errors: [{ group: FINANCE, error: 'Insufficient access rights' }] } });
   });
 
   it('says "failed" when the directory refuses, and lets the same person be created again', async () => {
@@ -417,10 +417,20 @@ describe('unfinished creations and retention', () => {
     await sql("update provisioning_requests set message = 'started' where id = $1", [started]);
     await sql("update provisioning_requests set updated_at = now() - interval '20 minutes' where id in ($1, $2)", [started, waiting]);
     await closeStuck(context);
-    expect(await detail(started)).toMatchObject({ status: 'failed', message: expect.stringContaining('outcome is unknown') as string });
-    expect(await detail(waiting)).toMatchObject({ status: 'failed', message: expect.stringContaining('nothing was created') as string });
+    expect(await detail(started)).toMatchObject({ status: 'failed', message: 'outcome_unknown' });
+    expect(await detail(waiting)).toMatchObject({ status: 'failed', message: 'never_started' });
     await run(started);
     expect(fake.created.some((entry) => entry.sam === 'stuckstarted')).toBe(false);
+  });
+
+  it('starts a saved request whose job never ran, once', async () => {
+    const id = (await make({ firstName: 'Lost', lastName: 'Job' })).body.id as string;
+    await startWaiting(context, 'test');
+    expect((await detail(id)).status).toBe('creating');
+    await sql("update provisioning_requests set updated_at = now() - interval '2 minutes' where id = $1", [id]);
+    await Promise.all([startWaiting(context, 'test'), startWaiting(context, 'test')]);
+    expect((await detail(id)).status).toBe('created');
+    expect(fake.created.filter((entry) => entry.sam === 'lostjob')).toHaveLength(1);
   });
 
   it('keeps an account that is known to exist when the worker stopped before finishing', async () => {

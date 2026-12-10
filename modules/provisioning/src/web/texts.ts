@@ -33,6 +33,11 @@ const en = {
   protectedGroups: 'Groups to keep out of reach (one DN per line)', protectedHelp: 'Groups that Active Directory protects, and the built-in administrator groups, are always refused. List others here.',
   cloud: 'Microsoft 365', tenantId: 'Tenant identifier', clientId: 'Application (client) identifier', clientSecret: 'Client secret', keeping: 'Keeping', retention: 'Months to keep requests',
   save: 'Save', saved: 'Saved.',
+  messages: {
+    groups_missing: 'The account was created, but some groups were not added. See the list below.', mode_changed: 'The connection changed while the request waited. Nothing was created; start it again.',
+    record_failed: 'The account was created, but the result could not be recorded. Check the directory.', groups_unfinished: 'The account was created, but the groups were not finished. Add the missing groups by hand.',
+    never_started: 'The request never started, so nothing was created. Try again.', outcome_unknown: 'The creation did not finish and its outcome is unknown. Check the directory before trying again.',
+  },
   errors: {
     failed: 'Something went wrong. Try again.', directory_unavailable: 'Active Directory did not answer. Check the connection in Settings.', username_taken: 'That username already exists or is being created.',
     privileged_groups: 'These groups give power over the directory and cannot be assigned here:', unverified_groups: 'These groups could not be confirmed in the directory:',
@@ -79,6 +84,11 @@ const es: typeof en = {
   protectedGroups: 'Grupos que quedan fuera de alcance (un DN por línea)', protectedHelp: 'Los grupos que Active Directory protege y los de administración integrados siempre se rechazan. Aquí agrega otros.',
   cloud: 'Microsoft 365', tenantId: 'Identificador del inquilino', clientId: 'Identificador de la aplicación (cliente)', clientSecret: 'Secreto del cliente', keeping: 'Conservación', retention: 'Meses que se conservan las solicitudes',
   save: 'Guardar', saved: 'Guardado.',
+  messages: {
+    groups_missing: 'La cuenta se creó, pero algunos grupos no se agregaron. Mira la lista de abajo.', mode_changed: 'La conexión cambió mientras la solicitud esperaba. No se creó nada; empieza otra vez.',
+    record_failed: 'La cuenta se creó, pero no se pudo registrar el resultado. Revisa el directorio.', groups_unfinished: 'La cuenta se creó, pero no se terminaron los grupos. Agrega a mano los que faltan.',
+    never_started: 'La solicitud nunca empezó, así que no se creó nada. Inténtalo otra vez.', outcome_unknown: 'La creación no terminó y no se sabe qué pasó. Revisa el directorio antes de intentarlo otra vez.',
+  },
   errors: {
     failed: 'Algo salió mal. Inténtalo otra vez.', directory_unavailable: 'Active Directory no respondió. Revisa la conexión en Ajustes.', username_taken: 'Ese usuario ya existe o se está creando.',
     privileged_groups: 'Estos grupos dan poder sobre el directorio y no se pueden asignar aquí:', unverified_groups: 'No se pudo confirmar estos grupos en el directorio:',

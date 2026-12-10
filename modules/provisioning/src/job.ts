@@ -36,7 +36,7 @@ export async function createAccount(context: TaskContext, requestId: string, id:
   try {
     const directory = await connections().directory(orgId, settings, secrets);
     if (directory.simulated !== claimed.simulated) {
-      await finish('failed', 'The connection changed while the request waited. Nothing was created; start it again.');
+      await finish('failed', 'mode_changed');
       return;
     }
     const created = await directory.createUser({
@@ -55,10 +55,10 @@ export async function createAccount(context: TaskContext, requestId: string, id:
     const ok = groups.errors.length === 0 && groups.applied.length === plan.adGroups.length;
     // Cloud groups can only be added once the account has reached Microsoft 365.
     await db.update(tasks).set({ nextAt: sql`now() + interval '5 minutes'`, updatedAt: new Date() }).where(and(eq(tasks.requestId, id), eq(tasks.status, 'waiting')));
-    await finish(directory.simulated ? 'simulated' : ok ? 'created' : 'partial', ok ? null : 'Some groups were not added.', { groups });
+    await finish(directory.simulated ? 'simulated' : ok ? 'created' : 'partial', ok ? null : 'groups_missing', { groups });
   } catch (error) {
     if (exists) {
-      await db.update(requests).set({ status: 'partial', message: `The account was created, but the result could not be recorded: ${textOf(error)}`, updatedAt: new Date() }).where(eq(requests.id, id)).catch(() => undefined);
+      await db.update(requests).set({ status: 'partial', message: 'record_failed', updatedAt: new Date() }).where(eq(requests.id, id)).catch(() => undefined);
       return;
     }
     await finish('failed', textOf(error));
@@ -80,7 +80,8 @@ export async function applyCloudTasks(context: TaskContext, requestId: string): 
   const cloud = await connections().cloud(orgId, settings, secrets);
   for (const { task, upn, sam, actor } of due) {
     // Claiming first means a task cancelled in the meantime is never written to the provider.
-    const [claimed] = await db.update(tasks).set({ status: 'applying', updatedAt: new Date() }).where(and(eq(tasks.id, task.id), eq(tasks.status, 'waiting'))).returning({ id: tasks.id });
+    const [claimed] = await db.update(tasks).set({ status: 'applying', updatedAt: new Date() })
+      .where(and(eq(tasks.id, task.id), eq(tasks.status, 'waiting'), lte(tasks.nextAt, new Date()))).returning({ attempts: tasks.attempts });
     if (!claimed) continue;
     let outcome: GraphOutcome;
     try {
@@ -88,7 +89,7 @@ export async function applyCloudTasks(context: TaskContext, requestId: string): 
     } catch (error) {
       outcome = { result: 'wait', reason: textOf(error) };
     }
-    const attempts = task.attempts + 1;
+    const attempts = claimed.attempts + 1;
     const now = new Date();
     if (outcome.result === 'added' || outcome.result === 'already') {
       await db.update(tasks).set({ status: 'applied', attempts, error: null, updatedAt: now }).where(and(eq(tasks.id, task.id), eq(tasks.status, 'applying')));
@@ -106,18 +107,26 @@ export async function applyCloudTasks(context: TaskContext, requestId: string): 
   }
 }
 
+/** Requests saved whose job never ran (the queue lost it, or the server stopped first): the claim makes running them again safe. */
+export async function startWaiting(context: TaskContext, requestId: string): Promise<void> {
+  const { db, orgId } = context;
+  const waiting = await db.select({ id: requests.id }).from(requests)
+    .where(and(eq(requests.orgId, orgId), eq(requests.status, 'creating'), isNull(requests.message), lte(requests.updatedAt, sql`now() - interval '1 minute'`))).limit(10);
+  for (const { id } of waiting) await createAccount(context, requestId, id);
+}
+
 /** A creation that started and never finished is reported, not repeated: only a person can tell what happened in the directory. */
 export async function closeStuck(context: TaskContext): Promise<void> {
   const { db, orgId } = context;
   const old = sql`now() - make_interval(mins => ${STUCK_AFTER_MINUTES})`;
   // The account is known to exist: keep it, its password and its groups, and say what is missing.
-  await db.update(requests).set({ status: 'partial', message: 'The account was created, but the groups were not finished. Add the missing groups by hand.', updatedAt: new Date() })
+  await db.update(requests).set({ status: 'partial', message: 'groups_unfinished', updatedAt: new Date() })
     .where(and(eq(requests.orgId, orgId), eq(requests.status, 'creating'), eq(requests.message, 'account_created'), lte(requests.updatedAt, old)));
   // Adding a member is safe to repeat, so a write that never reported back is simply tried again.
   await db.update(tasks).set({ status: 'waiting', updatedAt: new Date() }).where(and(eq(tasks.orgId, orgId), eq(tasks.status, 'applying'), lte(tasks.updatedAt, old)));
   const stuck = await db.update(requests).set({
     status: 'failed',
-    message: sql`case when ${requests.message} is null then 'The request never started, so nothing was created. Try again.' else 'The creation did not finish and its outcome is unknown. Check the directory before trying again.' end`,
+    message: sql`case when ${requests.message} is null then 'never_started' else 'outcome_unknown' end`,
     updatedAt: new Date(),
   }).where(and(eq(requests.orgId, orgId), eq(requests.status, 'creating'), lte(requests.updatedAt, sql`now() - make_interval(mins => ${STUCK_AFTER_MINUTES})`))).returning({ id: requests.id, actor: requests.actor, sam: requests.sam });
   for (const row of stuck) {

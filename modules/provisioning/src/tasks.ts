@@ -1,7 +1,7 @@
 import { audit, type ScheduledTask } from '@platform/core';
 import { secrets as secretRows } from '@platform/db';
 import { and, eq, like, lt, sql } from 'drizzle-orm';
-import { applyCloudTasks, closeStuck } from './job.js';
+import { applyCloudTasks, closeStuck, startWaiting } from './job.js';
 import { manifest } from './manifest.js';
 import { requests } from './schema.js';
 import { readSettings } from './store.js';
@@ -10,6 +10,7 @@ import { readSettings } from './store.js';
 export const frequent: ScheduledTask = {
   moduleId: manifest.id,
   async run(context) {
+    await startWaiting(context, 'frequent');
     await closeStuck(context);
     await applyCloudTasks(context, 'frequent');
   },

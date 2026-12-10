@@ -184,6 +184,9 @@ class ProvisioningController {
     if (found.unverified.length) throw new UnprocessableEntityException({ error: 'unverified_groups', groups: found.unverified });
     if (found.taken) throw new ConflictException({ error: 'username_taken' });
     const simulated = directory.simulated;
+    // The password is saved before the request, so a request that exists can always be started again.
+    const generated = typed === '';
+    await this.secrets.set(session.orgId, passwordSecret(id), `${generated ? 'g' : 't'}:${generated ? generatePassword() : typed}`);
     try {
       await this.db.transaction(async (tx) => {
         await tx.insert(requests).values({
@@ -197,12 +200,10 @@ class ProvisioningController {
         }
       });
     } catch (error) {
+      await this.secrets.remove(session.orgId, passwordSecret(id));
       if (isUnique(error)) throw new ConflictException({ error: 'username_taken' });
       throw error;
     }
-    // The password waits, encrypted, for the job; one that was made here is also kept for the person to collect once.
-    const generated = typed === '';
-    await this.secrets.set(session.orgId, passwordSecret(id), `${generated ? 'g' : 't'}:${generated ? generatePassword() : typed}`);
     await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'provisioning.request.created', target: id, detail: { sam: plan.sam, simulated, groups: plan.adGroups.length, cloud: plan.cloudItems.length }, requestId });
     await this.jobs.send(MODULE_JOB, { moduleId: manifest.id, orgId: session.orgId, data: { requestId: id }, requestId }).catch(() => undefined);
     return { id, status: 'creating' as const };

@@ -109,6 +109,9 @@ export function planVersionOf(plan: NormalizedPlan): string {
   return hash.toString(16).padStart(8, '0');
 }
 
+/** Outcomes the application words itself: stored as codes so each screen can show them in its own language. */
+export const MESSAGE_CODES = ['groups_missing', 'mode_changed', 'record_failed', 'groups_unfinished', 'never_started', 'outcome_unknown'] as const;
+
 export type RequestStatus = 'creating' | 'created' | 'partial' | 'failed' | 'simulated';
 export type TaskStatus = 'waiting' | 'applying' | 'applied' | 'failed' | 'cancelled' | 'simulated';
 
