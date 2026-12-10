@@ -122,8 +122,9 @@ export async function closeStuck(context: TaskContext): Promise<void> {
   const { db, orgId } = context;
   const old = sql`now() - make_interval(mins => ${STUCK_AFTER_MINUTES})`;
   // The account is known to exist: keep it, its password and its groups, and say what is missing.
-  await db.update(requests).set({ status: 'partial', message: 'groups_unfinished', updatedAt: new Date() })
-    .where(and(eq(requests.orgId, orgId), eq(requests.status, 'creating'), eq(requests.message, 'account_created'), lte(requests.updatedAt, old)));
+  const recovered = await db.update(requests).set({ status: 'partial', message: 'groups_unfinished', updatedAt: new Date() })
+    .where(and(eq(requests.orgId, orgId), eq(requests.status, 'creating'), eq(requests.message, 'account_created'), lte(requests.updatedAt, old))).returning({ id: requests.id, actor: requests.actor, sam: requests.sam, simulated: requests.simulated });
+  for (const row of recovered) await audit(db, { orgId, actor: row.actor, action: 'provisioning.request.partial', detail: { id: row.id, sam: row.sam, simulated: row.simulated, recovered: true }, requestId: 'frequent' });
   // Adding a member is safe to repeat, so a write that never reported back is simply tried again.
   await db.update(tasks).set({ status: 'waiting', updatedAt: new Date() }).where(and(eq(tasks.orgId, orgId), eq(tasks.status, 'applying'), lte(tasks.updatedAt, old)));
   const stuck = await db.update(requests).set({
