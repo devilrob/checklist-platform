@@ -78,6 +78,11 @@ describe('records of a source', () => {
     expect(parsed.warnings).toContain('different_domains');
   });
 
+  it('sees two domains even when a row in between names none', async () => {
+    const parsed = parseRows('ad', await rowsOf('Name,DNS Host Name\nPC-01,pc-01.a.example.com\nPC-01,\nPC-01,pc-01.b.example.com\n'));
+    expect(parsed.warnings).toContain('different_domains');
+  });
+
   it('warns when one name has two domains', async () => {
     const parsed = parseRows('ad', await rowsOf('Name,DNS Host Name\nPC-01,pc-01.a.example.com\nPC-01,pc-01.b.example.com\n'));
     expect(parsed.warnings).toContain('different_domains');

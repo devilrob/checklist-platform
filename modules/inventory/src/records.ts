@@ -30,6 +30,8 @@ export function parseRows(source: SourceKey, rows: Row[]): Parsed {
 
   const records = new Map<string, SourceRecord>();
   const warnings = new Set<string>();
+  // Every domain seen for a name, whichever row ends up kept.
+  const domains = new Map<string, Set<string>>();
   let dropped = 0;
   let repeated = 0;
   for (const row of rows) {
@@ -51,10 +53,11 @@ export function parseRows(source: SourceKey, rows: Row[]): Parsed {
       name, display: name, fqdn: pick('fqdn') || (/^[^.]+.[^.]/.test(host) && !/^d{1,3}(.d{1,3}){3}$/.test(host) ? host : ''), os: cleanOs(pick('os')), osVersion: pick('osVersion'), ips: extractIps(pick('ip')), lastSeen: isoOf(pick('lastSeen')),
       user: pick('user'), type: pick('type'), model: pick('model'), manufacturer: pick('manufacturer'), serial: pick('serial'), assetTag: pick('assetTag'),
     };
+    if (domainOf(record)) domains.set(name, (domains.get(name) ?? new Set<string>()).add(domainOf(record)));
+    if ((domains.get(name)?.size ?? 0) > 1) warnings.add('different_domains');
     const current = records.get(name);
     if (current) {
       repeated += 1;
-      if (domainOf(record) && domainOf(current) && domainOf(record) !== domainOf(current)) warnings.add('different_domains');
       // The row that says it was active later wins; without dates the later row in the file does.
       const later = timeOf(record.lastSeen);
       const earlier = timeOf(current.lastSeen);
