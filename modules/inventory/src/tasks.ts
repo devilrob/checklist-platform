@@ -15,9 +15,9 @@ export async function expireRisks(db: Parameters<ScheduledTask['run']>[0]['db'],
   for (const { id } of candidates) {
     // Each finding is locked and read again, so a report applied at the same moment is not overwritten with a stale row.
     await db.transaction(async (tx) => {
-      const [row] = await tx.select().from(findings).where(and(eq(findings.id, id), eq(findings.status, 'RISK_ACCEPTED'))).for('update');
+      const [row] = await tx.select().from(findings).where(and(eq(findings.id, id), eq(findings.orgId, orgId), eq(findings.status, 'RISK_ACCEPTED'))).for('update');
       if (!row?.risk || Date.parse(row.risk.expiresAt) > now.getTime()) return;
-      await tx.update(findings).set({ status: 'OPEN', risk: null, clockStart: new Date(row.clockStart.getTime() + pausedMs(row.risk)), updatedAt: now }).where(eq(findings.id, id));
+      await tx.update(findings).set({ status: 'OPEN', risk: null, clockStart: new Date(row.clockStart.getTime() + pausedMs(row.risk)), updatedAt: now }).where(and(eq(findings.id, id), eq(findings.orgId, orgId)));
       await tx.insert(findingEvents).values({
         orgId, findingId: id, actor: 'system', rule: 'RISK_ACCEPTANCE_EXPIRED', fromStatus: 'RISK_ACCEPTED', toStatus: 'OPEN',
         detail: { expiredAt: row.risk.expiresAt, justification: row.risk.justification, controls: row.risk.controls, approvedBy: row.risk.approvedBy ?? null }, key: `risk-expired:${id}:${row.risk.expiresAt}`,

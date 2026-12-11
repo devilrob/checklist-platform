@@ -312,6 +312,18 @@ describe('keeping the evidence honest', () => {
     expect(Number(row!.days)).toBeLessThan(11.1);
   });
 
+  it('lets a device that joins the inventory adopt the findings recorded under its address', async () => {
+    await load(report({ task: 'task-11', end: '2027-06-01T10:00:00Z', hosts: ['10.88.8.8|newbox.example.test'], results: [{ id: uuid(), host: '10.88.8.8', hostname: 'newbox.example.test', oid: hexOid(60), severity: 5 }] }));
+    const first = await byOid(60);
+    expect(first.assetKey).toBe('ip:10.88.8.8');
+    const ad = 'Name,DNS Host Name,Operating System,IPv4 Address\nNEWBOX,newbox.example.test,Windows Server 2022,10.88.8.8\nLPT-1,lpt-1.example.test,Windows 11 Pro,10.0.0.1\nSRV-1,srv-1.example.test,Windows Server 2022,10.0.0.9\nSRV-2,srv-2.example.test,Windows Server 2022,10.0.0.10\n';
+    await admin.upload('/api/inventory/snapshots?source=ad', 'ad2.csv', Buffer.from(ad, 'utf8'));
+    await load(report({ task: 'task-11', end: '2027-06-08T10:00:00Z', hosts: ['10.88.8.8|newbox.example.test'], results: [{ id: uuid(), host: '10.88.8.8', hostname: 'newbox.example.test', oid: hexOid(60), severity: 5 }] }));
+    const after = await findings('?q=newbox');
+    expect(after.items).toHaveLength(1);
+    expect(after.items[0]).toMatchObject({ id: first.id, assetKey: 'NEWBOX', inInventory: true });
+  });
+
   it('gives a result the device its host is named after when the result carries no name', async () => {
     await load(report({ task: 'task-10', end: '2027-05-03T10:00:00Z', hosts: ['10.77.7.7|srv-1.example.test'], results: [{ id: uuid(), host: '10.77.7.7', oid: hexOid(40), severity: 5 }] }));
     expect(await byOid(40)).toMatchObject({ assetKey: 'SRV-1', inInventory: true });

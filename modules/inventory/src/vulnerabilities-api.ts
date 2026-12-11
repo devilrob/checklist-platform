@@ -219,7 +219,7 @@ export class VulnerabilitiesController {
         throw error;
       }
       set.status = next.status;
-      await tx.update(findings).set(set).where(eq(findings.id, id));
+      await tx.update(findings).set(set).where(and(eq(findings.id, id), eq(findings.orgId, session.orgId)));
       await tx.insert(findingEvents).values({
         orgId: session.orgId, findingId: id, actor: session.email, rule: next.rule, fromStatus: row.status, toStatus: next.status, detail, key: `act:${id}:${body.clientId ?? crypto.randomUUID()}`,
       });
@@ -241,6 +241,10 @@ export class VulnerabilitiesController {
     await this.db.transaction(async (tx) => {
       const [row] = await tx.select().from(findings).where(and(eq(findings.id, id), eq(findings.orgId, session.orgId))).for('update');
       if (!row) throw notFound();
+      if (body.clientId) {
+        const [done] = await tx.select({ id: findingEvents.id }).from(findingEvents).where(and(eq(findingEvents.orgId, session.orgId), eq(findingEvents.key, `act:${id}:${body.clientId}`)));
+        if (done) return;
+      }
       if (row.risk?.status !== 'pending') throw new ConflictException({ error: 'no_pending_risk' });
       if (row.risk.requestedBy === session.email) throw new ForbiddenException({ error: 'own_request' });
       const action: Action = decision === 'approve' ? 'approve_risk' : 'reject_risk';
@@ -252,7 +256,7 @@ export class VulnerabilitiesController {
         throw error;
       }
       const risk = decision === 'approve' ? { ...row.risk, status: 'approved' as const, approvedBy: session.email, approvedAt: new Date().toISOString() } : null;
-      await tx.update(findings).set({ status: next.status, risk, updatedAt: new Date() }).where(eq(findings.id, id));
+      await tx.update(findings).set({ status: next.status, risk, updatedAt: new Date() }).where(and(eq(findings.id, id), eq(findings.orgId, session.orgId)));
       await tx.insert(findingEvents).values({
         orgId: session.orgId, findingId: id, actor: session.email, rule: next.rule, fromStatus: row.status, toStatus: next.status,
         detail: { requestedBy: row.risk.requestedBy, expiresAt: row.risk.expiresAt, justification: row.risk.justification, controls: row.risk.controls, reason: body.reason ?? null }, key: `act:${id}:${body.clientId ?? crypto.randomUUID()}`,

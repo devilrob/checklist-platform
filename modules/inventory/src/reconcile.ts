@@ -65,11 +65,15 @@ export async function reconcile(tx: Tx, orgId: string, report: ScanReport, repor
 
   // The keys go to the database in batches: one statement cannot carry tens of thousands of parameters.
   const existing: (typeof findings.$inferSelect)[] = [];
-  const wanted = [...present.keys()];
+  // A finding recorded while its host was unknown sits under the address key; the device it now resolves to adopts it.
+  const legacy = new Map<string, string>();
+  for (const [key, { item, assetKey }] of present) if (!assetKey.startsWith('ip:')) legacy.set(key, stableKey(`ip:${item.ip}`, item.oid, item.port, item.protocol));
+  const wanted = [...present.keys(), ...legacy.values()];
   for (let at = 0; at < wanted.length; at += 5000) {
     existing.push(...await tx.select().from(findings).where(and(eq(findings.orgId, orgId), inArray(findings.stableKey, wanted.slice(at, at + 5000)))).for('update'));
   }
   const byKey = new Map(existing.map((row) => [row.stableKey, row]));
+  for (const [key, old] of legacy) if (!byKey.has(key) && byKey.has(old)) byKey.set(key, { ...byKey.get(old)!, stableKey: key, assetKey: present.get(key)!.assetKey });
   const event = (findingId: string, rule: string, from: Status | null, to: Status, key: string, detail: Record<string, unknown> = {}) =>
     tx.insert(findingEvents).values({ orgId, findingId, actor: 'scanner', rule, fromStatus: from, toStatus: to, reportId, detail, key: `${key}:${findingId}:${reportId}` }).onConflictDoNothing();
 
@@ -80,14 +84,14 @@ export async function reconcile(tx: Tx, orgId: string, report: ScanReport, repor
       outcome.belowQod += 1;
       // Never recorded as new, but a finding already followed was seen again: it is not absent, so its count of clean reports starts over.
       if (!row || row.status === 'REMEDIATED' || scanEnd < row.lastReportAt) continue;
-      await tx.update(findings).set({ absenceStreak: 0, lastSeen: scanEnd, lastReportAt: scanEnd, updatedAt: now }).where(eq(findings.id, row.id));
+      await tx.update(findings).set({ stableKey: key, assetKey, absenceStreak: 0, lastSeen: scanEnd, lastReportAt: scanEnd, updatedAt: now }).where(and(eq(findings.id, row.id), eq(findings.orgId, orgId)));
       continue;
     }
     if (assetKey.startsWith('ip:')) outcome.notInInventory += 1;
-    const fields = { title: item.title, severity: item.severity, bucket, cves: item.cves, summary: item.summary, solution: item.solution, ip: item.ip, hostname: item.hostname, taskId: report.taskId };
+    const fields = { title: item.title, severity: item.severity, bucket, cves: item.cves, summary: item.summary, solution: item.solution, ip: item.ip, hostname: item.hostname, taskId: report.taskId, stableKey: key, assetKey };
     if (!row) {
       const [created] = await tx.insert(findings).values({
-        orgId, stableKey: key, assetKey, oid: item.oid, port: item.port || 'general', protocol: item.protocol || 'unknown', ...fields,
+        orgId, oid: item.oid, port: item.port || 'general', protocol: item.protocol || 'unknown', ...fields,
         firstSeen: scanEnd, lastSeen: scanEnd, lastReportAt: scanEnd, clockStart: scanEnd, status: 'OPEN', updatedAt: now,
       }).returning({ id: findings.id });
       await event(created!.id, 'FINDING_FIRST_OBSERVED', null, 'OPEN', 'first', { resultId: item.resultId });
@@ -103,7 +107,7 @@ export async function reconcile(tx: Tx, orgId: string, report: ScanReport, repor
     await tx.update(findings).set({
       ...fields, status: next.status, absenceStreak: next.absenceStreak, lastSeen: scanEnd, lastReportAt: scanEnd, updatedAt: now,
       ...(row.status === 'REMEDIATED' ? { clockStart: scanEnd } : {}),
-    }).where(eq(findings.id, row.id));
+    }).where(and(eq(findings.id, row.id), eq(findings.orgId, orgId)));
     if (next.status !== row.status) {
       await event(row.id, next.rule!, row.status, next.status, 'scan');
       outcome.reopened += 1;
@@ -130,7 +134,7 @@ export async function reconcile(tx: Tx, orgId: string, report: ScanReport, repor
       await tx.update(findings).set({
         status: next.status, absenceStreak: next.absenceStreak, lastReportAt: scanEnd, updatedAt: now,
         ...(ended ? { risk: null, clockStart: new Date(row.clockStart.getTime() + pausedMs(row.risk)) } : {}),
-      }).where(eq(findings.id, row.id));
+      }).where(and(eq(findings.id, row.id), eq(findings.orgId, orgId)));
       await event(row.id, next.rule, row.status, next.status, 'scan');
       if (next.status === 'REMEDIATED') outcome.remediated += 1; else outcome.pendingValidation += 1;
     }
