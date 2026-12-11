@@ -269,7 +269,7 @@ export class VulnerabilitiesController {
     const [settings, assets, reportRows, openFindings] = await Promise.all([
       readSettings(this.db, session.orgId), loadAssets(this.db, session.orgId),
       this.db.select().from(scanReports).where(eq(scanReports.orgId, session.orgId)).orderBy(desc(scanReports.scanEnd)),
-      this.db.select({ assetKey: findings.assetKey }).from(findings).where(and(eq(findings.orgId, session.orgId), ne(findings.status, 'REMEDIATED'))),
+      this.db.select({ assetKey: findings.assetKey, ip: findings.ip, hostname: findings.hostname }).from(findings).where(and(eq(findings.orgId, session.orgId), ne(findings.status, 'REMEDIATED'))),
     ]);
     // Only the newest report of each task says what that task covers today.
     const latest = new Map<string, (typeof reportRows)[number]>();
@@ -290,7 +290,11 @@ export class VulnerabilitiesController {
     }
     const incomplete = [...latest.values()].some((report) => !report.hostsComplete);
     const counts = new Map<string, number>();
-    for (const finding of openFindings) counts.set(finding.assetKey, (counts.get(finding.assetKey) ?? 0) + 1);
+    for (const finding of openFindings) {
+      // A finding recorded before its device was in the inventory is counted on the device it resolves to now.
+      const owner = finding.assetKey.startsWith('ip:') ? match(finding.ip, finding.hostname) : finding.assetKey;
+      counts.set(owner, (counts.get(owner) ?? 0) + 1);
+    }
     const now = Date.now();
     const rows: CoverageRow[] = assets.map((asset) => {
       const at = scanned.get(asset.key);

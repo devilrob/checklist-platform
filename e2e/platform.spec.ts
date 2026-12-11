@@ -323,7 +323,7 @@ test('vulnerabilities follow a finding from a report to an owner and show covera
   await expect(page.getByText('1 new findings')).toBeVisible();
   await page.getByLabel('Load report').setInputFiles({ name: 'weekly.xml', mimeType: 'text/xml', buffer: Buffer.from(xml) });
   await expect(page.getByText('That report was already loaded.')).toBeVisible();
-  await page.getByLabel('Load report').setInputFiles({ name: 'bad.xml', mimeType: 'text/xml', buffer: Buffer.from('hello') });
+  await page.getByLabel('Load report').setInputFiles({ name: 'bad.xml', mimeType: 'text/xml', buffer: Buffer.from('<other/>') });
   await expect(page.getByText('This is not a Greenbone report.')).toBeVisible();
 
   await page.getByRole('button', { name: 'Findings' }).click();

@@ -1,4 +1,4 @@
-import { XMLParser } from 'fast-xml-parser';
+import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { isoOf } from './normalize.js';
 import { Refused } from './readers.js';
 
@@ -64,6 +64,8 @@ export function splitCves(value: string): string[] {
  * was really looked at.
  */
 export function parseReport(xml: string): ScanReport {
+  // A truncated or damaged file must not pass as a report with fewer results.
+  if (XMLValidator.validate(xml) !== true) throw new Refused('unreadable');
   let root: Record<string, unknown>;
   try {
     root = parser.parse(xml) as Record<string, unknown>;

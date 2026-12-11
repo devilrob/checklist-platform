@@ -63,9 +63,12 @@ export async function reconcile(tx: Tx, orgId: string, report: ScanReport, repor
     if (!previous || (previous.weak && !weak) || (previous.weak === weak && previous.item.severity < item.severity)) present.set(key, { item, assetKey, weak });
   }
 
-  const existing = present.size
-    ? await tx.select().from(findings).where(and(eq(findings.orgId, orgId), inArray(findings.stableKey, [...present.keys()]))).for('update')
-    : [];
+  // The keys go to the database in batches: one statement cannot carry tens of thousands of parameters.
+  const existing: (typeof findings.$inferSelect)[] = [];
+  const wanted = [...present.keys()];
+  for (let at = 0; at < wanted.length; at += 5000) {
+    existing.push(...await tx.select().from(findings).where(and(eq(findings.orgId, orgId), inArray(findings.stableKey, wanted.slice(at, at + 5000)))).for('update'));
+  }
   const byKey = new Map(existing.map((row) => [row.stableKey, row]));
   const event = (findingId: string, rule: string, from: Status | null, to: Status, key: string, detail: Record<string, unknown> = {}) =>
     tx.insert(findingEvents).values({ orgId, findingId, actor: 'scanner', rule, fromStatus: from, toStatus: to, reportId, detail, key: `${key}:${findingId}:${reportId}` }).onConflictDoNothing();

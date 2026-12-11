@@ -29,8 +29,14 @@ describe('reading a report', () => {
     expect(hostsComplete(parseReport(xml('<host><ip>10.0.0.1</ip></host>')))).toBe(false);
   });
 
+  it('refuses a file cut off before it ends', () => {
+    const whole = xml('<hosts><count>1</count></hosts><host><ip>10.0.0.1</ip></host><results/>');
+    expect(() => parseReport(whole.slice(0, whole.length - 30))).toThrow(expect.objectContaining({ code: 'unreadable' }));
+  });
+
   it('refuses what is not a finished report of a task', () => {
-    expect(() => parseReport('hello')).toThrow(expect.objectContaining({ code: 'not_a_report' }));
+    expect(() => parseReport('hello')).toThrow(expect.objectContaining({ code: 'unreadable' }));
+    expect(() => parseReport('<other/>')).toThrow(expect.objectContaining({ code: 'not_a_report' }));
     expect(() => parseReport(xml('').replace('Done', 'Running'))).toThrow(expect.objectContaining({ code: 'report_not_finished' }));
     expect(() => parseReport(xml('').replace('<scan_run_status>Done</scan_run_status>', ''))).toThrow(expect.objectContaining({ code: 'report_not_finished' }));
     expect(() => parseReport(xml('', ''))).toThrow(expect.objectContaining({ code: 'no_task' }));

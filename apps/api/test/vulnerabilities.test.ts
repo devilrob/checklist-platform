@@ -72,7 +72,8 @@ describe('loading reports', () => {
   });
 
   it('refuses what is not a finished report', async () => {
-    expect((await load(Buffer.from('hello'))).body).toMatchObject({ error: 'not_a_report' });
+    expect((await load(Buffer.from('hello'))).body).toMatchObject({ error: 'unreadable' });
+    expect((await load(Buffer.from('<other/>'))).body).toMatchObject({ error: 'not_a_report' });
     expect((await load(report({ end: '2026-12-01T10:00:00Z', hosts: ['10.0.0.1'], status: 'Running' }))).body).toMatchObject({ error: 'report_not_finished' });
     expect((await load(Buffer.from('<report><scan_run_status>Done</scan_run_status><task id="t"/></report>'))).body).toMatchObject({ error: 'no_scan_date' });
     expect((await admin.call('POST', '/api/inventory/vulnerabilities/reports', {})).status).toBeGreaterThanOrEqual(400);
