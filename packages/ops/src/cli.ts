@@ -47,7 +47,7 @@ function asker(): { ask: Ask; close: () => void } {
   let hidden = false;
   // What is typed for a secret never reaches the screen.
   const output = new Writable({ write(chunk, _encoding, done) { if (!hidden) process.stdout.write(chunk); done(); } });
-  const reader = createInterface({ input: process.stdin, output, terminal: Boolean(process.stdin.isTTY) });
+  const reader = createInterface({ input: process.stdin, output, terminal: Boolean(process.stdin.isTTY), historySize: 0 });
   const ask: Ask = async (question, options = {}) => {
     process.stdout.write(`${question}${options.fallback ? ` [${options.fallback}]` : ''}: `);
     hidden = Boolean(options.secret);

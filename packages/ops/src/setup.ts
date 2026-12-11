@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, readdir, readFile, writeFile } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 import { install, paths, readState, type Report, waitForHealth } from './installation.js';
@@ -36,6 +36,15 @@ export async function findPostgres(programFiles = process.env.ProgramFiles ?? 'C
   return found[0] ? join(base, found[0], 'bin') : null;
 }
 
+/** The way the settings parser reads it back: anything that is not plain goes in quotes the value does not contain. */
+export function quoted(value: string): string {
+  if (/^[\w@%+=:,./\\-]*$/.test(value)) return value;
+  if (/[\r\n]/.test(value)) throw new Error('A setting cannot contain a line break');
+  const quote = ['"', "'", '`'].find((mark) => !value.includes(mark));
+  if (!quote) throw new Error('A setting cannot contain all three kinds of quotation mark');
+  return `${quote}${value}${quote}`;
+}
+
 /** Replaces `KEY=value` lines of a settings file, keeping everything else. */
 export async function setSettings(file: string, values: Record<string, string>): Promise<void> {
   const remaining = new Map(Object.entries(values));
@@ -44,10 +53,10 @@ export async function setSettings(file: string, values: Record<string, string>):
     if (!key || !remaining.has(key)) return line;
     const value = remaining.get(key)!;
     remaining.delete(key);
-    return `${key}=${value}`;
+    return `${key}=${quoted(value)}`;
   });
   while (lines.at(-1) === '') lines.pop();
-  for (const [key, value] of remaining) lines.push(`${key}=${value}`);
+  for (const [key, value] of remaining) lines.push(`${key}=${quoted(value)}`);
   await writeFile(file, lines.join('\n').replace(/\n*$/, '\n'));
 }
 
@@ -109,10 +118,12 @@ export async function setup(
   });
   report('Database ready');
   await install(answers.root, manifestFile, publicKeyFile, report);
-  let pfx = answers.pfx;
+  const pfx = join(layout.root, 'config', 'server.pfx');
   let passphrase = answers.pfxPassphrase;
-  if (!pfx) {
-    pfx = join(paths(answers.root).root, 'config', 'server.pfx');
+  if (answers.pfx) {
+    // The services read it from inside the installation, whatever protected folder it came from.
+    await copyFile(answers.pfx, pfx);
+  } else {
     passphrase = randomBytes(16).toString('hex');
     await (steps.certificate ?? createCertificate)(pfx, passphrase, [...new Set([answers.serverName, hostname()])]);
     report('Self-signed certificate made: browsers will warn until you replace it with the company one');

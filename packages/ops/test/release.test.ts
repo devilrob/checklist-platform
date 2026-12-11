@@ -11,6 +11,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { parseEnv } from 'node:util';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { buildRelease } from '../../../tools/release/lib.mjs';
 import { backup, findPostgres, health, install, installedReleases, listBackups, paths, readState, restore, restoreBackup, rollback, type Services, setSettings, setup, prepareDatabase, update } from '../dist/index.js';
@@ -285,6 +286,15 @@ describe('the guided setup', () => {
     await writeFile(file, '# note\nPORT=443\nOTHER=1\n');
     await setSettings(file, { PORT: '8443', ADDED: 'yes' });
     expect(await readFile(file, 'utf8')).toBe('# note\nPORT=8443\nOTHER=1\nADDED=yes\n');
+  });
+
+  it('writes values the settings parser reads back unchanged', async () => {
+    const file = join(directory, 'quoted.env');
+    await writeFile(file, 'A=\nB=\nC=\nD=\n');
+    const values = { A: 'abc#def', B: 'with space "and" quotes', C: "it's # \"both\"", D: String.raw`C:\folder\file.pfx` };
+    await setSettings(file, values);
+    expect(parseEnv(await readFile(file, 'utf8'))).toEqual(values);
+    await expect(setSettings(file, { A: 'a\nb' })).rejects.toThrow('line break');
   });
 
   it('finds the newest PostgreSQL in the usual place', async () => {
