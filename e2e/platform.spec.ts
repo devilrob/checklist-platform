@@ -274,6 +274,37 @@ test('user provisioning says it is a simulation and asks for the connection befo
   expect(errors).toEqual([]);
 });
 
+test('inventory joins uploaded exports and shows what is missing', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await signIn(page);
+  await page.getByRole('link', { name: 'Inventory', exact: true }).click();
+  await expect(page.getByText('Not uploaded yet').first()).toBeVisible();
+
+  await page.getByLabel('Upload export: Active Directory').setInputFiles({
+    name: 'ad.csv', mimeType: 'text/csv', buffer: Buffer.from('Name,Operating System,IPv4 Address\nLPT-1,Windows 11 Pro,10.0.0.1\nSRV-1,Windows Server 2022,10.0.0.9\n,Windows 10,\n'),
+  });
+  await expect(page.getByText('Uploaded.')).toBeVisible();
+  await expect(page.getByText('1 rows had data but no device name')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'LPT-1' })).toBeVisible();
+  await expect(page.getByText('No upload yet for:')).toBeVisible();
+
+  // The wrong export for a system is refused with the reason.
+  await page.getByLabel('Upload export: Intune').setInputFiles({ name: 'x.csv', mimeType: 'text/csv', buffer: Buffer.from('Name\nLPT-1\n') });
+  await expect(page.getByText('This is not the right export for that system')).toBeVisible();
+
+  await page.getByRole('button', { name: 'LPT-1' }).click();
+  await expect(page.getByText('Device detail: LPT-1')).toBeVisible();
+  await page.getByLabel('Search').fill('srv');
+  await expect(page.getByRole('button', { name: 'LPT-1' })).toBeHidden();
+
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await expect(page.getByText('What each kind of device must be present in')).toBeVisible();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Saved.')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('IT notices from the address to the public status page', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));

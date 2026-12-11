@@ -30,6 +30,9 @@
       "path": "../../packages/ops"
     },
     {
+      "path": "../../modules/inventory"
+    },
+    {
       "path": "../../modules/knowledge-base"
     },
     {

@@ -16,6 +16,7 @@
     "@fastify/static": "^10.1.10",
     "@modules/checklist": "workspace:*",
     "@modules/inspections": "workspace:*",
+    "@modules/inventory": "workspace:*",
     "@modules/knowledge-base": "workspace:*",
     "@modules/network-watch": "workspace:*",
     "@modules/notifications": "workspace:*",

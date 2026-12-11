@@ -1,0 +1,154 @@
+import {
+  BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, Module, NotFoundException, Param, ParseUUIDPipe, PayloadTooLargeException, Post, Put, Query, Req,
+} from '@nestjs/common';
+import { audit, writeSetting } from '@platform/core';
+import { type CurrentSession, DB, Permission, RequestId, RequiresModule, Session, Validate } from '@platform/core/nest';
+import type { Db } from '@platform/db';
+import { and, desc, eq } from 'drizzle-orm';
+import { consolidate, issuesOf, summarize } from './consolidate.js';
+import { manifest } from './manifest.js';
+import {
+  type Asset, type AssetPage, type ExpectedColumn, type Issue, PAGE_SIZE, SETTINGS_KEY, type Settings, settingsSchema, SOURCES, type SnapshotInfo, type SourceKey,
+  type SourceRecord, type SourceStatus, sourceParam,
+} from './model.js';
+import { MAX_FILE_BYTES, readTable, Refused } from './readers.js';
+import { parseRows, requiredColumns } from './records.js';
+import { snapshots } from './schema.js';
+import { currentRecords, currentSnapshots, infoOf, readSettings, withoutRecords } from './store.js';
+
+export { manifest } from './manifest.js';
+export { migrations } from './migrations.js';
+
+interface UploadRequest {
+  file(): Promise<{ filename: string; toBuffer(): Promise<Buffer> } | undefined>;
+}
+
+const DAY = 86_400_000;
+const notFound = () => new NotFoundException({ error: 'not_found' });
+const one = (value: string | undefined) => (value ?? '').trim();
+
+@Controller('api/inventory')
+@RequiresModule(manifest.id)
+class InventoryController {
+  constructor(@Inject(DB) private readonly db: Db) {}
+
+  @Get('sources')
+  @Permission('inventory.read')
+  async sources(@Session() session: CurrentSession): Promise<SourceStatus[]> {
+    const [current, settings] = await Promise.all([currentSnapshots(this.db, session.orgId), readSettings(this.db, session.orgId)]);
+    return SOURCES.map((source) => ({
+      source, required: requiredColumns(source), current: current[source] ?? null,
+      staleDays: settings.staleDays,
+      stale: current[source] ? Date.now() - Date.parse(current[source]!.at) > settings.staleDays * DAY : false,
+    }));
+  }
+
+  /** A file is read, checked and kept as the newest upload of its source, or refused with the reason. */
+  @Post('snapshots')
+  @Permission('inventory.upload')
+  async upload(@Query('source') sourceText: string | undefined, @Req() request: UploadRequest, @Session() session: CurrentSession, @RequestId() requestId: string): Promise<SnapshotInfo> {
+    const parsedSource = sourceParam.safeParse(sourceText);
+    if (!parsedSource.success) throw new BadRequestException({ error: 'unknown_source' });
+    const source = parsedSource.data;
+    const part = await request.file();
+    if (!part) throw new BadRequestException({ error: 'file_required' });
+    const content = await part.toBuffer().catch((error: { statusCode?: number }) => {
+      if (error.statusCode === 413) throw new PayloadTooLargeException({ error: 'file_too_large' });
+      throw error;
+    });
+    if (content.length > MAX_FILE_BYTES) throw new PayloadTooLargeException({ error: 'file_too_large' });
+    const fileName = part.filename.replace(/[\p{Cc}\\/]/gu, '_').slice(-255);
+    let parsed;
+    try {
+      parsed = parseRows(source, await readTable(content, fileName));
+    } catch (error) {
+      if (error instanceof Refused) throw new BadRequestException({ error: error.code, ...(error.code === 'wrong_columns' ? { expected: requiredColumns(source) } : {}) });
+      throw error;
+    }
+    const [row] = await this.db.insert(snapshots).values({
+      orgId: session.orgId, source, fileName, uploadedBy: session.email, rowsRead: parsed.rowsRead, kept: parsed.records.length, dropped: parsed.dropped, repeated: parsed.repeated,
+      warnings: parsed.warnings, records: parsed.records,
+    }).returning(withoutRecords);
+    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'inventory.upload', target: row!.id, detail: { source, fileName, kept: parsed.records.length, dropped: parsed.dropped }, requestId });
+    return infoOf(row!);
+  }
+
+  @Get('snapshots')
+  @Permission('inventory.read')
+  async history(@Session() session: CurrentSession): Promise<SnapshotInfo[]> {
+    const rows = await this.db.select(withoutRecords).from(snapshots).where(eq(snapshots.orgId, session.orgId)).orderBy(desc(snapshots.createdAt)).limit(100);
+    return rows.map(infoOf);
+  }
+
+  /** Takes back an upload made by mistake: the one before it becomes current again. */
+  @Delete('snapshots/:id')
+  @HttpCode(200)
+  @Permission('inventory.upload')
+  async remove(@Param('id', ParseUUIDPipe) id: string, @Session() session: CurrentSession, @RequestId() requestId: string) {
+    const [gone] = await this.db.delete(snapshots).where(and(eq(snapshots.id, id), eq(snapshots.orgId, session.orgId))).returning({ source: snapshots.source, fileName: snapshots.fileName });
+    if (!gone) throw notFound();
+    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'inventory.upload.removed', target: id, detail: gone, requestId });
+    return { ok: true };
+  }
+
+  private async assets(session: CurrentSession): Promise<{ assets: Asset[]; empty: SourceKey[]; records: { source: SourceKey; records: SourceRecord[] }[] }> {
+    const [settings, records] = await Promise.all([readSettings(this.db, session.orgId), currentRecords(this.db, session.orgId)]);
+    const present = new Set(records.map((entry) => entry.source));
+    return { assets: consolidate(records, settings), empty: SOURCES.filter((source) => !present.has(source)), records };
+  }
+
+  /** Reading never reaches a provider and never writes: it only joins what was uploaded. */
+  @Get('assets')
+  @Permission('inventory.read')
+  async list(
+    @Session() session: CurrentSession,
+    @Query('q') q?: string, @Query('source') source?: string, @Query('missing') missing?: string, @Query('issue') issue?: string, @Query('class') assetClass?: string, @Query('page') pageText?: string,
+  ): Promise<AssetPage & { empty: SourceKey[] }> {
+    const { assets, empty } = await this.assets(session);
+    const needle = one(q).toLowerCase();
+    const filtered = assets.filter((asset) => {
+      if (needle && ![asset.name, asset.ip, asset.os, asset.user, asset.serial, asset.model].some((value) => value.toLowerCase().includes(needle))) return false;
+      if (source && !asset.presence[source as SourceKey]) return false;
+      if (missing && !asset.missing.includes(missing as ExpectedColumn)) return false;
+      if (issue && !issuesOf(asset).includes(issue as Issue)) return false;
+      if (assetClass && asset.assetClass !== assetClass) return false;
+      return true;
+    });
+    const page = Math.max(1, Math.floor(Number(pageText)) || 1);
+    return { items: filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total: filtered.length, page, pageSize: PAGE_SIZE, summary: summarize(assets), empty };
+  }
+
+  @Get('assets/:key')
+  @Permission('inventory.read')
+  async detail(@Param('key') key: string, @Session() session: CurrentSession) {
+    const { assets, records } = await this.assets(session);
+    const asset = assets.find((entry) => entry.key === key);
+    if (!asset) throw notFound();
+    return { asset, issues: issuesOf(asset), records: records.flatMap(({ source, records: list }) => { const record = list.find((entry) => entry.name === key); return record ? [{ source, record }] : []; }) };
+  }
+
+  @Get('settings')
+  @Permission('inventory.read')
+  settings(@Session() session: CurrentSession): Promise<Settings> {
+    return readSettings(this.db, session.orgId);
+  }
+
+  @Put('settings')
+  @Permission('inventory.manage')
+  async saveSettings(@Body(new Validate(settingsSchema)) input: Settings, @Session() session: CurrentSession, @RequestId() requestId: string) {
+    // A pattern that is not a valid expression is refused here, not skipped silently later.
+    for (const pattern of Object.values(input.hostnamePatterns).flat()) {
+      try {
+        new RegExp(pattern);
+      } catch {
+        throw new BadRequestException({ error: 'invalid_pattern', pattern });
+      }
+    }
+    await writeSetting(this.db, session.orgId, SETTINGS_KEY, input);
+    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'inventory.settings.saved', requestId });
+    return input;
+  }
+}
+
+@Module({ controllers: [InventoryController] })
+export class InventoryModule {}

@@ -24,6 +24,9 @@
       "path": "../../packages/jobs"
     },
     {
+      "path": "../../modules/inventory"
+    },
+    {
       "path": "../../modules/knowledge-base"
     },
     {

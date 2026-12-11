@@ -26,6 +26,9 @@
       "path": "packages/ui"
     },
     {
+      "path": "modules/inventory"
+    },
+    {
       "path": "modules/knowledge-base"
     },
     {

@@ -1,0 +1,75 @@
+import { api, Button, Card, Field, Notice, Page, TextArea } from '@platform/ui';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { EXPECTED_COLUMNS, type ExpectedColumn, MATRIX_KEYS, type Settings } from '../model.js';
+import { Problem, Tabs } from './common.js';
+
+const PATTERN_KINDS = ['laptop', 'workstation', 'server', 'pos'] as const;
+
+function Form({ initial }: { initial: Settings }) {
+  const { t } = useTranslation();
+  const queries = useQueryClient();
+  const [form, setForm] = useState(initial);
+  const [patterns, setPatterns] = useState(() => Object.fromEntries(PATTERN_KINDS.map((kind) => [kind, initial.hostnamePatterns[kind].join('\n')])) as Record<(typeof PATTERN_KINDS)[number], string>);
+  const [saved, setSaved] = useState(false);
+  const change = (changes: Partial<Settings>) => { setSaved(false); setForm((current) => ({ ...current, ...changes })); };
+  const save = useMutation({
+    mutationFn: () => api('PUT', '/api/inventory/settings', {
+      ...form, hostnamePatterns: Object.fromEntries(PATTERN_KINDS.map((kind) => [kind, patterns[kind].split('\n').map((line) => line.trim()).filter(Boolean)])),
+    }),
+    onSuccess: () => { setSaved(true); void queries.invalidateQueries({ queryKey: ['inventory'] }); },
+  });
+  const toggle = (key: (typeof MATRIX_KEYS)[number], column: ExpectedColumn, value: boolean) => change({ expectations: { ...form.expectations, [key]: { ...form.expectations[key], [column]: value } } });
+  return (
+    <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
+      <Card title={t('inventory.expectations')}>
+        <p className="text-sm opacity-80">{t('inventory.expectationsHelp')}</p>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left">
+            <thead><tr><th scope="col">{t('inventory.kind')}</th>{EXPECTED_COLUMNS.map((column) => <th key={column} scope="col">{t(`inventory.columns.${column}`)}</th>)}</tr></thead>
+            <tbody>
+              {MATRIX_KEYS.map((key) => (
+                <tr key={key}>
+                  <th scope="row" className="font-normal">{t(`inventory.kinds.${key}`)}</th>
+                  {EXPECTED_COLUMNS.map((column) => (
+                    <td key={column}><input type="checkbox" aria-label={`${t(`inventory.kinds.${key}`)}: ${t(`inventory.columns.${column}`)}`} checked={form.expectations[key][column]} onChange={(event) => toggle(key, column, event.target.checked)} /></td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+      <Card title={t('inventory.patterns')}>
+        <p className="text-sm opacity-80">{t('inventory.patternsHelp')}</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {PATTERN_KINDS.map((kind) => <TextArea key={kind} label={t(`inventory.patternKinds.${kind}`)} rows={3} value={patterns[kind]} onChange={(event) => { setSaved(false); setPatterns({ ...patterns, [kind]: event.target.value }); }} />)}
+        </div>
+      </Card>
+      <Card title={t('inventory.settingsTitle')}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label={t('inventory.staleDays')} type="number" min={1} max={3650} value={form.staleDays} onChange={(event) => change({ staleDays: Number(event.target.value) })} />
+          <Field label={t('inventory.retentionDays')} hint={t('inventory.retentionHelp')} type="number" min={7} max={3650} value={form.retentionDays} onChange={(event) => change({ retentionDays: Number(event.target.value) })} />
+        </div>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={form.includeIntuneOnly} onChange={(event) => change({ includeIntuneOnly: event.target.checked })} />{t('inventory.includeIntuneOnly')}</label>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={form.includeDefenderOnly} onChange={(event) => change({ includeDefenderOnly: event.target.checked })} />{t('inventory.includeDefenderOnly')}</label>
+      </Card>
+      <Problem error={save.error} />
+      {saved && <Notice tone="success">{t('inventory.saved')}</Notice>}
+      <Button type="submit" disabled={save.isPending}>{t('inventory.save')}</Button>
+    </form>
+  );
+}
+
+export function SettingsPage({ permissions }: { permissions: string[] }) {
+  const { t } = useTranslation();
+  const settings = useQuery({ queryKey: ['inventory', 'settings'], queryFn: () => api<Settings>('GET', '/api/inventory/settings') });
+  return (
+    <Page title={t('inventory.title')}>
+      <Tabs permissions={permissions} current="/inventory/settings" />
+      <Problem error={settings.error} />
+      {settings.data && <Form initial={settings.data} />}
+    </Page>
+  );
+}

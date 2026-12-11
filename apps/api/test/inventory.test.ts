@@ -1,0 +1,152 @@
+import { daily } from '@modules/inventory/tasks';
+import { SecretStore } from '@platform/core';
+import { connect, organizations } from '@platform/db';
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { PASSWORD, startPlatform } from './harness.js';
+
+type Platform = Awaited<ReturnType<typeof startPlatform>>;
+type Client = ReturnType<Platform['client']>;
+
+let platform: Platform;
+let admin: Client;
+let operator: Client;
+let viewer: Client;
+let database: ReturnType<typeof connect>;
+
+async function sql<T extends object>(text: string, values: unknown[] = []): Promise<T[]> {
+  const client = new pg.Client({ connectionString: platform.config.DATABASE_URL });
+  await client.connect();
+  try {
+    return (await client.query<T>(text, values)).rows;
+  } finally {
+    await client.end();
+  }
+}
+
+beforeAll(async () => {
+  platform = await startPlatform();
+  admin = platform.client();
+  const code = await platform.setupCode();
+  await admin.call('POST', '/api/setup', { organizationName: 'Example Co', displayName: 'Admin', email: 'admin@example.com', password: PASSWORD, code });
+  await admin.signIn('admin@example.com');
+  operator = await platform.account(admin, 'operator', 'operator@example.com');
+  viewer = await platform.account(admin, 'viewer', 'viewer@example.com');
+  database = connect(platform.config.DATABASE_URL);
+});
+
+afterAll(async () => {
+  database.close();
+  await platform.stop();
+});
+
+const upload = (source: string, text: string, name = 'export.csv', client: Client = admin) => client.upload(`/api/inventory/snapshots?source=${source}`, name, Buffer.from(text, 'utf8'));
+const AD = 'Name,DNS Host Name,Operating System,IPv4 Address\nLPT-1,lpt-1.example.test,Windows 11 Pro,10.0.0.1\nSRV-1,srv-1.example.test,Windows Server 2022,10.0.0.9\nMYSTERY,,,\n';
+const LL = 'Asset / Device Name,Type,IP Address 1,Employee Full Name\nLPT-1,Laptop,10.0.0.100,Ana Lopez\nFW-1,Firewall,10.0.0.254,\n';
+
+describe('uploading', () => {
+  it('lets operators upload and viewers do nothing', async () => {
+    expect((await upload('ad', AD, 'ad.csv', viewer)).status).toBe(403);
+    expect((await viewer.call('GET', '/api/inventory/assets')).status).toBe(403);
+    expect((await upload('ad', AD, 'ad.csv', operator)).status).toBe(201);
+  });
+
+  it('keeps the file, counts what it dropped, and answers with what it read', async () => {
+    const done = await upload('ad', `${AD},,,,\n,Windows 10,,\n`, 'ad-2.csv');
+    expect(done.body).toMatchObject({ source: 'ad', fileName: 'ad-2.csv', uploadedBy: 'admin@example.com', rowsRead: 5, kept: 3, dropped: 1 });
+    expect(done.body.warnings).toContain('rows_without_name');
+  });
+
+  it('refuses a wrong export, an empty one, an unknown source, a missing file and an oversized one', async () => {
+    expect((await upload('intune', AD)).body).toMatchObject({ error: 'wrong_columns', expected: ['device name'] });
+    expect((await upload('ad', 'Name,Operating System\n')).body.error).toBe('no_devices');
+    expect((await upload('ad', 'Name,Operating System\n,Windows\n')).body.error).toBe('no_devices');
+    expect((await upload('nope', AD)).body.error).toBe('unknown_source');
+    expect((await admin.upload('/api/inventory/snapshots?source=ad', 'big.csv', Buffer.alloc(26 * 1024 * 1024))).status).toBe(413);
+    expect((await admin.upload('/api/inventory/snapshots?source=ad', 'old.xls', Buffer.from('x'))).body.error).toBe('unreadable');
+    expect((await admin.upload('/api/inventory/snapshots?source=ad', 'bin.csv', Buffer.from('Name,OS\nPC,x\n', 'utf16le'))).body.error).toBe('encoding');
+  });
+
+  it('shows each source, what it needs and when it was last uploaded', async () => {
+    const sources = (await admin.call('GET', '/api/inventory/sources')).body as { source: string; current: { fileName: string } | null; required: string[]; stale: boolean }[];
+    expect(sources.map((entry) => entry.source)).toEqual(['ad', 'locationLogic', 'manageEngine', 'intune', 'sophos', 'defender']);
+    expect(sources[0]).toMatchObject({ current: { fileName: 'ad-2.csv' }, stale: false });
+    expect(sources[1]).toMatchObject({ current: null, required: expect.arrayContaining(['asset / device name']) });
+  });
+
+  it('takes back an upload made by mistake, and the one before it is current again', async () => {
+    const history = (await admin.call('GET', '/api/inventory/snapshots')).body as { id: string; fileName: string }[];
+    expect(history.map((entry) => entry.fileName)).toEqual(['ad-2.csv', 'ad.csv']);
+    expect((await operator.call('DELETE', `/api/inventory/snapshots/${history[0]!.id}`)).status).toBe(200);
+    expect((await admin.call('DELETE', `/api/inventory/snapshots/${history[0]!.id}`)).status).toBe(404);
+    const sources = (await admin.call('GET', '/api/inventory/sources')).body as { current: { fileName: string } }[];
+    expect(sources[0]!.current.fileName).toBe('ad.csv');
+    expect(JSON.stringify(await sql('select * from audit_events'))).toContain('inventory.upload.removed');
+  });
+});
+
+describe('the consolidated inventory', () => {
+  it('joins the uploads, and says which sources nobody uploaded', async () => {
+    await upload('locationLogic', LL, 'll.csv');
+    const page = (await admin.call('GET', '/api/inventory/assets')).body;
+    expect(page).toMatchObject({ total: 4, page: 1, pageSize: 50, empty: ['manageEngine', 'intune', 'sophos', 'defender'] });
+    expect(page.summary).toMatchObject({ devices: 4, bySource: { ad: 3, locationLogic: 2 }, byClass: { endpoint: 1, server: 1, network: 1, unknown: 1 } });
+    const laptop = page.items.find((asset: { name: string }) => asset.name === 'LPT-1');
+    expect(laptop).toMatchObject({ user: 'Ana Lopez', ip: '10.0.0.1', ipSource: 'ad', assetClass: 'endpoint', missing: ['manageEngine', 'intune', 'mdr'] });
+  });
+
+  it('filters by text, source, class, gap and issue, and pages', async () => {
+    const find = async (query: string) => ((await admin.call('GET', `/api/inventory/assets?${query}`)).body.items as { name: string }[]).map((asset) => asset.name);
+    expect(await find('q=ana')).toEqual(['LPT-1']);
+    expect(await find('q=10.0.0.9')).toEqual(['SRV-1']);
+    expect(await find('source=locationLogic')).toEqual(['LPT-1', 'FW-1']);
+    expect(await find('class=server')).toEqual(['SRV-1']);
+    expect(await find('missing=mdr')).toEqual(['LPT-1']);
+    expect(await find('issue=unknownClass')).toEqual(['MYSTERY']);
+    expect((await admin.call('GET', '/api/inventory/assets?page=2')).body).toMatchObject({ items: [], total: 4, page: 2 });
+  });
+
+  it('shows each system\'s own record for one device', async () => {
+    const detail = (await admin.call('GET', '/api/inventory/assets/LPT-1')).body;
+    expect(detail.issues).toEqual(['missing']);
+    expect(detail.records.map((entry: { source: string }) => entry.source)).toEqual(['ad', 'locationLogic']);
+    expect((await admin.call('GET', '/api/inventory/assets/NOPE')).status).toBe(404);
+  });
+
+  it('reading changes nothing', async () => {
+    const before = JSON.stringify(await sql('select id from inventory_snapshots order by id'));
+    const events = (await sql('select 1 from audit_events')).length;
+    await admin.call('GET', '/api/inventory/assets');
+    await admin.call('GET', '/api/inventory/assets/LPT-1');
+    expect(JSON.stringify(await sql('select id from inventory_snapshots order by id'))).toBe(before);
+    expect((await sql('select 1 from audit_events')).length).toBe(events);
+  });
+});
+
+describe('settings and retention', () => {
+  it('reads settings for operators and changes them only for administrators, refusing a bad pattern', async () => {
+    const settings = (await operator.call('GET', '/api/inventory/settings')).body;
+    expect(settings).toMatchObject({ staleDays: 30, includeIntuneOnly: true });
+    expect((await operator.call('PUT', '/api/inventory/settings', settings)).status).toBe(403);
+    expect((await admin.call('PUT', '/api/inventory/settings', { ...settings, hostnamePatterns: { ...settings.hostnamePatterns, laptop: ['('] } })).body).toMatchObject({ error: 'invalid_pattern' });
+    expect((await admin.call('PUT', '/api/inventory/settings', { ...settings, staleDays: 0 })).status).toBe(400);
+  });
+
+  it('applies what the company expects of each kind of device', async () => {
+    const settings = (await admin.call('GET', '/api/inventory/settings')).body;
+    const changed = { ...settings, expectations: { ...settings.expectations, physical_server: { ...settings.expectations.physical_server, mdr: true } } };
+    expect((await admin.call('PUT', '/api/inventory/settings', changed)).status).toBe(200);
+    const server = (await admin.call('GET', '/api/inventory/assets?class=server')).body.items[0];
+    expect(server).toMatchObject({ expected: ['locationLogic', 'ad', 'mdr'], missing: ['locationLogic', 'mdr'] });
+    await admin.call('PUT', '/api/inventory/settings', settings);
+  });
+
+  it('removes old uploads but never the newest of a source', async () => {
+    await upload('ad', AD, 'ad-3.csv');
+    await sql("update inventory_snapshots set created_at = now() - interval '400 days'");
+    const [org] = await database.db.select().from(organizations);
+    await daily.run({ db: database.db, orgId: org!.id, secrets: new SecretStore(database.db, platform.config.APP_MASTER_KEY), sendMail: async () => true });
+    const left = await sql<{ file_name: string }>('select file_name from inventory_snapshots order by file_name');
+    expect(left.map((row) => row.file_name)).toEqual(['ad-3.csv', 'll.csv']);
+  });
+});
