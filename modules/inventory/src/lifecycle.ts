@@ -53,7 +53,7 @@ export function userTransition(action: Action, status: Status): { status: Status
   if (action === 'record_evidence' && (status === 'IN_REMEDIATION' || status === 'PENDING_VALIDATION')) return { status, rule: 'REMEDIATION_EVIDENCE_RECORDED' };
   if (action === 'request_risk' && WORKING.includes(status)) return { status, rule: 'RISK_ACCEPTANCE_REQUESTED' };
   if (action === 'approve_risk' && WORKING.includes(status)) return { status: 'RISK_ACCEPTED', rule: 'RISK_ACCEPTED' };
-  if (action === 'reject_risk' && WORKING.includes(status)) return { status, rule: 'RISK_ACCEPTANCE_REJECTED' };
+  if (action === 'reject_risk') return { status, rule: 'RISK_ACCEPTANCE_REJECTED' };
   throw new InvalidTransition(action, status);
 }
 

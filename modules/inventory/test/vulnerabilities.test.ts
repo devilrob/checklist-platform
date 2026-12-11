@@ -103,6 +103,7 @@ describe('what a person can do', () => {
     expect(userTransition('unassign', 'ASSIGNED').status).toBe('OPEN');
     expect(userTransition('start_remediation', 'ASSIGNED').status).toBe('IN_REMEDIATION');
     expect(userTransition('approve_risk', 'IN_REMEDIATION').status).toBe('RISK_ACCEPTED');
+    expect(userTransition('reject_risk', 'PENDING_VALIDATION').status).toBe('PENDING_VALIDATION');
     expect(() => userTransition('assign', 'REMEDIATED')).toThrow(InvalidTransition);
     expect(() => userTransition('record_evidence', 'OPEN')).toThrow(InvalidTransition);
     expect(() => userTransition('request_risk', 'RISK_ACCEPTED')).toThrow(InvalidTransition);
