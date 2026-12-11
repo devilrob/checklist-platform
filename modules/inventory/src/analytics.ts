@@ -36,6 +36,8 @@ export function analyse(findings: FindingFacts[], events: EventFacts[], reportDa
   for (const list of byFinding.values()) list.sort((a, b) => a.at - b.at);
   // Only a real change of state moves a finding between open and closed; evidence and assignments keep the state they found.
   const transitions = (id: string) => (byFinding.get(id) ?? []).filter((step) => step.from !== step.status);
+  // Whether it is open or closed changes only when it enters or leaves the fixed state; assigning or accepting a risk does not.
+  const flips = (id: string) => transitions(id).filter((step) => (step.from === 'REMEDIATED') !== (step.status === 'REMEDIATED'));
   const severityChanges = (id: string) => (byFinding.get(id) ?? []).filter((step) => step.rule === 'FINDING_SEVERITY_CHANGED');
   const bucketAt = (finding: FindingFacts, end: number): Bucket => {
     const changes = severityChanges(finding.id);
@@ -51,7 +53,7 @@ export function analyse(findings: FindingFacts[], events: EventFacts[], reportDa
     const open = emptyCounts();
     for (const finding of findings) {
       if (finding.firstSeen.getTime() > end) continue;
-      const last = transitions(finding.id).filter((step) => step.at <= end).at(-1);
+      const last = flips(finding.id).filter((step) => step.at <= end).at(-1);
       if (last?.status !== 'REMEDIATED') open[bucketAt(finding, end)] += 1;
     }
     return { date: day, ...open };

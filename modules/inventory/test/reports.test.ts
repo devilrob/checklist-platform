@@ -47,6 +47,18 @@ describe('analytics', () => {
     expect(result.trend.at(-1)).toMatchObject({ high: 0 });
   });
 
+  it('keeps a closure that scans proved even when a person acted on the finding before those scans were loaded', () => {
+    const result = analyse(
+      [finding('a', '2026-01-05', 'REMEDIATED')],
+      [
+        { findingId: 'a', fromStatus: 'OPEN', toStatus: 'REMEDIATED', rule: 'FINDING_ABSENT_CONSECUTIVE_SCANS', detail: {}, at: D('2026-03-01'), reportId: 'r2' },
+        { findingId: 'a', fromStatus: 'OPEN', toStatus: 'ASSIGNED', rule: 'FINDING_ASSIGNED', detail: {}, at: D('2026-01-14'), reportId: null },
+      ],
+      reports, [D('2026-01-19')], slaDays, D('2026-04-01'),
+    );
+    expect(result.trend.at(-1)).toMatchObject({ high: 0 });
+  });
+
   it('shows a finding under the severity it had on each date', () => {
     const result = analyse(
       [finding('a', '2026-01-05', 'OPEN', 'critical' as never)],
