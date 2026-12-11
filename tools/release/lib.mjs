@@ -1,6 +1,7 @@
 // Builds a self-contained, signed release: the server needs no package install and no Node.js of its own.
 import { assertVersion, run, sha256File, signManifest } from '@platform/ops';
 import { createWriteStream } from 'node:fs';
+import { createPublicKey } from 'node:crypto';
 import { copyFile, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, relative, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
@@ -51,5 +52,8 @@ export async function buildRelease({ version, out, privateKey, winsw, prepare })
   const path = resolve(out, `platform-${version}.json`);
   await writeFile(path, `${JSON.stringify(signed, null, 2)}\n`);
   await copyFile(path, resolve(out, 'latest.json'));
+  // What a person needs to install: the key to trust, and the installer.
+  await writeFile(resolve(out, 'release.pub'), createPublicKey(privateKey).export({ type: 'spki', format: 'pem' }));
+  for (const name of ['Install.cmd', 'Install.ps1']) await copyFile(join(import.meta.dirname, name), resolve(out, name));
   return path;
 }

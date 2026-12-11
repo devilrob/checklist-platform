@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { buildRelease } from '../../../tools/release/lib.mjs';
-import { backup, health, install, installedReleases, listBackups, paths, readState, restore, restoreBackup, rollback, type Services, update } from '../dist/index.js';
+import { backup, findPostgres, health, install, installedReleases, listBackups, paths, readState, restore, restoreBackup, rollback, type Services, setSettings, setup, prepareDatabase, update } from '../dist/index.js';
 import { run } from '../dist/run.js';
 
 const pgBin = process.env.PG_BIN!;
@@ -233,5 +233,68 @@ describe('a packaged release', () => {
     await services.stop();
     await restore(database, file);
     expect(await companies()).toEqual(['before update']);
+  });
+});
+
+describe('the guided setup', () => {
+  const admin = () => {
+    const parsed = new URL(url);
+    return { pgBin, host: parsed.hostname, port: parsed.port, admin: decodeURIComponent(parsed.username), adminPassword: decodeURIComponent(parsed.password) };
+  };
+
+  it('creates the role and the database, and never touches one that holds data', async () => {
+    const created = await prepareDatabase({ ...admin(), role: 'setuprole', database: 'setupdb' });
+    expect(created).toMatch(/^postgres:\/\/setuprole:[0-9a-f]{48}@/);
+    // The role can create tables in its database; an empty database is reused, one with tables is refused.
+    await run(join(pgBin, 'psql'), ['--no-psqlrc', created, '-c', 'create table kept (id int)']);
+    await expect(prepareDatabase({ ...admin(), role: 'setuprole', database: 'setupdb' })).rejects.toThrow('already holds data');
+    await expect(prepareDatabase({ ...admin(), adminPassword: 'wrong' })).rejects.toThrow('Cannot connect');
+    await expect(prepareDatabase({ ...admin(), role: 'bad name;' })).rejects.toThrow('not valid');
+  });
+
+  it('goes from an empty folder to an answering application', async () => {
+    const fresh = join(directory, 'guided');
+    const fake = processes(fresh);
+    const port = String(await freePort());
+    const pfx = join(directory, 'guided.pfx');
+    await writeFile(pfx, certificate('guided-passphrase'));
+    const steps: string[] = [];
+    try {
+      const result = await setup(
+        { root: fresh, ...{ pgBin, pgHost: admin().host, pgPort: admin().port, pgAdmin: admin().admin, pgAdminPassword: admin().adminPassword }, serverName: 'platform.example.com', port, pfx: '', pfxPassphrase: '', firewall: false },
+        manifests.first!, publicKeyFile, (message) => steps.push(message),
+        { services: fake, database: (options) => prepareDatabase({ ...options, role: 'guidedrole', database: 'guideddb' }), register: async () => undefined, certificate: async (file, passphrase) => { await writeFile(file, certificate(passphrase)); }, wait: 120 },
+      );
+      expect(result.address).toBe(`https://platform.example.com:${port}`);
+      expect(result.setupCode).toMatch(/\S{6,}/);
+      expect(steps.join('\n')).toContain('Self-signed certificate made');
+      const settings = await readFile(paths(fresh).env, 'utf8');
+      expect(settings).toMatch(/^DATABASE_URL=postgres:\/\/guidedrole:[0-9a-f]{48}@/m);
+      expect(settings).toMatch(/^TLS_PFX_PASSPHRASE=[0-9a-f]{32}$/m);
+      expect(settings).toMatch(/^APP_MASTER_KEY=.{44}$/m);
+      expect(await health(fresh)).toBe(true);
+      // A second run on the same folder is refused before anything is created.
+      await expect(setup({ root: fresh, pgBin, pgHost: 'h', pgPort: '1', pgAdmin: 'a', pgAdminPassword: 'p', serverName: 's', port, pfx, pfxPassphrase: 'x', firewall: false }, manifests.first!, publicKeyFile, report)).rejects.toThrow('use update');
+    } finally {
+      await fake.stop();
+    }
+  });
+
+  it('keeps unknown lines when it fills in the settings', async () => {
+    const file = join(directory, 'settings.env');
+    await writeFile(file, '# note\nPORT=443\nOTHER=1\n');
+    await setSettings(file, { PORT: '8443', ADDED: 'yes' });
+    expect(await readFile(file, 'utf8')).toBe('# note\nPORT=8443\nOTHER=1\nADDED=yes\n');
+  });
+
+  it('finds the newest PostgreSQL in the usual place', async () => {
+    const programs = join(directory, 'Program Files');
+    for (const version of ['15', '17']) {
+      await mkdir(join(programs, 'PostgreSQL', version, 'bin'), { recursive: true });
+      await writeFile(join(programs, 'PostgreSQL', version, 'bin', 'psql.exe'), '');
+    }
+    await mkdir(join(programs, 'PostgreSQL', '18', 'bin'), { recursive: true });
+    expect(await findPostgres(programs)).toBe(join(programs, 'PostgreSQL', '17', 'bin'));
+    expect(await findPostgres(join(directory, 'nowhere'))).toBeNull();
   });
 });

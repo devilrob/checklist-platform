@@ -19,9 +19,39 @@ goes to each server at installation.
 pnpm release --key C:\keys\platform\release.key --winsw <path to WinSW-x64.exe 2.14.2>
 ```
 
-It writes `release\platform-<version>.zip`, its signed manifest and `latest.json`.
+It writes `release\platform-<version>.zip`, its signed manifest, `latest.json`, `release.pub` and the two
+installer files: that folder is what you copy to a server.
 
-## First installation (elevated console)
+## First installation (the easy way)
+
+Needs PostgreSQL installed on the server and its administrator password. Copy the whole release
+folder (the zip, `latest.json`, `release.pub`, `Install.cmd`, `Install.ps1`) to the server and
+double-click `Install.cmd`. It asks for administrator rights and then asks:
+
+| Question | Notes |
+|---|---|
+| PostgreSQL bin folder | Found by itself under `Program Files\PostgreSQL` |
+| PostgreSQL host, port, administrator and its password | The password is typed hidden and never saved. The installer creates a role and a database named `platform` with a generated password; a database that already holds tables is never touched |
+| Server name people will type | Used for the address shown at the end and the certificate |
+| Port | 443 |
+| Company certificate (.pfx) and its passphrase | Leave empty to make a self-signed one; browsers will warn until you put the company certificate in `C:\Platform\config\.env` |
+| Open the firewall for the port? | Only if you answer yes |
+
+It then installs, writes `config\.env`, registers and starts the two Windows services, waits until the
+application answers, and prints the address and the first sign-in code. If something fails it says
+what. A failure before the application starts leaves a partial installation: remove the services
+(`platform.cmd services --remove`), delete the folder and drop the new database and role before running it again;
+an installation that finished is changed only with `update`.
+
+Back up `config\.env` apart from the database: without `APP_MASTER_KEY` the stored secrets cannot be read.
+
+Everything can also be given as flags (`platform.cmd setup --root C:\Platform --manifest ... --key ...
+--pg-bin ... --pg-host ... --pg-port ... --pg-admin ... --server-name ... --port ... --pfx ... --firewall`);
+the passwords go in the environment variables `PGADMINPASSWORD` and `PFXPASSPHRASE`.
+
+## First installation (by hand)
+
+Same result, step by step:
 
 1. Create an empty database and a role that owns it.
 2. Copy the zip, its manifest and `release.pub` to the server. Extract the zip to a temporary folder.

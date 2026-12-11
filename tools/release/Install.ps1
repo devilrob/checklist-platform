@@ -1,0 +1,26 @@
+<#
+  Installs Checklist Platform on this server. Keep this file next to the release zip,
+  its manifest (latest.json) and release.pub. Needs PostgreSQL already installed.
+  Install.cmd, or:  .\Install.ps1 [-Root C:\Platform]
+#>
+param([string] $Root = 'C:\Platform')
+$ErrorActionPreference = 'Stop'
+$identity = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
+if (-not $identity.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+  Start-Process powershell -Verb RunAs -Wait -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Root', "`"$Root`""
+  return
+}
+$here = Split-Path -Parent $PSCommandPath
+$manifest = Join-Path $here 'latest.json'
+$key = Join-Path $here 'release.pub'
+foreach ($file in $manifest, $key) { if (-not (Test-Path $file)) { throw "Missing $file. Copy the whole release folder." } }
+$zip = Join-Path $here ((Get-Content $manifest -Raw | ConvertFrom-Json).file)
+if (-not (Test-Path $zip)) { throw "Missing $zip. Copy the whole release folder." }
+$temporary = Join-Path ([IO.Path]::GetTempPath()) ('platform-setup-' + [Guid]::NewGuid().ToString('N'))
+try {
+  Expand-Archive $zip $temporary
+  & (Join-Path $temporary 'platform.cmd') setup --root $Root --manifest $manifest --key $key
+  if ($LASTEXITCODE -ne 0) { throw "Setup stopped (code $LASTEXITCODE). Read the message above." }
+} finally {
+  Remove-Item -Recurse -Force $temporary -ErrorAction SilentlyContinue
+}

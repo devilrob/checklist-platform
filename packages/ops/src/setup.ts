@@ -1,0 +1,137 @@
+import { randomBytes } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { hostname } from 'node:os';
+import { join } from 'node:path';
+import { install, paths, readState, type Report, waitForHealth } from './installation.js';
+import { run } from './run.js';
+import { registerServices, windowsServices } from './windows-services.js';
+
+export interface Answers {
+  root: string;
+  pgBin: string;
+  pgHost: string;
+  pgPort: string;
+  pgAdmin: string;
+  pgAdminPassword: string;
+  /** What people type in the browser. */
+  serverName: string;
+  port: string;
+  /** An existing certificate, or empty to make a self-signed one. */
+  pfx: string;
+  pfxPassphrase: string;
+  firewall: boolean;
+}
+
+/** Asks one question; `secret` hides what is typed. */
+export type Ask = (question: string, options?: { fallback?: string; secret?: boolean }) => Promise<string>;
+
+/** The newest PostgreSQL found in the usual place, or null. */
+export async function findPostgres(programFiles = process.env.ProgramFiles ?? 'C:\\Program Files'): Promise<string | null> {
+  const base = join(programFiles, 'PostgreSQL');
+  const versions = await readdir(base).catch(() => [] as string[]);
+  const found = versions
+    .filter((name) => /^\d+$/.test(name) && existsSync(join(base, name, 'bin', 'psql.exe')))
+    .sort((left, right) => Number(right) - Number(left));
+  return found[0] ? join(base, found[0], 'bin') : null;
+}
+
+/** Replaces `KEY=value` lines of a settings file, keeping everything else. */
+export async function setSettings(file: string, values: Record<string, string>): Promise<void> {
+  const remaining = new Map(Object.entries(values));
+  const lines = (await readFile(file, 'utf8')).split(/\r?\n/).map((line) => {
+    const key = /^([A-Z0-9_]+)=/.exec(line)?.[1];
+    if (!key || !remaining.has(key)) return line;
+    const value = remaining.get(key)!;
+    remaining.delete(key);
+    return `${key}=${value}`;
+  });
+  while (lines.at(-1) === '') lines.pop();
+  for (const [key, value] of remaining) lines.push(`${key}=${value}`);
+  await writeFile(file, lines.join('\n').replace(/\n*$/, '\n'));
+}
+
+const NAME = /^[a-z][a-z0-9_]{0,30}$/;
+
+/**
+ * Creates the application's role and database through an administrator account of PostgreSQL.
+ * A database that already holds tables is never touched.
+ */
+export async function prepareDatabase(
+  options: { pgBin: string; host: string; port: string; admin: string; adminPassword: string; role?: string; database?: string },
+): Promise<string> {
+  const role = options.role ?? 'platform';
+  const database = options.database ?? 'platform';
+  if (!NAME.test(role) || !NAME.test(database)) throw new Error('The database names are not valid');
+  const password = randomBytes(24).toString('hex');
+  const env = { PGHOST: options.host, PGPORT: options.port, PGUSER: options.admin, PGPASSWORD: options.adminPassword };
+  const psql = (sql: string, name = 'postgres') =>
+    run(join(options.pgBin, 'psql'), ['--no-psqlrc', '--tuples-only', '--no-align', '--set=ON_ERROR_STOP=1', '--dbname', name, '--command', sql], { env });
+  await psql('select 1').catch((error: Error) => {
+    throw new Error(`Cannot connect to PostgreSQL at ${options.host}:${options.port} as ${options.admin}: ${error.message}`);
+  });
+  const exists = (await psql(`select 1 from pg_database where datname = '${database}'`)).trim() === '1';
+  if (exists) {
+    const tables = Number((await psql("select count(*) from information_schema.tables where table_schema not in ('pg_catalog','information_schema')", database)).trim());
+    if (tables > 0) throw new Error(`The database "${database}" already holds data; remove it or pick another name`);
+  }
+  // The password is ours (hexadecimal) and the names are checked above, so nothing needs quoting.
+  const hasRole = (await psql(`select 1 from pg_roles where rolname = '${role}'`)).trim() === '1';
+  await psql(hasRole ? `alter role ${role} login password '${password}'` : `create role ${role} login password '${password}'`);
+  if (!exists) await psql(`create database ${database} owner ${role} encoding 'UTF8'`);
+  else await psql(`alter database ${database} owner to ${role}`);
+  return `postgres://${role}:${password}@${options.host}:${options.port}/${database}`;
+}
+
+/** A self-signed certificate for the server name, valid two years, exported with a passphrase. Windows only. */
+export async function createCertificate(file: string, passphrase: string, names: string[]): Promise<void> {
+  const script = `
+$ErrorActionPreference = 'Stop'
+$cert = New-SelfSignedCertificate -DnsName ${names.map((name) => `'${name}'`).join(',')} -CertStoreLocation Cert:\\LocalMachine\\My -NotAfter (Get-Date).AddYears(2)
+try { Export-PfxCertificate -Cert $cert -FilePath $env:PFX_FILE -Password (ConvertTo-SecureString $env:PFX_PASSPHRASE -AsPlainText -Force) | Out-Null }
+finally { Remove-Item "Cert:\\LocalMachine\\My\\$($cert.Thumbprint)" }`;
+  if (!names.every((name) => /^[\w.-]+$/.test(name))) throw new Error('The server name is not valid');
+  await run('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], { env: { PFX_FILE: file, PFX_PASSPHRASE: passphrase } });
+}
+
+/** Everything from an empty server to a running application. Needs an elevated console. */
+export async function setup(
+  answers: Answers,
+  manifestFile: string,
+  publicKeyFile: string,
+  report: Report,
+  steps: { certificate?: typeof createCertificate; database?: typeof prepareDatabase; services?: ReturnType<typeof windowsServices>; register?: typeof registerServices; wait?: number } = {},
+): Promise<{ address: string; setupCode: string | null }> {
+  const layout = paths(answers.root);
+  if (await readState(answers.root)) throw new Error('This folder already has an installation; use update');
+  const databaseUrl = await (steps.database ?? prepareDatabase)({
+    pgBin: answers.pgBin, host: answers.pgHost, port: answers.pgPort, admin: answers.pgAdmin, adminPassword: answers.pgAdminPassword,
+  });
+  report('Database ready');
+  await install(answers.root, manifestFile, publicKeyFile, report);
+  let pfx = answers.pfx;
+  let passphrase = answers.pfxPassphrase;
+  if (!pfx) {
+    pfx = join(paths(answers.root).root, 'config', 'server.pfx');
+    passphrase = randomBytes(16).toString('hex');
+    await (steps.certificate ?? createCertificate)(pfx, passphrase, [...new Set([answers.serverName, hostname()])]);
+    report('Self-signed certificate made: browsers will warn until you replace it with the company one');
+  }
+  await setSettings(layout.env, {
+    DATABASE_URL: databaseUrl, PG_BIN: answers.pgBin, PORT: answers.port, TLS_PFX_PATH: pfx, TLS_PFX_PASSPHRASE: passphrase,
+  });
+  await (steps.register ?? registerServices)(answers.root);
+  report('Windows services registered');
+  if (answers.firewall) {
+    await run('netsh', ['advfirewall', 'firewall', 'add', 'rule', 'name=Checklist Platform', 'dir=in', 'action=allow', 'protocol=TCP', `localport=${answers.port}`]);
+    report(`Firewall open for port ${answers.port}`);
+  }
+  const services = steps.services ?? windowsServices(answers.root);
+  await services.start();
+  if (!(await waitForHealth(answers.root, steps.wait ?? 90))) {
+    throw new Error(`The application did not answer; read the logs in ${join(layout.data, 'logs')}. To start the installation over, run "platform.cmd services --remove --root ${answers.root}", delete ${answers.root} and drop the new database and role in PostgreSQL`);
+  }
+  const setupCode = (await readFile(join(layout.data, 'setup-code.txt'), 'utf8').catch(() => null))?.trim() ?? null;
+  const address = `https://${answers.serverName}${answers.port === '443' ? '' : `:${answers.port}`}`;
+  return { address, setupCode };
+}
