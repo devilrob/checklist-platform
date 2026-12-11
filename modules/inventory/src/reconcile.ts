@@ -140,7 +140,7 @@ export async function reconcile(tx: Tx, orgId: string, report: ScanReport, repor
         status: next.status, absenceStreak: next.absenceStreak, lastReportAt: scanEnd, updatedAt: now,
         ...(ended ? { risk: null, clockStart: new Date(row.clockStart.getTime() + pausedMs(row.risk)) } : {}),
       }).where(and(eq(findings.id, row.id), eq(findings.orgId, orgId)));
-      await event(row.id, next.rule, row.status, next.status, 'scan');
+      await event(row.id, next.rule, row.status, next.status, 'scan', ended && row.risk ? { riskExpiredAt: row.risk.expiresAt } : {});
       if (next.status === 'REMEDIATED') outcome.remediated += 1; else outcome.pendingValidation += 1;
     }
   }

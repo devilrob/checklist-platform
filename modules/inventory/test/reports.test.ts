@@ -77,6 +77,17 @@ describe('analytics', () => {
     expect(result.remediation.high).toEqual({ count: 1, meanDays: 43, withinTerm: 0 });
   });
 
+  it('ends a pause where the risk really ended, not when the end was recorded', () => {
+    const step = (status: string, from: string, at: string, detail: Record<string, unknown> = {}) => ({ findingId: 'a', fromStatus: from, toStatus: status, rule: 'X', detail, at: D(at), reportId: null });
+    const result = analyse(
+      [finding('a', '2026-01-01', 'REMEDIATED')],
+      [step('RISK_ACCEPTED', 'OPEN', '2026-01-02'), step('OPEN', 'RISK_ACCEPTED', '2026-01-20', { expiredAt: D('2026-01-12').toISOString() }), step('REMEDIATED', 'OPEN', '2026-01-21')],
+      new Map(), [], slaDays, D('2026-03-01'),
+    );
+    // 20 days since first seen, 10 of them accepted (until the 12th), not 18.
+    expect(result.remediation.high.meanDays).toBe(10);
+  });
+
   it('keeps only the last 26 scan days', () => {
     const dates = Array.from({ length: 40 }, (_, index) => new Date(Date.UTC(2026, 0, 1 + index)));
     expect(analyse([], [], new Map(), dates, slaDays).trend).toHaveLength(26);

@@ -72,7 +72,12 @@ export function analyse(findings: FindingFacts[], events: EventFacts[], reportDa
       let paused = 0;
       let since: number | null = null;
       for (const step of steps.filter((entry) => entry.at >= started && entry.at <= closed.at)) {
-        if (since !== null) { paused += step.at - since; since = null; }
+        if (since !== null) {
+          // A term that ended before the event was recorded stopped the pause where it ended.
+          const ended = Date.parse(String(step.detail.expiredAt ?? step.detail.riskExpiredAt ?? ''));
+          paused += Math.max(0, Math.min(step.at, Number.isFinite(ended) ? ended : step.at) - since);
+          since = null;
+        }
         if (step.status === 'RISK_ACCEPTED') since = step.at;
       }
       const took = Math.max(0, (closed.at - started - paused) / DAY);
