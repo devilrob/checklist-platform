@@ -5,7 +5,7 @@ import type { Compliance } from '../model.js';
 
 export function Widget() {
   const { t } = useTranslation();
-  const data = useQuery({ queryKey: ['home', 'inspections'], queryFn: () => api<Compliance>('GET', '/api/inspections/compliance') });
+  const data = useQuery({ queryKey: ['home', 'inspections'], queryFn: () => api<Compliance>('GET', '/api/inspections/compliance'), refetchInterval: 60_000 });
   if (!data.data) return null;
   const { expected, done, closets } = data.data;
   const stale = closets.filter((closet) => closet.daysSince === null || closet.daysSince > 30).length;

@@ -5,7 +5,7 @@ import type { IncidentList } from '../model.js';
 
 export function Widget() {
   const { t } = useTranslation();
-  const data = useQuery({ queryKey: ['home', 'notifications'], queryFn: () => api<IncidentList>('GET', '/api/notifications/incidents?state=open') });
+  const data = useQuery({ queryKey: ['home', 'notifications'], queryFn: () => api<IncidentList>('GET', '/api/notifications/incidents?state=open'), refetchInterval: 60_000 });
   if (!data.data) return null;
   const open = data.data.total;
   return (

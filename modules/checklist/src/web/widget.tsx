@@ -5,7 +5,7 @@ import type { Compliance } from '../model.js';
 
 export function Widget() {
   const { t } = useTranslation();
-  const data = useQuery({ queryKey: ['home', 'checklist'], queryFn: () => api<Compliance>('GET', '/api/checklist/compliance') });
+  const data = useQuery({ queryKey: ['home', 'checklist'], queryFn: () => api<Compliance>('GET', '/api/checklist/compliance'), refetchInterval: 60_000 });
   if (!data.data) return null;
   const expected = data.data.templates.reduce((sum, row) => sum + row.expected, 0);
   const submitted = data.data.templates.reduce((sum, row) => sum + row.submitted, 0);
