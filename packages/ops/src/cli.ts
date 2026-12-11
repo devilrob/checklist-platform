@@ -1,12 +1,17 @@
+import { hostname } from 'node:os';
 import { join, resolve } from 'node:path';
+import { createInterface } from 'node:readline/promises';
+import { Writable } from 'node:stream';
 import { parseArgs } from 'node:util';
 import { backup } from './backup.js';
 import { health, install, paths, readServerSettings, readState, restoreBackup, rollback, update } from './installation.js';
 import { run } from './run.js';
+import { type Ask, findPostgres, setup } from './setup.js';
 import { registerServices, unregisterServices, windowsServices } from './windows-services.js';
 
 const USAGE = `platform <command> --root <folder>
 
+  setup     --manifest <file> --key <public key>   Guided first installation (asks what it needs)
   install   --manifest <file> --key <public key>   First installation
   services  [--remove]                             Register or remove the Windows services
   start | stop | status
@@ -23,6 +28,8 @@ const { values, positionals } = parseArgs({
     root: { type: 'string' }, manifest: { type: 'string' }, key: { type: 'string' }, file: { type: 'string' },
     from: { type: 'string' }, apply: { type: 'boolean' }, company: { type: 'string' },
     yes: { type: 'boolean' }, remove: { type: 'boolean' },
+    'pg-bin': { type: 'string' }, 'pg-host': { type: 'string' }, 'pg-port': { type: 'string' }, 'pg-admin': { type: 'string' }, 'db-role': { type: 'string' }, 'db-name': { type: 'string' },
+    'server-name': { type: 'string' }, port: { type: 'string' }, pfx: { type: 'string' }, firewall: { type: 'boolean' },
   },
 });
 
@@ -35,16 +42,62 @@ const confirm = () => {
 };
 const report = (message: string) => console.log(message);
 
+/** Questions on the console; a flag or environment variable answers without asking. */
+function asker(): { ask: Ask; close: () => void } {
+  let hidden = false;
+  // What is typed for a secret never reaches the screen.
+  const output = new Writable({ write(chunk, _encoding, done) { if (!hidden) process.stdout.write(chunk); done(); } });
+  const reader = createInterface({ input: process.stdin, output, terminal: Boolean(process.stdin.isTTY), historySize: 0 });
+  const ask: Ask = async (question, options = {}) => {
+    process.stdout.write(`${question}${options.fallback ? ` [${options.fallback}]` : ''}: `);
+    hidden = Boolean(options.secret);
+    const typed = await reader.question('');
+    // A password keeps every character, spaces included.
+    const answer = options.secret ? typed : typed.trim();
+    if (hidden) process.stdout.write('\n');
+    hidden = false;
+    return answer || options.fallback || '';
+  };
+  return { ask, close: () => reader.close() };
+}
+
+async function guidedSetup(root: string) {
+  const { ask, close } = asker();
+  try {
+    const found = await findPostgres();
+    const pgBin = values['pg-bin'] ?? (await ask('PostgreSQL bin folder', { fallback: found ?? undefined }));
+    const pgHost = values['pg-host'] ?? (await ask('PostgreSQL host', { fallback: 'localhost' }));
+    const pgPort = values['pg-port'] ?? (await ask('PostgreSQL port', { fallback: '5432' }));
+    const pgAdmin = values['pg-admin'] ?? (await ask('PostgreSQL administrator', { fallback: 'postgres' }));
+    const pgAdminPassword = process.env.PGADMINPASSWORD ?? (await ask('Its password (not kept)', { secret: true }));
+    const serverName = values['server-name'] ?? (await ask('Server name people will type', { fallback: hostname().toLowerCase() }));
+    const port = values.port ?? (await ask('Port', { fallback: '443' }));
+    const pfx = values.pfx ?? (await ask('Company certificate (.pfx file), empty to make a self-signed one'));
+    const pfxPassphrase = pfx ? (process.env.PFXPASSPHRASE ?? (await ask('Certificate passphrase', { secret: true }))) : '';
+    const firewall = values.firewall ?? /^y/i.test(await ask(`Open the firewall for port ${port}? (y/n)`, { fallback: 'n' }));
+    const result = await setup(
+      { root, pgBin, pgHost, pgPort, pgAdmin, pgAdminPassword, role: values['db-role'], database: values['db-name'], serverName, port, pfx, pfxPassphrase, firewall },
+      need(values.manifest, 'manifest'), need(values.key, 'key'), report,
+    );
+    report(`\nReady: ${result.address}`);
+    report(result.setupCode ? `First sign-in code: ${result.setupCode}` : 'The first sign-in code is in data\\setup-code.txt');
+  } finally {
+    close();
+  }
+}
+
 async function main() {
   const command = positionals[0];
   if (!command) return console.log(USAGE);
-  const root = need(values.root, 'root');
+  const root = need(values.root ?? (command === 'setup' ? 'C:\\Platform' : undefined), 'root');
   const database = async () => {
     const settings = await readServerSettings(root);
     return { url: settings.DATABASE_URL!, binDirectory: settings.PG_BIN! };
   };
   const services = windowsServices(root);
   switch (command) {
+    case 'setup':
+      return guidedSetup(root);
     case 'install':
       return install(root, need(values.manifest, 'manifest'), need(values.key, 'key'), report);
     case 'services':

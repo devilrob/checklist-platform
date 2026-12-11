@@ -115,7 +115,7 @@ export async function health(root: string): Promise<boolean> {
   });
 }
 
-async function waitForHealth(root: string, seconds: number): Promise<boolean> {
+export async function waitForHealth(root: string, seconds: number): Promise<boolean> {
   for (let elapsed = 0; elapsed < seconds; elapsed += 1) {
     if (await health(root)) return true;
     await new Promise((done) => setTimeout(done, 1000));
