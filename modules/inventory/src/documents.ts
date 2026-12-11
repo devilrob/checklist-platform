@@ -44,7 +44,9 @@ const history = (f: FindingFacts): Section => ({ heading: 'History', rows: f.eve
 
 /** The scans that are said to have confirmed a fix, never more than the events show. */
 function validation(f: FindingFacts): string {
-  const clean = f.events.filter((event) => event.rule === 'FINDING_ABSENT_COMPLETED_SCAN' || event.rule === 'FINDING_ABSENT_CONSECUTIVE_SCANS');
+  // Only the reports since the finding last came back count towards the fix being described.
+  const lastBack = f.events.map((event) => event.to).lastIndexOf('REOPENED');
+  const clean = f.events.slice(lastBack + 1).filter((event) => event.rule === 'FINDING_ABSENT_COMPLETED_SCAN' || event.rule === 'FINDING_ABSENT_CONSECUTIVE_SCANS');
   if (f.status === 'REMEDIATED') return `Confirmed by the scanner: ${clean.length} report(s) no longer showed it (${clean.map((event) => stamp(event.at)).join('; ')}).`;
   if (f.status === 'PENDING_VALIDATION') return `Waiting for the scanner: ${clean.length} report(s) so far did not show it.`;
   return 'Not confirmed by the scanner.';

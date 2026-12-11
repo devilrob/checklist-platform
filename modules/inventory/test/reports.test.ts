@@ -14,7 +14,7 @@ describe('analytics', () => {
   it('replays what was open at the end of each scan, dating scanner events by their report', () => {
     const result = analyse(
       [finding('a', '2026-01-05', 'REMEDIATED'), finding('b', '2026-01-12', 'OPEN', 'low')],
-      [{ findingId: 'a', toStatus: 'REMEDIATED', at: D('2026-03-01'), reportId: 'r3' }],
+      [{ findingId: 'a', fromStatus: 'PENDING_VALIDATION', toStatus: 'REMEDIATED', rule: 'FINDING_ABSENT_CONSECUTIVE_SCANS', detail: {}, at: D('2026-03-01'), reportId: 'r3' }],
       reports, [D('2026-01-05'), D('2026-01-12'), D('2026-01-19')], slaDays, D('2026-02-01'),
     );
     expect(result.trend).toEqual([
@@ -27,12 +27,44 @@ describe('analytics', () => {
   it('measures time to fix against the term, and the age of what is still open', () => {
     const result = analyse(
       [finding('a', '2026-01-01', 'REMEDIATED'), finding('b', '2026-01-01', 'REMEDIATED'), finding('c', '2025-01-01', 'OPEN'), finding('d', '2026-01-20', 'OPEN')],
-      [{ findingId: 'a', toStatus: 'REMEDIATED', at: D('2026-01-11'), reportId: null }, { findingId: 'b', toStatus: 'REMEDIATED', at: D('2026-03-11'), reportId: null }],
+      [{ findingId: 'a', fromStatus: 'PENDING_VALIDATION', toStatus: 'REMEDIATED', rule: 'FINDING_ABSENT_CONSECUTIVE_SCANS', detail: {}, at: D('2026-01-11'), reportId: null }, { findingId: 'b', fromStatus: 'PENDING_VALIDATION', toStatus: 'REMEDIATED', rule: 'FINDING_ABSENT_CONSECUTIVE_SCANS', detail: {}, at: D('2026-03-11'), reportId: null }],
       new Map(), [], slaDays, D('2026-02-01'),
     );
     expect(result.remediation.high).toEqual({ count: 2, meanDays: 39.5, withinTerm: 1 });
     expect(result.aging).toEqual({ upTo30: 1, upTo90: 0, upTo180: 0, over180: 1 });
     expect(result.sla.high.on_track).toBe(2);
+  });
+
+  it('does not let evidence recorded late reopen a finding the scans closed', () => {
+    const result = analyse(
+      [finding('a', '2026-01-05', 'REMEDIATED')],
+      [
+        { findingId: 'a', fromStatus: 'PENDING_VALIDATION', toStatus: 'REMEDIATED', rule: 'FINDING_ABSENT_CONSECUTIVE_SCANS', detail: {}, at: D('2026-03-01'), reportId: 'r2' },
+        { findingId: 'a', fromStatus: 'PENDING_VALIDATION', toStatus: 'PENDING_VALIDATION', rule: 'REMEDIATION_EVIDENCE_RECORDED', detail: {}, at: D('2026-03-05'), reportId: null },
+      ],
+      reports, [D('2026-01-19')], slaDays, D('2026-04-01'),
+    );
+    expect(result.trend.at(-1)).toMatchObject({ high: 0 });
+  });
+
+  it('shows a finding under the severity it had on each date', () => {
+    const result = analyse(
+      [finding('a', '2026-01-05', 'OPEN', 'critical' as never)],
+      [{ findingId: 'a', fromStatus: 'OPEN', toStatus: 'OPEN', rule: 'FINDING_SEVERITY_CHANGED', detail: { from: { bucket: 'high' }, to: { bucket: 'critical' } }, at: D('2026-01-12'), reportId: 'r2' }],
+      reports, [D('2026-01-05'), D('2026-01-19')], slaDays, D('2026-02-01'),
+    );
+    expect(result.trend.map((point) => [point.high, point.critical])).toEqual([[1, 0], [0, 1]]);
+  });
+
+  it('counts the term from when the finding last came back, without the time a risk was accepted', () => {
+    const step = (status: string, from: string, at: string) => ({ findingId: 'a', fromStatus: from, toStatus: status, rule: 'X', detail: {}, at: D(at), reportId: null });
+    const result = analyse(
+      [finding('a', '2026-01-01', 'REMEDIATED')],
+      [step('REMEDIATED', 'PENDING_VALIDATION', '2026-01-10'), step('REOPENED', 'REMEDIATED', '2026-06-01'), step('RISK_ACCEPTED', 'REOPENED', '2026-06-02'), step('OPEN', 'RISK_ACCEPTED', '2026-06-22'), step('REMEDIATED', 'OPEN', '2026-06-28')],
+      new Map(), [], slaDays, D('2026-07-01'),
+    );
+    // 27 days since it came back, 20 of them with the risk accepted: 7 days against a 30 day term.
+    expect(result.remediation.high).toEqual({ count: 1, meanDays: 7, withinTerm: 1 });
   });
 
   it('keeps only the last 26 scan days', () => {
@@ -65,6 +97,12 @@ describe('documents', () => {
     const text = JSON.stringify(content);
     expect(text).toContain('boss@example.test, 2026-02-01 09:00 UTC');
     expect(text).toContain('2026-06-01 00:00 UTC');
+  });
+
+  it('counts only the clean reports since the finding last came back', () => {
+    const clean = (day: string) => ({ at: D(day), actor: 'scanner', rule: 'FINDING_ABSENT_COMPLETED_SCAN', to: 'PENDING_VALIDATION' });
+    const text = JSON.stringify(remediationContent(facts({ status: 'PENDING_VALIDATION', events: [clean('2026-01-05'), clean('2026-01-12'), { at: D('2026-03-01'), actor: 'scanner', rule: 'FINDING_REOPENED_BY_SCANNER', to: 'REOPENED' }, clean('2026-03-08')] })));
+    expect(text).toContain('Waiting for the scanner: 1 report(s) so far');
   });
 
   it('changes its hash only when its facts change', () => {

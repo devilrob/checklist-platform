@@ -42,7 +42,7 @@ export class InsightsController {
     const [settings, rows, events, reports] = await Promise.all([
       readSettings(this.db, orgId),
       this.db.select().from(findings).where(eq(findings.orgId, orgId)),
-      this.db.select({ findingId: findingEvents.findingId, toStatus: findingEvents.toStatus, at: findingEvents.at, reportId: findingEvents.reportId }).from(findingEvents).where(eq(findingEvents.orgId, orgId)),
+      this.db.select({ findingId: findingEvents.findingId, fromStatus: findingEvents.fromStatus, toStatus: findingEvents.toStatus, rule: findingEvents.rule, detail: findingEvents.detail, at: findingEvents.at, reportId: findingEvents.reportId }).from(findingEvents).where(eq(findingEvents.orgId, orgId)),
       this.db.select({ id: scanReports.id, scanEnd: scanReports.scanEnd }).from(scanReports).where(eq(scanReports.orgId, orgId)),
     ]);
     const now = Date.now();
@@ -92,7 +92,7 @@ export class InsightsController {
       if (kind === 'risk' && (row.status !== 'RISK_ACCEPTED' || row.risk?.status !== 'approved')) throw new ConflictException({ error: 'document_not_allowed', status: row.status });
       const events = await tx.select().from(findingEvents).where(and(eq(findingEvents.findingId, id), eq(findingEvents.orgId, orgId))).orderBy(asc(findingEvents.at));
       const reportIds = [...new Set(events.flatMap((event) => (event.reportId ? [event.reportId] : [])))];
-      const dates = new Map((reportIds.length ? await tx.select({ id: scanReports.id, scanEnd: scanReports.scanEnd }).from(scanReports).where(inArray(scanReports.id, reportIds)) : []).map((report) => [report.id, report.scanEnd]));
+      const dates = new Map((reportIds.length ? await tx.select({ id: scanReports.id, scanEnd: scanReports.scanEnd }).from(scanReports).where(and(eq(scanReports.orgId, orgId), inArray(scanReports.id, reportIds))) : []).map((report) => [report.id, report.scanEnd]));
       const facts: FindingFacts = {
         id, title: row.title, hostname: row.hostname, assetKey: row.assetKey, ip: row.ip, port: row.port, protocol: row.protocol, oid: row.oid, cves: row.cves, severity: row.severity, bucket: row.bucket,
         status: row.status, summary: row.summary, solution: row.solution, firstSeen: row.firstSeen, lastSeen: row.lastSeen, assigneeName: row.assigneeName, evidence: row.evidence, risk: row.risk,
@@ -100,7 +100,7 @@ export class InsightsController {
       };
       const content = kind === 'risk' ? riskContent(facts) : remediationContent(facts);
       const contentHash = hashOf(content);
-      const [latest] = await tx.select(noContent).from(documents).where(and(eq(documents.findingId, id), eq(documents.kind, kind))).orderBy(desc(documents.version)).limit(1);
+      const [latest] = await tx.select(noContent).from(documents).where(and(eq(documents.orgId, orgId), eq(documents.findingId, id), eq(documents.kind, kind))).orderBy(desc(documents.version)).limit(1);
       if (latest?.contentHash === contentHash) return { ...documentInfo(latest), reused: true };
       const version = (latest?.version ?? 0) + 1;
       const now = new Date();

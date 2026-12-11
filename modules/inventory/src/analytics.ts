@@ -2,7 +2,7 @@ import { BUCKETS, type Bucket } from './model.js';
 import type { SlaState } from './lifecycle.js';
 
 export interface FindingFacts { id: string; bucket: Bucket; firstSeen: Date; status: string; slaState: SlaState }
-export interface EventFacts { findingId: string; toStatus: string; at: Date; reportId: string | null }
+export interface EventFacts { findingId: string; fromStatus: string | null; toStatus: string; rule: string; detail: Record<string, unknown>; at: Date; reportId: string | null }
 
 export interface Analytics {
   /** Open findings per severity at the end of each of the last reports, oldest first. */
@@ -25,14 +25,25 @@ const emptyCounts = (): Record<Bucket, number> => ({ critical: 0, high: 0, mediu
  * and a scanner event counts at the date of the report that caused it, not the day it was processed.
  */
 export function analyse(findings: FindingFacts[], events: EventFacts[], reportDates: Map<string, Date>, scanDates: Date[], slaDays: Record<Bucket, number>, now = new Date()): Analytics {
-  const byFinding = new Map<string, { at: number; status: string }[]>();
+  type Step = { at: number; status: string; rule: string; detail: Record<string, unknown>; from: string | null };
+  const byFinding = new Map<string, Step[]>();
   for (const event of events) {
     const date = event.reportId ? reportDates.get(event.reportId) : undefined;
     const list = byFinding.get(event.findingId) ?? [];
-    list.push({ at: (date ?? event.at).getTime(), status: event.toStatus });
+    list.push({ at: (date ?? event.at).getTime(), status: event.toStatus, rule: event.rule, detail: event.detail, from: event.fromStatus });
     byFinding.set(event.findingId, list);
   }
   for (const list of byFinding.values()) list.sort((a, b) => a.at - b.at);
+  // Only a real change of state moves a finding between open and closed; evidence and assignments keep the state they found.
+  const transitions = (id: string) => (byFinding.get(id) ?? []).filter((step) => step.from !== step.status);
+  const severityChanges = (id: string) => (byFinding.get(id) ?? []).filter((step) => step.rule === 'FINDING_SEVERITY_CHANGED');
+  const bucketAt = (finding: FindingFacts, end: number): Bucket => {
+    const changes = severityChanges(finding.id);
+    if (!changes.length) return finding.bucket;
+    const last = changes.filter((step) => step.at <= end).at(-1);
+    const read = (value: unknown): Bucket | null => ((value as { bucket?: Bucket } | undefined)?.bucket ?? null);
+    return (last ? read(last.detail.to) : read(changes[0]!.detail.from)) ?? finding.bucket;
+  };
 
   const days = [...new Set(scanDates.map((date) => date.toISOString().slice(0, 10)))].sort().slice(-TREND_POINTS);
   const trend = days.map((day) => {
@@ -40,8 +51,8 @@ export function analyse(findings: FindingFacts[], events: EventFacts[], reportDa
     const open = emptyCounts();
     for (const finding of findings) {
       if (finding.firstSeen.getTime() > end) continue;
-      const last = (byFinding.get(finding.id) ?? []).filter((event) => event.at <= end).at(-1);
-      if (last?.status !== 'REMEDIATED') open[finding.bucket] += 1;
+      const last = transitions(finding.id).filter((step) => step.at <= end).at(-1);
+      if (last?.status !== 'REMEDIATED') open[bucketAt(finding, end)] += 1;
     }
     return { date: day, ...open };
   });
@@ -52,9 +63,19 @@ export function analyse(findings: FindingFacts[], events: EventFacts[], reportDa
   const totals = emptyCounts();
   for (const finding of findings) {
     if (finding.status === 'REMEDIATED') {
-      const closed = (byFinding.get(finding.id) ?? []).filter((event) => event.status === 'REMEDIATED').at(-1);
+      const steps = transitions(finding.id);
+      const closed = steps.filter((step) => step.status === 'REMEDIATED').at(-1);
       if (!closed) continue;
-      const took = Math.max(0, (closed.at - finding.firstSeen.getTime()) / DAY);
+      // The term counts from the start of the cycle that was closed (first sighting, or the last time it came back), without the time a risk was accepted.
+      const reopened = steps.filter((step) => step.status === 'REOPENED' && step.at < closed.at).at(-1);
+      const started = reopened ? reopened.at : finding.firstSeen.getTime();
+      let paused = 0;
+      let since: number | null = null;
+      for (const step of steps.filter((entry) => entry.at >= started && entry.at <= closed.at)) {
+        if (since !== null) { paused += step.at - since; since = null; }
+        if (step.status === 'RISK_ACCEPTED') since = step.at;
+      }
+      const took = Math.max(0, (closed.at - started - paused) / DAY);
       const row = remediation[finding.bucket];
       row.count += 1;
       totals[finding.bucket] += took;
