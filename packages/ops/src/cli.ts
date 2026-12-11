@@ -51,7 +51,9 @@ function asker(): { ask: Ask; close: () => void } {
   const ask: Ask = async (question, options = {}) => {
     process.stdout.write(`${question}${options.fallback ? ` [${options.fallback}]` : ''}: `);
     hidden = Boolean(options.secret);
-    const answer = (await reader.question('')).trim();
+    const typed = await reader.question('');
+    // A password keeps every character, spaces included.
+    const answer = options.secret ? typed : typed.trim();
     if (hidden) process.stdout.write('\n');
     hidden = false;
     return answer || options.fallback || '';

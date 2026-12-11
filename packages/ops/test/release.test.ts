@@ -290,8 +290,8 @@ describe('the guided setup', () => {
 
   it('writes values the settings parser reads back unchanged', async () => {
     const file = join(directory, 'quoted.env');
-    await writeFile(file, 'A=\nB=\nC=\nD=\n');
-    const values = { A: 'abc#def', B: 'with space "and" quotes', C: "it's # \"both\"", D: String.raw`C:\folder\file.pfx` };
+    await writeFile(file, 'A=\nB=\nC=\nD=\nE=\nF=\n');
+    const values = { A: 'abc#def', B: 'with space "and" quotes', C: "it's # \"both\"", D: String.raw`C:\folder\file.pfx`, E: String.raw`C:\new folder\PostgreSQL\bin`, F: String.raw`x\n # y` };
     await setSettings(file, values);
     expect(parseEnv(await readFile(file, 'utf8'))).toEqual(values);
     await expect(setSettings(file, { A: 'a\nb' })).rejects.toThrow('line break');

@@ -40,8 +40,9 @@ export async function findPostgres(programFiles = process.env.ProgramFiles ?? 'C
 export function quoted(value: string): string {
   if (/^[\w@%+=:,./\\-]*$/.test(value)) return value;
   if (/[\r\n]/.test(value)) throw new Error('A setting cannot contain a line break');
-  const quote = ['"', "'", '`'].find((mark) => !value.includes(mark));
-  if (!quote) throw new Error('A setting cannot contain all three kinds of quotation mark');
+  // Double quotes turn a written \n into a line break, so they are the last choice.
+  const quote = ["'", '`', '"'].find((mark) => !value.includes(mark) && (mark !== '"' || !value.includes('\\n')));
+  if (!quote) throw new Error('This value cannot be written to the settings file safely');
   return `${quote}${value}${quote}`;
 }
 
@@ -89,7 +90,8 @@ export async function prepareDatabase(
   await psql(hasRole ? `alter role ${role} login password '${password}'` : `create role ${role} login password '${password}'`);
   if (!exists) await psql(`create database ${database} owner ${role} encoding 'UTF8'`);
   else await psql(`alter database ${database} owner to ${role}`);
-  return `postgres://${role}:${password}@${options.host}:${options.port}/${database}`;
+  const host = options.host.includes(':') && !options.host.startsWith('[') ? `[${options.host}]` : options.host;
+  return `postgres://${role}:${password}@${host}:${options.port}/${database}`;
 }
 
 /** A self-signed certificate for the server name, valid two years, exported with a passphrase. Windows only. */
