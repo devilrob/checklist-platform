@@ -67,6 +67,16 @@ describe('analytics', () => {
     expect(result.remediation.high).toEqual({ count: 1, meanDays: 7, withinTerm: 1 });
   });
 
+  it('does not restart the term when a finding comes back before it was ever confirmed fixed', () => {
+    const step = (status: string, from: string, at: string) => ({ findingId: 'a', fromStatus: from, toStatus: status, rule: 'X', detail: {}, at: D(at), reportId: null });
+    const result = analyse(
+      [finding('a', '2026-01-01', 'REMEDIATED')],
+      [step('PENDING_VALIDATION', 'OPEN', '2026-02-10'), step('REOPENED', 'PENDING_VALIDATION', '2026-02-11'), step('REMEDIATED', 'REOPENED', '2026-02-13')],
+      new Map(), [], slaDays, D('2026-03-01'),
+    );
+    expect(result.remediation.high).toEqual({ count: 1, meanDays: 43, withinTerm: 0 });
+  });
+
   it('keeps only the last 26 scan days', () => {
     const dates = Array.from({ length: 40 }, (_, index) => new Date(Date.UTC(2026, 0, 1 + index)));
     expect(analyse([], [], new Map(), dates, slaDays).trend).toHaveLength(26);

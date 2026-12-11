@@ -67,7 +67,7 @@ export function analyse(findings: FindingFacts[], events: EventFacts[], reportDa
       const closed = steps.filter((step) => step.status === 'REMEDIATED').at(-1);
       if (!closed) continue;
       // The term counts from the start of the cycle that was closed (first sighting, or the last time it came back), without the time a risk was accepted.
-      const reopened = steps.filter((step) => step.status === 'REOPENED' && step.at < closed.at).at(-1);
+      const reopened = steps.filter((step) => step.status === 'REOPENED' && step.from === 'REMEDIATED' && step.at < closed.at).at(-1);
       const started = reopened ? reopened.at : finding.firstSeen.getTime();
       let paused = 0;
       let since: number | null = null;
