@@ -14,6 +14,9 @@ export interface Answers {
   pgPort: string;
   pgAdmin: string;
   pgAdminPassword: string;
+  /** Names for the new role and database; both `platform` when empty. */
+  role?: string;
+  database?: string;
   /** What people type in the browser. */
   serverName: string;
   port: string;
@@ -87,6 +90,10 @@ export async function prepareDatabase(
   }
   // The password is ours (hexadecimal) and the names are checked above, so nothing needs quoting.
   const hasRole = (await psql(`select 1 from pg_roles where rolname = '${role}'`)).trim() === '1';
+  // A role belongs to the whole cluster: only one that already owns this database is ours to reset.
+  if (hasRole && (!exists || (await psql(`select pg_get_userbyid(datdba) from pg_database where datname = '${database}'`)).trim() !== role)) {
+    throw new Error(`The role "${role}" already exists and is not the owner of "${database}"; choose other names for the new role and database`);
+  }
   await psql(hasRole ? `alter role ${role} login password '${password}'` : `create role ${role} login password '${password}'`);
   if (!exists) await psql(`create database ${database} owner ${role} encoding 'UTF8'`);
   else await psql(`alter database ${database} owner to ${role}`);
@@ -117,6 +124,7 @@ export async function setup(
   if (await readState(answers.root)) throw new Error('This folder already has an installation; use update');
   const databaseUrl = await (steps.database ?? prepareDatabase)({
     pgBin: answers.pgBin, host: answers.pgHost, port: answers.pgPort, admin: answers.pgAdmin, adminPassword: answers.pgAdminPassword,
+    role: answers.role || undefined, database: answers.database || undefined,
   });
   report('Database ready');
   await install(answers.root, manifestFile, publicKeyFile, report);

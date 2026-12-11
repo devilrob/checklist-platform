@@ -249,6 +249,8 @@ describe('the guided setup', () => {
     // The role can create tables in its database; an empty database is reused, one with tables is refused.
     await run(join(pgBin, 'psql'), ['--no-psqlrc', created, '-c', 'create table kept (id int)']);
     await expect(prepareDatabase({ ...admin(), role: 'setuprole', database: 'setupdb' })).rejects.toThrow('already holds data');
+    // A role that exists for something else is not ours to reset.
+    await expect(prepareDatabase({ ...admin(), role: 'setuprole', database: 'otherdb' })).rejects.toThrow('already exists');
     await expect(prepareDatabase({ ...admin(), adminPassword: 'wrong' })).rejects.toThrow('Cannot connect');
     await expect(prepareDatabase({ ...admin(), role: 'bad name;' })).rejects.toThrow('not valid');
   });

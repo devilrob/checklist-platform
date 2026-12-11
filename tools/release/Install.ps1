@@ -3,11 +3,11 @@
   its manifest (latest.json) and release.pub. Needs PostgreSQL already installed.
   Install.cmd, or:  .\Install.ps1 [-Root C:\Platform]
 #>
-param([string] $Root = 'C:\Platform')
+param([string] $Root = 'C:\Platform', [switch] $Elevated)
 $ErrorActionPreference = 'Stop'
 $identity = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not $identity.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-  Start-Process powershell -Verb RunAs -Wait -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Root', "`"$Root`""
+  Start-Process powershell -Verb RunAs -Wait -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Root', "`"$Root`"", '-Elevated'
   return
 }
 $here = Split-Path -Parent $PSCommandPath
@@ -23,4 +23,6 @@ try {
   if ($LASTEXITCODE -ne 0) { throw "Setup stopped (code $LASTEXITCODE). Read the message above." }
 } finally {
   Remove-Item -Recurse -Force $temporary -ErrorAction SilentlyContinue
+  # The elevated window is a new one: keep it open so the address, the code or the error can be read.
+  if ($Elevated) { Read-Host 'Press Enter to close' | Out-Null }
 }

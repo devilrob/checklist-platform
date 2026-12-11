@@ -28,7 +28,7 @@ const { values, positionals } = parseArgs({
     root: { type: 'string' }, manifest: { type: 'string' }, key: { type: 'string' }, file: { type: 'string' },
     from: { type: 'string' }, apply: { type: 'boolean' }, company: { type: 'string' },
     yes: { type: 'boolean' }, remove: { type: 'boolean' },
-    'pg-bin': { type: 'string' }, 'pg-host': { type: 'string' }, 'pg-port': { type: 'string' }, 'pg-admin': { type: 'string' },
+    'pg-bin': { type: 'string' }, 'pg-host': { type: 'string' }, 'pg-port': { type: 'string' }, 'pg-admin': { type: 'string' }, 'db-role': { type: 'string' }, 'db-name': { type: 'string' },
     'server-name': { type: 'string' }, port: { type: 'string' }, pfx: { type: 'string' }, firewall: { type: 'boolean' },
   },
 });
@@ -76,7 +76,7 @@ async function guidedSetup(root: string) {
     const pfxPassphrase = pfx ? (process.env.PFXPASSPHRASE ?? (await ask('Certificate passphrase', { secret: true }))) : '';
     const firewall = values.firewall ?? /^y/i.test(await ask(`Open the firewall for port ${port}? (y/n)`, { fallback: 'n' }));
     const result = await setup(
-      { root, pgBin, pgHost, pgPort, pgAdmin, pgAdminPassword, serverName, port, pfx, pfxPassphrase, firewall },
+      { root, pgBin, pgHost, pgPort, pgAdmin, pgAdminPassword, role: values['db-role'], database: values['db-name'], serverName, port, pfx, pfxPassphrase, firewall },
       need(values.manifest, 'manifest'), need(values.key, 'key'), report,
     );
     report(`\nReady: ${result.address}`);
