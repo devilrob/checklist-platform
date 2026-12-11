@@ -5,8 +5,15 @@ import { RunPage } from './web/run.js';
 import { SettingsPage } from './web/settings.js';
 import { TemplatesPage } from './web/templates.js';
 
+import { texts as base } from './web/texts.js';
+import { Widget } from './web/widget.js';
+
 export { manifest } from './manifest.js';
-export { texts } from './web/texts.js';
+export const texts = {
+  en: { checklist: { ...base.en.checklist, widget: { title: 'Daily checklist', none: 'Nothing scheduled', ok: 'Up to date', behind: 'Behind', note: '{{submitted}} of {{expected}} sent in the last 30 days; {{missed}} missed today' } } },
+  es: { checklist: { ...base.es.checklist, widget: { title: 'Checklist diario', none: 'Nada programado', ok: 'Al día', behind: 'Atrasado', note: '{{submitted}} de {{expected}} enviados en los últimos 30 días; {{missed}} sin enviar hoy' } } },
+};
+export const widgets = [{ permission: 'checklist.read', render: () => <Widget /> }];
 
 type Me = { permissions: string[] };
 

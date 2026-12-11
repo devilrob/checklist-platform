@@ -6,7 +6,14 @@ import { TemplatesPage } from './web/templates.js';
 
 export { manifest } from './manifest.js';
 export { StatusPage } from './web/public.js';
-export { texts } from './web/texts.js';
+import { texts as base } from './web/texts.js';
+import { Widget } from './web/widget.js';
+
+export const texts = {
+  en: { notifications: { ...base.en.notifications, widget: { title: 'Open incidents', none: 'None open', open: 'Open now' } } },
+  es: { notifications: { ...base.es.notifications, widget: { title: 'Incidentes abiertos', none: 'Ninguno abierto', open: 'Abiertos ahora' } } },
+};
+export const widgets = [{ permission: 'notifications.read', render: () => <Widget /> }];
 
 type Me = { permissions: string[] };
 

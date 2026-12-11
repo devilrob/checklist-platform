@@ -11,7 +11,7 @@ export const en = {
     hint: 'At least 12 characters.', change: 'Change password', mustChange: 'Choose your own password to continue.',
   },
   setup: { title: 'First setup', intro: 'The setup code is in the file setup-code.txt in the server data folder.', code: 'Setup code', organization: 'Company name', name: 'Your name', create: 'Create administrator' },
-  home: { welcome: 'Welcome, {{name}}', intro: 'Choose a section from the menu.' },
+  home: { welcome: 'Welcome, {{name}}', intro: 'Choose a section from the menu.', summary: 'Summary' },
   common: { save: 'Save', saved: 'Saved.', cancel: 'Cancel', more: 'Show older' },
   company: { name: 'Company name', locale: 'Language', timezone: 'Time zone', publicUrl: 'Public address', publicUrlHint: 'Used in links sent by email.' },
   mail: {
@@ -53,7 +53,7 @@ export const es: typeof en = {
     hint: 'Mínimo 12 caracteres.', change: 'Cambiar contraseña', mustChange: 'Elige tu propia contraseña para continuar.',
   },
   setup: { title: 'Configuración inicial', intro: 'El código está en el archivo setup-code.txt de la carpeta de datos del servidor.', code: 'Código de instalación', organization: 'Nombre de la compañía', name: 'Tu nombre', create: 'Crear administrador' },
-  home: { welcome: 'Hola, {{name}}', intro: 'Elige una sección del menú.' },
+  home: { welcome: 'Hola, {{name}}', intro: 'Elige una sección del menú.', summary: 'Resumen' },
   common: { save: 'Guardar', saved: 'Guardado.', cancel: 'Cancelar', more: 'Ver anteriores' },
   company: { name: 'Nombre de la compañía', locale: 'Idioma', timezone: 'Zona horaria', publicUrl: 'Dirección pública', publicUrlHint: 'Se usa en los enlaces de los correos.' },
   mail: {

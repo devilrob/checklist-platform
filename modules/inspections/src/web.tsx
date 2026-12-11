@@ -7,7 +7,14 @@ import { RunPage } from './web/run.js';
 import { SettingsPage } from './web/settings.js';
 
 export { manifest } from './manifest.js';
-export { texts } from './web/texts.js';
+import { texts as base } from './web/texts.js';
+import { Widget } from './web/widget.js';
+
+export const texts = {
+  en: { inspections: { ...base.en.inspections, widget: { title: 'Closet inspections', none: 'Nothing expected', ok: 'Up to date', behind: 'Behind', note: '{{done}} of {{expected}} done in the last 30 days; {{stale}} closets over 30 days without one' } } },
+  es: { inspections: { ...base.es.inspections, widget: { title: 'Inspección de closets', none: 'Nada esperado', ok: 'Al día', behind: 'Atrasada', note: '{{done}} de {{expected}} hechas en los últimos 30 días; {{stale}} closets con más de 30 días sin una' } } },
+};
+export const widgets = [{ permission: 'inspections.read', render: () => <Widget /> }];
 
 type Me = { permissions: string[] };
 
