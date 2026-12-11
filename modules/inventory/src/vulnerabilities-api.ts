@@ -4,17 +4,18 @@ import {
 import { audit } from '@platform/core';
 import { type CurrentSession, DB, Permission, RequestId, RequiresModule, Session, Validate } from '@platform/core/nest';
 import { type Db, users } from '@platform/db';
-import { and, asc, desc, eq, ne } from 'drizzle-orm';
+import { and, asc, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { hostsComplete, parseReport } from './greenbone.js';
 import { type Action, BUCKETS, InvalidTransition, pausedMs, slaOf, type Status, STATUSES, userTransition } from './lifecycle.js';
 import { manifest } from './manifest.js';
 import {
-  type CoveragePage, type CoverageRow, type CoverageState, COVERAGE_STATES, type FindingDetail, type FindingPage, type FindingView, PAGE_SIZE, type ReportInfo, type Settings,
+  type CoveragePage, type CoverageState, COVERAGE_STATES, type FindingDetail, type FindingPage, type FindingView, PAGE_SIZE, type ReportInfo, type Settings,
 } from './model.js';
 import { MAX_FILE_BYTES, Refused } from './readers.js';
 import { hostMatcher, reconcile } from './reconcile.js';
 import { findingEvents, findings, scanReports } from './schema.js';
+import { coverageOf } from './coverage.js';
 import { loadAssets, readSettings } from './store.js';
 
 interface UploadRequest {
@@ -30,7 +31,7 @@ const reportInfo = (row: typeof scanReports.$inferSelect): ReportInfo => ({
   hosts: row.hosts.length, hostsComplete: row.hostsComplete, resultCount: row.resultCount, outcome: row.outcome,
 });
 
-const view = (row: typeof findings.$inferSelect, rules: Settings['vulnerabilities'], inventory: Set<string>, now: number): FindingView => {
+export const view = (row: typeof findings.$inferSelect, rules: Settings['vulnerabilities'], inventory: Set<string>, now: number): FindingView => {
   const riskExpired = row.status === 'RISK_ACCEPTED' && row.risk?.status === 'approved' && Date.parse(row.risk.expiresAt) <= now;
   // An acceptance that ran out stops pausing the clock even before the daily task reopens the finding.
   const status: Status = riskExpired ? 'OPEN' : row.status;
@@ -271,46 +272,11 @@ export class VulnerabilitiesController {
   @Get('coverage')
   @Permission('inventory.vulns.read')
   async coverage(@Session() session: CurrentSession, @Query('q') q?: string, @Query('state') state?: string, @Query('page') pageText?: string): Promise<CoveragePage> {
-    const [settings, assets, reportRows, openFindings] = await Promise.all([
-      readSettings(this.db, session.orgId), loadAssets(this.db, session.orgId),
-      this.db.select().from(scanReports).where(eq(scanReports.orgId, session.orgId)).orderBy(desc(scanReports.scanEnd)),
-      this.db.select({ assetKey: findings.assetKey, ip: findings.ip, hostname: findings.hostname }).from(findings).where(and(eq(findings.orgId, session.orgId), ne(findings.status, 'REMEDIATED'))),
-    ]);
-    // Only the newest report of each task says what that task covers today.
-    const latest = new Map<string, (typeof reportRows)[number]>();
-    for (const report of reportRows) if (!latest.has(report.taskId)) latest.set(report.taskId, report);
-    const match = hostMatcher(assets);
-    const scanned = new Map<string, number>();
-    const unmatched = new Map<string, { ip: string; hostname: string; scannedAt: string }>();
-    for (const report of latest.values()) {
-      for (const host of report.hosts) {
-        // The device a host was resolved to when its report was loaded stays; only a host nobody matched then is tried again.
-        const key = host.key.startsWith('ip:') ? match(host.ip, host.hostname) : host.key;
-        if (key.startsWith('ip:')) {
-          if (!unmatched.has(host.ip)) unmatched.set(host.ip, { ip: host.ip, hostname: host.hostname, scannedAt: report.scanEnd.toISOString() });
-          continue;
-        }
-        scanned.set(key, Math.max(scanned.get(key) ?? 0, report.scanEnd.getTime()));
-      }
-    }
-    const incomplete = [...latest.values()].some((report) => !report.hostsComplete);
-    const counts = new Map<string, number>();
-    for (const finding of openFindings) {
-      // A finding recorded before its device was in the inventory is counted on the device it resolves to now.
-      const owner = finding.assetKey.startsWith('ip:') ? match(finding.ip, finding.hostname) : finding.assetKey;
-      counts.set(owner, (counts.get(owner) ?? 0) + 1);
-    }
-    const now = Date.now();
-    const rows: CoverageRow[] = assets.map((asset) => {
-      const at = scanned.get(asset.key);
-      const active = counts.get(asset.key) ?? 0;
-      const rowState: CoverageState = at === undefined ? (incomplete ? 'unknown' : 'not_scanned') : now - at > settings.staleDays * DAY ? 'stale' : active ? 'findings' : 'clean';
-      return { key: asset.key, name: asset.name, ip: asset.ip, assetClass: asset.assetClass, state: rowState, scannedAt: at === undefined ? null : new Date(at).toISOString(), activeFindings: active };
-    });
+    const { rows, reports, unmatched } = await coverageOf(this.db, session.orgId);
     const summary = Object.fromEntries(COVERAGE_STATES.map((name) => [name, rows.filter((row) => row.state === name).length])) as Record<CoverageState, number>;
     const needle = one(q).toLowerCase();
     const filtered = rows.filter((row) => (!state || row.state === state) && (!needle || [row.name, row.ip].some((value) => value.toLowerCase().includes(needle))));
     const page = Math.max(1, Math.floor(Number(pageText)) || 1);
-    return { items: filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total: filtered.length, page, pageSize: PAGE_SIZE, summary, reports: latest.size, unmatched: [...unmatched.values()].slice(0, 100) };
+    return { items: filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total: filtered.length, page, pageSize: PAGE_SIZE, summary, reports, unmatched: unmatched.slice(0, 100) };
   }
 }

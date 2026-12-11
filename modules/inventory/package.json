@@ -30,13 +30,15 @@
     "@platform/ui": "workspace:*",
     "@tanstack/react-query": "^5.108.0",
     "@tanstack/react-router": "^1.171.0",
+    "csv-parse": "^6.1.0",
     "drizzle-orm": "^0.45.4",
+    "exceljs": "^4.4.0",
+    "fast-xml-parser": "^5.2.5",
+    "jszip": "^3.10.2",
     "react": "^19.3.0",
     "react-i18next": "^18.0.0",
-    "zod": "^4.6.0",
-    "csv-parse": "^6.1.0",
     "read-excel-file": "^5.8.8",
-    "fast-xml-parser": "^5.2.5"
+    "zod": "^4.6.0"
   },
   "scripts": {
     "db:generate": "tsc -b && drizzle-kit generate"

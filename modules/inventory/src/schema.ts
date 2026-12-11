@@ -1,5 +1,5 @@
 import { organizations } from '@platform/db';
-import { boolean, index, integer, jsonb, pgTable, real, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, customType, index, integer, jsonb, pgTable, real, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type { Bucket, Status } from './lifecycle.js';
 import type { SnapshotInfo, SourceKey, SourceRecord } from './model.js';
 
@@ -97,3 +97,20 @@ export const findingEvents = pgTable('inventory_finding_events', {
   detail: jsonb('detail').$type<Record<string, unknown>>().notNull().default({}),
   key: text('key').notNull(),
 }, (table) => [uniqueIndex('inventory_finding_events_key').on(table.orgId, table.key), index('inventory_finding_events_finding').on(table.findingId, table.at)]);
+
+const bytes = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
+
+/** A generated record of a finding, kept as it was made. A new version is made only when what it says changes. */
+export const documents = pgTable('inventory_documents', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  findingId: uuid('finding_id').notNull().references(() => findings.id, { onDelete: 'cascade' }),
+  kind: text('kind').$type<'remediation' | 'risk'>().notNull(),
+  version: integer('version').notNull(),
+  contentHash: text('content_hash').notNull(),
+  fileName: text('file_name').notNull(),
+  sha256: text('sha256').notNull(),
+  content: bytes('content').notNull(),
+  createdBy: text('created_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+}, (table) => [uniqueIndex('inventory_documents_version').on(table.findingId, table.kind, table.version)]);
