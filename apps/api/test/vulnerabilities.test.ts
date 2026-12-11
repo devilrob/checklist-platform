@@ -299,6 +299,19 @@ describe('keeping the evidence honest', () => {
     expect((await byOid(22)).status).toBe('OPEN');
   });
 
+  it('gives back the accepted time too when a clean report arrives before the daily task', async () => {
+    await load(one('2027-05-10T10:00:00Z', 50, 5));
+    const finding = await byOid(50);
+    await act(finding.id, { action: 'request_risk', justification: 'Isolated until the replacement', controls: 'Firewall rule blocks it', expiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString() }, operator);
+    await admin.call('POST', `/api/inventory/vulnerabilities/findings/${finding.id}/risk/approve`, {});
+    await sql("update inventory_findings set clock_start = now() - interval '20 days', risk = jsonb_set(jsonb_set(risk, '{approvedAt}', to_jsonb(now() - interval '10 days')), '{expiresAt}', to_jsonb(now() - interval '1 day')) where id = $1", [finding.id]);
+    await load(one('2027-05-17T10:00:00Z', 50, 0));
+    const [row] = await sql<{ days: number; status: string }>("select extract(epoch from (now() - clock_start)) / 86400 as days, status from inventory_findings where id = $1", [finding.id]);
+    expect(row!.status).toBe('PENDING_VALIDATION');
+    expect(Number(row!.days)).toBeGreaterThan(10.9);
+    expect(Number(row!.days)).toBeLessThan(11.1);
+  });
+
   it('gives a result the device its host is named after when the result carries no name', async () => {
     await load(report({ task: 'task-10', end: '2027-05-03T10:00:00Z', hosts: ['10.77.7.7|srv-1.example.test'], results: [{ id: uuid(), host: '10.77.7.7', oid: hexOid(40), severity: 5 }] }));
     expect(await byOid(40)).toMatchObject({ assetKey: 'SRV-1', inInventory: true });

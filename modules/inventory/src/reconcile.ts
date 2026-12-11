@@ -2,7 +2,7 @@ import type { Db } from '@platform/db';
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { ScanReport } from './greenbone.js';
 import { hostsComplete } from './greenbone.js';
-import { bucketOf, scannerTransition, stableKey, type Status } from './lifecycle.js';
+import { bucketOf, pausedMs, scannerTransition, stableKey, type Status } from './lifecycle.js';
 import { type Asset, type Settings } from './model.js';
 import { normalizeName } from './normalize.js';
 import { findingEvents, findings } from './schema.js';
@@ -125,7 +125,12 @@ export async function reconcile(tx: Tx, orgId: string, report: ScanReport, repor
         riskActive: row.status === 'RISK_ACCEPTED' && row.risk?.status === 'approved' && Date.parse(row.risk.expiresAt) > now.getTime(),
       });
       if (!next.rule) continue;
-      await tx.update(findings).set({ status: next.status, absenceStreak: next.absenceStreak, lastReportAt: scanEnd, updatedAt: now }).where(eq(findings.id, row.id));
+      // An acceptance that ran out stops here: its time off the clock is given back, as the daily task would.
+      const ended = row.status === 'RISK_ACCEPTED' && row.risk && Date.parse(row.risk.expiresAt) <= now.getTime();
+      await tx.update(findings).set({
+        status: next.status, absenceStreak: next.absenceStreak, lastReportAt: scanEnd, updatedAt: now,
+        ...(ended ? { risk: null, clockStart: new Date(row.clockStart.getTime() + pausedMs(row.risk)) } : {}),
+      }).where(eq(findings.id, row.id));
       await event(row.id, next.rule, row.status, next.status, 'scan');
       if (next.status === 'REMEDIATED') outcome.remediated += 1; else outcome.pendingValidation += 1;
     }
