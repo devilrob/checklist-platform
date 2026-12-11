@@ -113,3 +113,17 @@ export function Confirm(props: { trigger: string; title: string; confirm: string
     </Dialog.Root>
   );
 }
+
+const tones = { good: 'border-green-700', warn: 'border-amber-600', bad: 'border-red-700', plain: 'border-slate-300 dark:border-slate-700' } as const;
+
+/** One figure for the home page, with a word that says what it is so colour is never the only signal. */
+export function Tile({ title, value, state, note, href, tone = 'plain' }: { title: string; value: string; state?: string; note?: string; href: string; tone?: keyof typeof tones }) {
+  return (
+    <a href={href} className={`block rounded-lg border-l-4 border bg-white p-4 hover:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-800 ${tones[tone]}`}>
+      <p className="text-sm font-medium">{title}</p>
+      <p className="text-3xl font-semibold">{value}</p>
+      {state && <p className="text-sm font-medium">{state}</p>}
+      {note && <p className="text-sm text-slate-600 dark:text-slate-400">{note}</p>}
+    </a>
+  );
+}

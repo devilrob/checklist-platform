@@ -11,6 +11,8 @@ async function signIn(page: Page) {
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { level: 1, name: /Welcome/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Summary' }).getByRole('link', { name: /Daily checklist/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Summary' }).getByRole('link', { name: /Network/ })).toBeVisible();
 }
 
 test('first setup, sign in and the knowledge base', async ({ page }) => {
@@ -138,7 +140,7 @@ test('the daily checklist from template to report', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await signIn(page);
-  await page.getByRole('link', { name: 'Daily checklist' }).click();
+  await page.getByRole('link', { name: 'Daily checklist', exact: true }).click();
   await expect(page.getByText('There is no checklist to run yet.')).toBeVisible();
 
   await page.getByRole('link', { name: 'Templates' }).click();
@@ -187,7 +189,7 @@ test('closet inspections from setup to report', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await signIn(page);
-  await page.getByRole('link', { name: 'Closet inspections' }).click();
+  await page.getByRole('link', { name: 'Closet inspections', exact: true }).click();
   await expect(page.getByText('There is no closet to inspect yet.')).toBeVisible();
 
   await page.getByRole('link', { name: 'Closets', exact: true }).click();
@@ -230,7 +232,7 @@ test('closet inspections from setup to report', async ({ page }) => {
   expect((await pdf.body()).subarray(0, 5).toString()).toBe('%PDF-');
 
   // A second inspection of the same closet today asks first.
-  await page.getByRole('link', { name: 'Closet inspections' }).click();
+  await page.getByRole('link', { name: 'Closet inspections', exact: true }).click();
   await page.getByRole('group', { name: 'Cleanliness' }).getByRole('button', { name: 'Clean' }).click();
   await page.getByRole('button', { name: 'Send inspection' }).click();
   await expect(page.getByText('This closet was already inspected today.').first()).toBeVisible();

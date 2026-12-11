@@ -1,0 +1,22 @@
+import { api, Tile } from '@platform/ui';
+import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import type { Overview } from '../model.js';
+
+export function Widget() {
+  const { t } = useTranslation();
+  const data = useQuery({ queryKey: ['home', 'network'], queryFn: () => api<Overview>('GET', '/api/network/overview') });
+  if (!data.data) return null;
+  const { configured, latest } = data.data;
+  if (!configured || !latest) return <Tile href="/network" title={t('network.widget.title')} value="—" state={t('network.widget.none')} />;
+  const network = latest.network.status;
+  const power = latest.power.status;
+  const powerBad = ['critical', 'warning', 'unverified', 'unavailable'].includes(power);
+  const tone = network === 'unavailable' || power === 'critical' ? 'bad' : network === 'attention' || powerBad ? 'warn' : 'good';
+  return (
+    <Tile href="/network" title={t('network.widget.title')} tone={tone}
+      value={t(`network.widget.network.${network}`)}
+      state={powerBad ? t('network.widget.power') : t('network.widget.powerOk')}
+      note={t('network.widget.note', { at: new Date(latest.at).toLocaleString() })} />
+  );
+}
