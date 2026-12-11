@@ -44,9 +44,9 @@ export async function createBundledCluster(
   await cp(source, layout.binaries, { recursive: true });
   // PostgreSQL gives up administrator rights when it runs, so the account that creates the files needs its own permission.
   const me = `${process.env.USERDOMAIN ?? ''}\\${process.env.USERNAME ?? ''}`;
-  for (const folder of [layout.binaries, layout.data]) {
-    await run('icacls', [folder, '/grant', `${me}:(OI)(CI)F`, `${NETWORK_SERVICE}:(OI)(CI)${folder === layout.data ? 'F' : 'RX'}`, '/Q']);
-  }
+  // The data folder is for the database account, administrators and the system only; nothing is inherited from the folder above.
+  await run('icacls', [layout.data, '/inheritance:r', '/grant:r', `${me}:(OI)(CI)F`, `${ADMINISTRATORS}:(OI)(CI)F`, `${SYSTEM}:(OI)(CI)F`, `${NETWORK_SERVICE}:(OI)(CI)F`, '/Q']);
+  await run('icacls', [layout.binaries, '/grant', `${me}:(OI)(CI)F`, `${NETWORK_SERVICE}:(OI)(CI)RX`, '/Q']);
   const passwordFile = join(root, 'config', 'pg-init.pw');
   await writeFile(passwordFile, password, { mode: 0o600 });
   try {

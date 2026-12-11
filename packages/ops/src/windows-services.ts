@@ -56,7 +56,8 @@ export async function registerServices(root: string): Promise<void> {
 }
 
 export async function unregisterServices(root: string): Promise<void> {
-  for (const service of SERVICES) await run(wrapper(root, service.id), ['uninstall']);
+  // A setup that stopped early has no wrappers yet; the database service is still removed.
+  for (const service of SERVICES) if (existsSync(wrapper(root, service.id))) await run(wrapper(root, service.id), ['uninstall']);
   await removeDatabaseService(root);
 }
 
