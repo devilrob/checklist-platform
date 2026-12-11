@@ -2,7 +2,7 @@ import { api, Button, Card, Field, Notice, Page, TextArea } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { EXPECTED_COLUMNS, type ExpectedColumn, MATRIX_KEYS, type Settings } from '../model.js';
+import { BUCKETS, EXPECTED_COLUMNS, type ExpectedColumn, MATRIX_KEYS, type Settings } from '../model.js';
 import { Problem, Tabs } from './common.js';
 
 const PATTERN_KINDS = ['laptop', 'workstation', 'server', 'pos'] as const;
@@ -20,6 +20,7 @@ function Form({ initial }: { initial: Settings }) {
     }),
     onSuccess: () => { setSaved(true); void queries.invalidateQueries({ queryKey: ['inventory'] }); },
   });
+  const rules = (changes: Partial<Settings['vulnerabilities']>) => change({ vulnerabilities: { ...form.vulnerabilities, ...changes } });
   const toggle = (key: (typeof MATRIX_KEYS)[number], column: ExpectedColumn, value: boolean) => change({ expectations: { ...form.expectations, [key]: { ...form.expectations[key], [column]: value } } });
   return (
     <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
@@ -54,6 +55,18 @@ function Form({ initial }: { initial: Settings }) {
         </div>
         <label className="flex items-center gap-2"><input type="checkbox" checked={form.includeIntuneOnly} onChange={(event) => change({ includeIntuneOnly: event.target.checked })} />{t('inventory.includeIntuneOnly')}</label>
         <label className="flex items-center gap-2"><input type="checkbox" checked={form.includeDefenderOnly} onChange={(event) => change({ includeDefenderOnly: event.target.checked })} />{t('inventory.includeDefenderOnly')}</label>
+      </Card>
+      <Card title={t('inventory.vulns.settings')}>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <Field label={t('inventory.vulns.minQod')} type="number" min={0} max={100} value={form.vulnerabilities.minQod} onChange={(event) => rules({ minQod: Number(event.target.value) })} />
+          <Field label={t('inventory.vulns.confirmations')} type="number" min={1} max={10} value={form.vulnerabilities.confirmations} onChange={(event) => rules({ confirmations: Number(event.target.value) })} />
+          <Field label={t('inventory.vulns.warnPercent')} type="number" min={1} max={99} value={form.vulnerabilities.warnPercent} onChange={(event) => rules({ warnPercent: Number(event.target.value) })} />
+          <Field label={t('inventory.vulns.riskMaxDays')} type="number" min={1} max={3650} value={form.vulnerabilities.riskMaxDays} onChange={(event) => rules({ riskMaxDays: Number(event.target.value) })} />
+        </div>
+        <p className="text-sm font-medium">{t('inventory.vulns.slaDays')}</p>
+        <div className="grid gap-3 sm:grid-cols-4">
+          {BUCKETS.map((bucket) => <Field key={bucket} label={t(`inventory.vulns.buckets.${bucket}`)} type="number" min={1} max={3650} value={form.vulnerabilities.slaDays[bucket]} onChange={(event) => rules({ slaDays: { ...form.vulnerabilities.slaDays, [bucket]: Number(event.target.value) } })} />)}
+        </div>
       </Card>
       <Problem error={save.error} />
       {saved && <Notice tone="success">{t('inventory.saved')}</Notice>}

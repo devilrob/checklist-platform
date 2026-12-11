@@ -9,6 +9,14 @@ export const manifest: ModuleManifest = {
     'inventory.upload': ['admin', 'operator'],
     /** What each kind of device must be present in, host name patterns, staleness and retention. */
     'inventory.manage': ['admin'],
+    /** Sees findings, coverage and the reports they came from. */
+    'inventory.vulns.read': ['admin', 'operator'],
+    /** Loads Greenbone reports. */
+    'inventory.vulns.upload': ['admin', 'operator'],
+    /** Assigns findings, records fixes and asks for a risk to be accepted. */
+    'inventory.vulns.work': ['admin', 'operator'],
+    /** Accepts or rejects a risk someone else asked to accept. */
+    'inventory.vulns.approve': ['admin'],
   },
   nav: [{ group: 'operations', path: '/inventory', labelKey: 'inventory.title', permission: 'inventory.read' }],
 };

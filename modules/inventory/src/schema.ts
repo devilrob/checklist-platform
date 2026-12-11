@@ -1,5 +1,6 @@
 import { organizations } from '@platform/db';
-import { index, integer, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, index, integer, jsonb, pgTable, real, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import type { Bucket, Status } from './lifecycle.js';
 import type { SnapshotInfo, SourceKey, SourceRecord } from './model.js';
 
 /** One upload of one system's export. The newest of each source is what the inventory uses. */
@@ -17,3 +18,82 @@ export const snapshots = pgTable('inventory_snapshots', {
   warnings: jsonb('warnings').$type<SnapshotInfo['warnings']>().notNull(),
   records: jsonb('records').$type<SourceRecord[]>().notNull(),
 }, (table) => [index('inventory_snapshots_current').on(table.orgId, table.source, table.createdAt)]);
+
+/** One finished Greenbone report, kept for the hosts it looked at: only a host it lists can show a finding gone. */
+export const scanReports = pgTable('inventory_scan_reports', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  externalId: text('external_id').notNull(),
+  taskId: text('task_id').notNull(),
+  taskName: text('task_name').notNull(),
+  scanStart: timestamp('scan_start', { withTimezone: true, mode: 'date' }),
+  scanEnd: timestamp('scan_end', { withTimezone: true, mode: 'date' }).notNull(),
+  fileName: text('file_name').notNull(),
+  uploadedBy: text('uploaded_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  hosts: jsonb('hosts').$type<{ ip: string; hostname: string; key: string }[]>().notNull(),
+  hostsComplete: boolean('hosts_complete').notNull(),
+  resultCount: integer('result_count').notNull(),
+  outcome: jsonb('outcome').$type<Record<string, number>>().notNull(),
+}, (table) => [uniqueIndex('inventory_scan_reports_task_end').on(table.orgId, table.taskId, table.scanEnd)]);
+
+export interface Risk {
+  status: 'pending' | 'approved';
+  requestedBy: string;
+  justification: string;
+  controls: string;
+  expiresAt: string;
+  approvedBy?: string;
+  approvedAt?: string;
+}
+
+/** A weakness on a service of a device, followed from report to report until it is fixed or accepted. */
+export const findings = pgTable('inventory_findings', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  stableKey: text('stable_key').notNull(),
+  assetKey: text('asset_key').notNull(),
+  hostname: text('hostname').notNull(),
+  ip: text('ip').notNull(),
+  oid: text('oid').notNull(),
+  title: text('title').notNull(),
+  port: text('port').notNull(),
+  protocol: text('protocol').notNull(),
+  severity: real('severity').notNull(),
+  bucket: text('bucket').$type<Bucket>().notNull(),
+  cves: jsonb('cves').$type<string[]>().notNull(),
+  summary: text('summary').notNull(),
+  solution: text('solution').notNull(),
+  taskId: text('task_id').notNull(),
+  firstSeen: timestamp('first_seen', { withTimezone: true, mode: 'date' }).notNull(),
+  lastSeen: timestamp('last_seen', { withTimezone: true, mode: 'date' }).notNull(),
+  /** The date of the newest report that judged this finding, either way. */
+  lastReportAt: timestamp('last_report_at', { withTimezone: true, mode: 'date' }).notNull(),
+  clockStart: timestamp('clock_start', { withTimezone: true, mode: 'date' }).notNull(),
+  status: text('status').$type<Status>().notNull(),
+  absenceStreak: integer('absence_streak').notNull().default(0),
+  assigneeId: uuid('assignee_id'),
+  assigneeName: text('assignee_name'),
+  risk: jsonb('risk').$type<Risk | null>(),
+  evidence: jsonb('evidence').$type<{ details: string; ticket: string; by: string; at: string }[]>().notNull().default([]),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex('inventory_findings_key').on(table.orgId, table.stableKey),
+  index('inventory_findings_status').on(table.orgId, table.status),
+]);
+
+/** Every change to a finding, who or what made it and why. */
+export const findingEvents = pgTable('inventory_finding_events', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  findingId: uuid('finding_id').notNull().references(() => findings.id, { onDelete: 'cascade' }),
+  at: timestamp('at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  actor: text('actor').notNull(),
+  rule: text('rule').notNull(),
+  fromStatus: text('from_status'),
+  toStatus: text('to_status').notNull(),
+  reportId: text('report_id'),
+  detail: jsonb('detail').$type<Record<string, unknown>>().notNull().default({}),
+  key: text('key').notNull(),
+}, (table) => [uniqueIndex('inventory_finding_events_key').on(table.orgId, table.key), index('inventory_finding_events_finding').on(table.findingId, table.at)]);

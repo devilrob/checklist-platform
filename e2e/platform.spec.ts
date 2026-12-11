@@ -305,6 +305,43 @@ test('inventory joins uploaded exports and shows what is missing', async ({ page
   expect(errors).toEqual([]);
 });
 
+test('vulnerabilities follow a finding from a report to an owner and show coverage', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await signIn(page);
+  await page.getByRole('link', { name: 'Inventory', exact: true }).click();
+  await page.getByRole('link', { name: 'Vulnerabilities', exact: true }).click();
+  await page.getByRole('button', { name: 'Reports' }).click();
+  await expect(page.getByText('No report loaded yet.')).toBeVisible();
+
+  const xml = '<get_reports_response><report id="r1"><report id="r1"><scan_run_status>Done</scan_run_status><task id="t1"><name>Weekly</name></task><scan_end>2026-12-01T10:00:00Z</scan_end>'
+    + '<hosts><count>2</count></hosts><result_count><full>1</full><filtered>1</filtered></result_count><host><ip>10.0.0.1</ip></host><host><ip>10.0.0.9</ip></host><results>'
+    + '<result id="00000000-0000-4000-8000-000000000001"><host>10.0.0.1</host><port>443/tcp</port><nvt oid="1.2.3"><name>Weak TLS</name><cve>CVE-2020-0001</cve></nvt><severity>9.1</severity><qod><value>90</value></qod></result>'
+    + '</results></report></report></get_reports_response>';
+  await page.getByLabel('Load report').setInputFiles({ name: 'weekly.xml', mimeType: 'text/xml', buffer: Buffer.from(xml) });
+  await expect(page.getByText('Report applied.')).toBeVisible();
+  await expect(page.getByText('1 new findings')).toBeVisible();
+  await page.getByLabel('Load report').setInputFiles({ name: 'weekly.xml', mimeType: 'text/xml', buffer: Buffer.from(xml) });
+  await expect(page.getByText('That report was already loaded.')).toBeVisible();
+  await page.getByLabel('Load report').setInputFiles({ name: 'bad.xml', mimeType: 'text/xml', buffer: Buffer.from('<other/>') });
+  await expect(page.getByText('This is not a Greenbone report.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Findings' }).click();
+  await page.getByRole('button', { name: 'Weak TLS' }).click();
+  await expect(page.getByText('Finding detail: Weak TLS')).toBeVisible();
+  await page.getByLabel('Assign to').selectOption({ label: 'Admin' });
+  await page.getByRole('button', { name: 'Assign', exact: true }).click();
+  await expect(page.getByText('Assigned').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Start fixing' }).click();
+  await expect(page.getByText('Fix started')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Coverage' }).click();
+  await expect(page.getByText('Scanned, with findings').first()).toBeVisible();
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await expect(page.getByText('Vulnerability rules')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('IT notices from the address to the public status page', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));

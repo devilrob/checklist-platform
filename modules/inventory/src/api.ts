@@ -16,6 +16,8 @@ import { parseRows, requiredColumns } from './records.js';
 import { snapshots } from './schema.js';
 import { currentRecords, currentSnapshots, infoOf, readSettings, withoutRecords } from './store.js';
 
+import { VulnerabilitiesController } from './vulnerabilities-api.js';
+
 export { manifest } from './manifest.js';
 export { migrations } from './migrations.js';
 
@@ -150,5 +152,5 @@ class InventoryController {
   }
 }
 
-@Module({ controllers: [InventoryController] })
+@Module({ controllers: [InventoryController, VulnerabilitiesController] })
 export class InventoryModule {}

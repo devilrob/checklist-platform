@@ -1,0 +1,300 @@
+import { api, Button, Card, Field, Notice, Page, Select, Table, TextArea, upload } from '@platform/ui';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { BUCKETS, type CoveragePage, type CoverageState, COVERAGE_STATES, type FindingDetail, type FindingPage, type FindingView, type ReportInfo } from '../model.js';
+import { Problem, Tabs, when } from './common.js';
+
+const KEY = ['inventory', 'vulns'];
+type Assignee = { id: string; name: string };
+const STATUS_NAMES = ['OPEN', 'ASSIGNED', 'IN_REMEDIATION', 'PENDING_VALIDATION', 'REMEDIATED', 'RISK_ACCEPTED', 'REOPENED'] as const;
+const SLA_NAMES = ['overdue', 'due_soon', 'on_track', 'paused', 'closed'] as const;
+const WORKING = ['OPEN', 'ASSIGNED', 'IN_REMEDIATION', 'REOPENED'];
+const base = '/api/inventory/vulnerabilities';
+
+function Pager({ page, total, size, onPage }: { page: number; total: number; size: number; onPage: (page: number) => void }) {
+  const { t } = useTranslation();
+  const pages = Math.max(1, Math.ceil(total / size));
+  return (
+    <div className="flex items-center gap-3">
+      <Button variant="secondary" disabled={page <= 1} onClick={() => onPage(page - 1)}>{t('inventory.vulns.previous')}</Button>
+      <span className="text-sm">{t('inventory.vulns.page', { page, pages })}</span>
+      <Button variant="secondary" disabled={page >= pages} onClick={() => onPage(page + 1)}>{t('inventory.vulns.next')}</Button>
+    </div>
+  );
+}
+
+function Actions({ detail, permissions }: { detail: FindingDetail; permissions: string[] }) {
+  const { t, i18n } = useTranslation();
+  const queries = useQueryClient();
+  const finding = detail.finding;
+  const [form, setForm] = useState({ userId: '', reason: '', details: '', ticket: '', justification: '', controls: '', expires: '' });
+  const set = (changes: Partial<typeof form>) => setForm((current) => ({ ...current, ...changes }));
+  const people = useQuery({ queryKey: [...KEY, 'assignees'], queryFn: () => api<Assignee[]>('GET', `${base}/assignees`), enabled: permissions.includes('inventory.vulns.work') });
+  const done = () => { void queries.invalidateQueries({ queryKey: KEY }); };
+  const send = useMutation({
+    mutationFn: (body: object) => api<FindingDetail>('POST', `${base}/findings/${finding.id}/actions`, { ...body, clientId: crypto.randomUUID() }),
+    onSuccess: () => { setForm({ userId: '', reason: '', details: '', ticket: '', justification: '', controls: '', expires: '' }); done(); },
+  });
+  const decide = useMutation({
+    mutationFn: (decision: 'approve' | 'reject') => api<FindingDetail>('POST', `${base}/findings/${finding.id}/risk/${decision}`, { reason: form.reason || undefined, clientId: crypto.randomUUID() }),
+    onSuccess: done,
+  });
+  const canWork = permissions.includes('inventory.vulns.work') && finding.status !== 'REMEDIATED';
+  const risk = finding.risk;
+  return (
+    <div className="space-y-3">
+      {risk?.status === 'pending' && (
+        <Notice tone="info">
+          <p className="font-medium">{t('inventory.vulns.riskPending')}</p>
+          <p>{t('inventory.vulns.riskBy', { who: risk.requestedBy, when: when(risk.expiresAt, i18n.language) })}</p>
+          <p>{risk.justification}</p>
+          <p>{risk.controls}</p>
+          {permissions.includes('inventory.vulns.approve') && (
+            <div className="flex flex-wrap items-end gap-2">
+              <Field label={t('inventory.vulns.reason')} value={form.reason} onChange={(event) => set({ reason: event.target.value })} />
+              <Button onClick={() => decide.mutate('approve')} disabled={decide.isPending}>{t('inventory.vulns.approve')}</Button>
+              <Button variant="secondary" onClick={() => decide.mutate('reject')} disabled={decide.isPending || form.reason.trim().length < 5}>{t('inventory.vulns.reject')}</Button>
+            </div>
+          )}
+        </Notice>
+      )}
+      {risk?.status === 'approved' && finding.status === 'RISK_ACCEPTED' && <Notice tone="info">{t('inventory.vulns.riskApproved', { when: when(risk.expiresAt, i18n.language), who: risk.approvedBy ?? '' })}</Notice>}
+      <Problem error={send.error ?? decide.error} />
+      {canWork && (
+        <div className="space-y-3">
+          <h3 className="font-semibold">{t('inventory.vulns.actions')}</h3>
+          <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); send.mutate({ action: 'assign', userId: form.userId, reason: form.reason || undefined }); }}>
+            <Select label={t('inventory.vulns.assignTo')} value={form.userId} onChange={(event) => set({ userId: event.target.value })}>
+              <option value="">{t('inventory.vulns.choose')}</option>
+              {people.data?.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+            </Select>
+            {finding.assigneeId && <Field label={t('inventory.vulns.reason')} value={form.reason} onChange={(event) => set({ reason: event.target.value })} />}
+            <Button type="submit" disabled={!form.userId || send.isPending}>{finding.assigneeId ? t('inventory.vulns.reassign') : t('inventory.vulns.assign')}</Button>
+            {finding.assigneeId && <Button variant="secondary" disabled={form.reason.trim().length < 5 || send.isPending} onClick={() => send.mutate({ action: 'unassign', reason: form.reason })}>{t('inventory.vulns.unassign')}</Button>}
+          </form>
+          {finding.assigneeId && ['OPEN', 'ASSIGNED', 'REOPENED'].includes(finding.status) && <Button onClick={() => send.mutate({ action: 'start_remediation' })} disabled={send.isPending}>{t('inventory.vulns.start')}</Button>}
+          {['IN_REMEDIATION', 'PENDING_VALIDATION'].includes(finding.status) && (
+            <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); send.mutate({ action: 'record_evidence', details: form.details, ticket: form.ticket }); }}>
+              <TextArea label={t('inventory.vulns.details')} rows={2} value={form.details} onChange={(event) => set({ details: event.target.value })} />
+              <Field label={t('inventory.vulns.ticket')} value={form.ticket} onChange={(event) => set({ ticket: event.target.value })} />
+              <Button type="submit" disabled={form.details.trim().length < 5 || !form.ticket.trim() || send.isPending}>{t('inventory.vulns.record')}</Button>
+            </form>
+          )}
+          {WORKING.includes(finding.status) && risk?.status !== 'pending' && (
+            <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); send.mutate({ action: 'request_risk', justification: form.justification, controls: form.controls, expiresAt: new Date(`${form.expires}T23:59:59Z`).toISOString() }); }}>
+              <h4 className="font-medium">{t('inventory.vulns.risk')}</h4>
+              <TextArea label={t('inventory.vulns.riskJustification')} rows={2} value={form.justification} onChange={(event) => set({ justification: event.target.value })} />
+              <TextArea label={t('inventory.vulns.riskControls')} rows={2} value={form.controls} onChange={(event) => set({ controls: event.target.value })} />
+              <Field label={t('inventory.vulns.riskExpires')} type="date" value={form.expires} onChange={(event) => set({ expires: event.target.value })} />
+              <Button type="submit" disabled={form.justification.trim().length < 10 || form.controls.trim().length < 10 || !form.expires || send.isPending}>{t('inventory.vulns.riskAsk')}</Button>
+            </form>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Detail({ id, permissions, onClose }: { id: string; permissions: string[]; onClose: () => void }) {
+  const { t, i18n } = useTranslation();
+  const detail = useQuery({ queryKey: [...KEY, 'finding', id], queryFn: () => api<FindingDetail>('GET', `${base}/findings/${id}`) });
+  if (!detail.data) return <Problem error={detail.error} />;
+  const finding = detail.data.finding;
+  return (
+    <Card title={`${t('inventory.vulns.detail')}: ${finding.title}`}>
+      <p>{finding.hostname || finding.assetKey} · {finding.ip} · {finding.port}/{finding.protocol} · {t(`inventory.vulns.buckets.${finding.bucket}`)} ({finding.severity})</p>
+      <p>{t(`inventory.vulns.statuses.${finding.status}`)} · {t(`inventory.vulns.slas.${finding.sla.state}`)} · {t('inventory.vulns.due')}: {when(finding.sla.dueAt, i18n.language)}</p>
+      <p className="text-sm">{t('inventory.vulns.firstSeen')}: {when(finding.firstSeen, i18n.language)} · {t('inventory.vulns.lastSeen')}: {when(finding.lastSeen, i18n.language)}</p>
+      {finding.cves.length > 0 && <p>{t('inventory.vulns.cves')}: {finding.cves.join(', ')}</p>}
+      {finding.summary && <p>{finding.summary}</p>}
+      {finding.solution && <p><span className="font-medium">{t('inventory.vulns.solution')}:</span> {finding.solution}</p>}
+      <Actions key={finding.id} detail={detail.data} permissions={permissions} />
+      {finding.evidence.length > 0 && (
+        <div>
+          <h3 className="font-semibold">{t('inventory.vulns.evidence')}</h3>
+          <ul className="list-disc pl-5">{finding.evidence.map((item) => <li key={item.at}>{item.ticket}: {item.details} ({item.by}, {when(item.at, i18n.language)})</li>)}</ul>
+        </div>
+      )}
+      <h3 className="font-semibold">{t('inventory.vulns.history')}</h3>
+      <ul className="space-y-1 text-sm">
+        {detail.data.events.map((event) => <li key={`${event.at}-${event.rule}`}>{when(event.at, i18n.language)} · {t(`inventory.vulns.rules.${event.rule}`, { defaultValue: event.rule })} · {event.actor}</li>)}
+      </ul>
+      <Button variant="secondary" onClick={onClose}>{t('inventory.vulns.close')}</Button>
+    </Card>
+  );
+}
+
+function Findings({ permissions }: { permissions: string[] }) {
+  const { t, i18n } = useTranslation();
+  const [filters, setFilters] = useState({ q: '', status: '', bucket: '', sla: '', assignee: '' });
+  const [page, setPage] = useState(1);
+  const [open, setOpen] = useState<string | null>(null);
+  const query = new URLSearchParams({ ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value)), page: String(page) }).toString();
+  const list = useQuery({ queryKey: [...KEY, 'findings', query], queryFn: () => api<FindingPage>('GET', `${base}/findings?${query}`), placeholderData: (previous) => previous });
+  const people = useQuery({ queryKey: [...KEY, 'assignees'], queryFn: () => api<Assignee[]>('GET', `${base}/assignees`) });
+  const change = (changes: Partial<typeof filters>) => { setPage(1); setFilters((current) => ({ ...current, ...changes })); };
+  const data = list.data;
+  const tile = (name: string, value: number) => <div key={name}><dt className="text-sm opacity-80">{t(`inventory.vulns.summary.${name}`)}</dt><dd className="text-2xl font-semibold">{value}</dd></div>;
+  return (
+    <section className="space-y-3">
+      {data && (
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+          {tile('open', data.summary.open)}{tile('overdue', data.summary.overdue)}{tile('unassigned', data.summary.unassigned)}
+          {BUCKETS.map((bucket) => tile(bucket, data.summary.byBucket[bucket] ?? 0))}
+        </dl>
+      )}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <Field label={t('inventory.vulns.search')} hint={t('inventory.vulns.searchHint')} value={filters.q} onChange={(event) => change({ q: event.target.value })} />
+        <Select label={t('inventory.vulns.status')} value={filters.status} onChange={(event) => change({ status: event.target.value })}>
+          <option value="">{t('inventory.vulns.anyStatus')}</option>
+          {STATUS_NAMES.map((name) => <option key={name} value={name}>{t(`inventory.vulns.statuses.${name}`)}</option>)}
+        </Select>
+        <Select label={t('inventory.vulns.bucket')} value={filters.bucket} onChange={(event) => change({ bucket: event.target.value })}>
+          <option value="">{t('inventory.vulns.anyBucket')}</option>
+          {BUCKETS.map((name) => <option key={name} value={name}>{t(`inventory.vulns.buckets.${name}`)}</option>)}
+        </Select>
+        <Select label={t('inventory.vulns.sla')} value={filters.sla} onChange={(event) => change({ sla: event.target.value })}>
+          <option value="">{t('inventory.vulns.anySla')}</option>
+          {SLA_NAMES.map((name) => <option key={name} value={name}>{t(`inventory.vulns.slas.${name}`)}</option>)}
+        </Select>
+        <Select label={t('inventory.vulns.assignee')} value={filters.assignee} onChange={(event) => change({ assignee: event.target.value })}>
+          <option value="">{t('inventory.vulns.anyone')}</option>
+          <option value="none">{t('inventory.vulns.nobody')}</option>
+          {people.data?.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+        </Select>
+      </div>
+      <Problem error={list.error} />
+      {data && data.total === 0 && <p>{t('inventory.vulns.none')}</p>}
+      {data && data.total > 0 && (
+        <>
+          {data.items.length === 0 && <Button variant="secondary" onClick={() => setPage(Math.max(1, Math.ceil(data.total / data.pageSize)))}>{t('inventory.lastPage')}</Button>}
+          {data.items.length > 0 && (
+            <Table headings={[t('inventory.vulns.bucket'), t('inventory.vulns.finding'), t('inventory.vulns.device'), t('inventory.vulns.service'), t('inventory.vulns.status'), t('inventory.vulns.due'), t('inventory.vulns.person')]}>
+              {data.items.map((finding: FindingView) => (
+                <tr key={finding.id}>
+                  <td>{t(`inventory.vulns.buckets.${finding.bucket}`)}</td>
+                  <td><button type="button" className="underline" onClick={() => setOpen(finding.id)}>{finding.title}</button></td>
+                  <td>{finding.hostname || finding.assetKey}{!finding.inInventory && <span title={t('inventory.vulns.notInInventory')}> ⚠</span>}</td>
+                  <td>{finding.port}/{finding.protocol}</td>
+                  <td>{t(`inventory.vulns.statuses.${finding.status}`)}</td>
+                  <td>{t(`inventory.vulns.slas.${finding.sla.state}`)} · {when(finding.sla.dueAt, i18n.language).split(',')[0]}</td>
+                  <td>{finding.assigneeName ?? '—'}</td>
+                </tr>
+              ))}
+            </Table>
+          )}
+          <Pager page={page} total={data.total} size={data.pageSize} onPage={setPage} />
+        </>
+      )}
+      {open && <Detail id={open} permissions={permissions} onClose={() => setOpen(null)} />}
+    </section>
+  );
+}
+
+function Coverage() {
+  const { t, i18n } = useTranslation();
+  const [filters, setFilters] = useState({ q: '', state: '' });
+  const [page, setPage] = useState(1);
+  const query = new URLSearchParams({ ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value)), page: String(page) }).toString();
+  const view = useQuery({ queryKey: [...KEY, 'coverage', query], queryFn: () => api<CoveragePage>('GET', `${base}/coverage?${query}`), placeholderData: (previous) => previous });
+  const data = view.data;
+  const change = (changes: Partial<typeof filters>) => { setPage(1); setFilters((current) => ({ ...current, ...changes })); };
+  return (
+    <section className="space-y-3">
+      <p className="text-sm opacity-80">{t('inventory.vulns.coverageHelp')}</p>
+      <Problem error={view.error} />
+      {data && data.reports === 0 && <Notice tone="info">{t('inventory.vulns.noCoverage')}</Notice>}
+      {data && (
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+          {COVERAGE_STATES.map((state: CoverageState) => <div key={state}><dt className="text-sm opacity-80">{t(`inventory.vulns.states.${state}`)}</dt><dd className="text-2xl font-semibold">{data.summary[state]}</dd></div>)}
+        </dl>
+      )}
+      {data && data.summary.unknown > 0 && <p className="text-sm">{t('inventory.vulns.unknownHelp')}</p>}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label={t('inventory.vulns.search')} value={filters.q} onChange={(event) => change({ q: event.target.value })} />
+        <Select label={t('inventory.vulns.state')} value={filters.state} onChange={(event) => change({ state: event.target.value })}>
+          <option value="">{t('inventory.vulns.allStates')}</option>
+          {COVERAGE_STATES.map((state) => <option key={state} value={state}>{t(`inventory.vulns.states.${state}`)}</option>)}
+        </Select>
+      </div>
+      {data && data.items.length > 0 && (
+        <>
+          <Table headings={[t('inventory.vulns.device'), t('inventory.kind'), t('inventory.address'), t('inventory.vulns.state'), t('inventory.vulns.lastScan'), t('inventory.vulns.open')]}>
+            {data.items.map((row) => (
+              <tr key={row.key}>
+                <td>{row.name}</td><td>{t(`inventory.classes.${row.assetClass}`)}</td><td>{row.ip || '—'}</td><td>{t(`inventory.vulns.states.${row.state}`)}</td>
+                <td>{when(row.scannedAt, i18n.language)}</td><td>{row.activeFindings}</td>
+              </tr>
+            ))}
+          </Table>
+          <Pager page={page} total={data.total} size={data.pageSize} onPage={setPage} />
+        </>
+      )}
+      {data && data.unmatched.length > 0 && (
+        <details>
+          <summary>{t('inventory.vulns.unmatched')} ({data.unmatched.length})</summary>
+          <ul className="list-disc pl-5">{data.unmatched.map((host) => <li key={host.ip}>{host.ip} {host.hostname}</li>)}</ul>
+        </details>
+      )}
+    </section>
+  );
+}
+
+function Reports({ canUpload }: { canUpload: boolean }) {
+  const { t, i18n } = useTranslation();
+  const queries = useQueryClient();
+  const [message, setMessage] = useState<ReportInfo & { alreadyLoaded: boolean } | null>(null);
+  const reports = useQuery({ queryKey: [...KEY, 'reports'], queryFn: () => api<ReportInfo[]>('GET', `${base}/reports`) });
+  const send = useMutation({
+    mutationFn: (file: File) => upload<ReportInfo & { alreadyLoaded: boolean }>(`${base}/reports`, file),
+    onSuccess: (result) => { setMessage(result); void queries.invalidateQueries({ queryKey: KEY }); },
+  });
+  return (
+    <section className="space-y-3">
+      <p className="text-sm opacity-80">{t('inventory.vulns.uploadHelp')}</p>
+      {canUpload && (
+        <label className="inline-block cursor-pointer underline">
+          {t('inventory.vulns.upload')}
+          <input type="file" accept=".xml,text/xml" className="sr-only" aria-label={t('inventory.vulns.upload')} onChange={(event) => { const file = event.target.files?.[0]; setMessage(null); if (file) send.mutate(file); event.target.value = ''; }} />
+        </label>
+      )}
+      <Problem error={send.error ?? reports.error} />
+      {message && (
+        <Notice tone="success">
+          <p>{message.alreadyLoaded ? t('inventory.vulns.already') : t('inventory.vulns.loaded')}</p>
+          {!message.alreadyLoaded && <ul>{Object.entries(message.outcome).filter(([key, value]) => value > 0 && key !== 'results').map(([key, value]) => <li key={key}>{value} {t(`inventory.vulns.outcome.${key}`, { defaultValue: key })}</li>)}</ul>}
+        </Notice>
+      )}
+      {reports.data && reports.data.length === 0 && <p>{t('inventory.vulns.noReports')}</p>}
+      {reports.data && reports.data.length > 0 && (
+        <Table headings={[t('inventory.vulns.task'), t('inventory.vulns.scanned'), t('inventory.vulns.hosts'), t('inventory.vulns.results'), t('inventory.vulns.file'), t('inventory.vulns.by')]}>
+          {reports.data.map((report) => (
+            <tr key={report.id}>
+              <td>{report.taskName || report.taskId}</td><td>{when(report.scanEnd, i18n.language)}</td>
+              <td>{report.hosts}{!report.hostsComplete && <span title={t('inventory.vulns.hostsIncomplete')}> ⚠</span>}</td>
+              <td>{report.resultCount}</td><td>{report.fileName}</td><td>{report.uploadedBy}</td>
+            </tr>
+          ))}
+        </Table>
+      )}
+    </section>
+  );
+}
+
+export function VulnerabilitiesPage({ permissions }: { permissions: string[] }) {
+  const { t } = useTranslation();
+  const [view, setView] = useState<'findings' | 'coverage' | 'reports'>('findings');
+  return (
+    <Page title={t('inventory.title')}>
+      <Tabs permissions={permissions} current="/inventory/vulnerabilities" />
+      <h2 className="text-lg font-semibold">{t('inventory.vulns.title')}</h2>
+      <div role="group" aria-label={t('inventory.vulns.title')} className="flex gap-3">
+        {(['findings', 'coverage', 'reports'] as const).map((name) => <button key={name} type="button" className={`underline ${view === name ? 'font-semibold' : ''}`} aria-pressed={view === name} onClick={() => setView(name)}>{t(`inventory.vulns.${name}`)}</button>)}
+      </div>
+      {view === 'findings' && <Findings permissions={permissions} />}
+      {view === 'coverage' && <Coverage />}
+      {view === 'reports' && <Reports canUpload={permissions.includes('inventory.vulns.upload')} />}
+    </Page>
+  );
+}

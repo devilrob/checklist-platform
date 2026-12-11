@@ -89,6 +89,18 @@ export const settingsSchema = z.object({
   includeDefenderOnly: z.boolean(),
   /** Uploads older than this are removed, always keeping the newest of each source. */
   retentionDays: z.number().int().min(7).max(3650),
+  vulnerabilities: z.object({
+    /** A scanner result below this quality of detection is not recorded as a finding. */
+    minQod: z.number().int().min(0).max(100),
+    /** Reports in a row that must lack a finding, on a host they looked at, before it counts as fixed. */
+    confirmations: z.number().int().min(1).max(10),
+    /** Days to fix a finding from when it was first seen (or came back), per severity. */
+    slaDays: z.object({ critical: z.number().int().min(1).max(3650), high: z.number().int().min(1).max(3650), medium: z.number().int().min(1).max(3650), low: z.number().int().min(1).max(3650) }),
+    /** The share of the term after which a finding shows as due soon. */
+    warnPercent: z.number().int().min(1).max(99),
+    /** The longest a risk acceptance may last. */
+    riskMaxDays: z.number().int().min(1).max(3650),
+  }),
 });
 export type Settings = z.infer<typeof settingsSchema>;
 export const SETTINGS_KEY = 'inventory.settings';
@@ -99,13 +111,14 @@ export const DEFAULT_SETTINGS: Settings = {
   includeIntuneOnly: true,
   includeDefenderOnly: true,
   retentionDays: 180,
+  vulnerabilities: { minQod: 70, confirmations: 2, slaDays: { critical: 7, high: 30, medium: 90, low: 180 }, warnPercent: 80, riskMaxDays: 365 },
 };
 
 export const sourceParam = z.enum(SOURCES);
 export const PAGE_SIZE = 50;
 
 /** Reasons a file is refused, as codes the screen words. */
-export type FileRefusal = 'file_required' | 'file_too_large' | 'unreadable' | 'wrong_columns' | 'no_devices' | 'too_many_rows' | 'encoding';
+export type FileRefusal = 'file_required' | 'file_too_large' | 'unreadable' | 'wrong_columns' | 'no_devices' | 'too_many_rows' | 'encoding' | 'not_a_report' | 'report_not_finished' | 'no_task' | 'no_scan_date';
 
 export interface SnapshotInfo {
   id: string;
@@ -181,3 +194,79 @@ export interface AssetPage {
   /** Sources with no upload at all: a gap the numbers cannot show. */
   empty: SourceKey[];
 }
+
+export interface ReportInfo {
+  id: string;
+  taskId: string;
+  taskName: string;
+  scanEnd: string;
+  fileName: string;
+  uploadedBy: string;
+  at: string;
+  hosts: number;
+  hostsComplete: boolean;
+  resultCount: number;
+  outcome: Record<string, number>;
+}
+
+export interface FindingView {
+  id: string;
+  assetKey: string;
+  hostname: string;
+  ip: string;
+  title: string;
+  oid: string;
+  port: string;
+  protocol: string;
+  severity: number;
+  bucket: 'critical' | 'high' | 'medium' | 'low';
+  cves: string[];
+  summary: string;
+  solution: string;
+  status: string;
+  firstSeen: string;
+  lastSeen: string;
+  assigneeId: string | null;
+  assigneeName: string | null;
+  risk: { status: 'pending' | 'approved'; requestedBy: string; justification: string; controls: string; expiresAt: string; approvedBy?: string; approvedAt?: string } | null;
+  sla: { state: 'on_track' | 'due_soon' | 'overdue' | 'paused' | 'closed'; dueAt: string };
+  inInventory: boolean;
+}
+
+export interface FindingPage {
+  items: FindingView[];
+  total: number;
+  page: number;
+  pageSize: number;
+  summary: { byStatus: Record<string, number>; byBucket: Record<string, number>; overdue: number; unassigned: number; open: number };
+}
+
+export interface FindingDetail {
+  finding: FindingView & { evidence: { details: string; ticket: string; by: string; at: string }[] };
+  events: { at: string; actor: string; rule: string; from: string | null; to: string; detail: Record<string, unknown> }[];
+}
+
+export type CoverageState = 'clean' | 'findings' | 'stale' | 'not_scanned' | 'unknown';
+export const COVERAGE_STATES: CoverageState[] = ['clean', 'findings', 'stale', 'not_scanned', 'unknown'];
+export interface CoverageRow {
+  key: string;
+  name: string;
+  ip: string;
+  assetClass: string;
+  state: CoverageState;
+  scannedAt: string | null;
+  activeFindings: number;
+}
+export interface CoveragePage {
+  items: CoverageRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+  summary: Record<CoverageState, number>;
+  reports: number;
+  /** Hosts a report scanned that no inventory device matches. */
+  unmatched: { ip: string; hostname: string; scannedAt: string }[];
+}
+
+export const BUCKETS = ['critical', 'high', 'medium', 'low'] as const;
+export type Bucket = (typeof BUCKETS)[number];

@@ -1,0 +1,371 @@
+import { expireRisks } from '@modules/inventory/tasks';
+import { connect, organizations } from '@platform/db';
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { PASSWORD, startPlatform } from './harness.js';
+
+type Platform = Awaited<ReturnType<typeof startPlatform>>;
+type Client = ReturnType<Platform['client']>;
+
+let platform: Platform;
+let admin: Client;
+let operator: Client;
+let viewer: Client;
+let database: ReturnType<typeof connect>;
+
+async function sql<T extends object>(text: string, values: unknown[] = []): Promise<T[]> {
+  const client = new pg.Client({ connectionString: platform.config.DATABASE_URL });
+  await client.connect();
+  try {
+    return (await client.query<T>(text, values)).rows;
+  } finally {
+    await client.end();
+  }
+}
+
+beforeAll(async () => {
+  platform = await startPlatform();
+  admin = platform.client();
+  const code = await platform.setupCode();
+  await admin.call('POST', '/api/setup', { organizationName: 'Example Co', displayName: 'Admin', email: 'admin@example.com', password: PASSWORD, code });
+  await admin.signIn('admin@example.com');
+  operator = await platform.account(admin, 'operator', 'operator@example.com');
+  viewer = await platform.account(admin, 'viewer', 'viewer@example.com');
+  database = connect(platform.config.DATABASE_URL);
+  const ad = 'Name,DNS Host Name,Operating System,IPv4 Address\nLPT-1,lpt-1.example.test,Windows 11 Pro,10.0.0.1\nSRV-1,srv-1.example.test,Windows Server 2022,10.0.0.9\nSRV-2,srv-2.example.test,Windows Server 2022,10.0.0.10\n';
+  expect((await admin.upload('/api/inventory/snapshots?source=ad', 'ad.csv', Buffer.from(ad, 'utf8'))).status).toBe(201);
+});
+
+afterAll(async () => {
+  database.close();
+  await platform.stop();
+});
+
+interface Result { id: string; host: string; hostname?: string; oid: string; port?: string; severity: number; qod?: number }
+let resultCounter = 0;
+const uuid = () => `00000000-0000-4000-8000-${String(++resultCounter).padStart(12, '0')}`;
+const hexOid = (n: number) => `1.3.6.1.4.1.25623.1.0.${n}`;
+
+function report(options: { task?: string; end: string; hosts: string[]; expected?: number; results?: Result[]; status?: string; resultCount?: number }): Buffer {
+  const hosts = options.hosts.map((entry) => { const [ip, name] = entry.split('|'); return `<host><ip>${ip}</ip>${name ? `<detail><name>hostname</name><value>${name}</value></detail>` : ''}</host>`; }).join('');
+  const results = (options.results ?? []).map((result) => `<result id="${result.id}"><host>${result.host}${result.hostname ? `<hostname>${result.hostname}</hostname>` : ''}</host>`
+    + `<port>${result.port ?? '443/tcp'}</port><nvt oid="${result.oid}"><name>Weakness ${result.oid}</name><cve>CVE-2020-0001</cve><solution>Patch it</solution></nvt>`
+    + `<severity>${result.severity}</severity><qod><value>${result.qod ?? 80}</value></qod></result>`).join('');
+  return Buffer.from(`<get_reports_response status="200"><report id="r-${options.end}"><report id="r-${options.end}"><scan_run_status>${options.status ?? 'Done'}</scan_run_status>`
+    + `<task id="${options.task ?? 'task-1'}"><name>Weekly</name></task><scan_start>2026-12-01T01:00:00Z</scan_start><scan_end>${options.end}</scan_end>`
+    + `<hosts><count>${options.expected ?? options.hosts.length}</count></hosts><result_count><full>${options.resultCount ?? (options.results ?? []).length}</full><filtered>${options.resultCount ?? (options.results ?? []).length}</filtered></result_count>${hosts}<results>${results}</results></report></report></get_reports_response>`, 'utf8');
+}
+
+const load = (content: Buffer, client: Client = admin) => client.upload('/api/inventory/vulnerabilities/reports', 'report.xml', content);
+const findings = async (query = '') => (await admin.call('GET', `/api/inventory/vulnerabilities/findings${query}`)).body;
+const byOid = async (oid: number, query = '') => {
+  const list = await findings(query);
+  return list.items.find((item: { oid: string }) => item.oid === hexOid(oid));
+};
+const act = (id: string, body: object, client: Client = admin) => client.call('POST', `/api/inventory/vulnerabilities/findings/${id}/actions`, body);
+
+describe('loading reports', () => {
+  it('lets operators load and viewers do nothing', async () => {
+    const content = report({ end: '2026-12-01T10:00:00Z', hosts: ['10.0.0.1'] });
+    expect((await load(content, viewer)).status).toBe(403);
+    expect((await viewer.call('GET', '/api/inventory/vulnerabilities/findings')).status).toBe(403);
+  });
+
+  it('refuses what is not a finished report', async () => {
+    expect((await load(Buffer.from('hello'))).body).toMatchObject({ error: 'unreadable' });
+    expect((await load(Buffer.from('<other/>'))).body).toMatchObject({ error: 'not_a_report' });
+    expect((await load(report({ end: '2026-12-01T10:00:00Z', hosts: ['10.0.0.1'], status: 'Running' }))).body).toMatchObject({ error: 'report_not_finished' });
+    expect((await load(Buffer.from('<report><scan_run_status>Done</scan_run_status><task id="t"/></report>'))).body).toMatchObject({ error: 'no_scan_date' });
+    expect((await admin.call('POST', '/api/inventory/vulnerabilities/reports', {})).status).toBeGreaterThanOrEqual(400);
+  });
+
+  it('records findings on the devices it matches, skips weak and informational results, and says what is not in the inventory', async () => {
+    const done = await load(report({
+      end: '2026-12-01T10:00:00Z', hosts: ['10.0.0.1', '10.0.0.9', '10.9.9.9'],
+      results: [
+        { id: uuid(), host: '10.0.0.1', hostname: 'lpt-1.example.test', oid: hexOid(1), severity: 9.8 },
+        { id: uuid(), host: '10.0.0.9', oid: hexOid(2), severity: 5, port: 'general/tcp' },
+        { id: uuid(), host: '10.0.0.9', oid: hexOid(3), severity: 7.5, qod: 40 },
+        { id: uuid(), host: '10.0.0.9', oid: hexOid(4), severity: 0 },
+        { id: uuid(), host: '10.9.9.9', oid: hexOid(5), severity: 3 },
+      ],
+    }));
+    expect(done.status).toBe(201);
+    expect(done.body).toMatchObject({ alreadyLoaded: false, hosts: 3, hostsComplete: true, resultCount: 5, outcome: { created: 3, belowQod: 1 } });
+    const all = await findings();
+    expect(all.total).toBe(3);
+    expect(all.items.map((item: { oid: string }) => item.oid)).toEqual([hexOid(1), hexOid(2), hexOid(5)]);
+    expect(all.items[0]).toMatchObject({ assetKey: 'LPT-1', bucket: 'critical', status: 'OPEN', inInventory: true, cves: ['CVE-2020-0001'], port: '443', protocol: 'tcp' });
+    expect(all.items[1]).toMatchObject({ assetKey: 'SRV-1', bucket: 'medium', port: 'general' });
+    expect(all.items[2]).toMatchObject({ assetKey: 'ip:10.9.9.9', inInventory: false });
+    expect(all.summary).toMatchObject({ open: 3, unassigned: 3, byBucket: { critical: 1, medium: 1, low: 1 } });
+  });
+
+  it('applies the same report only once', async () => {
+    const again = await load(report({ end: '2026-12-01T10:00:00Z', hosts: ['10.0.0.1', '10.0.0.9', '10.9.9.9'] }));
+    expect(again.body).toMatchObject({ alreadyLoaded: true });
+    expect((await findings()).total).toBe(3);
+  });
+});
+
+describe('following a finding from report to report', () => {
+  const seen = (end: string, oids: number[], hosts = ['10.0.0.1', '10.0.0.9', '10.9.9.9'], extra: Partial<Parameters<typeof report>[0]> = {}) => report({
+    end, hosts, ...extra, results: oids.map((oid) => ({ id: uuid(), host: oid === 1 ? '10.0.0.1' : oid === 5 ? '10.9.9.9' : '10.0.0.9', hostname: oid === 1 ? 'lpt-1.example.test' : undefined, oid: hexOid(oid), severity: oid === 1 ? 9.8 : oid === 2 ? 5 : 3, port: oid === 2 ? 'general/tcp' : '443/tcp' })),
+  });
+
+  it('asks for validation after one clean report and closes it after the second', async () => {
+    expect((await load(seen('2026-12-08T10:00:00Z', [2, 5]))).body.outcome).toMatchObject({ pendingValidation: 1, seenAgain: 2 });
+    expect((await byOid(1))).toMatchObject({ status: 'PENDING_VALIDATION' });
+    expect((await load(seen('2026-12-15T10:00:00Z', [2, 5]))).body.outcome).toMatchObject({ remediated: 1 });
+    expect((await byOid(1, '?status=REMEDIATED'))).toMatchObject({ status: 'REMEDIATED' });
+    expect((await findings()).items.map((item: { oid: string }) => item.oid)).not.toContain(hexOid(1));
+  });
+
+  it('reopens a fixed finding that comes back, with a new clock', async () => {
+    const before = await byOid(1, '?status=REMEDIATED');
+    expect((await load(seen('2026-12-22T10:00:00Z', [1, 2, 5]))).body.outcome).toMatchObject({ reopened: 1 });
+    const after = await byOid(1);
+    expect(after).toMatchObject({ status: 'REOPENED' });
+    expect(Date.parse(after.sla.dueAt)).toBeGreaterThan(Date.parse(before.sla.dueAt));
+    const detail = (await admin.call('GET', `/api/inventory/vulnerabilities/findings/${after.id}`)).body;
+    expect(detail.events.map((event: { rule: string }) => event.rule)).toEqual(['FINDING_FIRST_OBSERVED', 'FINDING_ABSENT_COMPLETED_SCAN', 'FINDING_ABSENT_CONSECUTIVE_SCANS', 'FINDING_REOPENED_BY_SCANNER']);
+  });
+
+  it('proves nothing from a report that left out hosts, another task, or a host it did not scan', async () => {
+    // The report says it scanned 3 hosts but names 2: a finding missing from it may sit on the host it left out.
+    const partial = await load(seen('2026-12-29T10:00:00Z', [], ['10.0.0.9', '10.9.9.9'], { expected: 3 }));
+    expect(partial.body).toMatchObject({ hostsComplete: false, outcome: { pendingValidation: 0, remediated: 0 } });
+    expect(await byOid(2)).toMatchObject({ status: 'OPEN' });
+    // Another task never looked at these hosts the way the first one did.
+    expect((await load(seen('2027-01-05T10:00:00Z', [], ['10.0.0.9'], { task: 'task-2' }))).body.outcome).toMatchObject({ pendingValidation: 0 });
+    // Same task, complete, but the host of the finding is not among the hosts it scanned.
+    expect((await load(seen('2027-01-12T10:00:00Z', [], ['10.0.0.10']))).body.outcome).toMatchObject({ pendingValidation: 0, remediated: 0 });
+    expect(await byOid(2)).toMatchObject({ status: 'OPEN' });
+  });
+
+  it('ignores a report older than what it already knows', async () => {
+    const outcome = (await load(seen('2026-12-02T10:00:00Z', [1, 2, 5]))).body.outcome;
+    expect(outcome).toMatchObject({ seenAgain: 0, created: 0 });
+  });
+});
+
+describe('working on a finding', () => {
+
+  it('assigns, asks for a reason to change hands, and keeps who did what', async () => {
+    const finding = await byOid(2);
+    const [person] = (await admin.call('GET', '/api/inventory/vulnerabilities/assignees')).body.filter((entry: { name: string }) => entry.name === 'operator');
+    expect((await act(finding.id, { action: 'assign', userId: '11111111-1111-4111-8111-111111111111' })).body).toMatchObject({ error: 'assignee_invalid' });
+    expect((await act(finding.id, { action: 'assign', userId: person.id }, viewer)).status).toBe(403);
+    const assigned = await act(finding.id, { action: 'assign', userId: person.id });
+    expect(assigned.body.finding).toMatchObject({ status: 'ASSIGNED', assigneeName: 'operator' });
+    expect((await act(finding.id, { action: 'assign', userId: person.id })).body.events).toHaveLength(2);
+    const [admins] = (await admin.call('GET', '/api/inventory/vulnerabilities/assignees')).body.filter((entry: { name: string }) => entry.name === 'Admin');
+    expect((await act(finding.id, { action: 'assign', userId: admins.id })).body).toMatchObject({ error: 'reason_required' });
+    expect((await act(finding.id, { action: 'assign', userId: admins.id, reason: 'Owner changed team' })).body.finding).toMatchObject({ assigneeName: 'Admin', status: 'ASSIGNED' });
+    expect((await act(finding.id, { action: 'unassign' })).status).toBe(400);
+    expect((await act(finding.id, { action: 'unassign', reason: 'Back to the pool' })).body.finding).toMatchObject({ assigneeId: null, status: 'OPEN' });
+  });
+
+  it('needs an owner to start, evidence to close, and refuses actions that do not fit', async () => {
+    const finding = await byOid(2);
+    expect((await act(finding.id, { action: 'start_remediation' })).body).toMatchObject({ error: 'assignee_required' });
+    expect((await act(finding.id, { action: 'record_evidence', details: 'Patched the host', ticket: 'CHG-1' })).body).toMatchObject({ error: 'invalid_transition' });
+    const [person] = (await admin.call('GET', '/api/inventory/vulnerabilities/assignees')).body.filter((entry: { name: string }) => entry.name === 'operator');
+    await act(finding.id, { action: 'assign', userId: person.id });
+    expect((await act(finding.id, { action: 'start_remediation' })).body.finding.status).toBe('IN_REMEDIATION');
+    expect((await act(finding.id, { action: 'record_evidence', details: 'x', ticket: '' })).status).toBe(400);
+    const recorded = await act(finding.id, { action: 'record_evidence', details: 'Patched the host', ticket: 'CHG-1' });
+    expect(recorded.body.finding.evidence).toEqual([expect.objectContaining({ ticket: 'CHG-1', by: 'admin@example.com' })]);
+  });
+
+  it('does the same thing once when the same click arrives twice', async () => {
+    const finding = await byOid(5);
+    const clientId = '22222222-2222-4222-8222-222222222222';
+    const [person] = (await admin.call('GET', '/api/inventory/vulnerabilities/assignees')).body.filter((entry: { name: string }) => entry.name === 'operator');
+    await act(finding.id, { action: 'assign', userId: person.id, clientId });
+    const second = await act(finding.id, { action: 'assign', userId: person.id, clientId });
+    expect(second.body.events).toHaveLength(2);
+  });
+});
+
+describe('accepting a risk', () => {
+  const request = (id: string, days = 30, client: Client = operator) => act(id, {
+    action: 'request_risk', justification: 'The host is isolated until the replacement', controls: 'Firewall rule blocks the port', expiresAt: new Date(Date.now() + days * 86_400_000).toISOString(),
+  }, client);
+
+  it('needs a future date inside the longest term, and a second person to approve', async () => {
+    const finding = await byOid(5);
+    expect((await request(finding.id, -1)).body).toMatchObject({ error: 'risk_expiry_invalid' });
+    expect((await request(finding.id, 4000)).status).toBe(400);
+    const asked = await request(finding.id);
+    expect(asked.body.finding).toMatchObject({ status: expect.any(String), risk: { status: 'pending', requestedBy: 'operator@example.com' } });
+    expect((await request(finding.id)).body).toMatchObject({ error: 'risk_already_pending' });
+    expect((await operator.call('POST', `/api/inventory/vulnerabilities/findings/${finding.id}/risk/approve`, {})).status).toBe(403);
+    const approved = await admin.call('POST', `/api/inventory/vulnerabilities/findings/${finding.id}/risk/approve`, {});
+    expect(approved.body.finding).toMatchObject({ status: 'RISK_ACCEPTED', risk: { status: 'approved', approvedBy: 'admin@example.com' }, sla: { state: 'paused' } });
+    expect((await admin.call('POST', `/api/inventory/vulnerabilities/findings/${finding.id}/risk/approve`, {})).body).toMatchObject({ error: 'no_pending_risk' });
+  });
+
+  it('never lets the person who asked decide, and a rejection needs a reason', async () => {
+    const finding = await byOid(2);
+    await request(finding.id, 30, admin);
+    expect((await admin.call('POST', `/api/inventory/vulnerabilities/findings/${finding.id}/risk/approve`, {})).body).toMatchObject({ error: 'own_request' });
+    expect((await admin.call('POST', `/api/inventory/vulnerabilities/findings/${finding.id}/risk/reject`, {})).body).toMatchObject({ error: 'reason_required' });
+  });
+
+  it('keeps an accepted finding accepted while it is absent, and reopens it when the term ends', async () => {
+    const finding = await byOid(5);
+    await load(report({ end: '2027-01-19T10:00:00Z', hosts: ['10.0.0.9', '10.9.9.9'], results: [] }));
+    expect(await byOid(5)).toMatchObject({ status: 'RISK_ACCEPTED' });
+    await sql("update inventory_findings set risk = jsonb_set(risk, '{expiresAt}', to_jsonb(now() - interval '1 day')) where id = $1", [finding.id]);
+    expect((await byOid(5)).sla.state).not.toBe('paused');
+    const [org] = await database.db.select().from(organizations);
+    expect(await expireRisks(database.db, org!.id)).toBe(1);
+    expect(await byOid(5)).toMatchObject({ status: 'OPEN', risk: null });
+    expect(await expireRisks(database.db, org!.id)).toBe(0);
+  });
+});
+
+describe('due dates', () => {
+  it('counts the days from the first sighting and shows what is late', async () => {
+    const fresh = await byOid(2);
+    expect(fresh.sla.state).toBe('on_track');
+    await sql("update inventory_findings set clock_start = now() - interval '200 days' where id = $1", [fresh.id]);
+    const finding = await byOid(2);
+    expect(finding.sla.state).toBe('overdue');
+    expect((await findings('?sla=overdue')).items.map((item: { id: string }) => item.id)).toContain(finding.id);
+    expect((await findings('?bucket=critical')).items.every((item: { bucket: string }) => item.bucket === 'critical')).toBe(true);
+    expect((await findings('?assignee=none')).items.every((item: { assigneeId: string | null }) => item.assigneeId === null)).toBe(true);
+  });
+});
+
+describe('coverage', () => {
+  it('says which devices the newest reports looked at, which are stale, and which nobody scanned', async () => {
+    const view = (await admin.call('GET', '/api/inventory/vulnerabilities/coverage')).body;
+    expect(view.reports).toBe(2);
+    const state = (name: string) => view.items.find((item: { name: string }) => item.name === name)?.state;
+    expect(state('SRV-2')).toBe('not_scanned');
+    expect(state('LPT-1')).toBe('not_scanned');
+    expect(state('SRV-1')).toBe('findings');
+    expect(view.unmatched).toEqual([expect.objectContaining({ ip: '10.9.9.9' })]);
+    expect((await admin.call('GET', '/api/inventory/vulnerabilities/coverage?state=not_scanned')).body.items.map((item: { name: string }) => item.name)).toEqual(['LPT-1', 'SRV-2']);
+    expect((await viewer.call('GET', '/api/inventory/vulnerabilities/coverage')).status).toBe(403);
+  });
+
+  it('does not call a device unscanned when a report left its host list incomplete', async () => {
+    await load(report({ task: 'task-3', end: '2027-01-26T10:00:00Z', hosts: ['10.0.0.9'], expected: 2 }));
+    const view = (await admin.call('GET', '/api/inventory/vulnerabilities/coverage')).body;
+    expect(view.items.find((item: { name: string }) => item.name === 'SRV-2').state).toBe('unknown');
+  });
+
+  it('marks a device stale when its last scan is older than the limit', async () => {
+    await sql("update inventory_scan_reports set scan_end = scan_end - interval '400 days' where task_id = 'task-3'");
+    await sql("update inventory_scan_reports set scan_end = scan_end - interval '400 days' where task_id = 'task-2'");
+    await sql("update inventory_scan_reports set scan_end = scan_end - interval '400 days' where task_id = 'task-1'");
+    const view = (await admin.call('GET', '/api/inventory/vulnerabilities/coverage')).body;
+    expect(view.items.find((item: { name: string }) => item.name === 'SRV-1').state).toBe('stale');
+  });
+});
+
+describe('keeping the evidence honest', () => {
+  const one = (end: string, oid: number, severity: number, qod = 80, hosts = ['10.0.0.10']) => report({
+    task: 'task-9', end, hosts, results: severity ? [{ id: uuid(), host: '10.0.0.10', oid: hexOid(oid), severity, qod }] : [],
+  });
+  const state = async (oid: number) => (await byOid(oid, '?status=')) ?? (await byOid(oid, '?status=PENDING_VALIDATION')) ?? (await byOid(oid, '?status=REMEDIATED'));
+
+  it('starts the count of clean reports over when a weak result shows the finding is still there', async () => {
+    await load(one('2027-02-01T10:00:00Z', 20, 5));
+    await load(one('2027-02-08T10:00:00Z', 20, 0));
+    expect((await state(20)).status).toBe('PENDING_VALIDATION');
+    await load(one('2027-02-15T10:00:00Z', 20, 5, 40));
+    await load(one('2027-02-22T10:00:00Z', 20, 0));
+    expect((await state(20)).status).toBe('PENDING_VALIDATION');
+    await load(one('2027-03-01T10:00:00Z', 20, 0));
+    expect((await state(20)).status).toBe('REMEDIATED');
+  });
+
+  it('records a change of severity in the history', async () => {
+    await load(one('2027-03-08T10:00:00Z', 21, 5));
+    await load(one('2027-03-15T10:00:00Z', 21, 9.5));
+    const finding = await byOid(21);
+    expect(finding.bucket).toBe('critical');
+    const detail = (await admin.call('GET', `/api/inventory/vulnerabilities/findings/${finding.id}`)).body;
+    expect(detail.events.map((event: { rule: string }) => event.rule)).toContain('FINDING_SEVERITY_CHANGED');
+  });
+
+  it('does not close a finding with a scan of whoever holds its old address now', async () => {
+    await load(one('2027-03-22T10:00:00Z', 22, 5));
+    for (const end of ['2027-03-29T10:00:00Z', '2027-04-05T10:00:00Z', '2027-04-12T10:00:00Z']) await load(one(end, 22, 0, 80, ['10.0.0.10|srv-1.example.test']));
+    expect((await byOid(22)).status).toBe('OPEN');
+  });
+
+  it('gives back the accepted time too when a clean report arrives before the daily task', async () => {
+    await load(one('2027-05-10T10:00:00Z', 50, 5));
+    const finding = await byOid(50);
+    await act(finding.id, { action: 'request_risk', justification: 'Isolated until the replacement', controls: 'Firewall rule blocks it', expiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString() }, operator);
+    await admin.call('POST', `/api/inventory/vulnerabilities/findings/${finding.id}/risk/approve`, {});
+    await sql("update inventory_findings set clock_start = now() - interval '20 days', risk = jsonb_set(jsonb_set(risk, '{approvedAt}', to_jsonb(now() - interval '10 days')), '{expiresAt}', to_jsonb(now() - interval '1 day')) where id = $1", [finding.id]);
+    await load(one('2027-05-17T10:00:00Z', 50, 0));
+    const [row] = await sql<{ days: number; status: string }>("select extract(epoch from (now() - clock_start)) / 86400 as days, status from inventory_findings where id = $1", [finding.id]);
+    expect(row!.status).toBe('PENDING_VALIDATION');
+    expect(Number(row!.days)).toBeGreaterThan(10.9);
+    expect(Number(row!.days)).toBeLessThan(11.1);
+  });
+
+  it('lets a device that joins the inventory adopt the findings recorded under its address', async () => {
+    await load(report({ task: 'task-11', end: '2027-06-01T10:00:00Z', hosts: ['10.88.8.8|newbox.example.test'], results: [{ id: uuid(), host: '10.88.8.8', hostname: 'newbox.example.test', oid: hexOid(60), severity: 5 }] }));
+    const first = await byOid(60);
+    expect(first.assetKey).toBe('ip:10.88.8.8');
+    const ad = 'Name,DNS Host Name,Operating System,IPv4 Address\nNEWBOX,newbox.example.test,Windows Server 2022,10.88.8.8\nLPT-1,lpt-1.example.test,Windows 11 Pro,10.0.0.1\nSRV-1,srv-1.example.test,Windows Server 2022,10.0.0.9\nSRV-2,srv-2.example.test,Windows Server 2022,10.0.0.10\n';
+    await admin.upload('/api/inventory/snapshots?source=ad', 'ad2.csv', Buffer.from(ad, 'utf8'));
+    await load(report({ task: 'task-11', end: '2027-06-08T10:00:00Z', hosts: ['10.88.8.8|newbox.example.test'], results: [{ id: uuid(), host: '10.88.8.8', hostname: 'newbox.example.test', oid: hexOid(60), severity: 5 }] }));
+    const after = await findings('?q=newbox');
+    expect(after.items).toHaveLength(1);
+    expect(after.items[0]).toMatchObject({ id: first.id, assetKey: 'NEWBOX', inInventory: true });
+  });
+
+  it('closes nothing from a report that holds fewer results than it counted', async () => {
+    await load(one('2027-07-01T10:00:00Z', 70, 5));
+    await load(report({ task: 'task-9', end: '2027-07-08T10:00:00Z', hosts: ['10.0.0.10'], results: [], resultCount: 40 }));
+    await load(report({ task: 'task-9', end: '2027-07-15T10:00:00Z', hosts: ['10.0.0.10'], results: [], resultCount: 40 }));
+    expect((await byOid(70)).status).toBe('OPEN');
+  });
+
+  it('will not approve a request whose date has passed', async () => {
+    await load(one('2027-08-01T10:00:00Z', 80, 5));
+    const finding = await byOid(80);
+    await act(finding.id, { action: 'request_risk', justification: 'Isolated until the replacement', controls: 'Firewall rule blocks it', expiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString() }, operator);
+    await sql("update inventory_findings set risk = jsonb_set(risk, '{expiresAt}', to_jsonb(now() - interval '1 day')) where id = $1", [finding.id]);
+    expect((await admin.call('POST', `/api/inventory/vulnerabilities/findings/${finding.id}/risk/approve`, {})).body).toMatchObject({ error: 'risk_request_expired' });
+    expect((await admin.call('POST', `/api/inventory/vulnerabilities/findings/${finding.id}/risk/reject`, { reason: 'Too late' })).body.finding.risk).toBeNull();
+  });
+
+  it('gives a result the device its host is named after when the result carries no name', async () => {
+    await load(report({ task: 'task-10', end: '2027-05-03T10:00:00Z', hosts: ['10.77.7.7|srv-1.example.test'], results: [{ id: uuid(), host: '10.77.7.7', oid: hexOid(40), severity: 5 }] }));
+    expect(await byOid(40)).toMatchObject({ assetKey: 'SRV-1', inInventory: true });
+  });
+
+  it('gives back the time a risk was accepted when it ends', async () => {
+    await load(one('2027-04-19T10:00:00Z', 30, 5));
+    const finding = await byOid(30);
+    await act(finding.id, { action: 'request_risk', justification: 'Isolated until the replacement', controls: 'Firewall rule blocks it', expiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString() }, operator);
+    await admin.call('POST', `/api/inventory/vulnerabilities/findings/${finding.id}/risk/approve`, {});
+    await sql("update inventory_findings set clock_start = now() - interval '20 days', risk = jsonb_set(jsonb_set(risk, '{approvedAt}', to_jsonb(now() - interval '10 days')), '{expiresAt}', to_jsonb(now() - interval '1 day')) where id = $1", [finding.id]);
+    const [org] = await database.db.select().from(organizations);
+    expect(await expireRisks(database.db, org!.id)).toBe(1);
+    const [row] = await sql<{ days: number }>("select extract(epoch from (now() - clock_start)) / 86400 as days from inventory_findings where id = $1", [finding.id]);
+    expect(Number(row!.days)).toBeGreaterThan(10.9);
+    expect(Number(row!.days)).toBeLessThan(11.1);
+  });
+});
+
+describe('settings', () => {
+  it('carries the rules of this module and refuses nonsense', async () => {
+    const current = (await admin.call('GET', '/api/inventory/settings')).body;
+    expect(current.vulnerabilities).toMatchObject({ minQod: 70, confirmations: 2, slaDays: { critical: 7, high: 30, medium: 90, low: 180 } });
+    expect((await admin.call('PUT', '/api/inventory/settings', { ...current, vulnerabilities: { ...current.vulnerabilities, minQod: 101 } })).status).toBe(400);
+    const saved = await admin.call('PUT', '/api/inventory/settings', { ...current, vulnerabilities: { ...current.vulnerabilities, confirmations: 1 } });
+    expect(saved.status).toBe(200);
+    expect((await admin.call('GET', '/api/inventory/settings')).body.vulnerabilities.confirmations).toBe(1);
+  });
+});

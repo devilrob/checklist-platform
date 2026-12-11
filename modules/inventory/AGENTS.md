@@ -2,10 +2,12 @@
 
 Joins the exports of the company's systems (Active Directory, Location Logic, ManageEngine, Intune, Sophos,
 Microsoft Defender) into one list of devices, and says what each device is missing. Replaces the sources,
-consolidation and Live Inventory parts of V7 Inventory Master. Vulnerabilities, coverage, lifecycle, the
-Excel report and the connectors that fetch from the systems' APIs come in later parts.
+consolidation and Live Inventory parts of V7 Inventory Master, plus Greenbone findings, coverage, lifecycle, SLA
+and risk acceptance (ADR 0013). The Excel report, documents, charts and the connectors that fetch from the
+systems' APIs come in later parts.
 
-- Permissions: `inventory.read` (admin, operator), `inventory.upload` (admin, operator), `inventory.manage` (admin).
+- Permissions: `inventory.read` (admin, operator), `inventory.upload` (admin, operator), `inventory.manage` (admin);
+  `inventory.vulns.read|upload|work` (admin, operator) and `inventory.vulns.approve` (admin).
 - Nothing here contacts a system. An upload (`POST snapshots?source=`) is parsed by `readers.ts` and
   `records.ts` and stored whole as a row of `inventory_snapshots`; the newest of each source is the one in
   use. Reading (`assets`) joins them on the fly in `consolidate.ts`: a GET never writes.
@@ -19,3 +21,10 @@ Excel report and the connectors that fetch from the systems' APIs come in later 
 - Settings (`inventory.settings`): which systems each kind of device must be in (MDR means Sophos or Defender),
   host name patterns, days before a system counts as not seeing a device, retention of old uploads.
 - The daily task removes uploads past retention and always keeps the newest of each source.
+- Vulnerabilities (`vulnerabilities-api.ts`): `greenbone.ts` reads a finished report XML, `reconcile.ts` applies it to
+  `inventory_findings` inside one transaction (absence only counts from a complete host list of the same task), and
+  `lifecycle.ts` holds the pure rules (scanner and person transitions, SLA). Findings, events and reports are rows;
+  coverage and SLA are computed on read. This module imports its own files only: it needs the inventory assets, so
+  findings live here and not in a separate module.
+- Tests use the compiled `dist` of this module: run `pnpm exec tsc -b` here before the API tests.
+- The daily task also reopens findings whose accepted risk has ended (`expireRisks`).
