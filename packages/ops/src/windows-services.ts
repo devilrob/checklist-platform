@@ -1,6 +1,8 @@
 import { copyFile, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { existsSync } from 'node:fs';
 import { paths, type Services } from './installation.js';
+import { bundledLayout, DATABASE_SERVICE, removeDatabaseService } from './postgres.js';
 import { run } from './run.js';
 
 const SERVICES = [
@@ -27,6 +29,7 @@ export function serviceDefinition(root: string, service: (typeof SERVICES)[numbe
   <workingdirectory>${escape(layout.root)}</workingdirectory>
   <serviceaccount><username>${ACCOUNT}</username></serviceaccount>
   <startmode>Automatic</startmode>
+${existsSync(bundledLayout(root).data) ? `  <depend>${DATABASE_SERVICE}</depend>\n` : ''}
   <onfailure action="restart" delay="10 sec"/>
   <stoptimeout>30 sec</stoptimeout>
   <logpath>${escape(join(layout.data, 'logs'))}</logpath>
@@ -54,6 +57,7 @@ export async function registerServices(root: string): Promise<void> {
 
 export async function unregisterServices(root: string): Promise<void> {
   for (const service of SERVICES) await run(wrapper(root, service.id), ['uninstall']);
+  await removeDatabaseService(root);
 }
 
 export function windowsServices(root: string): Services {

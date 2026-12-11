@@ -1,6 +1,6 @@
 # Install, update, roll back, back up
 
-Windows server with PostgreSQL installed. No Node.js or package install is needed on it.
+Windows server. A release built with `--pgsql` carries its own PostgreSQL, so nothing has to be installed on the server first (no Node.js, no package install, no database server). Without it, an existing PostgreSQL is needed.
 
 ## Once: the signing key
 
@@ -16,22 +16,25 @@ goes to each server at installation.
 ## Build a release
 
 ```
-pnpm release --key C:\keys\platform\release.key --winsw <path to WinSW-x64.exe 2.14.2>
+pnpm release --key C:\keys\platform\release.key --winsw <path to WinSW-x64.exe 2.14.2> --pgsql <PostgreSQL folder with bin, lib, share>
 ```
+
+`--pgsql` is the unpacked PostgreSQL binaries (the EDB zip). It adds about 150 MB and makes the installation one step.
 
 It writes `release\platform-<version>.zip`, its signed manifest, `latest.json`, `release.pub` and the two
 installer files: that folder is what you copy to a server.
 
 ## First installation (the easy way)
 
-Needs PostgreSQL installed on the server and its administrator password. Copy the whole release
+Copy the whole release
 folder (the zip, `latest.json`, `release.pub`, `Install.cmd`, `Install.ps1`) to the server and
 double-click `Install.cmd`. It asks for administrator rights and then asks:
 
 | Question | Notes |
 |---|---|
-| PostgreSQL bin folder | Found by itself under `Program Files\PostgreSQL` |
-| PostgreSQL host, port, administrator and its password | The password is typed hidden and never saved. The installer creates a role and a database named `platform` with a generated password; a database that already holds tables is never touched |
+| Install the PostgreSQL included in this release? | Yes (default): it is copied to `C:\Platform\pgsql`, its data goes to `C:\Platform\pgdata`, it listens on this machine only (port 5433), runs as the Windows service `PlatformDatabase` that starts before the application, and its administrator password is generated and saved in `config\postgres-admin.txt` (administrators only). The questions below about PostgreSQL are then skipped |
+| PostgreSQL bin folder (existing server) | Found by itself under `Program Files\PostgreSQL` |
+| PostgreSQL host, port, administrator and its password (existing server) | The password is typed hidden and never saved. The installer creates a role and a database named `platform` with a generated password; a database that already holds tables is never touched |
 | Server name people will type | Used for the address shown at the end and the certificate |
 | Port | 443 |
 | Company certificate (.pfx) and its passphrase | Leave empty to make a self-signed one; browsers will warn until you put the company certificate in `C:\Platform\config\.env` |
@@ -40,7 +43,8 @@ double-click `Install.cmd`. It asks for administrator rights and then asks:
 It then installs, writes `config\.env`, registers and starts the two Windows services, waits until the
 application answers, and prints the address and the first sign-in code. If something fails it says
 what. A failure before the application starts leaves a partial installation: remove the services
-(`platform.cmd services --remove`), delete the folder and drop the new database and role before running it again;
+(`platform.cmd services --remove`, which also removes the included PostgreSQL service), delete the folder (or, with an
+existing PostgreSQL, drop the new database and role) before running it again;
 an installation that finished is changed only with `update`.
 
 Back up `config\.env` apart from the database: without `APP_MASTER_KEY` the stored secrets cannot be read.
@@ -75,6 +79,8 @@ read.
 | `platform.cmd rollback --root C:\Platform --yes` | Previous version with the database from before the update. Later data is saved to a backup, not kept in the app |
 | `platform.cmd backup --root C:\Platform` | A backup now |
 | `platform.cmd restore --root C:\Platform --file <dump> --yes` | Replaces the database; all or nothing |
+
+The included PostgreSQL is part of the backup routine like any other, but it is not updated by `update`: a new PostgreSQL version means a new installation and a restore (not automated yet).
 
 Backups are in `data\backups`: one each night (14 kept) and one before every update, rollback and
 restore. They are not encrypted and are on the same machine: copy them elsewhere.

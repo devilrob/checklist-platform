@@ -5,3 +5,4 @@ export * from './signature.js';
 export * from './windows-services.js';
 export * from './archive.js';
 export * from './setup.js';
+export * from './postgres.js';
