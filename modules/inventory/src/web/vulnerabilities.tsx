@@ -109,7 +109,7 @@ function Detail({ id, permissions, onClose }: { id: string; permissions: string[
       {finding.cves.length > 0 && <p>{t('inventory.vulns.cves')}: {finding.cves.join(', ')}</p>}
       {finding.summary && <p>{finding.summary}</p>}
       {finding.solution && <p><span className="font-medium">{t('inventory.vulns.solution')}:</span> {finding.solution}</p>}
-      <Actions detail={detail.data} permissions={permissions} />
+      <Actions key={finding.id} detail={detail.data} permissions={permissions} />
       {finding.evidence.length > 0 && (
         <div>
           <h3 className="font-semibold">{t('inventory.vulns.evidence')}</h3>

@@ -1,5 +1,5 @@
 import type { Db } from '@platform/db';
-import { and, eq, inArray, ne } from 'drizzle-orm';
+import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { ScanReport } from './greenbone.js';
 import { hostsComplete } from './greenbone.js';
 import { bucketOf, scannerTransition, stableKey, type Status } from './lifecycle.js';
@@ -7,7 +7,7 @@ import { type Asset, type Settings } from './model.js';
 import { normalizeName } from './normalize.js';
 import { findingEvents, findings } from './schema.js';
 
-type Tx = Pick<Db, 'select' | 'insert' | 'update'>;
+type Tx = Pick<Db, 'select' | 'insert' | 'update' | 'execute'>;
 
 /** Decides which inventory device a scanned host is: the exact name first, then an address only one device holds. Anything else stays "not in the inventory". */
 export function hostMatcher(assets: Pick<Asset, 'key' | 'ip'>[]): (ip: string, hostname: string) => string {
@@ -42,6 +42,10 @@ export async function reconcile(tx: Tx, orgId: string, report: ScanReport, repor
   const outcome: Outcome = { results: report.results.length, created: 0, seenAgain: 0, reopened: 0, pendingValidation: 0, remediated: 0, belowQod: 0, notInInventory: 0 };
   const scanEnd = new Date(report.scanEnd);
   const match = hostMatcher(assets);
+  // Two reports of one organization are applied one after the other: a finding new to both cannot be inserted twice.
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`inventory-findings:${orgId}`}))`);
+  // A result that does not name its host takes the name the report gives that address.
+  const named = new Map(report.hosts.filter((host) => host.hostname).map((host) => [host.ip, host.hostname]));
 
   // Every result the scanner reported, whatever its quality: only a result that is really absent may close a finding.
   const seen = new Set<string>();
@@ -49,6 +53,7 @@ export async function reconcile(tx: Tx, orgId: string, report: ScanReport, repor
   for (const item of report.results) {
     const bucket = bucketOf(item.severity);
     if (!bucket || !item.resultId) continue;
+    item.hostname ||= named.get(item.ip) ?? '';
     const assetKey = match(item.ip, item.hostname);
     const key = stableKey(assetKey, item.oid, item.port, item.protocol);
     seen.add(key);

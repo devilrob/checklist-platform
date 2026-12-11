@@ -298,6 +298,11 @@ describe('keeping the evidence honest', () => {
     expect((await byOid(22)).status).toBe('OPEN');
   });
 
+  it('gives a result the device its host is named after when the result carries no name', async () => {
+    await load(report({ task: 'task-10', end: '2027-05-03T10:00:00Z', hosts: ['10.77.7.7|srv-1.example.test'], results: [{ id: uuid(), host: '10.77.7.7', oid: hexOid(40), severity: 5 }] }));
+    expect(await byOid(40)).toMatchObject({ assetKey: 'SRV-1', inInventory: true });
+  });
+
   it('gives back the time a risk was accepted when it ends', async () => {
     await load(one('2027-04-19T10:00:00Z', 30, 5));
     const finding = await byOid(30);
