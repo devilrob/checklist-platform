@@ -45,28 +45,36 @@ export async function reconcile(tx: Tx, orgId: string, report: ScanReport, repor
 
   // Every result the scanner reported, whatever its quality: only a result that is really absent may close a finding.
   const seen = new Set<string>();
-  const present = new Map<string, { item: ScanReport['results'][number]; assetKey: string }>();
+  const present = new Map<string, { item: ScanReport['results'][number]; assetKey: string; weak: boolean }>();
   for (const item of report.results) {
     const bucket = bucketOf(item.severity);
     if (!bucket || !item.resultId) continue;
     const assetKey = match(item.ip, item.hostname);
     const key = stableKey(assetKey, item.oid, item.port, item.protocol);
     seen.add(key);
-    if (item.qod < rules.minQod) { outcome.belowQod += 1; continue; }
+    const weak = item.qod < rules.minQod;
     const previous = present.get(key);
-    if (!previous || previous.item.severity < item.severity) present.set(key, { item, assetKey });
+    // A result of good quality outranks a weak one; among equals the more severe is kept.
+    if (!previous || (previous.weak && !weak) || (previous.weak === weak && previous.item.severity < item.severity)) present.set(key, { item, assetKey, weak });
   }
 
   const existing = present.size
-    ? await tx.select().from(findings).where(and(eq(findings.orgId, orgId), inArray(findings.stableKey, [...present.keys()])))
+    ? await tx.select().from(findings).where(and(eq(findings.orgId, orgId), inArray(findings.stableKey, [...present.keys()]))).for('update')
     : [];
   const byKey = new Map(existing.map((row) => [row.stableKey, row]));
   const event = (findingId: string, rule: string, from: Status | null, to: Status, key: string, detail: Record<string, unknown> = {}) =>
     tx.insert(findingEvents).values({ orgId, findingId, actor: 'scanner', rule, fromStatus: from, toStatus: to, reportId, detail, key: `${key}:${findingId}:${reportId}` }).onConflictDoNothing();
 
-  for (const [key, { item, assetKey }] of present) {
+  for (const [key, { item, assetKey, weak }] of present) {
     const bucket = bucketOf(item.severity)!;
     const row = byKey.get(key);
+    if (weak) {
+      outcome.belowQod += 1;
+      // Never recorded as new, but a finding already followed was seen again: it is not absent, so its count of clean reports starts over.
+      if (!row || row.status === 'REMEDIATED' || scanEnd < row.lastReportAt) continue;
+      await tx.update(findings).set({ absenceStreak: 0, lastSeen: scanEnd, lastReportAt: scanEnd, updatedAt: now }).where(eq(findings.id, row.id));
+      continue;
+    }
     if (assetKey.startsWith('ip:')) outcome.notInInventory += 1;
     const fields = { title: item.title, severity: item.severity, bucket, cves: item.cves, summary: item.summary, solution: item.solution, ip: item.ip, hostname: item.hostname, taskId: report.taskId };
     if (!row) {
@@ -92,16 +100,18 @@ export async function reconcile(tx: Tx, orgId: string, report: ScanReport, repor
       await event(row.id, next.rule!, row.status, next.status, 'scan');
       outcome.reopened += 1;
     } else outcome.seenAgain += 1;
+    if (row.bucket !== bucket || row.severity !== item.severity) await event(row.id, 'FINDING_SEVERITY_CHANGED', next.status, next.status, 'severity', { from: { severity: row.severity, bucket: row.bucket }, to: { severity: item.severity, bucket } });
   }
 
   // Absence is only proof from a report that named every host it looked at.
   if (hostsComplete(report)) {
     const ips = new Set(report.hosts.map((host) => host.ip));
     const keys = new Set(report.hosts.map((host) => match(host.ip, host.hostname)));
-    const open = await tx.select().from(findings).where(and(eq(findings.orgId, orgId), eq(findings.taskId, report.taskId), ne(findings.status, 'REMEDIATED')));
+    const open = await tx.select().from(findings).where(and(eq(findings.orgId, orgId), eq(findings.taskId, report.taskId), ne(findings.status, 'REMEDIATED'))).for('update');
     for (const row of open) {
       if (seen.has(row.stableKey) || scanEnd <= row.lastReportAt) continue;
-      if (!ips.has(row.ip) && !keys.has(row.assetKey)) continue;
+      // The host the report scanned must resolve to the device of the finding; an address once held by it proves nothing.
+      if (!keys.has(row.assetKey) && !(row.assetKey.startsWith('ip:') && ips.has(row.ip))) continue;
       const next = scannerTransition({
         status: row.status, present: false, absenceStreak: row.absenceStreak, confirmations: rules.confirmations,
         riskActive: row.status === 'RISK_ACCEPTED' && row.risk?.status === 'approved' && Date.parse(row.risk.expiresAt) > now.getTime(),

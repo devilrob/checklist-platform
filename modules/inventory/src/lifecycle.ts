@@ -70,3 +70,10 @@ export function slaOf(finding: { status: Status; bucket: Bucket; clockStart: Dat
   const warn = finding.clockStart.getTime() + sla.days[finding.bucket] * 86_400_000 * (sla.warnPercent / 100);
   return { state: now >= warn ? 'due_soon' : 'on_track', dueAt };
 }
+
+/** Time a finding spent with its risk accepted does not count against its term: the clock moves forward by that long. */
+export const pausedMs = (risk: { approvedAt?: string; expiresAt: string } | null | undefined): number => {
+  const from = risk?.approvedAt ? Date.parse(risk.approvedAt) : NaN;
+  const to = risk ? Date.parse(risk.expiresAt) : NaN;
+  return Number.isFinite(from) && Number.isFinite(to) && to > from ? to - from : 0;
+};

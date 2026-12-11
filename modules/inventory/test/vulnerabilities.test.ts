@@ -25,6 +25,10 @@ describe('reading a report', () => {
     expect(hostsComplete(parseReport(xml('<results/>')))).toBe(false);
   });
 
+  it('does not call the list whole when the report never says how many hosts it scanned', () => {
+    expect(hostsComplete(parseReport(xml('<host><ip>10.0.0.1</ip></host>')))).toBe(false);
+  });
+
   it('refuses what is not a finished report of a task', () => {
     expect(() => parseReport('hello')).toThrow(expect.objectContaining({ code: 'not_a_report' }));
     expect(() => parseReport(xml('').replace('Done', 'Running'))).toThrow(expect.objectContaining({ code: 'report_not_finished' }));

@@ -1,5 +1,6 @@
 import { audit, type ScheduledTask } from '@platform/core';
 import { and, desc, eq, lt, notInArray, sql } from 'drizzle-orm';
+import { pausedMs } from './lifecycle.js';
 import { manifest } from './manifest.js';
 import { SOURCES } from './model.js';
 import { findingEvents, findings, snapshots } from './schema.js';
@@ -11,7 +12,7 @@ const DAY = 86_400_000;
 export async function expireRisks(db: Parameters<ScheduledTask['run']>[0]['db'], orgId: string, now = new Date()): Promise<number> {
   const due = await db.select().from(findings).where(and(eq(findings.orgId, orgId), eq(findings.status, 'RISK_ACCEPTED'), sql`(${findings.risk}->>'expiresAt')::timestamptz <= ${now.toISOString()}`));
   for (const row of due) {
-    await db.update(findings).set({ status: 'OPEN', risk: null, updatedAt: now }).where(eq(findings.id, row.id));
+    await db.update(findings).set({ status: 'OPEN', risk: null, clockStart: new Date(row.clockStart.getTime() + pausedMs(row.risk)), updatedAt: now }).where(eq(findings.id, row.id));
     await db.insert(findingEvents).values({
       orgId, findingId: row.id, actor: 'system', rule: 'RISK_ACCEPTANCE_EXPIRED', fromStatus: 'RISK_ACCEPTED', toStatus: 'OPEN', detail: { expiredAt: row.risk?.expiresAt ?? null }, key: `risk-expired:${row.id}:${row.risk?.expiresAt}`,
     }).onConflictDoNothing();

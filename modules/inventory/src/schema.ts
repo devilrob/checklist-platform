@@ -44,6 +44,7 @@ export interface Risk {
   controls: string;
   expiresAt: string;
   approvedBy?: string;
+  approvedAt?: string;
 }
 
 /** A weakness on a service of a device, followed from report to report until it is fixed or accepted. */

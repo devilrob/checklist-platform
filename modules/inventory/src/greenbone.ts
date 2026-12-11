@@ -116,5 +116,5 @@ export function parseReport(xml: string): ScanReport {
   };
 }
 
-/** Whether the host list is whole: absence is only proof when it is. */
-export const hostsComplete = (report: ScanReport): boolean => report.hosts.length > 0 && (report.hostsExpected === null || report.hosts.length === report.hostsExpected);
+/** Whether the host list is whole: absence is only proof when the report states how many hosts it scanned and names all of them. */
+export const hostsComplete = (report: ScanReport): boolean => report.hosts.length > 0 && report.hostsExpected !== null && report.hosts.length === report.hostsExpected;

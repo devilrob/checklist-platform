@@ -47,7 +47,7 @@ const uuid = () => `00000000-0000-4000-8000-${String(++resultCounter).padStart(1
 const hexOid = (n: number) => `1.3.6.1.4.1.25623.1.0.${n}`;
 
 function report(options: { task?: string; end: string; hosts: string[]; expected?: number; results?: Result[]; status?: string }): Buffer {
-  const hosts = options.hosts.map((ip) => `<host><ip>${ip}</ip></host>`).join('');
+  const hosts = options.hosts.map((entry) => { const [ip, name] = entry.split('|'); return `<host><ip>${ip}</ip>${name ? `<detail><name>hostname</name><value>${name}</value></detail>` : ''}</host>`; }).join('');
   const results = (options.results ?? []).map((result) => `<result id="${result.id}"><host>${result.host}${result.hostname ? `<hostname>${result.hostname}</hostname>` : ''}</host>`
     + `<port>${result.port ?? '443/tcp'}</port><nvt oid="${result.oid}"><name>Weakness ${result.oid}</name><cve>CVE-2020-0001</cve><solution>Patch it</solution></nvt>`
     + `<severity>${result.severity}</severity><qod><value>${result.qod ?? 80}</value></qod></result>`).join('');
@@ -263,6 +263,52 @@ describe('coverage', () => {
     await sql("update inventory_scan_reports set scan_end = scan_end - interval '400 days' where task_id = 'task-1'");
     const view = (await admin.call('GET', '/api/inventory/vulnerabilities/coverage')).body;
     expect(view.items.find((item: { name: string }) => item.name === 'SRV-1').state).toBe('stale');
+  });
+});
+
+describe('keeping the evidence honest', () => {
+  const one = (end: string, oid: number, severity: number, qod = 80, hosts = ['10.0.0.10']) => report({
+    task: 'task-9', end, hosts, results: severity ? [{ id: uuid(), host: '10.0.0.10', oid: hexOid(oid), severity, qod }] : [],
+  });
+  const state = async (oid: number) => (await byOid(oid, '?status=')) ?? (await byOid(oid, '?status=PENDING_VALIDATION')) ?? (await byOid(oid, '?status=REMEDIATED'));
+
+  it('starts the count of clean reports over when a weak result shows the finding is still there', async () => {
+    await load(one('2027-02-01T10:00:00Z', 20, 5));
+    await load(one('2027-02-08T10:00:00Z', 20, 0));
+    expect((await state(20)).status).toBe('PENDING_VALIDATION');
+    await load(one('2027-02-15T10:00:00Z', 20, 5, 40));
+    await load(one('2027-02-22T10:00:00Z', 20, 0));
+    expect((await state(20)).status).toBe('PENDING_VALIDATION');
+    await load(one('2027-03-01T10:00:00Z', 20, 0));
+    expect((await state(20)).status).toBe('REMEDIATED');
+  });
+
+  it('records a change of severity in the history', async () => {
+    await load(one('2027-03-08T10:00:00Z', 21, 5));
+    await load(one('2027-03-15T10:00:00Z', 21, 9.5));
+    const finding = await byOid(21);
+    expect(finding.bucket).toBe('critical');
+    const detail = (await admin.call('GET', `/api/inventory/vulnerabilities/findings/${finding.id}`)).body;
+    expect(detail.events.map((event: { rule: string }) => event.rule)).toContain('FINDING_SEVERITY_CHANGED');
+  });
+
+  it('does not close a finding with a scan of whoever holds its old address now', async () => {
+    await load(one('2027-03-22T10:00:00Z', 22, 5));
+    for (const end of ['2027-03-29T10:00:00Z', '2027-04-05T10:00:00Z', '2027-04-12T10:00:00Z']) await load(one(end, 22, 0, 80, ['10.0.0.10|srv-1.example.test']));
+    expect((await byOid(22)).status).toBe('OPEN');
+  });
+
+  it('gives back the time a risk was accepted when it ends', async () => {
+    await load(one('2027-04-19T10:00:00Z', 30, 5));
+    const finding = await byOid(30);
+    await act(finding.id, { action: 'request_risk', justification: 'Isolated until the replacement', controls: 'Firewall rule blocks it', expiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString() }, operator);
+    await admin.call('POST', `/api/inventory/vulnerabilities/findings/${finding.id}/risk/approve`, {});
+    await sql("update inventory_findings set clock_start = now() - interval '20 days', risk = jsonb_set(jsonb_set(risk, '{approvedAt}', to_jsonb(now() - interval '10 days')), '{expiresAt}', to_jsonb(now() - interval '1 day')) where id = $1", [finding.id]);
+    const [org] = await database.db.select().from(organizations);
+    expect(await expireRisks(database.db, org!.id)).toBe(1);
+    const [row] = await sql<{ days: number }>("select extract(epoch from (now() - clock_start)) / 86400 as days from inventory_findings where id = $1", [finding.id]);
+    expect(Number(row!.days)).toBeGreaterThan(10.9);
+    expect(Number(row!.days)).toBeLessThan(11.1);
   });
 });
 

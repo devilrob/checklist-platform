@@ -7,7 +7,7 @@ import { type Db, users } from '@platform/db';
 import { and, asc, desc, eq, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import { hostsComplete, parseReport } from './greenbone.js';
-import { type Action, BUCKETS, InvalidTransition, slaOf, type Status, STATUSES, userTransition } from './lifecycle.js';
+import { type Action, BUCKETS, InvalidTransition, pausedMs, slaOf, type Status, STATUSES, userTransition } from './lifecycle.js';
 import { manifest } from './manifest.js';
 import {
   type CoveragePage, type CoverageRow, type CoverageState, COVERAGE_STATES, type FindingDetail, type FindingPage, type FindingView, PAGE_SIZE, type ReportInfo, type Settings,
@@ -38,7 +38,7 @@ const view = (row: typeof findings.$inferSelect, rules: Settings['vulnerabilitie
     id: row.id, assetKey: row.assetKey, hostname: row.hostname, ip: row.ip, title: row.title, oid: row.oid, port: row.port, protocol: row.protocol, severity: row.severity, bucket: row.bucket,
     cves: row.cves, summary: row.summary, solution: row.solution, status: row.status, firstSeen: row.firstSeen.toISOString(), lastSeen: row.lastSeen.toISOString(),
     assigneeId: row.assigneeId, assigneeName: row.assigneeName, risk: row.risk ?? null,
-    sla: slaOf({ status, bucket: row.bucket, clockStart: row.clockStart }, { days: rules.slaDays, warnPercent: rules.warnPercent }, now),
+    sla: slaOf({ status, bucket: row.bucket, clockStart: riskExpired ? new Date(row.clockStart.getTime() + pausedMs(row.risk)) : row.clockStart }, { days: rules.slaDays, warnPercent: rules.warnPercent }, now),
     inInventory: inventory.has(row.assetKey),
   };
 };
@@ -251,7 +251,7 @@ export class VulnerabilitiesController {
         if (error instanceof InvalidTransition) throw new ConflictException({ error: 'invalid_transition', action, status: row.status });
         throw error;
       }
-      const risk = decision === 'approve' ? { ...row.risk, status: 'approved' as const, approvedBy: session.email } : null;
+      const risk = decision === 'approve' ? { ...row.risk, status: 'approved' as const, approvedBy: session.email, approvedAt: new Date().toISOString() } : null;
       await tx.update(findings).set({ status: next.status, risk, updatedAt: new Date() }).where(eq(findings.id, id));
       await tx.insert(findingEvents).values({
         orgId: session.orgId, findingId: id, actor: session.email, rule: next.rule, fromStatus: row.status, toStatus: next.status,

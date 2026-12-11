@@ -228,7 +228,7 @@ export interface FindingView {
   lastSeen: string;
   assigneeId: string | null;
   assigneeName: string | null;
-  risk: { status: 'pending' | 'approved'; requestedBy: string; justification: string; controls: string; expiresAt: string; approvedBy?: string } | null;
+  risk: { status: 'pending' | 'approved'; requestedBy: string; justification: string; controls: string; expiresAt: string; approvedBy?: string; approvedAt?: string } | null;
   sla: { state: 'on_track' | 'due_soon' | 'overdue' | 'paused' | 'closed'; dueAt: string };
   inInventory: boolean;
 }
