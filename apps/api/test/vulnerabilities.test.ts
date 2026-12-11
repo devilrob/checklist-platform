@@ -331,6 +331,15 @@ describe('keeping the evidence honest', () => {
     expect((await byOid(70)).status).toBe('OPEN');
   });
 
+  it('will not approve a request whose date has passed', async () => {
+    await load(one('2027-08-01T10:00:00Z', 80, 5));
+    const finding = await byOid(80);
+    await act(finding.id, { action: 'request_risk', justification: 'Isolated until the replacement', controls: 'Firewall rule blocks it', expiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString() }, operator);
+    await sql("update inventory_findings set risk = jsonb_set(risk, '{expiresAt}', to_jsonb(now() - interval '1 day')) where id = $1", [finding.id]);
+    expect((await admin.call('POST', `/api/inventory/vulnerabilities/findings/${finding.id}/risk/approve`, {})).body).toMatchObject({ error: 'risk_request_expired' });
+    expect((await admin.call('POST', `/api/inventory/vulnerabilities/findings/${finding.id}/risk/reject`, { reason: 'Too late' })).body.finding.risk).toBeNull();
+  });
+
   it('gives a result the device its host is named after when the result carries no name', async () => {
     await load(report({ task: 'task-10', end: '2027-05-03T10:00:00Z', hosts: ['10.77.7.7|srv-1.example.test'], results: [{ id: uuid(), host: '10.77.7.7', oid: hexOid(40), severity: 5 }] }));
     expect(await byOid(40)).toMatchObject({ assetKey: 'SRV-1', inInventory: true });

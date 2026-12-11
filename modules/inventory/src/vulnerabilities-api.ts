@@ -247,6 +247,7 @@ export class VulnerabilitiesController {
       }
       if (row.risk?.status !== 'pending') throw new ConflictException({ error: 'no_pending_risk' });
       if (row.risk.requestedBy === session.email) throw new ForbiddenException({ error: 'own_request' });
+      if (decision === 'approve' && Date.parse(row.risk.expiresAt) <= Date.now()) throw new ConflictException({ error: 'risk_request_expired' });
       const action: Action = decision === 'approve' ? 'approve_risk' : 'reject_risk';
       let next;
       try {
