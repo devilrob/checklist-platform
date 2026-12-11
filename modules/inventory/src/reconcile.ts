@@ -1,7 +1,7 @@
 import type { Db } from '@platform/db';
 import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { ScanReport } from './greenbone.js';
-import { hostsComplete } from './greenbone.js';
+import { reportComplete } from './greenbone.js';
 import { bucketOf, pausedMs, scannerTransition, stableKey, type Status } from './lifecycle.js';
 import { type Asset, type Settings } from './model.js';
 import { normalizeName } from './normalize.js';
@@ -30,8 +30,12 @@ export interface Outcome {
   remediated: number;
   belowQod: number;
   notInInventory: number;
+  absenceSkipped: number;
   [key: string]: number;
 }
+
+/** An address-keyed finding is adopted only when it never named a host, or named the one the device is called. */
+const sameHost = (hostname: string, assetKey: string): boolean => !hostname.trim() || normalizeName(hostname) === assetKey;
 
 /**
  * Applies one finished report to the findings. A finding in the report is recorded or seen again. A finding the report no longer lists
@@ -39,7 +43,7 @@ export interface Outcome {
  * judgement; anything else proves nothing about it.
  */
 export async function reconcile(tx: Tx, orgId: string, report: ScanReport, reportId: string, assets: Pick<Asset, 'key' | 'ip'>[], rules: Settings['vulnerabilities'], now = new Date()): Promise<Outcome> {
-  const outcome: Outcome = { results: report.results.length, created: 0, seenAgain: 0, reopened: 0, pendingValidation: 0, remediated: 0, belowQod: 0, notInInventory: 0 };
+  const outcome: Outcome = { results: report.results.length, created: 0, seenAgain: 0, reopened: 0, pendingValidation: 0, remediated: 0, belowQod: 0, notInInventory: 0, absenceSkipped: 0 };
   const scanEnd = new Date(report.scanEnd);
   const match = hostMatcher(assets);
   // Two reports of one organization are applied one after the other: a finding new to both cannot be inserted twice.
@@ -73,7 +77,7 @@ export async function reconcile(tx: Tx, orgId: string, report: ScanReport, repor
     existing.push(...await tx.select().from(findings).where(and(eq(findings.orgId, orgId), inArray(findings.stableKey, wanted.slice(at, at + 5000)))).for('update'));
   }
   const byKey = new Map(existing.map((row) => [row.stableKey, row]));
-  for (const [key, old] of legacy) if (!byKey.has(key) && byKey.has(old)) byKey.set(key, { ...byKey.get(old)!, stableKey: key, assetKey: present.get(key)!.assetKey });
+  for (const [key, old] of legacy) if (!byKey.has(key) && byKey.has(old) && sameHost(byKey.get(old)!.hostname, present.get(key)!.assetKey)) byKey.set(key, { ...byKey.get(old)!, stableKey: key, assetKey: present.get(key)!.assetKey });
   const event = (findingId: string, rule: string, from: Status | null, to: Status, key: string, detail: Record<string, unknown> = {}) =>
     tx.insert(findingEvents).values({ orgId, findingId, actor: 'scanner', rule, fromStatus: from, toStatus: to, reportId, detail, key: `${key}:${findingId}:${reportId}` }).onConflictDoNothing();
 
@@ -116,7 +120,8 @@ export async function reconcile(tx: Tx, orgId: string, report: ScanReport, repor
   }
 
   // Absence is only proof from a report that named every host it looked at.
-  if (hostsComplete(report)) {
+  if (!reportComplete(report)) outcome.absenceSkipped = 1;
+  else {
     const ips = new Set(report.hosts.map((host) => host.ip));
     const keys = new Set(report.hosts.map((host) => match(host.ip, host.hostname)));
     const open = await tx.select().from(findings).where(and(eq(findings.orgId, orgId), eq(findings.taskId, report.taskId), ne(findings.status, 'REMEDIATED'))).for('update');

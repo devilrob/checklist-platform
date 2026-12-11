@@ -28,7 +28,11 @@ export interface ScanReport {
   hosts: ScanHost[];
   /** The report's own count of hosts, when it says; a different number of hosts means the list is not whole. */
   hostsExpected: number | null;
+  /** The results the report says it holds after its filter; fewer results than that means a page, not the report. */
+  resultsExpected: number | null;
   results: ScanResult[];
+  /** How many result entries the file held, before any were set aside for lacking a host or a weakness id. */
+  resultsRaw: number;
 }
 
 const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@_', parseAttributeValue: false, parseTagValue: false, trimValues: true, processEntities: true });
@@ -97,6 +101,8 @@ export function parseReport(xml: string): ScanReport {
   const expectedNode = child(child(inner, 'hosts') as Node, 'count');
   const expected = expectedNode === undefined ? null : Number(text(expectedNode));
 
+  const countNode = child(child(inner, 'result_count') as Node, 'filtered') ?? child(child(inner, 'result_count') as Node, 'full');
+  const resultsExpected = countNode === undefined ? null : Number(text(countNode));
   const results = rawResults.flatMap((result): ScanResult[] => {
     const hostNode = child(result, 'host');
     const ip = text(hostNode).trim();
@@ -114,9 +120,14 @@ export function parseReport(xml: string): ScanReport {
 
   return {
     externalId: attr(outer, 'id') || attr(inner, 'id'), taskId, taskName: text(child(task, 'name')), targetId: attr(child(task, 'target') as Node, 'id'),
-    scanStart: isoOf(text(child(inner, 'scan_start'))), scanEnd, hosts, hostsExpected: expected !== null && Number.isFinite(expected) ? expected : null, results,
+    scanStart: isoOf(text(child(inner, 'scan_start'))), scanEnd, hosts, hostsExpected: expected !== null && Number.isFinite(expected) ? expected : null,
+    resultsExpected: resultsExpected !== null && Number.isFinite(resultsExpected) ? resultsExpected : null, results, resultsRaw: rawResults.length,
   };
 }
 
 /** Whether the host list is whole: absence is only proof when the report states how many hosts it scanned and names all of them. */
 export const hostsComplete = (report: ScanReport): boolean => report.hosts.length > 0 && report.hostsExpected !== null && report.hosts.length === report.hostsExpected;
+
+/** Absence is proof only from a report that names every host it scanned and holds every result it counted. */
+export const reportComplete = (report: ScanReport): boolean => hostsComplete(report) && report.resultsExpected !== null && rawLength(report) === report.resultsExpected;
+const rawLength = (report: ScanReport): number => report.resultsRaw;

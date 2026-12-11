@@ -93,7 +93,7 @@ export class VulnerabilitiesController {
       // A report loaded at the same moment by someone else was applied by them.
       if (!row) return null;
       const outcome = await reconcile(tx, session.orgId, report, row.id, assets, settings.vulnerabilities);
-      const [done] = await tx.update(scanReports).set({ outcome }).where(eq(scanReports.id, row.id)).returning();
+      const [done] = await tx.update(scanReports).set({ outcome }).where(and(eq(scanReports.id, row.id), eq(scanReports.orgId, session.orgId))).returning();
       return done!;
     });
     if (!saved) throw new ConflictException({ error: 'report_already_loading' });

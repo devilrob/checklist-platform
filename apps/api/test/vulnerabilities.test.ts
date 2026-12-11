@@ -46,14 +46,14 @@ let resultCounter = 0;
 const uuid = () => `00000000-0000-4000-8000-${String(++resultCounter).padStart(12, '0')}`;
 const hexOid = (n: number) => `1.3.6.1.4.1.25623.1.0.${n}`;
 
-function report(options: { task?: string; end: string; hosts: string[]; expected?: number; results?: Result[]; status?: string }): Buffer {
+function report(options: { task?: string; end: string; hosts: string[]; expected?: number; results?: Result[]; status?: string; resultCount?: number }): Buffer {
   const hosts = options.hosts.map((entry) => { const [ip, name] = entry.split('|'); return `<host><ip>${ip}</ip>${name ? `<detail><name>hostname</name><value>${name}</value></detail>` : ''}</host>`; }).join('');
   const results = (options.results ?? []).map((result) => `<result id="${result.id}"><host>${result.host}${result.hostname ? `<hostname>${result.hostname}</hostname>` : ''}</host>`
     + `<port>${result.port ?? '443/tcp'}</port><nvt oid="${result.oid}"><name>Weakness ${result.oid}</name><cve>CVE-2020-0001</cve><solution>Patch it</solution></nvt>`
     + `<severity>${result.severity}</severity><qod><value>${result.qod ?? 80}</value></qod></result>`).join('');
   return Buffer.from(`<get_reports_response status="200"><report id="r-${options.end}"><report id="r-${options.end}"><scan_run_status>${options.status ?? 'Done'}</scan_run_status>`
     + `<task id="${options.task ?? 'task-1'}"><name>Weekly</name></task><scan_start>2026-12-01T01:00:00Z</scan_start><scan_end>${options.end}</scan_end>`
-    + `<hosts><count>${options.expected ?? options.hosts.length}</count></hosts>${hosts}<results>${results}</results></report></report></get_reports_response>`, 'utf8');
+    + `<hosts><count>${options.expected ?? options.hosts.length}</count></hosts><result_count><full>${options.resultCount ?? (options.results ?? []).length}</full><filtered>${options.resultCount ?? (options.results ?? []).length}</filtered></result_count>${hosts}<results>${results}</results></report></report></get_reports_response>`, 'utf8');
 }
 
 const load = (content: Buffer, client: Client = admin) => client.upload('/api/inventory/vulnerabilities/reports', 'report.xml', content);
@@ -322,6 +322,13 @@ describe('keeping the evidence honest', () => {
     const after = await findings('?q=newbox');
     expect(after.items).toHaveLength(1);
     expect(after.items[0]).toMatchObject({ id: first.id, assetKey: 'NEWBOX', inInventory: true });
+  });
+
+  it('closes nothing from a report that holds fewer results than it counted', async () => {
+    await load(one('2027-07-01T10:00:00Z', 70, 5));
+    await load(report({ task: 'task-9', end: '2027-07-08T10:00:00Z', hosts: ['10.0.0.10'], results: [], resultCount: 40 }));
+    await load(report({ task: 'task-9', end: '2027-07-15T10:00:00Z', hosts: ['10.0.0.10'], results: [], resultCount: 40 }));
+    expect((await byOid(70)).status).toBe('OPEN');
   });
 
   it('gives a result the device its host is named after when the result carries no name', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hostsComplete, parseReport, splitCves, splitPort } from '../src/greenbone.js';
+import { hostsComplete, parseReport, reportComplete, splitCves, splitPort } from '../src/greenbone.js';
 import { bucketOf, InvalidTransition, scannerTransition, slaOf, stableKey, userTransition } from '../src/lifecycle.js';
 import { hostMatcher } from '../src/reconcile.js';
 
@@ -23,6 +23,13 @@ describe('reading a report', () => {
   it('knows a host list is not whole when the report counted more hosts than it named, or named none', () => {
     expect(hostsComplete(parseReport(xml('<hosts><count>3</count></hosts><host><ip>10.0.0.1</ip></host>')))).toBe(false);
     expect(hostsComplete(parseReport(xml('<results/>')))).toBe(false);
+  });
+
+  it('is complete only when hosts and results are both as many as the report counted', () => {
+    const full = (count: string) => parseReport(xml(`<hosts><count>1</count></hosts>${count}<host><ip>10.0.0.1</ip></host><results><result id="a"><host>10.0.0.1</host><port>1/tcp</port><nvt oid="9"><name>N</name></nvt><severity>1</severity></result></results>`));
+    expect(reportComplete(full('<result_count><full>1</full><filtered>1</filtered></result_count>'))).toBe(true);
+    expect(reportComplete(full('<result_count><full>9</full><filtered>9</filtered></result_count>'))).toBe(false);
+    expect(reportComplete(full(''))).toBe(false);
   });
 
   it('does not call the list whole when the report never says how many hosts it scanned', () => {

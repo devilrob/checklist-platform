@@ -1,7 +1,7 @@
 export const en = {
   title: 'Vulnerabilities', findings: 'Findings', coverage: 'Coverage', reports: 'Reports',
   uploadHelp: 'Load the finished report of each Greenbone task as XML. The same report twice changes nothing. Nothing here contacts Greenbone.', upload: 'Load report', loaded: 'Report applied.', already: 'That report was already loaded.',
-  outcome: { created: 'new findings', seenAgain: 'seen again', reopened: 'changed back or reopened', pendingValidation: 'waiting for validation', remediated: 'closed as fixed', belowQod: 'ignored for low quality', notInInventory: 'on devices not in the inventory' },
+  outcome: { created: 'new findings', seenAgain: 'seen again', reopened: 'changed back or reopened', pendingValidation: 'waiting for validation', remediated: 'closed as fixed', belowQod: 'ignored for low quality', notInInventory: 'on devices not in the inventory', absenceSkipped: 'The report is not complete (hosts or results missing): nothing was closed' },
   noReports: 'No report loaded yet.', task: 'Task', scanned: 'Scanned', hosts: 'Hosts', hostsIncomplete: 'The report did not list every host: it cannot show anything gone.', results: 'Results', file: 'File', by: 'By',
   summary: { open: 'Open', overdue: 'Late', unassigned: 'Unassigned', critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low' },
   search: 'Search', searchHint: 'Device, address, title or CVE', status: 'Status', anyStatus: 'Needs work', bucket: 'Severity', anyBucket: 'Any severity', sla: 'Term', anySla: 'Any term', assignee: 'Assigned to', anyone: 'Anyone', nobody: 'Nobody',
@@ -23,7 +23,7 @@ export const en = {
 export const es: typeof en = {
   title: 'Vulnerabilidades', findings: 'Hallazgos', coverage: 'Cobertura', reports: 'Informes',
   uploadHelp: 'Carga el informe terminado de cada tarea de Greenbone como XML. El mismo informe dos veces no cambia nada. Nada aquí consulta Greenbone.', upload: 'Cargar informe', loaded: 'Informe aplicado.', already: 'Ese informe ya estaba cargado.',
-  outcome: { created: 'hallazgos nuevos', seenAgain: 'vistos otra vez', reopened: 'reabiertos o que volvieron', pendingValidation: 'esperando validación', remediated: 'cerrados como corregidos', belowQod: 'ignorados por baja calidad', notInInventory: 'en equipos que no están en el inventario' },
+  outcome: { created: 'hallazgos nuevos', seenAgain: 'vistos otra vez', reopened: 'reabiertos o que volvieron', pendingValidation: 'esperando validación', remediated: 'cerrados como corregidos', belowQod: 'ignorados por baja calidad', notInInventory: 'en equipos que no están en el inventario', absenceSkipped: 'El informe no está completo (faltan equipos o resultados): no se cerró nada' },
   noReports: 'Todavía no hay informes cargados.', task: 'Tarea', scanned: 'Escaneado', hosts: 'Equipos', hostsIncomplete: 'El informe no listó todos los equipos: no puede demostrar que algo desapareció.', results: 'Resultados', file: 'Archivo', by: 'Por',
   summary: { open: 'Abiertos', overdue: 'Vencidos', unassigned: 'Sin asignar', critical: 'Críticos', high: 'Altos', medium: 'Medios', low: 'Bajos' },
   search: 'Buscar', searchHint: 'Equipo, dirección, título o CVE', status: 'Estado', anyStatus: 'Pendientes de trabajo', bucket: 'Severidad', anyBucket: 'Cualquier severidad', sla: 'Plazo', anySla: 'Cualquier plazo', assignee: 'Asignado a', anyone: 'Cualquiera', nobody: 'Nadie',

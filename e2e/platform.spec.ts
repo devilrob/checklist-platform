@@ -315,7 +315,7 @@ test('vulnerabilities follow a finding from a report to an owner and show covera
   await expect(page.getByText('No report loaded yet.')).toBeVisible();
 
   const xml = '<get_reports_response><report id="r1"><report id="r1"><scan_run_status>Done</scan_run_status><task id="t1"><name>Weekly</name></task><scan_end>2026-12-01T10:00:00Z</scan_end>'
-    + '<hosts><count>2</count></hosts><host><ip>10.0.0.1</ip></host><host><ip>10.0.0.9</ip></host><results>'
+    + '<hosts><count>2</count></hosts><result_count><full>1</full><filtered>1</filtered></result_count><host><ip>10.0.0.1</ip></host><host><ip>10.0.0.9</ip></host><results>'
     + '<result id="00000000-0000-4000-8000-000000000001"><host>10.0.0.1</host><port>443/tcp</port><nvt oid="1.2.3"><name>Weak TLS</name><cve>CVE-2020-0001</cve></nvt><severity>9.1</severity><qod><value>90</value></qod></result>'
     + '</results></report></report></get_reports_response>';
   await page.getByLabel('Load report').setInputFiles({ name: 'weekly.xml', mimeType: 'text/xml', buffer: Buffer.from(xml) });
