@@ -75,7 +75,7 @@ export function parseReport(xml: string): ScanReport {
   if (!inner || typeof inner !== 'object') throw new Refused('not_a_report');
 
   const status = text(child(inner, 'scan_run_status'));
-  if (status && status.toLowerCase() !== 'done') throw new Refused('report_not_finished');
+  if (status.toLowerCase() !== 'done') throw new Refused('report_not_finished');
   const task = child(inner, 'task') as Node;
   const taskId = attr(task, 'id');
   if (!taskId) throw new Refused('no_task');

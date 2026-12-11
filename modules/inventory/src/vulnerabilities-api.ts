@@ -209,7 +209,7 @@ export class VulnerabilitiesController {
         if (row.risk?.status === 'pending') throw new ConflictException({ error: 'risk_already_pending' });
         set.risk = { status: 'pending', requestedBy: session.email, justification: body.justification, controls: body.controls, expiresAt: new Date(expires).toISOString() };
         action = 'request_risk';
-        Object.assign(detail, { expiresAt: set.risk.expiresAt });
+        Object.assign(detail, { expiresAt: set.risk.expiresAt, justification: body.justification, controls: body.controls });
       }
       let next;
       try {
@@ -255,7 +255,7 @@ export class VulnerabilitiesController {
       await tx.update(findings).set({ status: next.status, risk, updatedAt: new Date() }).where(eq(findings.id, id));
       await tx.insert(findingEvents).values({
         orgId: session.orgId, findingId: id, actor: session.email, rule: next.rule, fromStatus: row.status, toStatus: next.status,
-        detail: { requestedBy: row.risk.requestedBy, expiresAt: row.risk.expiresAt, reason: body.reason ?? null }, key: `act:${id}:${body.clientId ?? crypto.randomUUID()}`,
+        detail: { requestedBy: row.risk.requestedBy, expiresAt: row.risk.expiresAt, justification: row.risk.justification, controls: row.risk.controls, reason: body.reason ?? null }, key: `act:${id}:${body.clientId ?? crypto.randomUUID()}`,
       });
       await audit(tx, { orgId: session.orgId, actor: session.email, action: `inventory.finding.risk.${decision}`, target: id, detail: { requestedBy: row.risk.requestedBy }, requestId });
     });
@@ -279,7 +279,8 @@ export class VulnerabilitiesController {
     const unmatched = new Map<string, { ip: string; hostname: string; scannedAt: string }>();
     for (const report of latest.values()) {
       for (const host of report.hosts) {
-        const key = match(host.ip, host.hostname);
+        // The device a host was resolved to when its report was loaded stays; only a host nobody matched then is tried again.
+        const key = host.key.startsWith('ip:') ? match(host.ip, host.hostname) : host.key;
         if (key.startsWith('ip:')) {
           if (!unmatched.has(host.ip)) unmatched.set(host.ip, { ip: host.ip, hostname: host.hostname, scannedAt: report.scanEnd.toISOString() });
           continue;

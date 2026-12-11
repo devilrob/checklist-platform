@@ -32,6 +32,7 @@ describe('reading a report', () => {
   it('refuses what is not a finished report of a task', () => {
     expect(() => parseReport('hello')).toThrow(expect.objectContaining({ code: 'not_a_report' }));
     expect(() => parseReport(xml('').replace('Done', 'Running'))).toThrow(expect.objectContaining({ code: 'report_not_finished' }));
+    expect(() => parseReport(xml('').replace('<scan_run_status>Done</scan_run_status>', ''))).toThrow(expect.objectContaining({ code: 'report_not_finished' }));
     expect(() => parseReport(xml('', ''))).toThrow(expect.objectContaining({ code: 'no_task' }));
     expect(() => parseReport(xml('').replace('<scan_end>2026-12-01T10:00:00Z</scan_end>', ''))).toThrow(expect.objectContaining({ code: 'no_scan_date' }));
   });

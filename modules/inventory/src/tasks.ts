@@ -10,14 +10,22 @@ const DAY = 86_400_000;
 
 /** A risk acceptance that ran out puts its finding back to work, and its clock runs again. */
 export async function expireRisks(db: Parameters<ScheduledTask['run']>[0]['db'], orgId: string, now = new Date()): Promise<number> {
-  const due = await db.select().from(findings).where(and(eq(findings.orgId, orgId), eq(findings.status, 'RISK_ACCEPTED'), sql`(${findings.risk}->>'expiresAt')::timestamptz <= ${now.toISOString()}`));
-  for (const row of due) {
-    await db.update(findings).set({ status: 'OPEN', risk: null, clockStart: new Date(row.clockStart.getTime() + pausedMs(row.risk)), updatedAt: now }).where(eq(findings.id, row.id));
-    await db.insert(findingEvents).values({
-      orgId, findingId: row.id, actor: 'system', rule: 'RISK_ACCEPTANCE_EXPIRED', fromStatus: 'RISK_ACCEPTED', toStatus: 'OPEN', detail: { expiredAt: row.risk?.expiresAt ?? null }, key: `risk-expired:${row.id}:${row.risk?.expiresAt}`,
-    }).onConflictDoNothing();
+  const candidates = await db.select({ id: findings.id }).from(findings).where(and(eq(findings.orgId, orgId), eq(findings.status, 'RISK_ACCEPTED'), sql`(${findings.risk}->>'expiresAt')::timestamptz <= ${now.toISOString()}`));
+  let ended = 0;
+  for (const { id } of candidates) {
+    // Each finding is locked and read again, so a report applied at the same moment is not overwritten with a stale row.
+    await db.transaction(async (tx) => {
+      const [row] = await tx.select().from(findings).where(and(eq(findings.id, id), eq(findings.status, 'RISK_ACCEPTED'))).for('update');
+      if (!row?.risk || Date.parse(row.risk.expiresAt) > now.getTime()) return;
+      await tx.update(findings).set({ status: 'OPEN', risk: null, clockStart: new Date(row.clockStart.getTime() + pausedMs(row.risk)), updatedAt: now }).where(eq(findings.id, id));
+      await tx.insert(findingEvents).values({
+        orgId, findingId: id, actor: 'system', rule: 'RISK_ACCEPTANCE_EXPIRED', fromStatus: 'RISK_ACCEPTED', toStatus: 'OPEN',
+        detail: { expiredAt: row.risk.expiresAt, justification: row.risk.justification, controls: row.risk.controls, approvedBy: row.risk.approvedBy ?? null }, key: `risk-expired:${id}:${row.risk.expiresAt}`,
+      }).onConflictDoNothing();
+      ended += 1;
+    });
   }
-  return due.length;
+  return ended;
 }
 
 /** Daily: remove uploads past retention, always keeping the newest of each source, which is the one in use. */
