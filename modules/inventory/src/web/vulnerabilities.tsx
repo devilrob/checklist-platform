@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BUCKETS, type CoveragePage, type CoverageState, COVERAGE_STATES, type FindingDetail, type FindingPage, type FindingView, type ReportInfo } from '../model.js';
+import type { Analytics } from '../analytics.js';
+import { Bars, Trend } from './charts.js';
 import { Problem, Tabs, when } from './common.js';
 
 const KEY = ['inventory', 'vulns'];
@@ -96,6 +98,33 @@ function Actions({ detail, permissions }: { detail: FindingDetail; permissions: 
   );
 }
 
+type DocumentInfo = { id: string; kind: 'remediation' | 'risk'; version: number; fileName: string; sha256: string; createdBy: string; createdAt: string };
+
+function Documents({ finding, permissions }: { finding: FindingView; permissions: string[] }) {
+  const { t, i18n } = useTranslation();
+  const queries = useQueryClient();
+  const docs = useQuery({ queryKey: [...KEY, 'documents', finding.id], queryFn: () => api<DocumentInfo[]>('GET', `${base}/findings/${finding.id}/documents`) });
+  const make = useMutation({
+    mutationFn: (kind: 'remediation' | 'risk') => api<DocumentInfo & { reused: boolean }>('POST', `${base}/findings/${finding.id}/documents`, { kind }),
+    onSuccess: () => { void queries.invalidateQueries({ queryKey: [...KEY, 'documents', finding.id] }); },
+  });
+  const kinds: ('remediation' | 'risk')[] = [];
+  if (['IN_REMEDIATION', 'PENDING_VALIDATION', 'REMEDIATED'].includes(finding.status)) kinds.push('remediation');
+  if (finding.status === 'RISK_ACCEPTED' && finding.risk?.status === 'approved') kinds.push('risk');
+  return (
+    <div className="space-y-2">
+      <h3 className="font-semibold">{t('inventory.vulns.documents')}</h3>
+      <Problem error={docs.error ?? make.error} />
+      {permissions.includes('inventory.vulns.work') && kinds.map((kind) => <Button key={kind} variant="secondary" disabled={make.isPending} onClick={() => make.mutate(kind)}>{t(`inventory.vulns.make.${kind}`)}</Button>)}
+      {make.data && <p className="text-sm">{make.data.reused ? t('inventory.vulns.documentSame') : t('inventory.vulns.documentMade')}</p>}
+      {docs.data && docs.data.length === 0 && <p className="text-sm">{t('inventory.vulns.noDocuments')}</p>}
+      <ul className="space-y-1 text-sm">
+        {docs.data?.map((doc) => <li key={doc.id}><a className="underline" href={`${base}/documents/${doc.id}`}>{t(`inventory.vulns.make.${doc.kind}`)} v{doc.version}</a> · {doc.createdBy} · {when(doc.createdAt, i18n.language)}</li>)}
+      </ul>
+    </div>
+  );
+}
+
 function Detail({ id, permissions, onClose }: { id: string; permissions: string[]; onClose: () => void }) {
   const { t, i18n } = useTranslation();
   const detail = useQuery({ queryKey: [...KEY, 'finding', id], queryFn: () => api<FindingDetail>('GET', `${base}/findings/${id}`) });
@@ -116,6 +145,7 @@ function Detail({ id, permissions, onClose }: { id: string; permissions: string[
           <ul className="list-disc pl-5">{finding.evidence.map((item) => <li key={item.at}>{item.ticket}: {item.details} ({item.by}, {when(item.at, i18n.language)})</li>)}</ul>
         </div>
       )}
+      <Documents finding={finding} permissions={permissions} />
       <h3 className="font-semibold">{t('inventory.vulns.history')}</h3>
       <ul className="space-y-1 text-sm">
         {detail.data.events.map((event) => <li key={`${event.at}-${event.rule}`}>{when(event.at, i18n.language)} · {t(`inventory.vulns.rules.${event.rule}`, { defaultValue: event.rule })} · {event.actor}</li>)}
@@ -241,6 +271,43 @@ function Coverage() {
   );
 }
 
+function Analysis() {
+  const { t } = useTranslation();
+  const data = useQuery({ queryKey: [...KEY, 'analytics'], queryFn: () => api<Analytics>('GET', `${base}/analytics`) });
+  const analytics = data.data;
+  const states = ['overdue', 'due_soon', 'on_track', 'paused'] as const;
+  return (
+    <section className="space-y-4">
+      <Problem error={data.error} />
+      {analytics && (
+        <>
+          <h3 className="font-semibold">{t('inventory.vulns.trend')}</h3>
+          {analytics.trend.length === 0 ? <p>{t('inventory.vulns.noReports')}</p> : <Trend points={analytics.trend} />}
+          <Bars title={t('inventory.vulns.aging')} items={[
+            { label: t('inventory.vulns.age.upTo30'), value: analytics.aging.upTo30 }, { label: t('inventory.vulns.age.upTo90'), value: analytics.aging.upTo90 },
+            { label: t('inventory.vulns.age.upTo180'), value: analytics.aging.upTo180 }, { label: t('inventory.vulns.age.over180'), value: analytics.aging.over180 },
+          ]} />
+          <div>
+            <h3 className="font-semibold">{t('inventory.vulns.slaTable')}</h3>
+            <Table headings={[t('inventory.vulns.bucket'), ...states.map((state) => t(`inventory.vulns.slas.${state}`))]}>
+              {BUCKETS.map((bucket) => <tr key={bucket}><td>{t(`inventory.vulns.buckets.${bucket}`)}</td>{states.map((state) => <td key={state}>{analytics.sla[bucket][state]}</td>)}</tr>)}
+            </Table>
+          </div>
+          <div>
+            <h3 className="font-semibold">{t('inventory.vulns.fixTable')}</h3>
+            <Table headings={[t('inventory.vulns.bucket'), t('inventory.vulns.fixed'), t('inventory.vulns.meanDays'), t('inventory.vulns.withinTerm')]}>
+              {BUCKETS.map((bucket) => {
+                const row = analytics.remediation[bucket];
+                return <tr key={bucket}><td>{t(`inventory.vulns.buckets.${bucket}`)}</td><td>{row.count}</td><td>{row.meanDays ?? '—'}</td><td>{row.count ? `${row.withinTerm}/${row.count}` : '—'}</td></tr>;
+              })}
+            </Table>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 function Reports({ canUpload }: { canUpload: boolean }) {
   const { t, i18n } = useTranslation();
   const queries = useQueryClient();
@@ -284,16 +351,18 @@ function Reports({ canUpload }: { canUpload: boolean }) {
 
 export function VulnerabilitiesPage({ permissions }: { permissions: string[] }) {
   const { t } = useTranslation();
-  const [view, setView] = useState<'findings' | 'coverage' | 'reports'>('findings');
+  const [view, setView] = useState<'findings' | 'coverage' | 'analytics' | 'reports'>('findings');
   return (
     <Page title={t('inventory.title')}>
       <Tabs permissions={permissions} current="/inventory/vulnerabilities" />
       <h2 className="text-lg font-semibold">{t('inventory.vulns.title')}</h2>
+      <p><a className="underline" href="/api/inventory/export.xlsx">{t('inventory.vulns.download')}</a></p>
       <div role="group" aria-label={t('inventory.vulns.title')} className="flex gap-3">
-        {(['findings', 'coverage', 'reports'] as const).map((name) => <button key={name} type="button" className={`underline ${view === name ? 'font-semibold' : ''}`} aria-pressed={view === name} onClick={() => setView(name)}>{t(`inventory.vulns.${name}`)}</button>)}
+        {(['findings', 'coverage', 'analytics', 'reports'] as const).map((name) => <button key={name} type="button" className={`underline ${view === name ? 'font-semibold' : ''}`} aria-pressed={view === name} onClick={() => setView(name)}>{t(`inventory.vulns.${name}`)}</button>)}
       </div>
       {view === 'findings' && <Findings permissions={permissions} />}
       {view === 'coverage' && <Coverage />}
+      {view === 'analytics' && <Analysis />}
       {view === 'reports' && <Reports canUpload={permissions.includes('inventory.vulns.upload')} />}
     </Page>
   );

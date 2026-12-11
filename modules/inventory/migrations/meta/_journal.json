@@ -15,6 +15,13 @@
       "when": 1796995641058,
       "tag": "0001_vulnerabilities",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797002619701,
+      "tag": "0002_documents",
+      "breakpoints": true
     }
   ]
 }

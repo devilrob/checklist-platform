@@ -1,0 +1,96 @@
+import JSZip from 'jszip';
+import { describe, expect, it } from 'vitest';
+import { analyse } from '../src/analytics.js';
+import { type FindingFacts, hashOf, remediationContent, renderDocx, riskContent } from '../src/documents.js';
+import { safe } from '../src/export.js';
+
+const D = (value: string) => new Date(`${value}T10:00:00Z`);
+
+describe('analytics', () => {
+  const slaDays = { critical: 7, high: 30, medium: 90, low: 180 };
+  const finding = (id: string, firstSeen: string, status: string, bucket = 'high' as const) => ({ id, bucket, firstSeen: D(firstSeen), status, slaState: 'on_track' as const });
+  const reports = new Map([['r1', D('2026-01-05')], ['r2', D('2026-01-12')], ['r3', D('2026-01-19')]]);
+
+  it('replays what was open at the end of each scan, dating scanner events by their report', () => {
+    const result = analyse(
+      [finding('a', '2026-01-05', 'REMEDIATED'), finding('b', '2026-01-12', 'OPEN', 'low')],
+      [{ findingId: 'a', toStatus: 'REMEDIATED', at: D('2026-03-01'), reportId: 'r3' }],
+      reports, [D('2026-01-05'), D('2026-01-12'), D('2026-01-19')], slaDays, D('2026-02-01'),
+    );
+    expect(result.trend).toEqual([
+      { date: '2026-01-05', critical: 0, high: 1, medium: 0, low: 0 },
+      { date: '2026-01-12', critical: 0, high: 1, medium: 0, low: 1 },
+      { date: '2026-01-19', critical: 0, high: 0, medium: 0, low: 1 },
+    ]);
+  });
+
+  it('measures time to fix against the term, and the age of what is still open', () => {
+    const result = analyse(
+      [finding('a', '2026-01-01', 'REMEDIATED'), finding('b', '2026-01-01', 'REMEDIATED'), finding('c', '2025-01-01', 'OPEN'), finding('d', '2026-01-20', 'OPEN')],
+      [{ findingId: 'a', toStatus: 'REMEDIATED', at: D('2026-01-11'), reportId: null }, { findingId: 'b', toStatus: 'REMEDIATED', at: D('2026-03-11'), reportId: null }],
+      new Map(), [], slaDays, D('2026-02-01'),
+    );
+    expect(result.remediation.high).toEqual({ count: 2, meanDays: 39.5, withinTerm: 1 });
+    expect(result.aging).toEqual({ upTo30: 1, upTo90: 0, upTo180: 0, over180: 1 });
+    expect(result.sla.high.on_track).toBe(2);
+  });
+
+  it('keeps only the last 26 scan days', () => {
+    const dates = Array.from({ length: 40 }, (_, index) => new Date(Date.UTC(2026, 0, 1 + index)));
+    expect(analyse([], [], new Map(), dates, slaDays).trend).toHaveLength(26);
+  });
+});
+
+const facts = (over: Partial<FindingFacts> = {}): FindingFacts => ({
+  id: 'abcdef12-0000-0000-0000-000000000000', title: 'Weak <TLS> & more', hostname: 'srv-1', assetKey: 'SRV-1', ip: '10.0.0.9', port: '443', protocol: 'tcp', oid: '1.2.3', cves: ['CVE-1'], severity: 7.5, bucket: 'high',
+  status: 'IN_REMEDIATION', summary: 'Old protocol', solution: 'Disable it', firstSeen: D('2026-01-01'), lastSeen: D('2026-01-20'), assigneeName: 'Ana', evidence: [{ details: 'Disabled TLS 1.0', ticket: 'CHG-9', by: 'ana@example.test', at: '2026-01-21T10:00:00Z' }],
+  risk: null, events: [{ at: D('2026-01-01'), actor: 'scanner', rule: 'FINDING_FIRST_OBSERVED', to: 'OPEN' }], ...over,
+});
+
+describe('documents', () => {
+  it('states only what was recorded and does not claim a scan confirmed a fix that has not been', () => {
+    const open = remediationContent(facts());
+    const text = JSON.stringify(open);
+    expect(text).toContain('CHG-9');
+    expect(text).toContain('Not confirmed by the scanner');
+    expect(text).not.toMatch(/signed|approved/i);
+    const fixed = remediationContent(facts({ status: 'REMEDIATED', events: [
+      { at: D('2026-02-01'), actor: 'scanner', rule: 'FINDING_ABSENT_COMPLETED_SCAN', to: 'PENDING_VALIDATION' }, { at: D('2026-02-08'), actor: 'scanner', rule: 'FINDING_ABSENT_CONSECUTIVE_SCANS', to: 'REMEDIATED' },
+    ] }));
+    expect(JSON.stringify(fixed)).toContain('Confirmed by the scanner: 2 report(s)');
+  });
+
+  it('says who approved a risk and when, and that it ends', () => {
+    const content = riskContent(facts({ status: 'RISK_ACCEPTED', risk: { requestedBy: 'op@example.test', justification: 'Isolated', controls: 'Firewall', expiresAt: '2026-06-01T00:00:00Z', approvedBy: 'boss@example.test', approvedAt: '2026-02-01T09:00:00Z' } }));
+    const text = JSON.stringify(content);
+    expect(text).toContain('boss@example.test, 2026-02-01 09:00 UTC');
+    expect(text).toContain('2026-06-01 00:00 UTC');
+  });
+
+  it('changes its hash only when its facts change', () => {
+    expect(hashOf(remediationContent(facts()))).toBe(hashOf(remediationContent(facts())));
+    expect(hashOf(remediationContent(facts()))).not.toBe(hashOf(remediationContent(facts({ assigneeName: 'Luis' }))));
+  });
+
+  it('writes a valid package with markup escaped and control characters dropped', async () => {
+    const buffer = await renderDocx(remediationContent(facts({ title: `Weak <TLS> & ${String.fromCharCode(0)}more` })), 'ana@example.test', D('2026-02-01'), 'abcdef12/v001');
+    const zip = await JSZip.loadAsync(buffer);
+    expect(Object.keys(zip.files).sort()).toEqual(['[Content_Types].xml', '_rels/.rels', 'word/document.xml']);
+    const xml = await zip.file('word/document.xml')!.async('string');
+    expect(xml).toContain('Weak &lt;TLS&gt; &amp; more');
+    expect(xml).not.toContain('<TLS>');
+    expect(xml).toContain('Generated by ana@example.test on 2026-02-01 10:00 UTC');
+  });
+});
+
+describe('spreadsheet cells', () => {
+  it('shows anything that looks like a formula as text', () => {
+    expect(safe('=1+1')).toBe("'=1+1");
+    expect(safe('+cmd')).toBe("'+cmd");
+    expect(safe('-5x')).toBe("'-5x");
+    expect(safe('@SUM(A1)')).toBe("'@SUM(A1)");
+    expect(safe('plain')).toBe('plain');
+    expect(safe(42)).toBe(42);
+    expect(safe(null)).toBe('');
+  });
+});

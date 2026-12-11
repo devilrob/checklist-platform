@@ -3,8 +3,8 @@
 Joins the exports of the company's systems (Active Directory, Location Logic, ManageEngine, Intune, Sophos,
 Microsoft Defender) into one list of devices, and says what each device is missing. Replaces the sources,
 consolidation and Live Inventory parts of V7 Inventory Master, plus Greenbone findings, coverage, lifecycle, SLA
-and risk acceptance (ADR 0013). The Excel report, documents, charts and the connectors that fetch from the
-systems' APIs come in later parts.
+and risk acceptance (ADR 0013). Also the Excel export, DOCX finding records and the analysis charts (ADR 0014). Connectors that fetch from
+the systems' APIs come in a later part.
 
 - Permissions: `inventory.read` (admin, operator), `inventory.upload` (admin, operator), `inventory.manage` (admin);
   `inventory.vulns.read|upload|work` (admin, operator) and `inventory.vulns.approve` (admin).
@@ -28,3 +28,5 @@ systems' APIs come in later parts.
   findings live here and not in a separate module.
 - Tests use the compiled `dist` of this module: run `pnpm exec tsc -b` here before the API tests.
 - The daily task also reopens findings whose accepted risk has ended (`expireRisks`).
+- `insights-api.ts`: analysis (`analytics.ts`, pure), Excel (`export.ts`; every cell goes through `safe`), and finding records
+  (`documents.ts`, pure content + minimal DOCX; stored in `inventory_documents`, versioned by content hash).

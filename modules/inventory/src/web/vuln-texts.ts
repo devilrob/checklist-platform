@@ -1,5 +1,8 @@
 export const en = {
-  title: 'Vulnerabilities', findings: 'Findings', coverage: 'Coverage', reports: 'Reports',
+  title: 'Vulnerabilities', findings: 'Findings', coverage: 'Coverage', reports: 'Reports', analytics: 'Analysis',
+  download: 'Download Excel (devices, findings, coverage)', trend: 'Open findings after each scan', trendTitle: 'Open findings by severity after each scan', asTable: 'Show as a table', date: 'Date',
+  aging: 'Open findings by age', age: { upTo30: 'Up to 30 days', upTo90: '31 to 90 days', upTo180: '91 to 180 days', over180: 'Over 180 days' }, slaTable: 'Open findings by term', fixTable: 'Fixed findings', fixed: 'Fixed', meanDays: 'Days to fix (mean)', withinTerm: 'Within the term',
+  documents: 'Records', make: { remediation: 'Remediation record', risk: 'Risk acceptance record' }, documentMade: 'Record made.', documentSame: 'Nothing changed since the last record: that one is shown.', noDocuments: 'No record yet.',
   uploadHelp: 'Load the finished report of each Greenbone task as XML. The same report twice changes nothing. Nothing here contacts Greenbone.', upload: 'Load report', loaded: 'Report applied.', already: 'That report was already loaded.',
   outcome: { created: 'new findings', seenAgain: 'seen again', reopened: 'changed back or reopened', pendingValidation: 'waiting for validation', remediated: 'closed as fixed', belowQod: 'ignored for low quality', notInInventory: 'on devices not in the inventory', absenceSkipped: 'The report is not complete (hosts or results missing): nothing was closed' },
   noReports: 'No report loaded yet.', task: 'Task', scanned: 'Scanned', hosts: 'Hosts', hostsIncomplete: 'The report did not list every host: it cannot show anything gone.', results: 'Results', file: 'File', by: 'By',
@@ -21,7 +24,10 @@ export const en = {
 };
 
 export const es: typeof en = {
-  title: 'Vulnerabilidades', findings: 'Hallazgos', coverage: 'Cobertura', reports: 'Informes',
+  title: 'Vulnerabilidades', findings: 'Hallazgos', coverage: 'Cobertura', reports: 'Informes', analytics: 'Análisis',
+  download: 'Descargar Excel (equipos, hallazgos, cobertura)', trend: 'Hallazgos abiertos tras cada escaneo', trendTitle: 'Hallazgos abiertos por severidad tras cada escaneo', asTable: 'Ver como tabla', date: 'Fecha',
+  aging: 'Hallazgos abiertos por antigüedad', age: { upTo30: 'Hasta 30 días', upTo90: '31 a 90 días', upTo180: '91 a 180 días', over180: 'Más de 180 días' }, slaTable: 'Hallazgos abiertos por plazo', fixTable: 'Hallazgos corregidos', fixed: 'Corregidos', meanDays: 'Días para corregir (media)', withinTerm: 'Dentro del plazo',
+  documents: 'Constancias', make: { remediation: 'Constancia de corrección', risk: 'Constancia de riesgo aceptado' }, documentMade: 'Constancia creada.', documentSame: 'Nada cambió desde la última constancia: se muestra esa.', noDocuments: 'Todavía no hay constancias.',
   uploadHelp: 'Carga el informe terminado de cada tarea de Greenbone como XML. El mismo informe dos veces no cambia nada. Nada aquí consulta Greenbone.', upload: 'Cargar informe', loaded: 'Informe aplicado.', already: 'Ese informe ya estaba cargado.',
   outcome: { created: 'hallazgos nuevos', seenAgain: 'vistos otra vez', reopened: 'reabiertos o que volvieron', pendingValidation: 'esperando validación', remediated: 'cerrados como corregidos', belowQod: 'ignorados por baja calidad', notInInventory: 'en equipos que no están en el inventario', absenceSkipped: 'El informe no está completo (faltan equipos o resultados): no se cerró nada' },
   noReports: 'Todavía no hay informes cargados.', task: 'Tarea', scanned: 'Escaneado', hosts: 'Equipos', hostsIncomplete: 'El informe no listó todos los equipos: no puede demostrar que algo desapareció.', results: 'Resultados', file: 'Archivo', by: 'Por',

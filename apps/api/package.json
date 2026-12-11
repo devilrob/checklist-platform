@@ -38,7 +38,9 @@
     "zod": "^4.6.0"
   },
   "devDependencies": {
-    "@platform/worker": "workspace:*"
+    "@platform/worker": "workspace:*",
+    "exceljs": "^4.4.0",
+    "jszip": "^3.10.2"
   },
   "files": [
     "dist"

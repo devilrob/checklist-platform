@@ -337,6 +337,9 @@ test('vulnerabilities follow a finding from a report to an owner and show covera
 
   await page.getByRole('button', { name: 'Coverage' }).click();
   await expect(page.getByText('Scanned, with findings').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Analysis' }).click();
+  await expect(page.getByRole('img', { name: 'Open findings by severity after each scan' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Download Excel/ })).toBeVisible();
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await expect(page.getByText('Vulnerability rules')).toBeVisible();
   expect(errors).toEqual([]);
