@@ -1,3 +1,5 @@
+import { en as vulnerabilitiesEn, es as vulnerabilitiesEs } from './vuln-texts.js';
+
 const sources = {
   ad: 'Active Directory', locationLogic: 'Location Logic', manageEngine: 'ManageEngine', intune: 'Intune', sophos: 'Sophos', defender: 'Microsoft Defender',
 };
@@ -32,12 +34,15 @@ const en = {
   },
   patterns: 'Host name patterns', patternsHelp: 'Used only when neither the type nor the OS says what a device is. One regular expression per line, matched against the upper-case name.',
   patternKinds: { laptop: 'Laptops', workstation: 'Workstations', server: 'Servers', pos: 'Points of sale' },
-  save: 'Save', saved: 'Saved.',
+  save: 'Save', saved: 'Saved.', vulns: vulnerabilitiesEn,
   errors: {
     failed: 'Something went wrong. Try again.', unknown_source: 'That system is not known.', file_required: 'Choose a file.', file_too_large: 'The file is too large (20 MB at most).',
     unreadable: 'The file could not be read. Use CSV or .xlsx (older .xls files are not supported).', encoding: 'The file text encoding is not supported. Save it as CSV UTF-8.',
     wrong_columns: 'This is not the right export for that system: its columns are missing.', no_devices: 'The file has no usable devices (no rows, or no device names).', too_many_rows: 'The file has too many rows.',
     invalid_pattern: 'One of the host name patterns is not a valid expression.', invalid_input: 'Check the values.', not_found: 'Not found.', forbidden: 'Your role does not allow this.',
+    not_a_report: 'This is not a Greenbone report. Export the report as XML.', report_not_finished: 'The scan has not finished: load the report once it is done.', no_task: 'The report does not say which task it belongs to.', no_scan_date: 'The report has no end date.',
+    report_already_loading: 'Someone is loading this report right now.', assignee_invalid: 'Choose an active person.', reason_required: 'Write a reason.', assignee_required: 'Assign the finding first.', invalid_transition: 'That action does not fit the state of the finding.',
+    risk_expiry_invalid: 'The date must be in the future and inside the longest term.', risk_already_pending: 'A request is already waiting for approval.', no_pending_risk: 'There is no request to decide.', own_request: 'Someone else must decide on your request.',
     module_disabled: 'This module is switched off.', too_many_requests: 'Too many requests. Wait a minute.',
   },
 };
@@ -72,12 +77,15 @@ const es: typeof en = {
   },
   patterns: 'Patrones de nombre', patternsHelp: 'Se usan solo cuando ni el tipo ni el SO dicen qué es un equipo. Una expresión regular por línea, sobre el nombre en mayúsculas.',
   patternKinds: { laptop: 'Portátiles', workstation: 'Puestos de trabajo', server: 'Servidores', pos: 'Puntos de venta' },
-  save: 'Guardar', saved: 'Guardado.',
+  save: 'Guardar', saved: 'Guardado.', vulns: vulnerabilitiesEs,
   errors: {
     failed: 'Algo salió mal. Inténtalo otra vez.', unknown_source: 'Ese sistema no existe.', file_required: 'Elige un archivo.', file_too_large: 'El archivo es demasiado grande (20 MB como máximo).',
     unreadable: 'No se pudo leer el archivo. Usa CSV o .xlsx (los .xls antiguos no se admiten).', encoding: 'La codificación del texto no se admite. Guárdalo como CSV UTF-8.',
     wrong_columns: 'Esta no es la exportación correcta para ese sistema: faltan sus columnas.', no_devices: 'El archivo no tiene equipos utilizables (sin filas o sin nombres de equipo).', too_many_rows: 'El archivo tiene demasiadas filas.',
     invalid_pattern: 'Uno de los patrones de nombre no es una expresión válida.', invalid_input: 'Revisa los valores.', not_found: 'No se encontró.', forbidden: 'Tu rol no lo permite.',
+    not_a_report: 'Esto no es un informe de Greenbone. Exporta el informe como XML.', report_not_finished: 'El escaneo no ha terminado: carga el informe cuando acabe.', no_task: 'El informe no dice a qué tarea pertenece.', no_scan_date: 'El informe no tiene fecha de fin.',
+    report_already_loading: 'Alguien está cargando este informe ahora mismo.', assignee_invalid: 'Elige una persona activa.', reason_required: 'Escribe un motivo.', assignee_required: 'Asigna primero el hallazgo.', invalid_transition: 'Esa acción no encaja con el estado del hallazgo.',
+    risk_expiry_invalid: 'La fecha debe ser futura y dentro del plazo máximo.', risk_already_pending: 'Ya hay una solicitud esperando aprobación.', no_pending_risk: 'No hay solicitud que decidir.', own_request: 'Otra persona debe decidir sobre tu solicitud.',
     module_disabled: 'Este módulo está apagado.', too_many_requests: 'Demasiadas solicitudes. Espera un minuto.',
   },
 };

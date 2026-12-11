@@ -1,7 +1,8 @@
 import { readSetting } from '@platform/core';
 import type { Db } from '@platform/db';
 import { and, desc, eq } from 'drizzle-orm';
-import { DEFAULT_SETTINGS, SETTINGS_KEY, type Settings, SOURCES, type SnapshotInfo, type SourceKey, type SourceRecord } from './model.js';
+import { consolidate } from './consolidate.js';
+import { type Asset, DEFAULT_SETTINGS, SETTINGS_KEY, type Settings, SOURCES, type SnapshotInfo, type SourceKey, type SourceRecord } from './model.js';
 import { snapshots } from './schema.js';
 
 export async function readSettings(db: Pick<Db, 'select'>, orgId: string): Promise<Settings> {
@@ -39,3 +40,9 @@ export async function currentRecords(db: Pick<Db, 'select'>, orgId: string): Pro
 }
 
 export { withoutRecords };
+
+/** The devices of the inventory as the newest uploads describe them. */
+export async function loadAssets(db: Pick<Db, 'select'>, orgId: string): Promise<Asset[]> {
+  const [settings, records] = await Promise.all([readSettings(db, orgId), currentRecords(db, orgId)]);
+  return consolidate(records, settings);
+}

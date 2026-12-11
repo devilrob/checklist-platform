@@ -1,0 +1,116 @@
+import type { Db } from '@platform/db';
+import { and, eq, inArray, ne } from 'drizzle-orm';
+import type { ScanReport } from './greenbone.js';
+import { hostsComplete } from './greenbone.js';
+import { bucketOf, scannerTransition, stableKey, type Status } from './lifecycle.js';
+import { type Asset, type Settings } from './model.js';
+import { normalizeName } from './normalize.js';
+import { findingEvents, findings } from './schema.js';
+
+type Tx = Pick<Db, 'select' | 'insert' | 'update'>;
+
+/** Decides which inventory device a scanned host is: the exact name first, then an address only one device holds. Anything else stays "not in the inventory". */
+export function hostMatcher(assets: Pick<Asset, 'key' | 'ip'>[]): (ip: string, hostname: string) => string {
+  const names = new Set(assets.map((asset) => asset.key));
+  const byIp = new Map<string, string | null>();
+  for (const asset of assets) if (asset.ip) byIp.set(asset.ip, byIp.has(asset.ip) ? null : asset.key);
+  return (ip, hostname) => {
+    const name = normalizeName(hostname);
+    if (name && names.has(name)) return name;
+    return byIp.get(ip) ?? `ip:${ip}`;
+  };
+}
+
+export interface Outcome {
+  results: number;
+  created: number;
+  seenAgain: number;
+  reopened: number;
+  pendingValidation: number;
+  remediated: number;
+  belowQod: number;
+  notInInventory: number;
+  [key: string]: number;
+}
+
+/**
+ * Applies one finished report to the findings. A finding in the report is recorded or seen again. A finding the report no longer lists
+ * only moves toward fixed when the same task looked at the same host, the report named every host it scanned, and it is newer than the last
+ * judgement; anything else proves nothing about it.
+ */
+export async function reconcile(tx: Tx, orgId: string, report: ScanReport, reportId: string, assets: Pick<Asset, 'key' | 'ip'>[], rules: Settings['vulnerabilities'], now = new Date()): Promise<Outcome> {
+  const outcome: Outcome = { results: report.results.length, created: 0, seenAgain: 0, reopened: 0, pendingValidation: 0, remediated: 0, belowQod: 0, notInInventory: 0 };
+  const scanEnd = new Date(report.scanEnd);
+  const match = hostMatcher(assets);
+
+  // Every result the scanner reported, whatever its quality: only a result that is really absent may close a finding.
+  const seen = new Set<string>();
+  const present = new Map<string, { item: ScanReport['results'][number]; assetKey: string }>();
+  for (const item of report.results) {
+    const bucket = bucketOf(item.severity);
+    if (!bucket || !item.resultId) continue;
+    const assetKey = match(item.ip, item.hostname);
+    const key = stableKey(assetKey, item.oid, item.port, item.protocol);
+    seen.add(key);
+    if (item.qod < rules.minQod) { outcome.belowQod += 1; continue; }
+    const previous = present.get(key);
+    if (!previous || previous.item.severity < item.severity) present.set(key, { item, assetKey });
+  }
+
+  const existing = present.size
+    ? await tx.select().from(findings).where(and(eq(findings.orgId, orgId), inArray(findings.stableKey, [...present.keys()])))
+    : [];
+  const byKey = new Map(existing.map((row) => [row.stableKey, row]));
+  const event = (findingId: string, rule: string, from: Status | null, to: Status, key: string, detail: Record<string, unknown> = {}) =>
+    tx.insert(findingEvents).values({ orgId, findingId, actor: 'scanner', rule, fromStatus: from, toStatus: to, reportId, detail, key: `${key}:${findingId}:${reportId}` }).onConflictDoNothing();
+
+  for (const [key, { item, assetKey }] of present) {
+    const bucket = bucketOf(item.severity)!;
+    const row = byKey.get(key);
+    if (assetKey.startsWith('ip:')) outcome.notInInventory += 1;
+    const fields = { title: item.title, severity: item.severity, bucket, cves: item.cves, summary: item.summary, solution: item.solution, ip: item.ip, hostname: item.hostname, taskId: report.taskId };
+    if (!row) {
+      const [created] = await tx.insert(findings).values({
+        orgId, stableKey: key, assetKey, oid: item.oid, port: item.port || 'general', protocol: item.protocol || 'unknown', ...fields,
+        firstSeen: scanEnd, lastSeen: scanEnd, lastReportAt: scanEnd, clockStart: scanEnd, status: 'OPEN', updatedAt: now,
+      }).returning({ id: findings.id });
+      await event(created!.id, 'FINDING_FIRST_OBSERVED', null, 'OPEN', 'first', { resultId: item.resultId });
+      outcome.created += 1;
+      continue;
+    }
+    // A report older than the last judgement of this finding is history, not news.
+    if (scanEnd < row.lastReportAt) continue;
+    const next = scannerTransition({
+      status: row.status, present: true, absenceStreak: row.absenceStreak, confirmations: rules.confirmations,
+      riskActive: row.status === 'RISK_ACCEPTED' && row.risk?.status === 'approved' && Date.parse(row.risk.expiresAt) > now.getTime(),
+    });
+    await tx.update(findings).set({
+      ...fields, status: next.status, absenceStreak: next.absenceStreak, lastSeen: scanEnd, lastReportAt: scanEnd, updatedAt: now,
+      ...(row.status === 'REMEDIATED' ? { clockStart: scanEnd } : {}),
+    }).where(eq(findings.id, row.id));
+    if (next.status !== row.status) {
+      await event(row.id, next.rule!, row.status, next.status, 'scan');
+      outcome.reopened += 1;
+    } else outcome.seenAgain += 1;
+  }
+
+  // Absence is only proof from a report that named every host it looked at.
+  if (hostsComplete(report)) {
+    const ips = new Set(report.hosts.map((host) => host.ip));
+    const keys = new Set(report.hosts.map((host) => match(host.ip, host.hostname)));
+    const open = await tx.select().from(findings).where(and(eq(findings.orgId, orgId), eq(findings.taskId, report.taskId), ne(findings.status, 'REMEDIATED')));
+    for (const row of open) {
+      if (seen.has(row.stableKey) || scanEnd <= row.lastReportAt) continue;
+      if (!ips.has(row.ip) && !keys.has(row.assetKey)) continue;
+      const next = scannerTransition({
+        status: row.status, present: false, absenceStreak: row.absenceStreak, confirmations: rules.confirmations,
+        riskActive: row.status === 'RISK_ACCEPTED' && row.risk?.status === 'approved' && Date.parse(row.risk.expiresAt) > now.getTime(),
+      });
+      if (!next.rule) continue;
+      await tx.update(findings).set({ status: next.status, absenceStreak: next.absenceStreak, lastReportAt: scanEnd, updatedAt: now }).where(eq(findings.id, row.id));
+      await event(row.id, next.rule, row.status, next.status, 'scan');
+      if (next.status === 'REMEDIATED') outcome.remediated += 1; else outcome.pendingValidation += 1;
+    }
+  }
+  return outcome;
+}
