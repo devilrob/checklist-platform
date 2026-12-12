@@ -9,10 +9,11 @@ import { run } from './run.js';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { updateDatabase } from './postgres.js';
+import { bundledLayout, updateDatabase } from './postgres.js';
+import { runUpdater } from './updater.js';
 import { type Ask, findPostgres, setup } from './setup.js';
 import { checkUpdate, updateFromGithub } from './updates.js';
-import { registerServices, unregisterServices, windowsServices } from './windows-services.js';
+import { ensureUpdater, registerServices, unregisterServices, windowsServices } from './windows-services.js';
 
 const USAGE = `platform <command> --root <folder>
 
@@ -22,6 +23,7 @@ const USAGE = `platform <command> --root <folder>
   start | stop | status
   update    --manifest <file> | --github           Back up, switch and check; undo on failure
   update-database                                  Newer minor version of the included PostgreSQL, from the installed release
+  updater                                          Runs the updater service (installed by setup)
   check-update [--channel next]                    Is there a newer release on GitHub?
   rollback  --yes                                  Previous version and its database
   backup
@@ -130,15 +132,34 @@ async function main() {
       const check = await checkUpdate(root, channelOf());
       return report(check.newer ? `Version ${check.release!.version} is available (installed ${check.current})\n${check.release!.notes}` : `Version ${check.current} is the latest`);
     }
+    case 'updater': {
+      const controller = new AbortController();
+      process.on('SIGTERM', () => controller.abort());
+      process.on('SIGINT', () => controller.abort());
+      // The same folder the application uses: its DATA_DIR, relative to the installation folder like the service's working directory.
+      const dataDir = resolve(root, (await readServerSettings(root)).DATA_DIR || 'data');
+      await runUpdater(root, dataDir, async (say) => {
+        const check = await updateFromGithub(root, services, say);
+        if (existsSync(bundledLayout(root).data)) {
+          // The application is already updated; a PostgreSQL step that cannot be done is reported, not mistaken for a failed update.
+          await updateDatabase(root, services, say).catch((error: Error) => say(`PostgreSQL was not updated: ${error.message}`));
+        }
+        return { to: check.newer ? check.release!.version : null, restart: check.newer };
+      }, { signal: controller.signal, onRestart: () => { process.exitCode = 3; } });
+      return;
+    }
     case 'update-database':
       await updateDatabase(root, services, report);
       return;
     case 'update':
       if (values.github) {
         await updateFromGithub(root, services, report, { channel: channelOf() });
+        if (await ensureUpdater(root)) report('The updater service was installed');
         return;
       }
-      return update(root, need(values.manifest, 'manifest'), services, report);
+      await update(root, need(values.manifest, 'manifest'), services, report);
+      if (await ensureUpdater(root)) report('The updater service was installed');
+      return;
     case 'rollback':
       confirm();
       return rollback(root, services, report);

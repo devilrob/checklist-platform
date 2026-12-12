@@ -1,9 +1,9 @@
-import { Controller, Get, Inject } from '@nestjs/common';
-import type { SystemStatus } from '@platform/contracts';
-import type { Config } from '@platform/core';
-import { DB, Permission } from '@platform/core/nest';
+import { ConflictException, Controller, Get, HttpCode, Inject, Post, ServiceUnavailableException } from '@nestjs/common';
+import type { SystemStatus, UpdateInfo } from '@platform/contracts';
+import { audit, type Config } from '@platform/core';
+import { type CurrentSession, DB, Permission, RequestId, Session } from '@platform/core/nest';
 import { type Db, heartbeats } from '@platform/db';
-import { isNewer, latestRelease, listBackups } from '@platform/ops';
+import { isNewer, latestRelease, listBackups, readUpdateStatus, requestUpdate, updaterAlive } from '@platform/ops';
 import { eq } from 'drizzle-orm';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -24,30 +24,56 @@ export class SystemController {
       workerRunning: worker !== undefined && Date.now() - worker.at.getTime() < 120_000,
       backupsEnabled: this.config.PG_BIN !== '',
       lastBackupAt: last?.createdAt.toISOString() ?? null,
-      availableVersion: await this.published(),
+      availableVersion: (await this.published())?.version ?? null,
     };
   }
 
-  private checked: { at: number; version: string | null } | null = null;
+  @Get('updates')
+  @Permission('settings.manage')
+  async updates(): Promise<UpdateInfo> {
+    const progress = await readUpdateStatus(this.config.DATA_DIR);
+    return {
+      current: version,
+      available: await this.published(),
+      updaterRunning: await updaterAlive(this.config.DATA_DIR),
+      configured: Boolean(this.config.UPDATE_REPOSITORY && this.config.UPDATE_TOKEN),
+      progress: progress && { id: progress.id, state: progress.state, requestedBy: progress.requestedBy, from: progress.from, to: progress.to, startedAt: progress.startedAt, finishedAt: progress.finishedAt, steps: progress.steps, error: progress.error },
+    };
+  }
+
+  /** Only asks: the updater service decides what to install and checks the signature itself. */
+  @Post('updates/install')
+  @HttpCode(202)
+  @Permission('settings.manage')
+  async install(@Session() session: CurrentSession, @RequestId() requestId: string): Promise<{ queued: true; id: string }> {
+    if (!this.config.UPDATE_REPOSITORY || !this.config.UPDATE_TOKEN) throw new ServiceUnavailableException({ error: 'updates_not_configured' });
+    if (!(await updaterAlive(this.config.DATA_DIR))) throw new ServiceUnavailableException({ error: 'updater_not_running' });
+    const queued = await requestUpdate(this.config.DATA_DIR, session.email);
+    if (queued === 'busy') throw new ConflictException({ error: 'update_in_progress' });
+    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'system.update.requested', requestId });
+    return { queued: true, id: queued.id };
+  }
+
+  private checked: { at: number; release: { version: string; notes: string } | null } | null = null;
 
   /** Only an announcement: installing verifies the signature on the server. */
-  private async published(): Promise<string | null> {
+  private async published(): Promise<{ version: string; notes: string } | null> {
     if (this.config.UPDATE_REPOSITORY && this.config.UPDATE_TOKEN) {
       // GitHub is asked at most every few hours, however many people open the page.
-      if (this.checked && Date.now() - this.checked.at < 6 * 3_600_000) return this.checked.version;
+      if (this.checked && Date.now() - this.checked.at < 6 * 3_600_000) return this.checked.release;
       try {
         const release = await latestRelease({ repository: this.config.UPDATE_REPOSITORY, token: this.config.UPDATE_TOKEN, channel: this.config.UPDATE_CHANNEL });
-        this.checked = { at: Date.now(), version: release && isNewer(release.version, version) ? release.version : null };
+        this.checked = { at: Date.now(), release: release && isNewer(release.version, version) ? { version: release.version, notes: release.notes } : null };
       } catch {
         // A failed look is tried again in ten minutes, not hidden for hours.
-        this.checked = { at: Date.now() - 6 * 3_600_000 + 600_000, version: this.checked?.version ?? null };
+        this.checked = { at: Date.now() - 6 * 3_600_000 + 600_000, release: this.checked?.release ?? null };
       }
-      return this.checked.version;
+      return this.checked.release;
     }
     if (!this.config.UPDATE_SOURCE) return null;
     try {
       const manifest = JSON.parse(await readFile(join(this.config.UPDATE_SOURCE, 'latest.json'), 'utf8')) as { version?: unknown };
-      return typeof manifest.version === 'string' && isNewer(manifest.version, version) ? manifest.version : null;
+      return typeof manifest.version === 'string' && isNewer(manifest.version, version) ? { version: manifest.version, notes: '' } : null;
     } catch {
       return null;
     }

@@ -20,3 +20,7 @@
   than `main`, a branch not pushed, an existing tag and a version without a changelog section.
 - Not done: the button in the application and the separate updater service, the migration to a new PostgreSQL major version,
   rotating the signing key.
+
+## Update from the application (button)
+
+The API must never replace itself: it would stop in the middle of its own update. So a third service, `platform-updater`, does the work. The application writes `data\updates\request.json` (id, who asked, when; never a version or path) and the updater, which looks every few seconds and reports in through `updater.json`, claims it (deletes it first, so a crash never repeats an update), runs the same signed GitHub update as `Update.cmd` and writes progress to `status.json`. Files rather than a socket or database table: the updater works when the database is stopped, and the web user cannot make it run anything but the update it is configured for. Endpoints `GET /api/system/updates` and `POST /api/system/updates/install` need `settings.manage`; the second is audited. After an update the updater exits with code 3 so the service manager starts it again from the new files.

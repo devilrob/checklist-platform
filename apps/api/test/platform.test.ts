@@ -1,8 +1,9 @@
 import { createLogger, hashPassword, loadConfig, SecretStore } from '@platform/core';
 import { connect, organizations, secrets, settings } from '@platform/db';
+import { updatePaths } from '@platform/ops';
 import { startWorker } from '@platform/worker';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createServer, type Server } from 'node:net';
 import pg from 'pg';
@@ -252,6 +253,31 @@ describe('system status', () => {
     expect((await status()).availableVersion).toBeNull();
     await publish('99.0.0');
     expect((await status()).availableVersion).toBe('99.0.0');
+  });
+
+  it('only queues an update when updates are set up, the updater runs and none is in progress', async () => {
+    const files = updatePaths(platform.config.DATA_DIR);
+    await rm(files.dir, { recursive: true, force: true });
+    expect((await admin.call('GET', '/api/system/updates')).body).toMatchObject({ configured: false, updaterRunning: false, progress: null });
+    expect((await admin.call('POST', '/api/system/updates/install')).body).toMatchObject({ error: 'updates_not_configured' });
+    // Set up for this test only; nothing here asks GitHub.
+    Object.assign(platform.config, { UPDATE_REPOSITORY: 'owner/name', UPDATE_TOKEN: 'read-only-token' });
+    try {
+      const refused = await admin.call('POST', '/api/system/updates/install');
+      expect([refused.status, refused.body]).toEqual([503, expect.objectContaining({ error: 'updater_not_running' })]);
+      await mkdir(files.dir, { recursive: true });
+      await writeFile(files.heartbeat, JSON.stringify({ at: new Date().toISOString() }));
+      const queued = await admin.call('POST', '/api/system/updates/install');
+      expect([queued.status, queued.body]).toEqual([202, { queued: true, id: expect.any(String) }]);
+      // The request names nobody's version or path: only who asked.
+      expect(JSON.parse(await readFile(files.request, 'utf8'))).toEqual({ id: expect.any(String), requestedBy: 'admin@example.com', requestedAt: expect.any(String) });
+      expect((await admin.call('POST', '/api/system/updates/install')).status).toBe(409);
+      const audit = (await admin.call('GET', '/api/audit')).body as { items?: { action: string }[] };
+      expect(JSON.stringify(audit)).toContain('system.update.requested');
+    } finally {
+      Object.assign(platform.config, { UPDATE_REPOSITORY: '', UPDATE_TOKEN: '' });
+      await rm(files.dir, { recursive: true, force: true });
+    }
   });
 
   it('refuses to serve the network without a certificate', () => {

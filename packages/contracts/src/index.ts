@@ -124,6 +124,27 @@ export interface MailTestResult {
   error?: string;
 }
 
+/** What an administrator needs to decide on an update, and to follow one. */
+export interface UpdateInfo {
+  current: string;
+  available: { version: string; notes: string } | null;
+  /** The service that installs updates is running, so the button works. */
+  updaterRunning: boolean;
+  /** Where updates come from is configured. */
+  configured: boolean;
+  progress: {
+    id: string;
+    state: 'running' | 'done' | 'failed';
+    requestedBy: string;
+    from: string | null;
+    to: string | null;
+    startedAt: string;
+    finishedAt: string | null;
+    steps: string[];
+    error: string | null;
+  } | null;
+}
+
 export interface SystemStatus {
   version: string;
   /** The worker reported in during the last two minutes. */

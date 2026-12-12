@@ -3,6 +3,7 @@ import { api, Card, Notice, Page } from '@platform/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ErrorNotice } from '../forms.js';
+import { UpdatesCard } from './updates.js';
 
 export function StatusPage() {
   const { t, i18n } = useTranslation();
@@ -13,7 +14,6 @@ export function StatusPage() {
       <ErrorNotice error={status.error} />
       {data && (
         <>
-          {data.availableVersion && <Notice tone="info">{t('status.available', { version: data.availableVersion })}</Notice>}
           {!data.workerRunning && <Notice tone="error">{t('status.workerDown')}</Notice>}
           {!data.backupsEnabled && <Notice tone="error">{t('status.noBackups')}</Notice>}
           <Card>
@@ -28,6 +28,7 @@ export function StatusPage() {
           </Card>
         </>
       )}
+      <UpdatesCard />
     </Page>
   );
 }

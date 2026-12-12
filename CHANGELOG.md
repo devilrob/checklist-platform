@@ -3,6 +3,10 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.2
+
+- Administrators can update from the application: System status shows what the new version brings and an *Update now* button. A new service, `platform-updater`, installs it.
+
 ## 8.0.0-rc.1
 
 First release candidate of Checklist V8.

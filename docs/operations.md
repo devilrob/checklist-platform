@@ -88,6 +88,8 @@ The signing key never leaves your machine: GitHub only stores the already signed
 Create once a fine-grained GitHub token with read-only access to the repository's contents, and give it to the installer
 (or put `UPDATE_REPOSITORY`, `UPDATE_TOKEN` and `UPDATE_CHANNEL` in `config\.env`).
 
+- **From the application:** an administrator opens *System status*, reads what the new version brings and presses *Update now*. The application only asks; a separate service, `platform-updater` (it runs as the system account because it stops and starts the others), finds the release, checks the signature and carries out the update. The page follows the steps and comes back by itself when the application restarts. The request holds only who asked: it names no version, file or address. One update at a time; a request older than ten minutes is ignored. The updater's progress is in `data\updates\status.json` and the request is recorded in the audit log.
+- If that service is not running (or the update source is not set up) the page says so; use the next option.
 - Double-click `C:\Platform\Update.cmd`: it finds the newest release, downloads it, checks the signature, backs up, switches
   and checks that the application answers, undoing everything if it does not. Then it applies a newer minor version of the
   included PostgreSQL if the release carries one.
