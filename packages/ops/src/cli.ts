@@ -7,11 +7,12 @@ import { backup } from './backup.js';
 import { health, install, paths, readServerSettings, readState, restoreBackup, rollback, update } from './installation.js';
 import { run } from './run.js';
 import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { bundledLayout, updateDatabase } from './postgres.js';
 import { runUpdater } from './updater.js';
 import { type Ask, findPostgres, setup } from './setup.js';
+import { checkToken } from './github.js';
 import { checkUpdate, updateFromGithub } from './updates.js';
 import { ensureUpdater, registerServices, unregisterServices, windowsServices } from './windows-services.js';
 
@@ -59,21 +60,37 @@ function asker(): { ask: Ask; close: () => void } {
   const output = new Writable({ write(chunk, _encoding, done) { if (!hidden) process.stdout.write(chunk); done(); } });
   const reader = createInterface({ input: process.stdin, output, terminal: Boolean(process.stdin.isTTY), historySize: 0 });
   const ask: Ask = async (question, options = {}) => {
-    process.stdout.write(`${question}${options.fallback ? ` [${options.fallback}]` : ''}: `);
-    hidden = Boolean(options.secret);
-    const typed = await reader.question('');
+    const text = `${question}${options.fallback ? ` [${options.fallback}]` : ''}: `;
+    let typed: string;
+    if (options.secret) {
+      // Written directly: readline would redraw the line and wipe it, and nothing typed is shown.
+      process.stdout.write(`${text}(typing is hidden; paste it and press Enter) `);
+      hidden = true;
+      typed = await reader.question('');
+      hidden = false;
+      process.stdout.write(typed ? `\n  received ${typed.length} characters\n` : '\n');
+    } else {
+      // The text is readline's own prompt, so it is not erased when the line is redrawn.
+      typed = await reader.question(text);
+    }
     // A password keeps every character, spaces included.
     const answer = options.secret ? typed : typed.trim();
-    if (hidden) process.stdout.write('\n');
-    hidden = false;
     return answer || options.fallback || '';
   };
   return { ask, close: () => reader.close() };
 }
 
-async function guidedSetup(root: string) {
+async function guidedSetup(rootFlag: string | undefined) {
   const { ask, close } = asker();
   try {
+    console.log('Checklist Platform setup. Press Enter to accept the value in [brackets].\n');
+    const root = resolve(rootFlag ?? (await ask('Install folder', { fallback: 'C:\\Platform' })));
+    const bundledFiles = bundledLayout(root);
+    // A setup that stopped halfway leaves its PostgreSQL behind and would refuse to start again.
+    if (!existsSync(paths(root).current) && (existsSync(bundledFiles.binaries) || existsSync(bundledFiles.data))) {
+      if (!/^y/i.test(await ask(`A previous setup stopped halfway in ${root}. Delete its PostgreSQL files and start again? (y/n)`, { fallback: 'n' }))) throw new Error(`Remove the PostgreSQL files in ${root} or choose another folder`);
+      for (const folder of [bundledFiles.binaries, bundledFiles.data, join(root, 'pg-init')]) await rm(folder, { recursive: true, force: true });
+    }
     // The release unpacked for this setup carries its own PostgreSQL next to the node folder.
     const source = join(dirname(dirname(process.execPath)), 'pgsql');
     const useBundled = existsSync(join(source, 'bin', 'initdb.exe')) && !values['existing-postgres']
@@ -91,7 +108,21 @@ async function guidedSetup(root: string) {
     // The release says where it is published; the token is a read-only one made for this server.
     const published = (JSON.parse(await readFile(join(dirname(dirname(process.execPath)), 'update-source.json'), 'utf8').catch(() => '{}')) as { repository?: string }).repository;
     const updateRepository = values['update-repository'] ?? (await ask('GitHub repository the updates come from (owner/name), empty to update by hand', { fallback: published }));
-    const updateToken = updateRepository ? (process.env.UPDATETOKEN ?? (await ask('Read-only token for that repository (not shown)', { secret: true }))) : '';
+    let updateToken = '';
+    if (updateRepository) {
+      for (let attempt = 1; ; attempt += 1) {
+        updateToken = process.env.UPDATETOKEN ?? (await ask('Read-only token for that repository', { secret: true }));
+        if (!updateToken) break;
+        const problem = await checkToken(updateRepository, updateToken);
+        if (!problem) {
+          report('  token accepted: GitHub shows the repository');
+          break;
+        }
+        report(`  ${problem}`);
+        if (process.env.UPDATETOKEN || attempt >= 3) throw new Error('The update token does not work. Run setup again with a good one, or leave it empty and update by hand.');
+        report('  Paste it again, or leave it empty to update by hand.');
+      }
+    }
     const firewall = values.firewall ?? /^y/i.test(await ask(`Open the firewall for port ${port}? (y/n)`, { fallback: 'n' }));
     const result = await setup(
       { root, pgBin, pgHost, pgPort, pgAdmin, pgAdminPassword, role: values['db-role'], database: values['db-name'], serverName, port, pfx, pfxPassphrase, firewall, bundled: useBundled ? { source, port: pgPort } : undefined, updateRepository, updateToken },
@@ -107,15 +138,14 @@ async function guidedSetup(root: string) {
 async function main() {
   const command = positionals[0];
   if (!command) return console.log(USAGE);
-  const root = need(values.root ?? (command === 'setup' ? 'C:\\Platform' : undefined), 'root');
+  if (command === 'setup') return guidedSetup(values.root);
+  const root = need(values.root, 'root');
   const database = async () => {
     const settings = await readServerSettings(root);
     return { url: settings.DATABASE_URL!, binDirectory: settings.PG_BIN! };
   };
   const services = windowsServices(root);
   switch (command) {
-    case 'setup':
-      return guidedSetup(root);
     case 'install':
       return install(root, need(values.manifest, 'manifest'), need(values.key, 'key'), report);
     case 'services':

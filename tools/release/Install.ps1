@@ -1,15 +1,17 @@
 <#
   Installs Checklist Platform on this server. Keep this file next to the release zip,
   its manifest (latest.json or platform-<version>.json) and release.pub. Needs PostgreSQL already installed.
-  Install.cmd, or:  .\Install.ps1 [-Root C:\Platform]
+  Install.cmd, or:  .\Install.ps1 [-Root C:\Platform]  (without -Root it asks)
 #>
-param([string] $Root = 'C:\Platform', [switch] $Elevated)
+param([string] $Root = '', [switch] $Elevated)
 $ErrorActionPreference = 'Stop'
 $identity = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not $identity.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
   Start-Process powershell -Verb RunAs -Wait -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Root', "`"$Root`"", '-Elevated'
   return
 }
+# PostgreSQL's tools run without administrator rights and cannot always enter the folder this was started from.
+Set-Location $env:SystemRoot
 $here = Split-Path -Parent $PSCommandPath
 # A downloaded GitHub release carries only the versioned manifest; a built folder also has latest.json.
 $manifest = Join-Path $here 'latest.json'
@@ -21,7 +23,8 @@ if (-not (Test-Path $zip)) { throw "Missing $zip. Copy the whole release folder.
 $temporary = Join-Path ([IO.Path]::GetTempPath()) ('platform-setup-' + [Guid]::NewGuid().ToString('N'))
 try {
   Expand-Archive $zip $temporary
-  & (Join-Path $temporary 'platform.cmd') setup --root $Root --manifest $manifest --key $key
+  $rootArgs = if ($Root) { @('--root', $Root) } else { @() }
+  & (Join-Path $temporary 'platform.cmd') setup @rootArgs --manifest $manifest --key $key
   if ($LASTEXITCODE -ne 0) { throw "Setup stopped (code $LASTEXITCODE). Read the message above." }
 } finally {
   Remove-Item -Recurse -Force $temporary -ErrorAction SilentlyContinue

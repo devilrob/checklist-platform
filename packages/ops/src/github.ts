@@ -98,3 +98,19 @@ export async function downloadRelease(
   await get(archive, join(target, file));
   return manifestFile;
 }
+
+/** Checks the token against GitHub, so a wrong one is known at setup and not at the first update. Returns what is wrong, or null. */
+export async function checkToken(repository: string, token: string, fetcher: typeof fetch = fetch): Promise<string | null> {
+  try {
+    const response = await fetcher(`https://api.github.com/repos/${repository}`, {
+      headers: { Authorization: `Bearer ${token}`, 'User-Agent': 'platform-setup', Accept: 'application/vnd.github+json' },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (response.ok) return null;
+    if (response.status === 404) return "GitHub does not show that repository to this token (is it selected in the token's repository access?)";
+    if (response.status === 401) return 'GitHub does not accept the token (mistyped or expired)';
+    return `GitHub answered ${response.status}`;
+  } catch {
+    return 'GitHub could not be reached from this server';
+  }
+}

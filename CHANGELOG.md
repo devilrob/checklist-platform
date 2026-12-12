@@ -3,6 +3,12 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.3
+
+- The installer now shows every question (they were being erased on screen), asks for the install folder, and checks the update token against GitHub as soon as it is typed.
+- A setup that stopped halfway offers to clean up its PostgreSQL files instead of refusing to start again.
+- Fixed: the bundled PostgreSQL could not be set up when the installer was started from another user's folder ("The current directory is invalid").
+
 ## 8.0.0-rc.2
 
 - Administrators can update from the application: System status shows what the new version brings and an *Update now* button. A new service, `platform-updater`, installs it.
