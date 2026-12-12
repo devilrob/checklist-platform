@@ -90,7 +90,8 @@ async function guidedSetup(rootFlag: string | undefined) {
     const holdsDatabase = existsSync(bundledFiles.binaries) || existsSync(bundledFiles.data);
     // Services are registered at the end of a setup: without them an earlier attempt stopped halfway and never ran.
     const everRan = existsSync(join(paths(root).service, 'platform-api.exe'));
-    if (holdsDatabase && everRan) throw new Error(`${root} already has an installation. Use update or restore; setup is for an empty folder`);
+    // Whatever database it uses, an installation that has services is a working one.
+    if (everRan) throw new Error(`${root} already has an installation. Use update or restore; setup is for an empty folder`);
     if (holdsDatabase || (await readState(root))) {
       const leftovers = ['pgsql', 'pgdata', 'pg-init', 'releases', 'current', 'config', 'data', 'service'];
       if (!/^y/i.test(await ask(`A previous setup stopped halfway in ${root} (the application never started). Delete what it left (${leftovers.join(', ')}) and start again? (y/n)`, { fallback: 'n' }))) throw new Error(`Delete what the stopped setup left in ${root} or choose another folder`);
