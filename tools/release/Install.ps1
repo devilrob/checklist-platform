@@ -22,7 +22,9 @@ $zip = Join-Path $here ((Get-Content $manifest -Raw | ConvertFrom-Json).file)
 if (-not (Test-Path $zip)) { throw "Missing $zip. Copy the whole release folder." }
 $temporary = Join-Path ([IO.Path]::GetTempPath()) ('platform-setup-' + [Guid]::NewGuid().ToString('N'))
 try {
-  Expand-Archive $zip $temporary
+  # Not Expand-Archive: in Windows PowerShell 5.1 it can fail ("Cannot find an overload for ExtractToDirectory") and is very slow on a large zip.
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  [IO.Compression.ZipFile]::ExtractToDirectory($zip, $temporary)
   $rootArgs = if ($Root) { @('--root', $Root) } else { @() }
   & (Join-Path $temporary 'platform.cmd') setup @rootArgs --manifest $manifest --key $key
   if ($LASTEXITCODE -ne 0) { throw "Setup stopped (code $LASTEXITCODE). Read the message above." }

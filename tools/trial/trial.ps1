@@ -64,7 +64,8 @@ Remove-Item Env:PGPASSWORD
 # Application.
 $unpacked = Join-Path $Root 'unpacked'
 $zip = Join-Path $Release ((Get-Content $manifest.FullName -Raw | ConvertFrom-Json).file)
-Expand-Archive $zip $unpacked
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[IO.Compression.ZipFile]::ExtractToDirectory($zip, $unpacked)
 & "$unpacked\platform.cmd" install --root $server --manifest $manifest.FullName --key (Join-Path $Release 'release.pub')
 Remove-Item -Recurse -Force $unpacked
 
