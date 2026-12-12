@@ -9,7 +9,7 @@ import { run } from './run.js';
 import { existsSync } from 'node:fs';
 import { readFile, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { bundledLayout, updateDatabase } from './postgres.js';
+import { bundledLayout, removeDatabaseService, updateDatabase } from './postgres.js';
 import { runUpdater } from './updater.js';
 import { type Ask, findPostgres, setup } from './setup.js';
 import { checkToken } from './github.js';
@@ -89,6 +89,8 @@ async function guidedSetup(rootFlag: string | undefined) {
     // A setup that stopped halfway leaves its PostgreSQL behind and would refuse to start again.
     if (!existsSync(paths(root).current) && (existsSync(bundledFiles.binaries) || existsSync(bundledFiles.data))) {
       if (!/^y/i.test(await ask(`A previous setup stopped halfway in ${root}. Delete its PostgreSQL files and start again? (y/n)`, { fallback: 'n' }))) throw new Error(`Remove the PostgreSQL files in ${root} or choose another folder`);
+      // Its service is still registered, and perhaps running, with the files open.
+      await removeDatabaseService(root).catch(() => undefined);
       for (const folder of [bundledFiles.binaries, bundledFiles.data, join(root, 'pg-init')]) await rm(folder, { recursive: true, force: true });
     }
     // The release unpacked for this setup carries its own PostgreSQL next to the node folder.

@@ -2,8 +2,7 @@ import { spawn } from 'node:child_process';
 
 export function run(command: string, args: string[], options: { cwd?: string; env?: Record<string, string> } = {}): Promise<string> {
   return new Promise((resolve, reject) => {
-    // The folder this was started from may be one the account that PostgreSQL's tools run as cannot enter (another user's Downloads, for one).
-    const child = spawn(command, args, { cwd: options.cwd ?? (process.platform === 'win32' ? process.env.SystemRoot : undefined), env: { ...process.env, ...options.env }, windowsHide: true });
+    const child = spawn(command, args, { cwd: options.cwd, env: { ...process.env, ...options.env }, windowsHide: true });
     let output = '';
     let errors = '';
     child.stdout.on('data', (chunk) => (output += chunk));
@@ -15,3 +14,10 @@ export function run(command: string, args: string[], options: { cwd?: string; en
     });
   });
 }
+
+/**
+ * PostgreSQL's own tools give up administrator rights and then cannot enter the folder they were started from when it is
+ * another user's (their Downloads, for one): "The current directory is invalid". They start from the Windows folder.
+ * Not a default for every command: backups and others take paths relative to where the process runs.
+ */
+export const neutralDirectory = process.platform === 'win32' ? process.env.SystemRoot : undefined;

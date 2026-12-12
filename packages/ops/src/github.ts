@@ -99,10 +99,10 @@ export async function downloadRelease(
   return manifestFile;
 }
 
-/** Checks the token against GitHub, so a wrong one is known at setup and not at the first update. Returns what is wrong, or null. */
+/** Asks for the list of releases (what updates need: Contents read), not the repository, which a token with only Metadata read can also see. Checks the token against GitHub, so a wrong one is known at setup and not at the first update. Returns what is wrong, or null. */
 export async function checkToken(repository: string, token: string, fetcher: typeof fetch = fetch): Promise<string | null> {
   try {
-    const response = await fetcher(`https://api.github.com/repos/${repository}`, {
+    const response = await fetcher(`https://api.github.com/repos/${repository}/releases?per_page=1`, {
       headers: { Authorization: `Bearer ${token}`, 'User-Agent': 'platform-setup', Accept: 'application/vnd.github+json' },
       signal: AbortSignal.timeout(15_000),
     });

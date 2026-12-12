@@ -92,6 +92,6 @@ describe('checking the token at setup', () => {
       seen = { url, auth: (init.headers as Record<string, string>).Authorization! };
       return new Response('{}');
     }) as unknown as typeof fetch);
-    expect(seen).toEqual({ url: 'https://api.github.com/repos/owner/name', auth: 'Bearer secret-token' });
+    expect(seen).toEqual({ url: 'https://api.github.com/repos/owner/name/releases?per_page=1', auth: 'Bearer secret-token' });
   });
 });
