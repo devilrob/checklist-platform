@@ -34,7 +34,7 @@ pnpm publish-release --key C:\keys\platform\release.key --winsw <WinSW-x64.exe> 
 
 It prints what it would publish and stops. Publishing needs `--yes` (and your decision). Then download `Install.cmd`, `Install.ps1`, the
 `platform-<A>.zip`, `platform-<A>.json` and `release.pub` from the release page into one folder and double-click
-`Install.cmd`. When it asks for the update repository, press Enter for the proposed one and paste the token (hidden).
+`Install.cmd`. It asks for the install folder (type `C:\PlatformTrial`), and when it asks for the update repository press Enter for the proposed one and paste the token (hidden; it is checked against GitHub when you press Enter).
 
 Both versions are pre-releases, which the default channel (`stable`) never offers. Edit `C:\PlatformTrial\config\.env`, set `UPDATE_CHANNEL=next`, and restart the service `Checklist Platform` so the application sees it.
 

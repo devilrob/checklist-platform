@@ -4,7 +4,7 @@ import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { paths, readServerSettings, renameWhenReleased, readState, type Report, type Services, waitForHealth } from './installation.js';
 import { backup } from './backup.js';
-import { run } from './run.js';
+import { neutralDirectory, run } from './run.js';
 
 /** The Windows service that runs the PostgreSQL included in the release. */
 export const DATABASE_SERVICE = 'PlatformDatabase';
@@ -55,7 +55,7 @@ export async function createBundledCluster(
   const passwordFile = join(secret, 'pg.pw');
   await writeFile(passwordFile, password);
   try {
-    await run(join(layout.bin, 'initdb.exe'), ['-D', layout.data, '-U', 'postgres', `--pwfile=${passwordFile}`, '--auth=scram-sha-256', '--encoding=UTF8', '--locale=C']);
+    await run(join(layout.bin, 'initdb.exe'), ['-D', layout.data, '-U', 'postgres', `--pwfile=${passwordFile}`, '--auth=scram-sha-256', '--encoding=UTF8', '--locale=C'], { cwd: neutralDirectory });
   } finally {
     await rm(secret, { recursive: true, force: true });
   }
@@ -73,7 +73,7 @@ export async function createBundledCluster(
 /** Registers the cluster as a service that starts with Windows, runs it and waits until it accepts connections. */
 export async function registerDatabaseService(root: string): Promise<void> {
   const layout = bundledLayout(root);
-  await run(join(layout.bin, 'pg_ctl.exe'), ['register', '-N', DATABASE_SERVICE, '-D', layout.data, '-U', 'NT AUTHORITY\\NetworkService', '-S', 'auto']);
+  await run(join(layout.bin, 'pg_ctl.exe'), ['register', '-N', DATABASE_SERVICE, '-D', layout.data, '-U', 'NT AUTHORITY\\NetworkService', '-S', 'auto'], { cwd: neutralDirectory });
   await run('net', ['start', DATABASE_SERVICE]);
   for (let attempt = 0; attempt < 60; attempt += 1) {
     if (await run(join(layout.bin, 'pg_isready.exe'), ['-h', '127.0.0.1', '-p', await portOf(layout.data)]).then(() => true, () => false)) return;
@@ -91,7 +91,7 @@ export async function removeDatabaseService(root: string): Promise<void> {
   const layout = bundledLayout(root);
   if (!existsSync(layout.bin)) return;
   await run('net', ['stop', DATABASE_SERVICE]).catch(() => undefined);
-  await run(join(layout.bin, 'pg_ctl.exe'), ['unregister', '-N', DATABASE_SERVICE]);
+  await run(join(layout.bin, 'pg_ctl.exe'), ['unregister', '-N', DATABASE_SERVICE], { cwd: neutralDirectory });
 }
 
 export const hasBundledDatabase = (root: string) => existsSync(bundledLayout(root).data);
@@ -121,7 +121,7 @@ export function windowsDatabase(root: string): DatabaseServer {
 }
 
 export async function postgresVersion(bin: string): Promise<{ major: number; minor: number }> {
-  const text = await run(join(bin, 'postgres.exe'), ['--version']);
+  const text = await run(join(bin, 'postgres.exe'), ['--version'], { cwd: neutralDirectory });
   const match = /(\d+)\.(\d+)/.exec(text);
   if (!match) throw new Error(`Cannot read the PostgreSQL version from "${text.trim()}"`);
   return { major: Number(match[1]), minor: Number(match[2]) };

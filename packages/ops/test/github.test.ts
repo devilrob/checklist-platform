@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { downloadRelease, isNewer, latestRelease } from '../dist/index.js';
+import { downloadRelease, isNewer, latestRelease, checkToken } from '../dist/index.js';
 
 const source = { repository: 'owner/name', token: 'read-only-token' };
 const release = (tag: string, extra: object = {}) => ({ tag_name: tag, body: `notes of ${tag}`, draft: false, prerelease: false, assets: [], ...extra });
@@ -75,5 +75,23 @@ describe('downloading a release', () => {
     const evil = async () => new Response(JSON.stringify({ file: '..\\..\\evil.zip' }));
     await expect(downloadRelease({ version: '8.1.0', notes: '', prerelease: false, assets }, source, folder, evil as unknown as typeof fetch)).rejects.toThrow('valid archive');
     await expect(downloadRelease({ version: '8.1.0', notes: '', prerelease: false, assets: [] }, source, folder)).rejects.toThrow('no platform-8.1.0.json');
+  });
+});
+
+describe('checking the token at setup', () => {
+  const answering = (status: number) => (async () => new Response('{}', { status })) as typeof fetch;
+  it('accepts a token the repository shows, and says why another does not work', async () => {
+    expect(await checkToken('owner/name', 'token', answering(200))).toBeNull();
+    expect(await checkToken('owner/name', 'token', answering(404))).toContain('repository access');
+    expect(await checkToken('owner/name', 'token', answering(401))).toContain('mistyped or expired');
+    expect(await checkToken('owner/name', 'token', (async () => { throw new Error('offline'); }) as typeof fetch)).toContain('could not be reached');
+  });
+  it('sends the token only to GitHub, in the header', async () => {
+    let seen: { url: string; auth: string } | undefined;
+    await checkToken('owner/name', 'secret-token', (async (url: string, init: RequestInit) => {
+      seen = { url, auth: (init.headers as Record<string, string>).Authorization! };
+      return new Response('{}');
+    }) as unknown as typeof fetch);
+    expect(seen).toEqual({ url: 'https://api.github.com/repos/owner/name/releases?per_page=1', auth: 'Bearer secret-token' });
   });
 });

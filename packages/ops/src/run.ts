@@ -14,3 +14,10 @@ export function run(command: string, args: string[], options: { cwd?: string; en
     });
   });
 }
+
+/**
+ * PostgreSQL's own tools give up administrator rights and then cannot enter the folder they were started from when it is
+ * another user's (their Downloads, for one): "The current directory is invalid". They start from the Windows folder.
+ * Not a default for every command: backups and others take paths relative to where the process runs.
+ */
+export const neutralDirectory = process.platform === 'win32' ? process.env.SystemRoot : undefined;
