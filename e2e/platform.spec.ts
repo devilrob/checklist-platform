@@ -58,8 +58,12 @@ test('first setup, sign in and the knowledge base', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Restart a printer' })).toBeVisible();
 
   await page.getByRole('link', { name: 'System status' }).click();
-  await expect(page.getByText('8.0.0-alpha.0')).toBeVisible();
+  await expect(page.getByText('8.0.0-alpha.0', { exact: true })).toBeVisible();
   await expect(page.getByText('Running', { exact: true })).toBeVisible();
+  // Updates are not set up in the test server: the card says so instead of offering a button.
+  await expect(page.getByRole('heading', { name: 'Updates' })).toBeVisible();
+  await expect(page.getByText(/Updates are not set up on this server/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Update now' })).toHaveCount(0);
 
   await page.getByRole('link', { name: 'Audit' }).click();
   await expect(page.getByRole('cell', { name: 'kb.article.created' })).toBeVisible();

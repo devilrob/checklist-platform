@@ -9,7 +9,8 @@ import { run } from './run.js';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { updateDatabase } from './postgres.js';
+import { bundledLayout, updateDatabase } from './postgres.js';
+import { runUpdater } from './updater.js';
 import { type Ask, findPostgres, setup } from './setup.js';
 import { checkUpdate, updateFromGithub } from './updates.js';
 import { registerServices, unregisterServices, windowsServices } from './windows-services.js';
@@ -22,6 +23,7 @@ const USAGE = `platform <command> --root <folder>
   start | stop | status
   update    --manifest <file> | --github           Back up, switch and check; undo on failure
   update-database                                  Newer minor version of the included PostgreSQL, from the installed release
+  updater                                          Runs the updater service (installed by setup)
   check-update [--channel next]                    Is there a newer release on GitHub?
   rollback  --yes                                  Previous version and its database
   backup
@@ -129,6 +131,20 @@ async function main() {
     case 'check-update': {
       const check = await checkUpdate(root, channelOf());
       return report(check.newer ? `Version ${check.release!.version} is available (installed ${check.current})\n${check.release!.notes}` : `Version ${check.current} is the latest`);
+    }
+    case 'updater': {
+      const controller = new AbortController();
+      process.on('SIGTERM', () => controller.abort());
+      process.on('SIGINT', () => controller.abort());
+      await runUpdater(root, paths(root).data, async (say) => {
+        const check = await updateFromGithub(root, services, say);
+        if (existsSync(bundledLayout(root).data)) {
+          // The application is already updated; a PostgreSQL step that cannot be done is reported, not mistaken for a failed update.
+          await updateDatabase(root, services, say).catch((error: Error) => say(`PostgreSQL was not updated: ${error.message}`));
+        }
+        return { to: check.newer ? check.release!.version : null, restart: check.newer };
+      }, { signal: controller.signal, onRestart: () => { process.exitCode = 3; } });
+      return;
     }
     case 'update-database':
       await updateDatabase(root, services, report);

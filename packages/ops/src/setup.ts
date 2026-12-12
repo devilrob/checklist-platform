@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { createBundledCluster } from './postgres.js';
 import { install, paths, readState, type Report, waitForHealth } from './installation.js';
 import { run } from './run.js';
-import { registerServices, windowsServices } from './windows-services.js';
+import { registerServices, startUpdater, windowsServices } from './windows-services.js';
 
 export interface Answers {
   root: string;
@@ -182,6 +182,8 @@ export async function setup(
   }
   const services = steps.services ?? windowsServices(answers.root);
   await services.start();
+  // The real services also start the one that installs updates; the tests start their own processes.
+  if (!steps.services) await startUpdater(answers.root);
   if (!(await waitForHealth(answers.root, steps.wait ?? 90))) {
     throw new Error(`The application did not answer; read the logs in ${join(layout.data, 'logs')}. To start the installation over, run "platform.cmd services --remove --root ${answers.root}", delete ${answers.root} and drop the new database and role in PostgreSQL`);
   }
