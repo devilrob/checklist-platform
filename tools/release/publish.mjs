@@ -5,7 +5,6 @@ import { readFile, writeFile, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { buildRelease } from './lib.mjs';
 
 const { values } = parseArgs({ options: { key: { type: 'string' }, winsw: { type: 'string' }, pgsql: { type: 'string' }, out: { type: 'string' }, yes: { type: 'boolean' }, 'allow-branch': { type: 'boolean' } } });
 if (!values.key || !values.winsw) {
@@ -36,6 +35,8 @@ const exists = (() => {
   }
 })();
 if (exists) stop(`Release ${tag} already exists. Change the version in package.json first.`);
+// A tag without a release would keep pointing at older source than the files published against it.
+if (git('ls-remote', '--tags', 'origin', `refs/tags/${tag}`)) stop(`The tag ${tag} already exists on GitHub. Change the version in package.json first.`);
 
 // The notes people read before updating: the section of CHANGELOG.md for this version.
 const changelog = await readFile('CHANGELOG.md', 'utf8');
@@ -44,6 +45,8 @@ if (!section) stop(`CHANGELOG.md has no "## ${version}" section.`);
 
 execFileSync(process.env.ComSpec ?? 'cmd.exe', ['/d', '/s', '/c', 'pnpm', 'build'], { stdio: 'inherit' });
 const out = resolve(values.out ?? 'release');
+// Loaded now: it needs the packages that `pnpm build` has just compiled.
+const { buildRelease } = await import('./lib.mjs');
 const manifest = await buildRelease({ version, out, privateKey: await readFile(values.key, 'utf8'), winsw: values.winsw, pgsql: values.pgsql, repository });
 const files = [`platform-${version}.zip`, `platform-${version}.json`, 'release.pub', 'Install.cmd', 'Install.ps1'].map((name) => join(out, name));
 const prerelease = version.includes('-');

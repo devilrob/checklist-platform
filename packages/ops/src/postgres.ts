@@ -159,11 +159,13 @@ export async function updateDatabase(
   report(`Database backed up to ${file}`);
   const server = options.server ?? windowsDatabase(root);
   const previous = `${layout.binaries}.${installed.major}.${installed.minor}`;
-  await services.stop();
-  await server.stop();
-  await rm(previous, { recursive: true, force: true });
-  await renameWhenReleased(layout.binaries, previous);
+  let moved = false;
   try {
+    await services.stop();
+    await server.stop();
+    await rm(previous, { recursive: true, force: true });
+    await renameWhenReleased(layout.binaries, previous);
+    moved = true;
     await cp(incoming, layout.binaries, { recursive: true });
     const me = `${process.env.USERDOMAIN ?? ''}\\${process.env.USERNAME ?? ''}`;
     await run('icacls', [layout.binaries, '/grant', `${me}:(OI)(CI)F`, `${NETWORK_SERVICE}:(OI)(CI)RX`, '/Q']);
@@ -174,8 +176,11 @@ export async function updateDatabase(
     report(`PostgreSQL ${offered.major}.${offered.minor} did not work; going back to ${installed.major}.${installed.minor}`);
     await services.stop().catch(() => undefined);
     await server.stop().catch(() => undefined);
-    await rm(layout.binaries, { recursive: true, force: true });
-    await renameWhenReleased(previous, layout.binaries);
+    // Only a folder that was really moved aside is put back; if nothing moved, the installed programs are still in place.
+    if (moved) {
+      await rm(layout.binaries, { recursive: true, force: true });
+      await renameWhenReleased(previous, layout.binaries);
+    }
     await server.start();
     await services.start();
     throw new Error(`PostgreSQL update failed and ${installed.major}.${installed.minor} was restored: ${(error as Error).message}`, { cause: error });

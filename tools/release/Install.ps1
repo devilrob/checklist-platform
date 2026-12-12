@@ -1,6 +1,6 @@
 <#
   Installs Checklist Platform on this server. Keep this file next to the release zip,
-  its manifest (latest.json) and release.pub. Needs PostgreSQL already installed.
+  its manifest (latest.json or platform-<version>.json) and release.pub. Needs PostgreSQL already installed.
   Install.cmd, or:  .\Install.ps1 [-Root C:\Platform]
 #>
 param([string] $Root = 'C:\Platform', [switch] $Elevated)
@@ -11,7 +11,9 @@ if (-not $identity.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrat
   return
 }
 $here = Split-Path -Parent $PSCommandPath
+# A downloaded GitHub release carries only the versioned manifest; a built folder also has latest.json.
 $manifest = Join-Path $here 'latest.json'
+if (-not (Test-Path $manifest)) { $found = Get-ChildItem $here -Filter 'platform-*.json' | Sort-Object LastWriteTime | Select-Object -Last 1; if ($found) { $manifest = $found.FullName } }
 $key = Join-Path $here 'release.pub'
 foreach ($file in $manifest, $key) { if (-not (Test-Path $file)) { throw "Missing $file. Copy the whole release folder." } }
 $zip = Join-Path $here ((Get-Content $manifest -Raw | ConvertFrom-Json).file)
