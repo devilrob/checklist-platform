@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { copyFile, readdir, readFile, writeFile } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
+import { createBundledCluster } from './postgres.js';
 import { install, paths, readState, type Report, waitForHealth } from './installation.js';
 import { run } from './run.js';
 import { registerServices, windowsServices } from './windows-services.js';
@@ -24,6 +25,8 @@ export interface Answers {
   pfx: string;
   pfxPassphrase: string;
   firewall: boolean;
+  /** Install the PostgreSQL the release carries (from this folder) instead of using an existing server. */
+  bundled?: { source: string; port: string };
 }
 
 /** Asks one question; `secret` hides what is typed. */
@@ -118,12 +121,18 @@ export async function setup(
   manifestFile: string,
   publicKeyFile: string,
   report: Report,
-  steps: { certificate?: typeof createCertificate; database?: typeof prepareDatabase; services?: ReturnType<typeof windowsServices>; register?: typeof registerServices; wait?: number } = {},
+  steps: { cluster?: typeof createBundledCluster; certificate?: typeof createCertificate; database?: typeof prepareDatabase; services?: ReturnType<typeof windowsServices>; register?: typeof registerServices; wait?: number } = {},
 ): Promise<{ address: string; setupCode: string | null }> {
   const layout = paths(answers.root);
   if (await readState(answers.root)) throw new Error('This folder already has an installation; use update');
+  let server = { pgBin: answers.pgBin, host: answers.pgHost, port: answers.pgPort, admin: answers.pgAdmin, adminPassword: answers.pgAdminPassword };
+  if (answers.bundled) {
+    const cluster = await (steps.cluster ?? createBundledCluster)(answers.root, answers.bundled.source, answers.bundled.port, report);
+    server = { pgBin: cluster.pgBin, host: cluster.host, port: cluster.port, admin: cluster.admin, adminPassword: cluster.adminPassword };
+  }
   const databaseUrl = await (steps.database ?? prepareDatabase)({
-    pgBin: answers.pgBin, host: answers.pgHost, port: answers.pgPort, admin: answers.pgAdmin, adminPassword: answers.pgAdminPassword,
+    ...server,
+    pgBin: server.pgBin, host: server.host, port: server.port, admin: server.admin, adminPassword: server.adminPassword,
     role: answers.role || undefined, database: answers.database || undefined,
   });
   report('Database ready');
@@ -139,7 +148,7 @@ export async function setup(
     report('Self-signed certificate made: browsers will warn until you replace it with the company one');
   }
   await setSettings(layout.env, {
-    DATABASE_URL: databaseUrl, PG_BIN: answers.pgBin, PORT: answers.port, TLS_PFX_PATH: pfx, TLS_PFX_PASSPHRASE: passphrase,
+    DATABASE_URL: databaseUrl, PG_BIN: server.pgBin, PORT: answers.port, TLS_PFX_PATH: pfx, TLS_PFX_PASSPHRASE: passphrase,
   });
   await (steps.register ?? registerServices)(answers.root);
   report('Windows services registered');

@@ -2,7 +2,8 @@
 import { assertVersion, run, sha256File, signManifest } from '@platform/ops';
 import { createWriteStream } from 'node:fs';
 import { createPublicKey } from 'node:crypto';
-import { copyFile, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { copyFile, cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, relative, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import yazl from 'yazl';
@@ -22,7 +23,7 @@ async function zipFolder(folder, archive) {
 }
 
 /** Expects `pnpm build` to have run. `prepare` may change the folder before it is packed. */
-export async function buildRelease({ version, out, privateKey, winsw, prepare }) {
+export async function buildRelease({ version, out, privateKey, winsw, pgsql, prepare }) {
   assertVersion(version);
   if ((await sha256File(winsw)) !== WINSW_SHA256) throw new Error('WinSW does not match the expected checksum');
   const repository = resolve(import.meta.dirname, '../..');
@@ -42,6 +43,11 @@ export async function buildRelease({ version, out, privateKey, winsw, prepare })
   await copyFile(process.execPath, join(stage, 'node', 'node.exe'));
   await copyFile(winsw, join(stage, 'service', 'WinSW-x64.exe'));
   await writeFile(join(stage, 'platform.cmd'), '@"%~dp0node\\node.exe" "%~dp0app\\node_modules\\@platform\\ops\\dist\\cli.js" %*\r\n');
+  // An optional database server, so that one installation brings everything.
+  if (pgsql) {
+    if (!existsSync(join(pgsql, 'bin', 'initdb.exe'))) throw new Error('The PostgreSQL folder must hold bin\\initdb.exe');
+    await cp(pgsql, join(stage, 'pgsql'), { recursive: true });
+  }
   await prepare?.(stage);
 
   const file = `platform-${version}.zip`;

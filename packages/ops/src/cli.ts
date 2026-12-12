@@ -6,6 +6,8 @@ import { parseArgs } from 'node:util';
 import { backup } from './backup.js';
 import { health, install, paths, readServerSettings, readState, restoreBackup, rollback, update } from './installation.js';
 import { run } from './run.js';
+import { existsSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { type Ask, findPostgres, setup } from './setup.js';
 import { registerServices, unregisterServices, windowsServices } from './windows-services.js';
 
@@ -28,7 +30,7 @@ const { values, positionals } = parseArgs({
     root: { type: 'string' }, manifest: { type: 'string' }, key: { type: 'string' }, file: { type: 'string' },
     from: { type: 'string' }, apply: { type: 'boolean' }, company: { type: 'string' },
     yes: { type: 'boolean' }, remove: { type: 'boolean' },
-    'pg-bin': { type: 'string' }, 'pg-host': { type: 'string' }, 'pg-port': { type: 'string' }, 'pg-admin': { type: 'string' }, 'db-role': { type: 'string' }, 'db-name': { type: 'string' },
+    'pg-bin': { type: 'string' }, 'pg-host': { type: 'string' }, 'pg-port': { type: 'string' }, 'pg-admin': { type: 'string' }, 'bundled-postgres': { type: 'boolean' }, 'existing-postgres': { type: 'boolean' }, 'db-role': { type: 'string' }, 'db-name': { type: 'string' },
     'server-name': { type: 'string' }, port: { type: 'string' }, pfx: { type: 'string' }, firewall: { type: 'boolean' },
   },
 });
@@ -64,19 +66,23 @@ function asker(): { ask: Ask; close: () => void } {
 async function guidedSetup(root: string) {
   const { ask, close } = asker();
   try {
-    const found = await findPostgres();
-    const pgBin = values['pg-bin'] ?? (await ask('PostgreSQL bin folder', { fallback: found ?? undefined }));
-    const pgHost = values['pg-host'] ?? (await ask('PostgreSQL host', { fallback: 'localhost' }));
-    const pgPort = values['pg-port'] ?? (await ask('PostgreSQL port', { fallback: '5432' }));
-    const pgAdmin = values['pg-admin'] ?? (await ask('PostgreSQL administrator', { fallback: 'postgres' }));
-    const pgAdminPassword = process.env.PGADMINPASSWORD ?? (await ask('Its password (not kept)', { secret: true }));
+    // The release unpacked for this setup carries its own PostgreSQL next to the node folder.
+    const source = join(dirname(dirname(process.execPath)), 'pgsql');
+    const useBundled = existsSync(join(source, 'bin', 'initdb.exe')) && !values['existing-postgres']
+      && (values['bundled-postgres'] ?? !/^n/i.test(await ask('Install the PostgreSQL included in this release? (y/n)', { fallback: 'y' })));
+    const found = useBundled ? null : await findPostgres();
+    const pgBin = useBundled ? '' : values['pg-bin'] ?? (await ask('PostgreSQL bin folder', { fallback: found ?? undefined }));
+    const pgHost = useBundled ? '' : values['pg-host'] ?? (await ask('PostgreSQL host', { fallback: 'localhost' }));
+    const pgPort = useBundled ? (values['pg-port'] ?? '5433') : values['pg-port'] ?? (await ask('PostgreSQL port', { fallback: '5432' }));
+    const pgAdmin = useBundled ? '' : values['pg-admin'] ?? (await ask('PostgreSQL administrator', { fallback: 'postgres' }));
+    const pgAdminPassword = useBundled ? '' : process.env.PGADMINPASSWORD ?? (await ask('Its password (not kept)', { secret: true }));
     const serverName = values['server-name'] ?? (await ask('Server name people will type', { fallback: hostname().toLowerCase() }));
     const port = values.port ?? (await ask('Port', { fallback: '443' }));
     const pfx = values.pfx ?? (await ask('Company certificate (.pfx file), empty to make a self-signed one'));
     const pfxPassphrase = pfx ? (process.env.PFXPASSPHRASE ?? (await ask('Certificate passphrase', { secret: true }))) : '';
     const firewall = values.firewall ?? /^y/i.test(await ask(`Open the firewall for port ${port}? (y/n)`, { fallback: 'n' }));
     const result = await setup(
-      { root, pgBin, pgHost, pgPort, pgAdmin, pgAdminPassword, role: values['db-role'], database: values['db-name'], serverName, port, pfx, pfxPassphrase, firewall },
+      { root, pgBin, pgHost, pgPort, pgAdmin, pgAdminPassword, role: values['db-role'], database: values['db-name'], serverName, port, pfx, pfxPassphrase, firewall, bundled: useBundled ? { source, port: pgPort } : undefined },
       need(values.manifest, 'manifest'), need(values.key, 'key'), report,
     );
     report(`\nReady: ${result.address}`);

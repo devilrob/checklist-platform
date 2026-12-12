@@ -5,7 +5,7 @@ import forge from 'node-forge';
 import { type ChildProcess, spawn } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
 import { once } from 'node:events';
-import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { closeSync, openSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -14,7 +14,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { parseEnv } from 'node:util';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { buildRelease } from '../../../tools/release/lib.mjs';
-import { backup, findPostgres, health, install, installedReleases, listBackups, paths, readState, restore, restoreBackup, rollback, type Services, setSettings, setup, prepareDatabase, update } from '../dist/index.js';
+import { backup, findPostgres, health, install, installedReleases, listBackups, paths, readState, restore, restoreBackup, rollback, type Services, createBundledCluster, setSettings, setup, prepareDatabase, update } from '../dist/index.js';
 import { run } from '../dist/run.js';
 
 const pgBin = process.env.PG_BIN!;
@@ -280,6 +280,40 @@ describe('the guided setup', () => {
       await expect(setup({ root: fresh, pgBin, pgHost: 'h', pgPort: '1', pgAdmin: 'a', pgAdminPassword: 'p', serverName: 's', port, pfx, pfxPassphrase: 'x', firewall: false }, manifests.first!, publicKeyFile, report)).rejects.toThrow('use update');
     } finally {
       await fake.stop();
+    }
+  });
+
+  it('installs the PostgreSQL the release carries and uses it', async () => {
+    const fresh = join(directory, 'bundled');
+    const fake = processes(fresh);
+    const port = String(await freePort());
+    const source = join(pgBin, '..');
+    // Stands in for the Windows service: the same cluster, started by hand.
+    const start = async (folder: string) => {
+      // Detached with no pipes: the server must not hold this test's output open.
+      spawn(join(folder, 'pgsql', 'bin', 'postgres.exe'), ['-D', join(folder, 'pgdata')], { stdio: 'ignore', detached: true, windowsHide: true }).unref();
+      await expect.poll(() => run(join(folder, 'pgsql', 'bin', 'pg_isready.exe'), ['-h', '127.0.0.1', '-p', port]).then(() => true, () => false), { timeout: 60_000, interval: 500 }).toBe(true);
+    };
+    try {
+      const result = await setup(
+        { root: fresh, pgBin: '', pgHost: '', pgPort: port, pgAdmin: '', pgAdminPassword: '', serverName: 'platform.example.com', port: String(await freePort()), pfx: '', pfxPassphrase: '', firewall: false, bundled: { source, port } },
+        manifests.first!, publicKeyFile, report,
+        { services: fake, register: async () => undefined, certificate: async (file, passphrase) => { await writeFile(file, certificate(passphrase)); }, cluster: (root, from, number, say) => createBundledCluster(root, from, number, say, start), wait: 120 },
+      );
+      expect(result.setupCode).toBeTruthy();
+      const settings = await readFile(paths(fresh).env, 'utf8');
+      expect(parseEnv(settings).PG_BIN).toBe(join(fresh, 'pgsql', 'bin'));
+      expect(settings).toMatch(new RegExp(`^DATABASE_URL=postgres://platform:[0-9a-f]{48}@127.0.0.1:${port}/platform`, 'm'));
+      expect(await health(fresh)).toBe(true);
+      // Closed to everyone but administrators, so this test cannot read it: it only checks that it exists.
+      expect(await readdir(join(fresh, 'config'))).toContain('postgres-admin.txt');
+      // A second PostgreSQL in the same folder is refused.
+      await expect(createBundledCluster(fresh, source, port, report, start)).rejects.toThrow('already holds a PostgreSQL');
+    } finally {
+      await fake.stop();
+      await run(join(fresh, 'pgsql', 'bin', 'pg_ctl.exe'), ['stop', '-m', 'fast', '-D', join(fresh, 'pgdata')]).catch(() => undefined);
+      // The password file is closed to everyone but administrators; this test is not elevated and must be able to delete it.
+      await run('icacls', [join(fresh, 'config', 'postgres-admin.txt'), '/grant', `${process.env.USERDOMAIN}\\${process.env.USERNAME}:F`]).catch(() => undefined);
     }
   });
 
