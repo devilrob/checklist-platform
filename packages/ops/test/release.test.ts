@@ -313,7 +313,7 @@ describe('the guided setup', () => {
       await expect(createBundledCluster(fresh, source, port, report, start)).rejects.toThrow('already holds a PostgreSQL');
 
       // The included PostgreSQL: a newer minor version in the installed release replaces the programs, a bad one is undone.
-      await cp(source, join(paths(fresh).current, 'pgsql'), { recursive: true });
+      await cp(source, join(paths(fresh).releases, '8.1.0', 'pgsql'), { recursive: true });
       let offered = 7;
       let failNext = false;
       const versionOf = async (bin: string) => ({ major: offered >= 100 ? 19 : 18, minor: bin.startsWith(join(fresh, 'current')) ? offered % 100 : 7 });
