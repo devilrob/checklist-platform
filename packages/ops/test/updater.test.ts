@@ -23,7 +23,7 @@ const succeed = async (report: (message: string) => void) => {
 
 describe('asking for an update', () => {
   it('queues one request at a time and carries no version or path', async () => {
-    expect(await requestUpdate(data, 'ana@example.com')).toBe('queued');
+    expect(await requestUpdate(data, 'ana@example.com')).toEqual({ id: expect.any(String) });
     expect(await requestUpdate(data, 'ana@example.com')).toBe('busy');
     expect(Object.keys(JSON.parse(await readFile(updatePaths(data).request, 'utf8'))).sort()).toEqual(['id', 'requestedAt', 'requestedBy']);
     await rm(updatePaths(data).dir, { recursive: true, force: true });
@@ -31,7 +31,7 @@ describe('asking for an update', () => {
 
   it('lets only one of several simultaneous requests through', async () => {
     const results = await Promise.all(Array.from({ length: 5 }, () => requestUpdate(data, 'ana@example.com')));
-    expect(results.filter((result) => result === 'queued')).toHaveLength(1);
+    expect(results.filter((result) => result !== 'busy')).toHaveLength(1);
     await rm(updatePaths(data).dir, { recursive: true, force: true });
   });
 
@@ -40,13 +40,13 @@ describe('asking for an update', () => {
     await writeFile(updatePaths(data).request, '');
     const old = new Date(Date.now() - 3_600_000);
     await utimes(updatePaths(data).request, old, old);
-    expect(await requestUpdate(data, 'ana@example.com')).toBe('queued');
+    expect(await requestUpdate(data, 'ana@example.com')).toEqual({ id: expect.any(String) });
     await rm(updatePaths(data).dir, { recursive: true, force: true });
   });
 
   it('allows a new request once an old one is stale', async () => {
-    expect(await requestUpdate(data, 'ana@example.com', new Date(Date.now() - 20 * 60_000))).toBe('queued');
-    expect(await requestUpdate(data, 'ana@example.com')).toBe('queued');
+    expect(await requestUpdate(data, 'ana@example.com', new Date(Date.now() - 20 * 60_000))).toEqual({ id: expect.any(String) });
+    expect(await requestUpdate(data, 'ana@example.com')).toEqual({ id: expect.any(String) });
     await rm(updatePaths(data).dir, { recursive: true, force: true });
   });
 });

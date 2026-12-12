@@ -133,6 +133,7 @@ export interface UpdateInfo {
   /** Where updates come from is configured. */
   configured: boolean;
   progress: {
+    id: string;
     state: 'running' | 'done' | 'failed';
     requestedBy: string;
     from: string | null;

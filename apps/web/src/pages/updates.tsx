@@ -32,7 +32,7 @@ export function UpdatesCard() {
   };
   const queries = useQueryClient();
   // After the button is pressed the page keeps asking quickly: the application restarts in the middle of an update.
-  const [following, setFollowing] = useState(false);
+  const [following, setFollowing] = useState<string | null>(null);
   const info = useQuery({
     queryKey: ['updates'],
     queryFn: () => api<UpdateInfo>('GET', '/api/system/updates'),
@@ -40,19 +40,21 @@ export function UpdatesCard() {
     retry: false,
   });
   const install = useMutation({
-    mutationFn: () => api('POST', '/api/system/updates/install'),
-    onSuccess: () => {
-      setFollowing(true);
+    mutationFn: () => api<{ id: string }>('POST', '/api/system/updates/install'),
+    onSuccess: ({ id }) => {
+      setFollowing(id);
       void queries.invalidateQueries({ queryKey: ['updates'] });
     },
   });
   const data = info.data;
   const progress = data?.progress;
   // The application is not answering while it restarts: that is part of the update, not an error to show.
-  const restarting = following && info.isError;
+  // Followed only until the request that was just sent reaches an end; an older update's result does not count.
+  const ended = Boolean(following && progress?.id === following && progress.state !== 'running');
+  const restarting = Boolean(following) && !ended && info.isError;
   if (!data && !restarting) return <ErrorNotice error={info.error} />;
   const running = progress?.state === 'running' || restarting;
-  const finished = following && progress && progress.state !== 'running';
+  const finished = ended;
 
   return (
     <Card title={t('updates.title')}>

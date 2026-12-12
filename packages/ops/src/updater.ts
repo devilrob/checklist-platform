@@ -67,7 +67,7 @@ export async function updaterAlive(dataDir: string, now = Date.now()): Promise<b
 }
 
 /** The application asks; the updater decides what to install. The request carries no version, path or address. */
-export async function requestUpdate(dataDir: string, requestedBy: string, now = new Date()): Promise<'queued' | 'busy'> {
+export async function requestUpdate(dataDir: string, requestedBy: string, now = new Date()): Promise<{ id: string } | 'busy'> {
   const files = updatePaths(dataDir);
   await mkdir(files.dir, { recursive: true });
   const status = await readUpdateStatus(dataDir);
@@ -79,7 +79,8 @@ export async function requestUpdate(dataDir: string, requestedBy: string, now = 
   if (leftover && (pending || now.getTime() - leftover.mtimeMs > REQUEST_LIFE_MS)) await rm(files.request, { force: true });
   // Written whole first, then linked into place: the name is taken by one caller only and is never seen half written.
   const partial = `${files.request}.${randomUUID()}.partial`;
-  await writeFile(partial, JSON.stringify({ id: randomUUID(), requestedBy, requestedAt: now.toISOString() } satisfies UpdateRequest));
+  const id = randomUUID();
+  await writeFile(partial, JSON.stringify({ id, requestedBy, requestedAt: now.toISOString() } satisfies UpdateRequest));
   try {
     await link(partial, files.request);
   } catch (error) {
@@ -88,7 +89,7 @@ export async function requestUpdate(dataDir: string, requestedBy: string, now = 
   } finally {
     await rm(partial, { force: true });
   }
-  return 'queued';
+  return { id };
 }
 
 export interface Outcome {

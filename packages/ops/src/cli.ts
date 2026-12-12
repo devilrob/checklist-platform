@@ -136,7 +136,9 @@ async function main() {
       const controller = new AbortController();
       process.on('SIGTERM', () => controller.abort());
       process.on('SIGINT', () => controller.abort());
-      await runUpdater(root, paths(root).data, async (say) => {
+      // The same folder the application uses: its DATA_DIR, relative to the installation folder like the service's working directory.
+      const dataDir = resolve(root, (await readServerSettings(root)).DATA_DIR || 'data');
+      await runUpdater(root, dataDir, async (say) => {
         const check = await updateFromGithub(root, services, say);
         if (existsSync(bundledLayout(root).data)) {
           // The application is already updated; a PostgreSQL step that cannot be done is reported, not mistaken for a failed update.

@@ -268,7 +268,7 @@ describe('system status', () => {
       await mkdir(files.dir, { recursive: true });
       await writeFile(files.heartbeat, JSON.stringify({ at: new Date().toISOString() }));
       const queued = await admin.call('POST', '/api/system/updates/install');
-      expect([queued.status, queued.body]).toEqual([202, { queued: true }]);
+      expect([queued.status, queued.body]).toEqual([202, { queued: true, id: expect.any(String) }]);
       // The request names nobody's version or path: only who asked.
       expect(JSON.parse(await readFile(files.request, 'utf8'))).toEqual({ id: expect.any(String), requestedBy: 'admin@example.com', requestedAt: expect.any(String) });
       expect((await admin.call('POST', '/api/system/updates/install')).status).toBe(409);

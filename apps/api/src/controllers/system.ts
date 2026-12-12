@@ -37,7 +37,7 @@ export class SystemController {
       available: await this.published(),
       updaterRunning: await updaterAlive(this.config.DATA_DIR),
       configured: Boolean(this.config.UPDATE_REPOSITORY && this.config.UPDATE_TOKEN),
-      progress: progress && { state: progress.state, requestedBy: progress.requestedBy, from: progress.from, to: progress.to, startedAt: progress.startedAt, finishedAt: progress.finishedAt, steps: progress.steps, error: progress.error },
+      progress: progress && { id: progress.id, state: progress.state, requestedBy: progress.requestedBy, from: progress.from, to: progress.to, startedAt: progress.startedAt, finishedAt: progress.finishedAt, steps: progress.steps, error: progress.error },
     };
   }
 
@@ -45,12 +45,13 @@ export class SystemController {
   @Post('updates/install')
   @HttpCode(202)
   @Permission('settings.manage')
-  async install(@Session() session: CurrentSession, @RequestId() requestId: string): Promise<{ queued: true }> {
+  async install(@Session() session: CurrentSession, @RequestId() requestId: string): Promise<{ queued: true; id: string }> {
     if (!this.config.UPDATE_REPOSITORY || !this.config.UPDATE_TOKEN) throw new ServiceUnavailableException({ error: 'updates_not_configured' });
     if (!(await updaterAlive(this.config.DATA_DIR))) throw new ServiceUnavailableException({ error: 'updater_not_running' });
-    if ((await requestUpdate(this.config.DATA_DIR, session.email)) === 'busy') throw new ConflictException({ error: 'update_in_progress' });
+    const queued = await requestUpdate(this.config.DATA_DIR, session.email);
+    if (queued === 'busy') throw new ConflictException({ error: 'update_in_progress' });
     await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'system.update.requested', requestId });
-    return { queued: true };
+    return { queued: true, id: queued.id };
   }
 
   private checked: { at: number; release: { version: string; notes: string } | null } | null = null;
