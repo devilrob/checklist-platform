@@ -47,17 +47,23 @@ export async function createBundledCluster(
   // The data folder is for the database account, administrators and the system only; nothing is inherited from the folder above.
   await run('icacls', [layout.data, '/inheritance:r', '/grant:r', `${me}:(OI)(CI)F`, `${ADMINISTRATORS}:(OI)(CI)F`, `${SYSTEM}:(OI)(CI)F`, `${NETWORK_SERVICE}:(OI)(CI)F`, '/Q']);
   await run('icacls', [layout.binaries, '/grant', `${me}:(OI)(CI)F`, `${NETWORK_SERVICE}:(OI)(CI)RX`, '/Q']);
-  const passwordFile = join(root, 'config', 'pg-init.pw');
-  await writeFile(passwordFile, password, { mode: 0o600 });
+  // The folder is closed before the password is written, so no other account can read it even for a moment.
+  const secret = join(root, 'pg-init');
+  await mkdir(secret, { recursive: true });
+  await run('icacls', [secret, '/inheritance:r', '/grant:r', `${me}:(OI)(CI)F`, `${ADMINISTRATORS}:(OI)(CI)F`, `${SYSTEM}:(OI)(CI)F`, '/Q']);
+  const passwordFile = join(secret, 'pg.pw');
+  await writeFile(passwordFile, password);
   try {
     await run(join(layout.bin, 'initdb.exe'), ['-D', layout.data, '-U', 'postgres', `--pwfile=${passwordFile}`, '--auth=scram-sha-256', '--encoding=UTF8', '--locale=C']);
   } finally {
-    await rm(passwordFile, { force: true });
+    await rm(secret, { recursive: true, force: true });
   }
   await writeFile(join(layout.data, 'postgresql.conf'), `\nlisten_addresses = '127.0.0.1'\nport = ${Number(port)}\n`, { flag: 'a' });
   // The password file is for administrators and the system only.
+  // Created empty and closed first, then filled.
+  await writeFile(layout.adminFile, '');
+  await run('icacls', [layout.adminFile, '/inheritance:r', '/grant:r', `${me}:F`, `${ADMINISTRATORS}:F`, `${SYSTEM}:F`, '/Q']);
   await writeFile(layout.adminFile, `${password}\n`);
-  await run('icacls', [layout.adminFile, '/inheritance:r', '/grant:r', `${ADMINISTRATORS}:F`, `${SYSTEM}:F`, '/Q']);
   await register(root);
   report('PostgreSQL installed and running');
   return { pgBin: layout.bin, host: '127.0.0.1', port, admin: 'postgres', adminPassword: password };
