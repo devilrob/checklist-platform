@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -32,6 +32,15 @@ describe('asking for an update', () => {
   it('lets only one of several simultaneous requests through', async () => {
     const results = await Promise.all(Array.from({ length: 5 }, () => requestUpdate(data, 'ana@example.com')));
     expect(results.filter((result) => result === 'queued')).toHaveLength(1);
+    await rm(updatePaths(data).dir, { recursive: true, force: true });
+  });
+
+  it('recovers from an empty request file left by a crash', async () => {
+    await mkdir(updatePaths(data).dir, { recursive: true });
+    await writeFile(updatePaths(data).request, '');
+    const old = new Date(Date.now() - 3_600_000);
+    await utimes(updatePaths(data).request, old, old);
+    expect(await requestUpdate(data, 'ana@example.com')).toBe('queued');
     await rm(updatePaths(data).dir, { recursive: true, force: true });
   });
 
@@ -88,6 +97,22 @@ describe('the updater', () => {
     const idle = runUpdater(root, data, succeed, { intervalMs: 20, signal: again.signal });
     again.abort();
     await idle;
+  });
+
+  it('keeps reporting in while a long update runs', async () => {
+    const stop = new AbortController();
+    await rm(updatePaths(data).dir, { recursive: true, force: true });
+    let release!: () => void;
+    const slow = () => new Promise<{ to: null; restart: false }>((done) => { release = () => done({ to: null, restart: false }); });
+    const running = runUpdater(root, data, slow, { intervalMs: 20, signal: stop.signal });
+    await new Promise((done) => setTimeout(done, 100));
+    await requestUpdate(data, 'ana@example.com');
+    await expect.poll(async () => (await readUpdateStatus(data))?.state, { timeout: 5000 }).toBe('running');
+    const first = await readFile(updatePaths(data).heartbeat, 'utf8');
+    await expect.poll(async () => readFile(updatePaths(data).heartbeat, 'utf8'), { timeout: 5000 }).not.toBe(first);
+    release();
+    stop.abort();
+    await running;
   });
 
   it('marks an update cut short by a restart as failed instead of leaving it running', async () => {

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { link, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readState, type Report } from './installation.js';
 
@@ -74,13 +74,19 @@ export async function requestUpdate(dataDir: string, requestedBy: string, now = 
   const pending = await readJson<UpdateRequest>(files.request);
   const fresh = (at: string) => now.getTime() - Date.parse(at) < REQUEST_LIFE_MS;
   if ((status?.state === 'running' && fresh(status.startedAt)) || (pending && fresh(pending.requestedAt))) return 'busy';
-  // A stale leftover is removed; then only one caller can create the file, the others find it there.
-  if (pending) await rm(files.request, { force: true });
+  // A leftover that cannot be read (cut short) and is old is removed; a readable stale one too.
+  const leftover = await stat(files.request).catch(() => null);
+  if (leftover && (pending || now.getTime() - leftover.mtimeMs > REQUEST_LIFE_MS)) await rm(files.request, { force: true });
+  // Written whole first, then linked into place: the name is taken by one caller only and is never seen half written.
+  const partial = `${files.request}.${randomUUID()}.partial`;
+  await writeFile(partial, JSON.stringify({ id: randomUUID(), requestedBy, requestedAt: now.toISOString() } satisfies UpdateRequest));
   try {
-    await writeFile(files.request, JSON.stringify({ id: randomUUID(), requestedBy, requestedAt: now.toISOString() } satisfies UpdateRequest), { flag: 'wx' });
+    await link(partial, files.request);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'EEXIST') return 'busy';
     throw error;
+  } finally {
+    await rm(partial, { force: true });
   }
   return 'queued';
 }
@@ -142,13 +148,24 @@ export async function runUpdater(
   if (left?.state === 'running') {
     await writeJson(files.status, { ...left, state: 'failed', finishedAt: new Date().toISOString(), error: 'interrupted' } satisfies UpdateStatus);
   }
+  // Reports in on its own clock: a long update must not look like a stopped service.
+  const beat = () => writeJson(files.heartbeat, { at: new Date().toISOString() }).catch(() => undefined);
+  await beat();
+  const timer = setInterval(() => void beat(), Math.min(options.intervalMs ?? 5000, 5000));
+  try {
+    await loop();
+  } finally {
+    clearInterval(timer);
+  }
+
+  async function loop(): Promise<void> {
   while (!options.signal?.aborted) {
-    await writeJson(files.heartbeat, { at: new Date().toISOString() }).catch(() => undefined);
     const result = await handleRequest(root, dataDir, perform).catch(() => 'none' as const);
     if (result === 'restart') {
       options.onRestart?.();
       return;
     }
     await new Promise((done) => setTimeout(done, options.intervalMs ?? 5000));
+  }
   }
 }

@@ -13,7 +13,7 @@ import { bundledLayout, updateDatabase } from './postgres.js';
 import { runUpdater } from './updater.js';
 import { type Ask, findPostgres, setup } from './setup.js';
 import { checkUpdate, updateFromGithub } from './updates.js';
-import { registerServices, unregisterServices, windowsServices } from './windows-services.js';
+import { ensureUpdater, registerServices, unregisterServices, windowsServices } from './windows-services.js';
 
 const USAGE = `platform <command> --root <folder>
 
@@ -152,9 +152,12 @@ async function main() {
     case 'update':
       if (values.github) {
         await updateFromGithub(root, services, report, { channel: channelOf() });
+        if (await ensureUpdater(root)) report('The updater service was installed');
         return;
       }
-      return update(root, need(values.manifest, 'manifest'), services, report);
+      await update(root, need(values.manifest, 'manifest'), services, report);
+      if (await ensureUpdater(root)) report('The updater service was installed');
+      return;
     case 'rollback':
       confirm();
       return rollback(root, services, report);

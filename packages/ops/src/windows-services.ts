@@ -86,6 +86,17 @@ export function windowsServices(root: string): Services {
   };
 }
 
+/** Installations from before the updater existed get it with their next update. Needs an elevated console. */
+export async function ensureUpdater(root: string): Promise<boolean> {
+  if (existsSync(wrapper(root, UPDATER.id))) return false;
+  const layout = paths(root);
+  await copyFile(join(layout.current, 'service', 'WinSW-x64.exe'), wrapper(root, UPDATER.id));
+  await writeFile(join(layout.service, `${UPDATER.id}.xml`), serviceDefinition(root, UPDATER));
+  await run(wrapper(root, UPDATER.id), ['install']);
+  await startUpdater(root);
+  return true;
+}
+
 /** The updater is not stopped with the others: it is the one that stops them. */
 export async function startUpdater(root: string): Promise<void> {
   await run(wrapper(root, UPDATER.id), ['start']);
