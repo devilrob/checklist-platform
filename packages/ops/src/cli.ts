@@ -7,8 +7,11 @@ import { backup } from './backup.js';
 import { health, install, paths, readServerSettings, readState, restoreBackup, rollback, update } from './installation.js';
 import { run } from './run.js';
 import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import { updateDatabase } from './postgres.js';
 import { type Ask, findPostgres, setup } from './setup.js';
+import { checkUpdate, updateFromGithub } from './updates.js';
 import { registerServices, unregisterServices, windowsServices } from './windows-services.js';
 
 const USAGE = `platform <command> --root <folder>
@@ -17,7 +20,9 @@ const USAGE = `platform <command> --root <folder>
   install   --manifest <file> --key <public key>   First installation
   services  [--remove]                             Register or remove the Windows services
   start | stop | status
-  update    --manifest <file>                      Back up, switch and check; undo on failure
+  update    --manifest <file> | --github           Back up, switch and check; undo on failure
+  update-database                                  Newer minor version of the included PostgreSQL, from the installed release
+  check-update [--channel next]                    Is there a newer release on GitHub?
   rollback  --yes                                  Previous version and its database
   backup
   import    <module> --from <V7 folder> [--apply]  Trial run unless --apply
@@ -30,7 +35,7 @@ const { values, positionals } = parseArgs({
     root: { type: 'string' }, manifest: { type: 'string' }, key: { type: 'string' }, file: { type: 'string' },
     from: { type: 'string' }, apply: { type: 'boolean' }, company: { type: 'string' },
     yes: { type: 'boolean' }, remove: { type: 'boolean' },
-    'pg-bin': { type: 'string' }, 'pg-host': { type: 'string' }, 'pg-port': { type: 'string' }, 'pg-admin': { type: 'string' }, 'bundled-postgres': { type: 'boolean' }, 'existing-postgres': { type: 'boolean' }, 'db-role': { type: 'string' }, 'db-name': { type: 'string' },
+    'pg-bin': { type: 'string' }, 'pg-host': { type: 'string' }, 'pg-port': { type: 'string' }, 'pg-admin': { type: 'string' }, github: { type: 'boolean' }, 'update-repository': { type: 'string' }, channel: { type: 'string' }, 'bundled-postgres': { type: 'boolean' }, 'existing-postgres': { type: 'boolean' }, 'db-role': { type: 'string' }, 'db-name': { type: 'string' },
     'server-name': { type: 'string' }, port: { type: 'string' }, pfx: { type: 'string' }, firewall: { type: 'boolean' },
   },
 });
@@ -39,6 +44,7 @@ const need = (value: string | undefined, name: string): string => {
   if (!value) throw new Error(`--${name} is required`);
   return resolve(value);
 };
+const channelOf = () => (values.channel === 'next' ? 'next' : values.channel === 'stable' ? 'stable' : undefined);
 const confirm = () => {
   if (!values.yes) throw new Error('This replaces data. Add --yes to go ahead.');
 };
@@ -80,9 +86,13 @@ async function guidedSetup(root: string) {
     const port = values.port ?? (await ask('Port', { fallback: '443' }));
     const pfx = values.pfx ?? (await ask('Company certificate (.pfx file), empty to make a self-signed one'));
     const pfxPassphrase = pfx ? (process.env.PFXPASSPHRASE ?? (await ask('Certificate passphrase', { secret: true }))) : '';
+    // The release says where it is published; the token is a read-only one made for this server.
+    const published = (JSON.parse(await readFile(join(dirname(dirname(process.execPath)), 'update-source.json'), 'utf8').catch(() => '{}')) as { repository?: string }).repository;
+    const updateRepository = values['update-repository'] ?? (await ask('GitHub repository the updates come from (owner/name), empty to update by hand', { fallback: published }));
+    const updateToken = updateRepository ? (process.env.UPDATETOKEN ?? (await ask('Read-only token for that repository (not shown)', { secret: true }))) : '';
     const firewall = values.firewall ?? /^y/i.test(await ask(`Open the firewall for port ${port}? (y/n)`, { fallback: 'n' }));
     const result = await setup(
-      { root, pgBin, pgHost, pgPort, pgAdmin, pgAdminPassword, role: values['db-role'], database: values['db-name'], serverName, port, pfx, pfxPassphrase, firewall, bundled: useBundled ? { source, port: pgPort } : undefined },
+      { root, pgBin, pgHost, pgPort, pgAdmin, pgAdminPassword, role: values['db-role'], database: values['db-name'], serverName, port, pfx, pfxPassphrase, firewall, bundled: useBundled ? { source, port: pgPort } : undefined, updateRepository, updateToken },
       need(values.manifest, 'manifest'), need(values.key, 'key'), report,
     );
     report(`\nReady: ${result.address}`);
@@ -116,7 +126,18 @@ async function main() {
       const state = await readState(root);
       return report(`Version ${state?.version ?? 'none'}; ${(await health(root)) ? 'answering' : 'not answering'}`);
     }
+    case 'check-update': {
+      const check = await checkUpdate(root, channelOf());
+      return report(check.newer ? `Version ${check.release!.version} is available (installed ${check.current})\n${check.release!.notes}` : `Version ${check.current} is the latest`);
+    }
+    case 'update-database':
+      await updateDatabase(root, services, report);
+      return;
     case 'update':
+      if (values.github) {
+        await updateFromGithub(root, services, report, { channel: channelOf() });
+        return;
+      }
       return update(root, need(values.manifest, 'manifest'), services, report);
     case 'rollback':
       confirm();

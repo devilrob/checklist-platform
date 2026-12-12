@@ -23,7 +23,7 @@ async function zipFolder(folder, archive) {
 }
 
 /** Expects `pnpm build` to have run. `prepare` may change the folder before it is packed. */
-export async function buildRelease({ version, out, privateKey, winsw, pgsql, prepare }) {
+export async function buildRelease({ version, out, privateKey, winsw, pgsql, repository: published, prepare }) {
   assertVersion(version);
   if ((await sha256File(winsw)) !== WINSW_SHA256) throw new Error('WinSW does not match the expected checksum');
   const repository = resolve(import.meta.dirname, '../..');
@@ -48,6 +48,8 @@ export async function buildRelease({ version, out, privateKey, winsw, pgsql, pre
     if (!existsSync(join(pgsql, 'bin', 'initdb.exe'))) throw new Error('The PostgreSQL folder must hold bin\\initdb.exe');
     await cp(pgsql, join(stage, 'pgsql'), { recursive: true });
   }
+  // Where this product publishes its releases; the installer offers it as the update source.
+  if (published) await writeFile(join(stage, 'update-source.json'), `${JSON.stringify({ repository: published })}\n`);
   await prepare?.(stage);
 
   const file = `platform-${version}.zip`;

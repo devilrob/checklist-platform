@@ -17,7 +17,8 @@
     "check": "pnpm build && pnpm --filter @platform/web typecheck && pnpm lint && pnpm test && pnpm test:e2e && pnpm test:release",
     "dev": "tsc -b && node tools/local.mjs dev",
     "start": "node apps/api/dist/main.js",
-    "worker": "node apps/worker/dist/main.js"
+    "worker": "node apps/worker/dist/main.js",
+    "publish-release": "node tools/release/publish.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

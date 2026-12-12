@@ -27,6 +27,9 @@ export interface Answers {
   firewall: boolean;
   /** Install the PostgreSQL the release carries (from this folder) instead of using an existing server. */
   bundled?: { source: string; port: string };
+  /** Where updates are published (`owner/name`) and a read-only token; empty to update by hand. */
+  updateRepository?: string;
+  updateToken?: string;
 }
 
 /** Asks one question; `secret` hides what is typed. */
@@ -115,6 +118,23 @@ finally { Remove-Item "Cert:\\LocalMachine\\My\\$($cert.Thumbprint)" }`;
   await run('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], { env: { PFX_FILE: file, PFX_PASSPHRASE: passphrase } });
 }
 
+/** `Update.cmd` asks for administrator rights, looks for a newer release on GitHub and installs it. */
+export const UPDATE_COMMAND = '@echo off\r\npowershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0Update.ps1" %*\r\npause\r\n';
+export const UPDATE_SCRIPT = `param([switch] $Elevated)
+$ErrorActionPreference = 'Stop'
+$identity = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
+if (-not $identity.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+  Start-Process powershell -Verb RunAs -Wait -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "\`"$PSCommandPath\`"", '-Elevated'
+  return
+}
+$root = Split-Path -Parent $PSCommandPath
+& (Join-Path $root 'current\\platform.cmd') update --root $root --github
+if ($LASTEXITCODE -ne 0) { Write-Host 'The update did not complete; the previous version is running.' -ForegroundColor Yellow }
+# A newer minor version of the included PostgreSQL comes with the release, when there is one.
+elseif (Test-Path (Join-Path $root 'pgsql')) { & (Join-Path $root 'current\\platform.cmd') update-database --root $root }
+if ($Elevated) { Read-Host 'Press Enter to close' | Out-Null }
+`;
+
 /** Everything from an empty server to a running application. Needs an elevated console. */
 export async function setup(
   answers: Answers,
@@ -149,7 +169,11 @@ export async function setup(
   }
   await setSettings(layout.env, {
     DATABASE_URL: databaseUrl, PG_BIN: server.pgBin, PORT: answers.port, TLS_PFX_PATH: pfx, TLS_PFX_PASSPHRASE: passphrase,
+    ...(answers.updateRepository && answers.updateToken ? { UPDATE_REPOSITORY: answers.updateRepository, UPDATE_TOKEN: answers.updateToken } : {}),
   });
+  // What a person double-clicks later to update.
+  await writeFile(join(layout.root, 'Update.ps1'), UPDATE_SCRIPT);
+  await writeFile(join(layout.root, 'Update.cmd'), UPDATE_COMMAND);
   await (steps.register ?? registerServices)(answers.root);
   report('Windows services registered');
   if (answers.firewall) {
