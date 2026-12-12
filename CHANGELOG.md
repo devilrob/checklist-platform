@@ -3,6 +3,10 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.4
+
+- Fixed: the installer failed to unpack the release in Windows PowerShell 5.1 ("Cannot find an overload for ExtractToDirectory").
+
 ## 8.0.0-rc.3
 
 - The installer now shows every question (they were being erased on screen), asks for the install folder, and checks the update token against GitHub as soon as it is typed.

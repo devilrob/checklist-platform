@@ -64,7 +64,11 @@ Remove-Item Env:PGPASSWORD
 # Application.
 $unpacked = Join-Path $Root 'unpacked'
 $zip = Join-Path $Release ((Get-Content $manifest.FullName -Raw | ConvertFrom-Json).file)
-Expand-Archive $zip $unpacked
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+# .NET resolves relative paths against the process folder, not PowerShell's current location.
+$fullZip = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($zip)
+$fullUnpacked = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($unpacked)
+[IO.Compression.ZipFile]::ExtractToDirectory($fullZip, $fullUnpacked)
 & "$unpacked\platform.cmd" install --root $server --manifest $manifest.FullName --key (Join-Path $Release 'release.pub')
 Remove-Item -Recurse -Force $unpacked
 
