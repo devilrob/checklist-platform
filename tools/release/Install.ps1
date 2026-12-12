@@ -5,6 +5,8 @@
 #>
 param([string] $Root = '', [switch] $Elevated)
 $ErrorActionPreference = 'Stop'
+# Only Windows PowerShell's own modules, whatever console this was started from (a PowerShell 7 console passes its own).
+$env:PSModulePath = "$env:ProgramFiles\WindowsPowerShell\Modules;$env:SystemRoot\system32\WindowsPowerShell\v1.0\Modules"
 $identity = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not $identity.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
   Start-Process powershell -Verb RunAs -Wait -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Root', "`"$Root`"", '-Elevated'

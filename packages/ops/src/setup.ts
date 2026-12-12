@@ -5,7 +5,7 @@ import { hostname } from 'node:os';
 import { join } from 'node:path';
 import { createBundledCluster } from './postgres.js';
 import { install, paths, readState, type Report, waitForHealth } from './installation.js';
-import { run } from './run.js';
+import { run, windowsPowerShellModules } from './run.js';
 import { registerServices, startUpdater, windowsServices } from './windows-services.js';
 
 export interface Answers {
@@ -107,21 +107,38 @@ export async function prepareDatabase(
   return `postgres://${role}:${password}@${host}:${options.port}/${database}`;
 }
 
-/** A self-signed certificate for the server name, valid two years, exported with a passphrase. Windows only. */
+/**
+ * A self-signed certificate for the server name, valid two years, exported with a passphrase. Windows only.
+ * Made with .NET directly: the New-SelfSignedCertificate cmdlet needs the Cert: drive and the PKI module, which fail to load on
+ * some machines ("Cannot find drive. A drive with the name 'Cert' does not exist"), and it leaves the key in the machine store.
+ */
 export async function createCertificate(file: string, passphrase: string, names: string[]): Promise<void> {
+  if (!names.every((name) => /^[\w.-]+$/.test(name))) throw new Error('The server name is not valid');
   const script = `
 $ErrorActionPreference = 'Stop'
-$cert = New-SelfSignedCertificate -DnsName ${names.map((name) => `'${name}'`).join(',')} -CertStoreLocation Cert:\\LocalMachine\\My -NotAfter (Get-Date).AddYears(2)
-try { Export-PfxCertificate -Cert $cert -FilePath $env:PFX_FILE -Password (ConvertTo-SecureString $env:PFX_PASSPHRASE -AsPlainText -Force) | Out-Null }
-finally { Remove-Item "Cert:\\LocalMachine\\My\\$($cert.Thumbprint)" }`;
-  if (!names.every((name) => /^[\w.-]+$/.test(name))) throw new Error('The server name is not valid');
-  await run('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], { env: { PFX_FILE: file, PFX_PASSPHRASE: passphrase } });
+$names = ${names.map((name) => `'${name}'`).join(',')}
+$rsa = [Security.Cryptography.RSA]::Create(2048)
+$request = New-Object Security.Cryptography.X509Certificates.CertificateRequest("CN=$($names[0])", $rsa, [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1)
+$san = New-Object Security.Cryptography.X509Certificates.SubjectAlternativeNameBuilder
+foreach ($name in $names) { $san.AddDnsName($name) }
+$request.CertificateExtensions.Add($san.Build())
+$request.CertificateExtensions.Add((New-Object Security.Cryptography.X509Certificates.X509BasicConstraintsExtension($false, $false, 0, $false)))
+$usage = [Security.Cryptography.X509Certificates.X509KeyUsageFlags]::DigitalSignature -bor [Security.Cryptography.X509Certificates.X509KeyUsageFlags]::KeyEncipherment
+$request.CertificateExtensions.Add((New-Object Security.Cryptography.X509Certificates.X509KeyUsageExtension($usage, $false)))
+$purposes = New-Object Security.Cryptography.OidCollection
+[void]$purposes.Add((New-Object Security.Cryptography.Oid('1.3.6.1.5.5.7.3.1')))
+$request.CertificateExtensions.Add((New-Object Security.Cryptography.X509Certificates.X509EnhancedKeyUsageExtension($purposes, $false)))
+$cert = $request.CreateSelfSigned([DateTimeOffset]::UtcNow.AddMinutes(-5), [DateTimeOffset]::UtcNow.AddYears(2))
+[IO.File]::WriteAllBytes($env:PFX_FILE, $cert.Export([Security.Cryptography.X509Certificates.X509ContentType]::Pfx, $env:PFX_PASSPHRASE))`;
+  await run('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], { env: { PFX_FILE: file, PFX_PASSPHRASE: passphrase, PSModulePath: windowsPowerShellModules() } });
 }
 
 /** `Update.cmd` asks for administrator rights, looks for a newer release on GitHub and installs it. */
 export const UPDATE_COMMAND = '@echo off\r\npowershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0Update.ps1" %*\r\npause\r\n';
 export const UPDATE_SCRIPT = `param([switch] $Elevated)
 $ErrorActionPreference = 'Stop'
+# Only Windows PowerShell's own modules, whatever console this was started from.
+$env:PSModulePath = "$env:ProgramFiles\\WindowsPowerShell\\Modules;$env:SystemRoot\\system32\\WindowsPowerShell\\v1.0\\Modules"
 $identity = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not $identity.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
   Start-Process powershell -Verb RunAs -Wait -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "\`"$PSCommandPath\`"", '-Elevated'

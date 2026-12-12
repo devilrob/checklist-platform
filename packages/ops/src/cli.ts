@@ -88,13 +88,16 @@ async function guidedSetup(rootFlag: string | undefined) {
     const bundledFiles = bundledLayout(root);
     // A setup that stopped halfway leaves its PostgreSQL behind and would refuse to start again.
     const holdsDatabase = existsSync(bundledFiles.binaries) || existsSync(bundledFiles.data);
-    // A recorded installation is never offered for cleanup, whatever state its version folder is in.
-    if (holdsDatabase && (await readState(root))) throw new Error(`${root} already has an installation. Use update or restore; setup is for an empty folder`);
-    if (holdsDatabase && !existsSync(paths(root).current)) {
-      if (!/^y/i.test(await ask(`A previous setup stopped halfway in ${root}. Delete its PostgreSQL files and start again? (y/n)`, { fallback: 'n' }))) throw new Error(`Remove the PostgreSQL files in ${root} or choose another folder`);
-      // Its service is still registered, and perhaps running, with the files open.
+    // Services are registered at the end of a setup: without them an earlier attempt stopped halfway and never ran.
+    const everRan = existsSync(join(paths(root).service, 'platform-api.exe'));
+    if (holdsDatabase && everRan) throw new Error(`${root} already has an installation. Use update or restore; setup is for an empty folder`);
+    if (holdsDatabase || (await readState(root))) {
+      const leftovers = ['pgsql', 'pgdata', 'pg-init', 'releases', 'current', 'config', 'data', 'service'];
+      if (!/^y/i.test(await ask(`A previous setup stopped halfway in ${root} (the application never started). Delete what it left (${leftovers.join(', ')}) and start again? (y/n)`, { fallback: 'n' }))) throw new Error(`Delete what the stopped setup left in ${root} or choose another folder`);
+      // Its database service is still registered, and perhaps running, with the files open.
       await removeDatabaseService(root).catch(() => undefined);
-      for (const folder of [bundledFiles.binaries, bundledFiles.data, join(root, 'pg-init')]) await rm(folder, { recursive: true, force: true });
+      for (const name of leftovers) await rm(join(root, name), { recursive: true, force: true });
+      for (const name of ['Update.cmd', 'Update.ps1']) await rm(join(root, name), { force: true });
     }
     // The release unpacked for this setup carries its own PostgreSQL next to the node folder.
     const source = join(dirname(dirname(process.execPath)), 'pgsql');
