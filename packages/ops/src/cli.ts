@@ -87,7 +87,10 @@ async function guidedSetup(rootFlag: string | undefined) {
     const root = resolve(rootFlag ?? (await ask('Install folder', { fallback: 'C:\\Platform' })));
     const bundledFiles = bundledLayout(root);
     // A setup that stopped halfway leaves its PostgreSQL behind and would refuse to start again.
-    if (!existsSync(paths(root).current) && (existsSync(bundledFiles.binaries) || existsSync(bundledFiles.data))) {
+    const holdsDatabase = existsSync(bundledFiles.binaries) || existsSync(bundledFiles.data);
+    // A recorded installation is never offered for cleanup, whatever state its version folder is in.
+    if (holdsDatabase && (await readState(root))) throw new Error(`${root} already has an installation. Use update or restore; setup is for an empty folder`);
+    if (holdsDatabase && !existsSync(paths(root).current)) {
       if (!/^y/i.test(await ask(`A previous setup stopped halfway in ${root}. Delete its PostgreSQL files and start again? (y/n)`, { fallback: 'n' }))) throw new Error(`Remove the PostgreSQL files in ${root} or choose another folder`);
       // Its service is still registered, and perhaps running, with the files open.
       await removeDatabaseService(root).catch(() => undefined);
