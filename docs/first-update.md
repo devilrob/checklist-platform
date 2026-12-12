@@ -16,11 +16,11 @@ The server only needs to read releases of this one repository.
 5. **Permissions → Repository permissions:** *Contents* = **Read-only**. Nothing else (*Metadata* read-only is added by itself).
 6. **Generate token** and copy it once: GitHub does not show it again. Keep it in your password manager.
 
-Check it without exposing it (it asks for the token hidden and writes nothing):
+Check it without exposing it (it asks for the token hidden and writes nothing). Replace `OWNER/REPO` with your repository:
 
 ```powershell
 $t = Read-Host -AsSecureString 'Token'; $p = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($t))
-Invoke-RestMethod https://api.github.com/repos/devilrob/checklist-platform -Headers @{ Authorization = "Bearer $p"; 'User-Agent' = 'check' } | Select-Object full_name, private
+Invoke-RestMethod https://api.github.com/repos/OWNER/REPO -Headers @{ Authorization = "Bearer $p"; 'User-Agent' = 'check' } | Select-Object full_name, private
 ```
 
 It must print the repository. If it says *Not Found*, the repository was not selected in step 4.
@@ -35,6 +35,8 @@ pnpm publish-release --key C:\keys\platform\release.key --winsw <WinSW-x64.exe> 
 It prints what it would publish and stops. Publishing needs `--yes` (and your decision). Then download `Install.cmd`, `Install.ps1`, the
 `platform-<A>.zip`, `platform-<A>.json` and `release.pub` from the release page into one folder and double-click
 `Install.cmd`. When it asks for the update repository, press Enter for the proposed one and paste the token (hidden).
+
+Both versions are pre-releases, which the default channel (`stable`) never offers. Edit `C:\PlatformTrial\config\.env`, set `UPDATE_CHANNEL=next`, and restart the service `Checklist Platform` so the application sees it.
 
 ## 3. Publish B and update
 

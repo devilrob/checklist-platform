@@ -29,6 +29,12 @@ describe('asking for an update', () => {
     await rm(updatePaths(data).dir, { recursive: true, force: true });
   });
 
+  it('lets only one of several simultaneous requests through', async () => {
+    const results = await Promise.all(Array.from({ length: 5 }, () => requestUpdate(data, 'ana@example.com')));
+    expect(results.filter((result) => result === 'queued')).toHaveLength(1);
+    await rm(updatePaths(data).dir, { recursive: true, force: true });
+  });
+
   it('allows a new request once an old one is stale', async () => {
     expect(await requestUpdate(data, 'ana@example.com', new Date(Date.now() - 20 * 60_000))).toBe('queued');
     expect(await requestUpdate(data, 'ana@example.com')).toBe('queued');
@@ -83,6 +89,15 @@ describe('the updater', () => {
     again.abort();
     await idle;
   });
+
+  it('marks an update cut short by a restart as failed instead of leaving it running', async () => {
+    await mkdir(updatePaths(data).dir, { recursive: true });
+    await writeFile(updatePaths(data).status, JSON.stringify({ id: 'z', state: 'running', requestedBy: 'ana@example.com', from: '8.1.0', to: null, startedAt: new Date().toISOString(), finishedAt: null, steps: ['Downloading'], error: null }));
+    const stop = new AbortController();
+    stop.abort();
+    await runUpdater(root, data, succeed, { intervalMs: 20, signal: stop.signal });
+    expect(await readUpdateStatus(data)).toMatchObject({ state: 'failed', error: 'interrupted', steps: ['Downloading'] });
+  });
 });
 
 describe('the updater service definition', () => {
@@ -90,6 +105,7 @@ describe('the updater service definition', () => {
     const updater = serviceDefinition('C:\\Platform', { id: 'platform-updater', name: 'Checklist Platform updater' });
     expect(updater).toContain('updater --root');
     expect(updater).not.toContain('<serviceaccount>');
+    expect(updater).not.toContain('<depend>');
     const api = serviceDefinition('C:\\Platform', { id: 'platform-api', name: 'Checklist Platform', script: 'api/dist/main.js' });
     expect(api).toContain('NT AUTHORITY\\LocalService');
     expect(api).toContain('--env-file=');

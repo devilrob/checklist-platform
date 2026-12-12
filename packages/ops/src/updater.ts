@@ -74,7 +74,14 @@ export async function requestUpdate(dataDir: string, requestedBy: string, now = 
   const pending = await readJson<UpdateRequest>(files.request);
   const fresh = (at: string) => now.getTime() - Date.parse(at) < REQUEST_LIFE_MS;
   if ((status?.state === 'running' && fresh(status.startedAt)) || (pending && fresh(pending.requestedAt))) return 'busy';
-  await writeJson(files.request, { id: randomUUID(), requestedBy, requestedAt: now.toISOString() } satisfies UpdateRequest);
+  // A stale leftover is removed; then only one caller can create the file, the others find it there.
+  if (pending) await rm(files.request, { force: true });
+  try {
+    await writeFile(files.request, JSON.stringify({ id: randomUUID(), requestedBy, requestedAt: now.toISOString() } satisfies UpdateRequest), { flag: 'wx' });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') return 'busy';
+    throw error;
+  }
   return 'queued';
 }
 
@@ -130,6 +137,11 @@ export async function runUpdater(
 ): Promise<void> {
   const files = updatePaths(dataDir);
   await mkdir(files.dir, { recursive: true });
+  // An update that was running when this service started was cut short (a crash or a restart); it is not replayed.
+  const left = await readUpdateStatus(dataDir);
+  if (left?.state === 'running') {
+    await writeJson(files.status, { ...left, state: 'failed', finishedAt: new Date().toISOString(), error: 'interrupted' } satisfies UpdateStatus);
+  }
   while (!options.signal?.aborted) {
     await writeJson(files.heartbeat, { at: new Date().toISOString() }).catch(() => undefined);
     const result = await handleRequest(root, dataDir, perform).catch(() => 'none' as const);

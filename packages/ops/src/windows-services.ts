@@ -28,6 +28,7 @@ const ACCOUNT_SID = '*S-1-5-19';
 
 const escape = (value: string) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
 
+/** The updater does not depend on the database service: it has to stop that service during a PostgreSQL update. */
 export function serviceDefinition(root: string, service: ServiceDefinition): string {
   const layout = paths(root);
   const node = join(layout.current, 'node', 'node.exe');
@@ -42,7 +43,7 @@ export function serviceDefinition(root: string, service: ServiceDefinition): str
   <arguments>${updater ? `"${escape(cli)}" updater --root "${escape(layout.root)}"` : `"--env-file=${escape(layout.env)}" "${escape(script)}"`}</arguments>
   <workingdirectory>${escape(layout.root)}</workingdirectory>
 ${updater ? '' : `  <serviceaccount><username>${ACCOUNT}</username></serviceaccount>\n`}  <startmode>Automatic</startmode>
-${existsSync(bundledLayout(root).data) ? `  <depend>${DATABASE_SERVICE}</depend>\n` : ''}
+${existsSync(bundledLayout(root).data) && !updater ? `  <depend>${DATABASE_SERVICE}</depend>\n` : ''}
   <onfailure action="restart" delay="10 sec"/>
   <stoptimeout>30 sec</stoptimeout>
   <logpath>${escape(join(layout.data, 'logs'))}</logpath>

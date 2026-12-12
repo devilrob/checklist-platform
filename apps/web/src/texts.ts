@@ -38,7 +38,13 @@ export const en = {
     updaterDown: 'The service that installs updates is not running. Run Update.cmd on the server.',
     restarting: 'The application is restarting. This page keeps checking.',
     state: { running: 'Updating', done: 'Finished', failed: 'The update did not complete' },
-    failed: 'The previous version is running. {{error}}', done: 'Now running version {{version}}.', reload: 'Reload the page',
+    failed: 'The previous version is still running. Details are in the server logs.', interrupted: 'The update was interrupted. Check the version above and try again.',
+    step: {
+      found: 'Version {{version}} found; downloading', latest: 'Version {{version}} is the latest', verified: 'Version {{version}} verified and unpacked', backup: 'Database backed up',
+      rolledBack: 'Version {{version}} did not start; the previous one was restored', running: 'Version {{version}} is running', dbCurrent: 'PostgreSQL {{version}} is current',
+      dbUpdated: 'PostgreSQL {{version}} is running', dbRolledBack: 'PostgreSQL {{version}} did not work; the previous one was restored',
+      noDatabase: 'This release does not carry PostgreSQL', dbSkipped: 'PostgreSQL was not updated', other: 'Step completed',
+    }, done: 'Now running version {{version}}.', reload: 'Reload the page',
   },
   audit: { when: 'When', who: 'Who', action: 'Action', target: 'Target' },
   errors: {
@@ -90,7 +96,13 @@ export const es: typeof en = {
     updaterDown: 'El servicio que instala las actualizaciones no está funcionando. Ejecuta Update.cmd en el servidor.',
     restarting: 'La aplicación se está reiniciando. Esta página sigue comprobando.',
     state: { running: 'Actualizando', done: 'Terminada', failed: 'La actualización no se completó' },
-    failed: 'Sigue funcionando la versión anterior. {{error}}', done: 'Ahora funciona la versión {{version}}.', reload: 'Recargar la página',
+    failed: 'Sigue funcionando la versión anterior. Los detalles están en los registros del servidor.', interrupted: 'La actualización se interrumpió. Revisa la versión de arriba e intenta de nuevo.',
+    step: {
+      found: 'Versión {{version}} encontrada; descargando', latest: 'La versión {{version}} es la última', verified: 'Versión {{version}} verificada y descomprimida', backup: 'Respaldo de la base de datos hecho',
+      rolledBack: 'La versión {{version}} no arrancó; se restauró la anterior', running: 'La versión {{version}} está funcionando', dbCurrent: 'PostgreSQL {{version}} está al día',
+      dbUpdated: 'PostgreSQL {{version}} está funcionando', dbRolledBack: 'PostgreSQL {{version}} no funcionó; se restauró el anterior',
+      noDatabase: 'Este release no incluye PostgreSQL', dbSkipped: 'PostgreSQL no se actualizó', other: 'Paso terminado',
+    }, done: 'Ahora funciona la versión {{version}}.', reload: 'Recargar la página',
   },
   audit: { when: 'Cuándo', who: 'Quién', action: 'Acción', target: 'Sobre' },
   errors: {

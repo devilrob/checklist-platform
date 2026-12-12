@@ -5,9 +5,31 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNotice } from '../forms.js';
 
+/** The updater reports in English and with server paths; the page shows its own wording for the steps it knows. */
+const STEPS: [RegExp, string][] = [
+  [/^Version (\S+) found; downloading/, 'found'],
+  [/^Version (\S+) is the latest/, 'latest'],
+  [/^Version (\S+) verified and unpacked/, 'verified'],
+  [/^Database backed up/, 'backup'],
+  [/^Version (\S+) did not start; going back/, 'rolledBack'],
+  [/^Version (\S+) is running/, 'running'],
+  [/^PostgreSQL (\S+) is current/, 'dbCurrent'],
+  [/^PostgreSQL (\S+) is running/, 'dbUpdated'],
+  [/^PostgreSQL (\S+) did not work; going back/, 'dbRolledBack'],
+  [/^This release does not carry PostgreSQL/, 'noDatabase'],
+  [/^PostgreSQL was not updated/, 'dbSkipped'],
+];
+
 /** What an administrator needs to install a new version: what it brings, one button, and what is happening. */
 export function UpdatesCard() {
   const { t, i18n } = useTranslation();
+  const stepText = (step: string) => {
+    for (const [pattern, key] of STEPS) {
+      const match = pattern.exec(step);
+      if (match) return t(`updates.step.${key}`, { version: match[1] ?? '' });
+    }
+    return t('updates.step.other');
+  };
   const queries = useQueryClient();
   // After the button is pressed the page keeps asking quickly: the application restarts in the middle of an update.
   const [following, setFollowing] = useState(false);
@@ -67,9 +89,9 @@ export function UpdatesCard() {
             {progress.finishedAt ? ` · ${new Date(progress.finishedAt).toLocaleString(i18n.language)}` : ''}
           </h3>
           <ul className="list-disc space-y-1 pl-5 text-sm">
-            {progress.steps.map((step, index) => <li key={`${index}-${step}`}>{step}</li>)}
+            {progress.steps.map((step, index) => <li key={`${index}-${step}`}>{stepText(step)}</li>)}
           </ul>
-          {progress.state === 'failed' && <Notice tone="error">{t('updates.failed', { error: progress.error ?? '' })}</Notice>}
+          {progress.state === 'failed' && <Notice tone="error">{t(progress.error === 'interrupted' ? 'updates.interrupted' : 'updates.failed')}</Notice>}
           {progress.state === 'done' && progress.to && progress.to !== progress.from && (
             <>
               <Notice tone="success">{t('updates.done', { version: progress.to })}</Notice>
