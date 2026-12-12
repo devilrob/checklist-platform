@@ -28,7 +28,9 @@ tools/     development scripts
 
 - Branch and pull request; no direct commits to `main`.
 - `pnpm check` must pass before a pull request.
-- Schema change: edit the schema, run `pnpm --filter <package> db:generate`, commit the SQL.
+- Schema change: edit the schema, run `pnpm --filter <package> db:generate`, commit the SQL. A migration must leave the previous
+  version working (add before you remove, in two releases): a failed update returns to it, and so does a rollback.
+- Releasing: version in `package.json`, a `## <version>` section in `CHANGELOG.md`, then `pnpm publish-release` (docs/operations.md).
 - Production changes, releases and writes to external providers need the owner's explicit approval.
 
 ## Adding a module

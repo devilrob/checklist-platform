@@ -5,8 +5,8 @@ import forge from 'node-forge';
 import { type ChildProcess, spawn } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
 import { once } from 'node:events';
-import { appendFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { closeSync, openSync, readFileSync } from 'node:fs';
+import { appendFile, cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { closeSync, existsSync, openSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,7 +14,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { parseEnv } from 'node:util';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { buildRelease } from '../../../tools/release/lib.mjs';
-import { backup, findPostgres, health, install, installedReleases, listBackups, paths, readState, restore, restoreBackup, rollback, type Services, createBundledCluster, setSettings, setup, prepareDatabase, update } from '../dist/index.js';
+import { backup, findPostgres, health, install, installedReleases, listBackups, paths, readState, restore, restoreBackup, rollback, type Services, createBundledCluster, updateDatabase, updateFromGithub, checkUpdate, setSettings, setup, prepareDatabase, update } from '../dist/index.js';
 import { run } from '../dist/run.js';
 
 const pgBin = process.env.PG_BIN!;
@@ -296,7 +296,7 @@ describe('the guided setup', () => {
     };
     try {
       const result = await setup(
-        { root: fresh, pgBin: '', pgHost: '', pgPort: port, pgAdmin: '', pgAdminPassword: '', serverName: 'platform.example.com', port: String(await freePort()), pfx: '', pfxPassphrase: '', firewall: false, bundled: { source, port } },
+        { root: fresh, pgBin: '', pgHost: '', pgPort: port, pgAdmin: '', pgAdminPassword: '', serverName: 'platform.example.com', port: String(await freePort()), pfx: '', pfxPassphrase: '', firewall: false, bundled: { source, port }, updateRepository: 'owner/name', updateToken: 'read-only-token' },
         manifests.first!, publicKeyFile, report,
         { services: fake, register: async () => undefined, certificate: async (file, passphrase) => { await writeFile(file, certificate(passphrase)); }, cluster: (root, from, number, say) => createBundledCluster(root, from, number, say, start), wait: 120 },
       );
@@ -307,15 +307,68 @@ describe('the guided setup', () => {
       expect(await health(fresh)).toBe(true);
       // Closed to everyone but administrators, so this test cannot read it: it only checks that it exists.
       expect(await readdir(join(fresh, 'config'))).toContain('postgres-admin.txt');
+      expect(parseEnv(settings).UPDATE_REPOSITORY).toBe('owner/name');
+      expect(existsSync(join(fresh, 'Update.cmd'))).toBe(true);
       // A second PostgreSQL in the same folder is refused.
       await expect(createBundledCluster(fresh, source, port, report, start)).rejects.toThrow('already holds a PostgreSQL');
+
+      // The included PostgreSQL: a newer minor version in the installed release replaces the programs, a bad one is undone.
+      await cp(source, join(paths(fresh).releases, '8.1.0', 'pgsql'), { recursive: true });
+      let offered = 7;
+      let failNext = false;
+      const versionOf = async (bin: string) => {
+        const incoming = bin.startsWith(join(fresh, 'current'));
+        return { major: incoming && offered >= 100 ? 19 : 18, minor: incoming ? offered % 100 : 7 };
+      };
+      const server = {
+        stop: async () => { await run(join(fresh, 'pgsql', 'bin', 'pg_ctl.exe'), ['stop', '-m', 'fast', '-D', join(fresh, 'pgdata')]); },
+        start: async () => {
+          if (failNext) {
+            failNext = false;
+            throw new Error('does not start');
+          }
+          await start(fresh);
+        },
+      };
+      expect(await updateDatabase(fresh, fake, report, { server, versionOf })).toBe('current');
+      offered = 100;
+      await expect(updateDatabase(fresh, fake, report, { server, versionOf })).rejects.toThrow('needs a migration');
+      offered = 9;
+      failNext = true;
+      await expect(updateDatabase(fresh, fake, report, { server, versionOf, healthSeconds: 60 })).rejects.toThrow('restored');
+      expect(existsSync(join(fresh, 'pgsql', 'bin', 'postgres.exe'))).toBe(true);
+      expect(existsSync(join(fresh, 'pgsql.18.7'))).toBe(false);
+      await expect.poll(() => health(fresh), { timeout: 60_000, interval: 500 }).toBe(true);
+      expect(await updateDatabase(fresh, fake, report, { server, versionOf, healthSeconds: 120 })).toBe('updated');
+      expect(existsSync(join(fresh, 'pgsql.18.7', 'bin', 'postgres.exe'))).toBe(true);
+      await expect.poll(() => health(fresh), { timeout: 60_000, interval: 500 }).toBe(true);
+
+      // The application: a newer release on GitHub is found, downloaded, verified and installed; the same one again is a no-op.
+      const second = JSON.parse(await readFile(manifests.second!, 'utf8')) as { file: string };
+      const served: Record<string, string> = { '/assets/m': manifests.second!, '/assets/z': join(releases, second.file) };
+      const github = async (url: string | URL | Request) => {
+        const address = String(url);
+        if (address.endsWith('/releases/latest')) {
+          return new Response(JSON.stringify({ tag_name: 'v8.2.0', body: 'Second', draft: false, prerelease: false, assets: [
+            { name: 'platform-8.2.0.json', url: 'https://api.github.com/assets/m' }, { name: second.file, url: 'https://api.github.com/assets/z' },
+          ] }));
+        }
+        const file = served[new URL(address).pathname];
+        return file ? new Response(await readFile(file)) : new Response('missing', { status: 404 });
+      };
+      expect(await checkUpdate(fresh, undefined, github as typeof fetch)).toMatchObject({ current: '8.1.0', newer: true });
+      expect((await updateFromGithub(fresh, fake, report, { fetcher: github as typeof fetch, healthSeconds: 120 })).release?.version).toBe('8.2.0');
+      expect((await readState(fresh))!.version).toBe('8.2.0');
+      await expect.poll(() => health(fresh), { timeout: 60_000, interval: 500 }).toBe(true);
+      expect((await updateFromGithub(fresh, fake, report, { fetcher: github as typeof fetch })).newer).toBe(false);
+      expect(existsSync(join(paths(fresh).data, 'downloads'))).toBe(false);
     } finally {
       await fake.stop();
       await run(join(fresh, 'pgsql', 'bin', 'pg_ctl.exe'), ['stop', '-m', 'fast', '-D', join(fresh, 'pgdata')]).catch(() => undefined);
       // The password file is closed to everyone but administrators; this test is not elevated and must be able to delete it.
       await run('icacls', [join(fresh, 'config', 'postgres-admin.txt'), '/grant', `${process.env.USERDOMAIN}\\${process.env.USERNAME}:F`]).catch(() => undefined);
     }
-  });
+  }, 1_200_000);
 
   it('keeps unknown lines when it fills in the settings', async () => {
     const file = join(directory, 'settings.env');

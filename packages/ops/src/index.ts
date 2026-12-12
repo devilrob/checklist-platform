@@ -6,3 +6,6 @@ export * from './windows-services.js';
 export * from './archive.js';
 export * from './setup.js';
 export * from './postgres.js';
+export * from './github.js';
+export * from './versions.js';
+export * from './updates.js';

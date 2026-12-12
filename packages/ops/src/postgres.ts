@@ -2,7 +2,8 @@ import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { Report } from './installation.js';
+import { paths, readServerSettings, renameWhenReleased, readState, type Report, type Services, waitForHealth } from './installation.js';
+import { backup } from './backup.js';
 import { run } from './run.js';
 
 /** The Windows service that runs the PostgreSQL included in the release. */
@@ -94,3 +95,96 @@ export async function removeDatabaseService(root: string): Promise<void> {
 }
 
 export const hasBundledDatabase = (root: string) => existsSync(bundledLayout(root).data);
+
+/** Stops and starts the database server; replaced in tests. */
+export interface DatabaseServer {
+  stop(): Promise<void>;
+  /** Starts it and returns when it accepts connections. */
+  start(): Promise<void>;
+}
+
+export function windowsDatabase(root: string): DatabaseServer {
+  return {
+    async stop() {
+      await run('net', ['stop', DATABASE_SERVICE]);
+    },
+    async start() {
+      await run('net', ['start', DATABASE_SERVICE]);
+      const layout = bundledLayout(root);
+      for (let attempt = 0; attempt < 60; attempt += 1) {
+        if (await run(join(layout.bin, 'pg_isready.exe'), ['-h', '127.0.0.1', '-p', await portOf(layout.data)]).then(() => true, () => false)) return;
+        await new Promise((done) => setTimeout(done, 1000));
+      }
+      throw new Error('PostgreSQL did not start');
+    },
+  };
+}
+
+export async function postgresVersion(bin: string): Promise<{ major: number; minor: number }> {
+  const text = await run(join(bin, 'postgres.exe'), ['--version']);
+  const match = /(\d+)\.(\d+)/.exec(text);
+  if (!match) throw new Error(`Cannot read the PostgreSQL version from "${text.trim()}"`);
+  return { major: Number(match[1]), minor: Number(match[2]) };
+}
+
+/**
+ * Replaces the programs of the included PostgreSQL with the ones of the installed release when they are a newer
+ * minor version of the same major version: the data format does not change. Backs up first and puts the old programs
+ * back if the new ones do not come up. A different major version needs a migration and is refused.
+ */
+export async function updateDatabase(
+  root: string, services: Services, report: Report, options: { server?: DatabaseServer; healthSeconds?: number; versionOf?: typeof postgresVersion } = {},
+): Promise<'updated' | 'current'> {
+  const layout = bundledLayout(root);
+  if (!existsSync(layout.bin)) throw new Error('This installation does not use the included PostgreSQL');
+  const state = await readState(root);
+  if (!state) throw new Error('Nothing is installed in this folder');
+  const incoming = join(paths(root).current, 'pgsql');
+  if (!existsSync(join(incoming, 'bin', 'postgres.exe'))) {
+    report('This release does not carry PostgreSQL');
+    return 'current';
+  }
+  const versionOf = options.versionOf ?? postgresVersion;
+  const installed = await versionOf(layout.bin);
+  const offered = await versionOf(join(incoming, 'bin'));
+  if (offered.major !== installed.major) {
+    throw new Error(`PostgreSQL ${installed.major} to ${offered.major} changes the data format and needs a migration, not this update`);
+  }
+  if (offered.minor <= installed.minor) {
+    report(`PostgreSQL ${installed.major}.${installed.minor} is current`);
+    return 'current';
+  }
+  const settings = await readServerSettings(root);
+  const file = await backup({ url: settings.DATABASE_URL!, binDirectory: layout.bin }, paths(root).backups, `before-postgres-${offered.major}.${offered.minor}`);
+  report(`Database backed up to ${file}`);
+  const server = options.server ?? windowsDatabase(root);
+  const previous = `${layout.binaries}.${installed.major}.${installed.minor}`;
+  let moved = false;
+  try {
+    await services.stop();
+    await server.stop();
+    await rm(previous, { recursive: true, force: true });
+    await renameWhenReleased(layout.binaries, previous);
+    moved = true;
+    await cp(incoming, layout.binaries, { recursive: true });
+    const me = `${process.env.USERDOMAIN ?? ''}\\${process.env.USERNAME ?? ''}`;
+    await run('icacls', [layout.binaries, '/grant', `${me}:(OI)(CI)F`, `${NETWORK_SERVICE}:(OI)(CI)RX`, '/Q']);
+    await server.start();
+    await services.start();
+    if (!(await waitForHealth(root, options.healthSeconds ?? 90))) throw new Error('The application does not answer on the new PostgreSQL');
+  } catch (error) {
+    report(`PostgreSQL ${offered.major}.${offered.minor} did not work; going back to ${installed.major}.${installed.minor}`);
+    await services.stop().catch(() => undefined);
+    await server.stop().catch(() => undefined);
+    // Only a folder that was really moved aside is put back; if nothing moved, the installed programs are still in place.
+    if (moved) {
+      await rm(layout.binaries, { recursive: true, force: true });
+      await renameWhenReleased(previous, layout.binaries);
+    }
+    await server.start();
+    await services.start();
+    throw new Error(`PostgreSQL update failed and ${installed.major}.${installed.minor} was restored: ${(error as Error).message}`, { cause: error });
+  }
+  report(`PostgreSQL ${offered.major}.${offered.minor} is running; the previous programs are kept in ${previous}`);
+  return 'updated';
+}

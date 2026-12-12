@@ -19,6 +19,10 @@ const schema = z.object({
   PG_BIN: z.string().default(''),
   /** Folder where new releases are published, to announce them. */
   UPDATE_SOURCE: z.string().default(''),
+  /** A private GitHub repository (`owner/name`) and a token that only reads its releases, to announce new versions. */
+  UPDATE_REPOSITORY: z.string().default(''),
+  UPDATE_TOKEN: z.string().default(''),
+  UPDATE_CHANNEL: z.enum(['stable', 'next']).default('stable'),
 });
 
 const LOOPBACK = new Set(['127.0.0.1', '::1', 'localhost']);

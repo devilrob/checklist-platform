@@ -70,6 +70,31 @@ Same result, step by step:
 Back up `config\.env` apart from the database: without `APP_MASTER_KEY` the stored secrets cannot be
 read.
 
+## Publishing a release (development)
+
+1. Merge the changes into `main`. Raise `version` in `package.json` and add a `## <version>` section to `CHANGELOG.md`:
+   what changed, in words an administrator understands. A migration must always keep the previous version working, so that
+   an automatic return to it is possible.
+2. `pnpm publish-release --key C:\keys\platform\release.key --winsw <WinSW-x64.exe> --pgsql <PostgreSQL folder>`
+   builds the signed release and shows what would be published. Leave `--pgsql` out for a lighter release that only updates
+   the application. A version with a hyphen (`8.1.0-rc.1`) is published as a pre-release.
+3. Run it again with `--yes` to publish the GitHub release. Servers on the `stable` channel see full releases; servers on
+   `next` also see pre-releases. Try a pre-release on a test server first.
+
+The signing key never leaves your machine: GitHub only stores the already signed files.
+
+## Updating a server
+
+Create once a fine-grained GitHub token with read-only access to the repository's contents, and give it to the installer
+(or put `UPDATE_REPOSITORY`, `UPDATE_TOKEN` and `UPDATE_CHANNEL` in `config\.env`).
+
+- Double-click `C:\Platform\Update.cmd`: it finds the newest release, downloads it, checks the signature, backs up, switches
+  and checks that the application answers, undoing everything if it does not. Then it applies a newer minor version of the
+  included PostgreSQL if the release carries one.
+- `platform.cmd check-update --root C:\Platform` only says whether there is something newer (and its notes).
+- `platform.cmd update-database --root C:\Platform` applies the PostgreSQL step by itself. Moving to a new major
+  version of PostgreSQL is not covered: it needs a migration.
+
 ## Day to day (elevated console)
 
 | Command | What it does |

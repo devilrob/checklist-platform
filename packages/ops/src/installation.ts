@@ -51,7 +51,7 @@ async function database(root: string): Promise<Database> {
 }
 
 /** Antivirus holds freshly written files for a moment, which blocks renaming their folder on Windows. */
-async function renameWhenReleased(from: string, to: string): Promise<void> {
+export async function renameWhenReleased(from: string, to: string): Promise<void> {
   for (let attempt = 1; ; attempt += 1) {
     try {
       return await rename(from, to);
@@ -134,6 +134,11 @@ TLS_PFX_PASSPHRASE=
 APP_MASTER_KEY=${randomBytes(32).toString('base64')}
 DATA_DIR=${data}
 UPDATE_SOURCE=
+# Updates from a private GitHub repository: owner/name and a token that can only read its releases.
+UPDATE_REPOSITORY=
+UPDATE_TOKEN=
+# stable follows full releases; next also follows pre-releases.
+UPDATE_CHANNEL=stable
 `;
 
 /** First installation: unpacks the release and records the key every later update must be signed with. */
