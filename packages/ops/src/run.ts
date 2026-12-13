@@ -21,3 +21,9 @@ export function run(command: string, args: string[], options: { cwd?: string; en
  * Not a default for every command: backups and others take paths relative to where the process runs.
  */
 export const neutralDirectory = process.platform === 'win32' ? process.env.SystemRoot : undefined;
+
+/**
+ * A console started from PowerShell 7 hands its module folders to Windows PowerShell 5.1, which then loads modules written for 7
+ * ("Cannot find drive Cert", "Cannot find an overload for ExtractToDirectory"). The 5.1 folders alone are what it needs.
+ */
+export const windowsPowerShellModules = () => `${process.env.ProgramFiles ?? 'C:\\Program Files'}\\WindowsPowerShell\\Modules;${process.env.SystemRoot ?? 'C:\\Windows'}\\system32\\WindowsPowerShell\\v1.0\\Modules`;

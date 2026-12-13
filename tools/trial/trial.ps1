@@ -12,6 +12,7 @@ param(
   [switch] $Remove
 )
 $ErrorActionPreference = 'Stop'
+$env:PSModulePath = "$env:ProgramFiles\WindowsPowerShell\Modules;$env:SystemRoot\system32\WindowsPowerShell\v1.0\Modules"
 $PSNativeCommandUseErrorActionPreference = $true
 
 $server = Join-Path $Root 'server'

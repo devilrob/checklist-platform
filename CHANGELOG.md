@@ -3,6 +3,12 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.5
+
+- Fixed: the self-signed certificate could not be made on some machines ("Cannot find drive. A drive with the name 'Cert' does not exist"). It is now made with .NET directly and no longer touches the machine's certificate store.
+- A setup that stopped after unpacking (the application never started) can now be started over: it offers to delete what it left, including its PostgreSQL service.
+- The installer and update scripts use only Windows PowerShell's own modules, whatever console started them.
+
 ## 8.0.0-rc.4
 
 - Fixed: the installer failed to unpack the release in Windows PowerShell 5.1 ("Cannot find an overload for ExtractToDirectory").
