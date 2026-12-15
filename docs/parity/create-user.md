@@ -15,9 +15,9 @@ V8 crea la cuenta con lo que se escribe en el formulario. V7 construye la cuenta
 
 | # | Función en V7 | V8 | Estado | Decisión |
 |---|---|---|---|---|
-| A1 | Modo "copiar de usuario" toma la **OU del modelo** (`template.targetOu`) | La OU viene del campo escrito o de la OU por defecto. `lookup/user` ni siquiera devuelve el DN. | **Falta** (causa del fallo que viste) | |
-| A2 | Copia departamento, oficina, cargo, empresa y descripción del modelo si no se escriben | `lookup/user` devuelve departamento, oficina, cargo y empresa y la pantalla los copia. **No devuelve la descripción** (`LookedUpUser` no tiene ese campo), así que queda lo que se escribió a mano | **Parcial** (falta la descripción) | |
-| A3 | Copia los **correos alias (`proxyAddresses`)** del modelo y arma los del nuevo (`ad.proxyAddresses`) | Fijo `SMTP:<upn>` (`job.ts`) | **Falta** | |
+| A1 | Modo "copiar de usuario" toma la **OU del modelo** (`template.targetOu`) | Hecho: el servidor lee al modelo al revisar y al crear; la OU escrita gana, luego la del modelo, luego la por defecto | **Hecho** (paso 1) | |
+| A2 | Copia departamento, oficina, cargo, empresa y descripción del modelo si no se escriben | Hecho en el servidor (y la pantalla los rellena) | **Hecho** (paso 1) | |
+| A3 | Copia los **correos alias (`proxyAddresses`)** del modelo y arma los del nuevo | Hecho: dominios del modelo, conserva cuál es el principal; sin modelo, el dominio configurado | **Hecho** (paso 1) | |
 | A4 | Modo manual: recomienda grupos de AD según usuarios activos parecidos (mismo departamento/oficina/cargo; ≥90 % requerido, ≥50 % sugerido) | Sin recomendaciones; las reglas guardadas de V7 "se reemplazan por plantillas por rol" y no se importan | **Falta** (decisión ya tomada en la importación, no confirmada por ti) | |
 | A5 | Recomendación de grupos de la nube y buzones compartidos por usuarios parecidos (muestra de 10) | No existe | **Falta** | |
 | A6 | Nombre de usuario sugerido, cuenta admin con sufijo, UPN con sufijo configurado | `suggestUsername`, `(Admin)` y sufijo | Hecho | |

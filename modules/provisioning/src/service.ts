@@ -1,14 +1,18 @@
 /** The rules for turning what was typed into the account that would be created. */
-import { classifyGroups, type Directory, DirectoryError, suggestUsername } from '@platform/directory';
-import { type NormalizedPlan, type PlanInput, type Settings } from './model.js';
+import { classifyGroups, type Directory, DirectoryError, type DirectoryUser, parentDn, proxyAddressesFor, suggestUsername } from '@platform/directory';
+import { fitText, type NormalizedPlan, type PlanInput, type Settings } from './model.js';
 
 export type PlanProblem = 'no_username' | 'no_suffix' | 'no_ou';
 
-export function normalize(input: PlanInput, settings: Settings): { plan: NormalizedPlan } | { problem: PlanProblem } {
+/**
+ * What is typed wins; what is empty comes from the person being copied, and only then from the settings.
+ * The copy happens here, on the server, so the plan that was reviewed is the plan that is created.
+ */
+export function normalize(input: PlanInput, settings: Settings, model: DirectoryUser | null = null): { plan: NormalizedPlan } | { problem: PlanProblem } {
   const sam = input.sam || suggestUsername(input.firstName, input.lastName, input.admin);
   if (!sam) return { problem: 'no_username' };
   if (!settings.upnSuffix) return { problem: 'no_suffix' };
-  const targetOu = input.targetOu || settings.defaultOu;
+  const targetOu = input.targetOu || (model ? parentDn(model.dn) : '') || settings.defaultOu;
   if (!targetOu) return { problem: 'no_ou' };
   const unique = <T>(items: T[], key: (item: T) => string) => [...new Map(items.map((item) => [key(item).toLowerCase(), item])).values()];
   return {
@@ -19,11 +23,12 @@ export function normalize(input: PlanInput, settings: Settings): { plan: Normali
       givenName: input.firstName,
       surname: input.lastName,
       targetOu,
-      department: input.department,
-      office: input.office,
-      title: input.title,
-      company: input.company || settings.company,
-      description: input.description,
+      department: input.department || fitText(model?.department ?? '', 120),
+      office: input.office || fitText(model?.office ?? '', 120),
+      title: input.title || fitText(model?.title ?? '', 120),
+      company: input.company || fitText(model?.company ?? '', 120) || settings.company,
+      description: input.description || fitText(model?.description ?? '', 300),
+      proxyAddresses: proxyAddressesFor(sam, model?.proxyAddresses ?? [], [settings.upnSuffix]),
       adGroups: unique(input.adGroups, (entry) => entry),
       cloudItems: unique(input.cloudItems, (item) => item.graphId),
     },

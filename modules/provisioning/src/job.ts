@@ -43,7 +43,7 @@ export async function createAccount(context: TaskContext, requestId: string, id:
     }
     const created = await directory.createUser({
       sam: plan.sam, upn: plan.upn, displayName: plan.displayName, givenName: plan.givenName, surname: plan.surname, targetOu: plan.targetOu, department: plan.department,
-      office: plan.office, title: plan.title, company: plan.company, description: plan.description, password, proxyAddresses: [`SMTP:${plan.upn}`],
+      office: plan.office, title: plan.title, company: plan.company, description: plan.description, password, proxyAddresses: plan.proxyAddresses?.length ? plan.proxyAddresses : [`SMTP:${plan.upn}`],
     });
     // From here the account exists: whatever fails next is reported as "partial", never as "failed".
     exists = true;
