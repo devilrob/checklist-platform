@@ -77,6 +77,37 @@ $q = ([string]$in.query).ToLowerInvariant()
 $all = @(Get-ADOrganizationalUnit @p | Where-Object { -not $q -or $_.Name.ToLowerInvariant().Contains($q) -or $_.DistinguishedName.ToLowerInvariant().Contains($q) } | Select-Object -First 100)
 Out-Json @{ items = @($all | ForEach-Object { @{ dn = [string]$_.DistinguishedName; name = [string]$_.Name } }) }
 `),
+  'similar-users.ps1': body(String.raw`
+$safe = Escape-Ldap ([string]$in.department)
+$limit = [int]$in.limit
+if ($limit -lt 1 -or $limit -gt 5000) { $limit = 2000 }
+$p = @{
+  # Active people only (the disabled bit is off). The caller compares the department exactly; this only narrows the search.
+  LDAPFilter = "(&(objectCategory=person)(objectClass=user)(!(userAccountControl:1.2.840.113556.1.4.803:=2))(department=*$safe*))"
+  Properties = @('sAMAccountName','displayName','department','physicalDeliveryOfficeName','title','memberOf')
+  ResultSetSize = $limit + 1
+}
+Add-Common $p
+$all = @(Get-ADUser @p)
+$items = @($all | Select-Object -First $limit | ForEach-Object {
+  @{ sam = [string]$_.SamAccountName; displayName = [string]$_.DisplayName; department = [string]$_.Department; office = [string]$_.physicalDeliveryOfficeName; title = [string]$_.Title; memberOf = @($_.MemberOf | ForEach-Object { [string]$_ }) }
+})
+Out-Json @{ truncated = ($all.Count -gt $limit); items = $items }
+`),
+  'profile-scopes.ps1': body(String.raw`
+$p = @{
+  LDAPFilter = '(&(objectCategory=person)(objectClass=user)(!(userAccountControl:1.2.840.113556.1.4.803:=2))(department=*))'
+  Properties = @('department','physicalDeliveryOfficeName','title')
+  ResultSetSize = 20000
+}
+Add-Common $p
+$seen = @{}
+foreach ($u in @(Get-ADUser @p)) {
+  $key = "$($u.Department)|$($u.physicalDeliveryOfficeName)|$($u.Title)"
+  if (-not $seen.ContainsKey($key)) { $seen[$key] = @{ department = [string]$u.Department; office = [string]$u.physicalDeliveryOfficeName; title = [string]$u.Title } }
+}
+Out-Json @{ items = @($seen.Values) }
+`),
   'create-user.ps1': body(String.raw`
 $securePassword = ConvertTo-SecureString ([string]$in.password) -AsPlainText -Force
 $in.password = $null

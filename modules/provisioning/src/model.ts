@@ -185,6 +185,17 @@ export interface LookedUpUser {
   groups: { dn: string; cn: string; copy: boolean; why: string | null }[];
 }
 
+/** The groups people in the same role already have, as the creation screen shows them. */
+export interface Recommendations {
+  scope: 'exact' | 'department_office' | 'department' | 'none';
+  /** How many similar people the groups were counted among. */
+  matched: number;
+  /** More people matched than could be read: the shares are of the ones read. */
+  truncated: boolean;
+  people: { sam: string; displayName: string }[];
+  groups: { dn: string; cn: string; coverage: number; decision: 'required' | 'suggested'; sample: string[]; copy: boolean; why: 'privileged' | 'unverified' | null }[];
+}
+
 // ---- Membership review ----
 
 export type ChangeStatus = 'applying' | 'applied' | 'simulated' | 'failed' | 'uncertain';

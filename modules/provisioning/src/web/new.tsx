@@ -1,13 +1,23 @@
 import { api, Button, Card, Field, Notice, Page, Select } from '@platform/ui';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CLOUD_KINDS, type CloudItem, fitText, type LookedUpUser, type NormalizedPlan } from '../model.js';
+import { CLOUD_KINDS, type CloudItem, fitText, type LookedUpUser, type NormalizedPlan, type Recommendations } from '../model.js';
 import { ModeBanner, Problem, Tabs, useConfig } from './common.js';
 
 interface Reviewed { plan: NormalizedPlan; version: string; privileged: { dn: string; cn: string }[]; unverified: { dn: string; cn: string }[]; taken: boolean; simulated: boolean }
 interface Found { dn: string; cn: string; copy: boolean }
+
+/** The value after the person stops typing for a moment: the directory is not asked at every key. */
+function useSettled<T>(value: T, ms = 600): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), ms);
+    return () => clearTimeout(timer);
+  }, [value, ms]);
+  return settled;
+}
 
 const BLANK = { firstName: '', lastName: '', sam: '', admin: false, targetOu: '', department: '', office: '', title: '', company: '', description: '' };
 
@@ -45,6 +55,30 @@ function Creator({ permissions }: { permissions: string[] }) {
     mutationFn: () => api<{ id: string }>('POST', '/api/provisioning/requests', { ...body(), id: id.current, planVersion: reviewed?.version, password }),
     onSuccess: (made) => void navigate({ to: '/provisioning/$id', params: { id: made.id } }),
   });
+  // People with the same role usually have the same groups: offered when nobody is being copied.
+  const [roleDepartment = '', roleOffice = '', roleTitle = ''] = JSON.parse(useSettled(JSON.stringify([form.department.trim(), form.office.trim(), form.title.trim()]))) as string[];
+  const role = { department: roleDepartment, office: roleOffice, title: roleTitle };
+  const scopes = useQuery({
+    queryKey: ['provisioning', 'scopes', role.department, role.office],
+    queryFn: () => api<{ departments: string[]; offices: string[]; titles: string[] }>('GET', `/api/provisioning/lookup/scopes?department=${encodeURIComponent(role.department)}&office=${encodeURIComponent(role.office)}`),
+    staleTime: 60_000, retry: false,
+  });
+  const similar = useQuery({
+    queryKey: ['provisioning', 'similar', role.department, role.office, role.title],
+    queryFn: () => api<Recommendations>('GET', `/api/provisioning/recommendations?department=${encodeURIComponent(role.department)}&office=${encodeURIComponent(role.office)}&title=${encodeURIComponent(role.title)}`),
+    enabled: !copied && role.department !== '', staleTime: 60_000, retry: false,
+  });
+  // The groups nearly everyone in the role has are put in the plan once; whoever removes one is not asked again.
+  const offered = useRef(new Set<string>());
+  const suggestions = similar.data;
+  useEffect(() => {
+    if (!suggestions || copied) return;
+    const wanted = suggestions.groups.filter((group) => group.decision === 'required' && group.copy && !offered.current.has(group.dn.toLowerCase()));
+    if (!wanted.length) return;
+    for (const group of wanted) offered.current.add(group.dn.toLowerCase());
+    setReviewed(null);
+    setGroups((current) => [...current, ...wanted.map((group) => group.dn).filter((dn) => !current.includes(dn))]);
+  }, [suggestions, copied]);
   const toggle = (dn: string) => { setReviewed(null); setGroups((current) => (current.includes(dn) ? current.filter((entry) => entry !== dn) : [...current, dn])); };
   const blocked = reviewed && (reviewed.taken || reviewed.privileged.length > 0 || reviewed.unverified.length > 0);
   const cn = (dn: string) => /^CN=((?:\\.|[^,\\])*)/i.exec(dn)?.[1] ?? dn;
@@ -73,14 +107,33 @@ function Creator({ permissions }: { permissions: string[] }) {
           <Field label={`${t('provisioning.lastName')} *`} value={form.lastName} onChange={(event) => change({ lastName: event.target.value })} />
           <Field label={t('provisioning.username')} hint={t('provisioning.usernameHint')} value={form.sam} maxLength={20} onChange={(event) => change({ sam: event.target.value })} />
           <Field label={t('provisioning.ou')} hint={t('provisioning.ouHint', { ou: config.data?.defaultOu ?? '' })} value={form.targetOu} onChange={(event) => change({ targetOu: event.target.value })} />
-          <Field label={t('provisioning.department')} value={form.department} onChange={(event) => change({ department: event.target.value })} />
-          <Field label={t('provisioning.office')} value={form.office} onChange={(event) => change({ office: event.target.value })} />
-          <Field label={t('provisioning.jobTitle')} value={form.title} onChange={(event) => change({ title: event.target.value })} />
+          <Field label={t('provisioning.department')} list="role-departments" value={form.department} onChange={(event) => change({ department: event.target.value })} />
+          <Field label={t('provisioning.office')} list="role-offices" value={form.office} onChange={(event) => change({ office: event.target.value })} />
+          <Field label={t('provisioning.jobTitle')} list="role-titles" value={form.title} onChange={(event) => change({ title: event.target.value })} />
           <Field label={t('provisioning.company')} value={form.company} onChange={(event) => change({ company: event.target.value })} />
         </div>
+        <datalist id="role-departments">{scopes.data?.departments.map((entry) => <option key={entry} value={entry} />)}</datalist>
+        <datalist id="role-offices">{scopes.data?.offices.map((entry) => <option key={entry} value={entry} />)}</datalist>
+        <datalist id="role-titles">{scopes.data?.titles.map((entry) => <option key={entry} value={entry} />)}</datalist>
         <Field label={t('provisioning.description')} value={form.description} onChange={(event) => change({ description: event.target.value })} />
         <label className="flex items-center gap-2"><input type="checkbox" checked={form.admin} onChange={(event) => change({ admin: event.target.checked })} /> {t('provisioning.adminAccount')}</label>
       </Card>
+      {!copied && suggestions && suggestions.groups.length > 0 && (
+        <Card title={t('provisioning.similarTitle')}>
+          <p className="text-sm opacity-80">{t('provisioning.similarHelp', { count: suggestions.matched, scope: t(`provisioning.scope.${suggestions.scope}`) })}{suggestions.truncated && ` ${t('provisioning.similarTruncated')}`}</p>
+          <ul className="space-y-1">
+            {suggestions.groups.map((group) => (
+              <li key={group.dn} className="flex flex-wrap items-center gap-2">
+                <span>{group.cn}</span>
+                <span className="text-sm opacity-80">{t('provisioning.coverage', { percent: Math.round(group.coverage * 100) })}</span>
+                {group.copy
+                  ? <Button variant="secondary" disabled={groups.includes(group.dn)} onClick={() => toggle(group.dn)}>{t('provisioning.add')}</Button>
+                  : <span className="text-sm opacity-80">{t(`provisioning.why.${group.why}`)}</span>}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       <Card title={t('provisioning.adGroups')}>
         {groups.length === 0 && <p>{t('provisioning.none')}</p>}
         <ul className="space-y-1">

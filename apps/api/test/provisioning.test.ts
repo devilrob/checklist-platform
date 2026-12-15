@@ -1,6 +1,7 @@
 import { type Connections, realConnections, useConnections } from '@modules/provisioning/directory';
 import { v7Import } from '@modules/provisioning/import';
 import { applyCloudTasks, closeStuck, createAccount, startWaiting } from '@modules/provisioning/job';
+import { recommend, scopeChoices } from '@modules/provisioning/recommend';
 import { daily } from '@modules/provisioning/tasks';
 import { SecretStore, type TaskContext } from '@platform/core';
 import { connect, organizations } from '@platform/db';
@@ -229,6 +230,77 @@ describe('copying from a person', () => {
     fake.added.length = 0;
     fake.users.delete('nuriagil');
     await settings();
+  });
+});
+
+describe('groups people in the same role have', () => {
+  const person = (sam: string, department: string, office: string, title: string, memberOf: string[]) => ({ sam, displayName: sam, department, office, title, memberOf });
+  const ALL = 'CN=Domain Users,CN=Users,DC=example,DC=test';
+  const staff = [
+    person('a', 'Sales', 'HQ', 'Rep', [ALL, SALES, FINANCE]),
+    person('b', 'sales ', 'hq', 'rep', [ALL, SALES, FINANCE]),
+    person('c', 'Sales', 'HQ', 'Rep', [ALL, SALES]),
+    person('d', 'Sales', 'Remote', 'Manager', [ALL, SALES]),
+    person('e', 'Support', 'HQ', 'Rep', [ALL, 'CN=Tickets,OU=Groups,DC=example,DC=test']),
+  ];
+
+  it('uses the narrowest group of similar people that exists, and says how many it counted', () => {
+    const exact = recommend(staff, { department: 'Sales', office: 'HQ', title: 'Rep' });
+    expect(exact).toMatchObject({ scope: 'exact', matched: 3 });
+    // Everybody is in Domain Users, so it says nothing; Sales has all three, Finance two of three.
+    expect(exact.groups.map((group) => [group.cn, group.decision, Math.round(group.coverage * 100)])).toEqual([['Sales', 'required', 100], ['Finance', 'suggested', 67]]);
+    expect(recommend(staff, { department: 'Sales', office: 'HQ', title: 'Wizard' })).toMatchObject({ scope: 'department_office', matched: 3 });
+    expect(recommend(staff, { department: 'Sales', office: 'Nowhere', title: '' })).toMatchObject({ scope: 'department', matched: 4 });
+    expect(recommend(staff, { department: 'Nothing', office: '', title: '' })).toMatchObject({ scope: 'none', groups: [] });
+  });
+
+  it('offers nothing when no department is known, instead of comparing people who have none', () => {
+    const blank = [person('x', '', '', '', [SALES]), person('y', '', '', '', [SALES])];
+    expect(recommend(blank, { department: '', office: '', title: '' })).toMatchObject({ scope: 'none', matched: 0, groups: [] });
+  });
+
+  it('drops groups that fewer than half of the people have', () => {
+    const mixed = [person('a', 'Ops', '', '', [SALES]), person('b', 'Ops', '', '', [FINANCE]), person('c', 'Ops', '', '', ['CN=Other,OU=Groups,DC=example,DC=test']), person('d', 'Ops', '', '', ['CN=Odd,OU=Groups,DC=example,DC=test'])];
+    expect(recommend(mixed, { department: 'ops', office: '', title: '' }).groups).toEqual([]);
+    // Exactly half is enough to be offered, not to be taken for granted.
+    expect(recommend([...mixed.slice(0, 2)], { department: 'ops', office: '', title: '' }).groups.map((group) => group.decision)).toEqual(['suggested', 'suggested']);
+  });
+
+  it('narrows the choices by what was chosen so far', () => {
+    const all = staff.map(({ department, office, title }) => ({ department, office, title }));
+    expect(scopeChoices(all, { department: '', office: '' }).departments).toEqual(['sales', 'Sales', 'Support'].sort((a, b) => a.localeCompare(b)));
+    expect(scopeChoices(all, { department: 'sales', office: '' })).toMatchObject({ offices: ['hq', 'HQ', 'Remote'].sort((a, b) => a.localeCompare(b)) });
+    expect(scopeChoices(all, { department: 'Sales', office: 'Remote' }).titles).toEqual(['Manager']);
+  });
+
+  it('answers from the directory, never offering a group that gives power', async () => {
+    await settings();
+    const ROLE = 'CN=Ops Admin,OU=Groups,DC=example,DC=test';
+    fake.addGroup(ROLE, { adminCount: 1 });
+    for (const sam of ['r1', 'r2', 'r3']) fake.addUser({ sam, displayName: sam, department: 'Rol', office: 'Oficina', title: 'Jefe', memberOf: [SALES, ROLE, 'CN=Gone,OU=Groups,DC=example,DC=test'] });
+    fake.addUser({ sam: 'r4', displayName: 'r4', department: 'Rol', office: 'Oficina', title: 'Jefe', memberOf: [SALES] });
+    fake.disabled.add('r4');
+    const found = (await admin.call('GET', '/api/provisioning/recommendations?department=Rol&office=Oficina&title=Jefe')).body as {
+      scope: string; matched: number; groups: { cn: string; copy: boolean; why: string | null; decision: string }[];
+    };
+    // The disabled account is not counted.
+    expect(found).toMatchObject({ scope: 'exact', matched: 3 });
+    expect(found.groups.map((group) => [group.cn, group.decision, group.copy, group.why]).sort()).toEqual([
+      ['Gone', 'required', false, 'unverified'], ['Ops Admin', 'required', false, 'privileged'], ['Sales', 'required', true, null],
+    ]);
+    expect((await admin.call('GET', '/api/provisioning/recommendations?department=')).body).toMatchObject({ scope: 'none', groups: [] });
+    const lists = (await admin.call('GET', '/api/provisioning/lookup/scopes?department=Rol')).body as { departments: string[]; offices: string[]; titles: string[] };
+    expect(lists.departments).toContain('Rol');
+    expect(lists.offices).toEqual(['Oficina']);
+    fake.failWith = { method: 'similarUsers', error: new DirectoryError('down', 'unavailable') };
+    expect((await admin.call('GET', '/api/provisioning/recommendations?department=Rol')).status).toBe(503);
+    for (const sam of ['r1', 'r2', 'r3', 'r4']) fake.users.delete(sam);
+    fake.disabled.clear();
+  });
+
+  it('is for people who may create users', async () => {
+    expect((await viewer.call('GET', '/api/provisioning/recommendations?department=Rol')).status).toBe(403);
+    expect((await viewer.call('GET', '/api/provisioning/lookup/scopes')).status).toBe(403);
   });
 });
 

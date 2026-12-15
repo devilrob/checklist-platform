@@ -1,5 +1,5 @@
 import { cnFromDn } from './naming.js';
-import { type AdMemberships, type CreatedUser, type Directory, DirectoryError, type DirectoryGroup, type DirectoryUser, type GroupResult, type NewUser, type OrganizationalUnit } from './types.js';
+import { type AdMemberships, type CreatedUser, type Directory, DirectoryError, type DirectoryGroup, type DirectoryUser, type GroupResult, type NewUser, type OrganizationalUnit, type ProfileScope } from './types.js';
 
 /** An in-memory directory for tests and demonstrations. It behaves like a real one that is allowed to write. */
 export class FakeDirectory implements Directory {
@@ -18,6 +18,8 @@ export class FakeDirectory implements Directory {
   removed: { sam: string; group: string }[] = [];
   /** Groups whose addition is refused, with the reason. */
   refuse = new Map<string, string>();
+  /** Users whose account is disabled: they are never counted as similar people. */
+  disabled = new Set<string>();
 
   addUser(user: Partial<DirectoryUser> & { sam: string }): this {
     this.users.set(user.sam.toLowerCase(), {
@@ -50,6 +52,24 @@ export class FakeDirectory implements Directory {
   async listOus(query = ''): Promise<OrganizationalUnit[]> {
     this.check('listOus');
     return this.ous.filter((ou) => ou.name.toLowerCase().includes(query.toLowerCase()));
+  }
+  async similarUsers(department: string, limit = 2000) {
+    this.check('similarUsers');
+    const wanted = department.toLowerCase();
+    const all = [...this.users.values()].filter((user) => user.department.toLowerCase().includes(wanted) && !this.disabled.has(user.sam.toLowerCase()));
+    return {
+      truncated: all.length > limit,
+      items: all.slice(0, limit).map((user) => ({ sam: user.sam, displayName: user.displayName, department: user.department, office: user.office, title: user.title, memberOf: [...user.memberOf] })),
+    };
+  }
+  async profileScopes(): Promise<ProfileScope[]> {
+    this.check('profileScopes');
+    const seen = new Map<string, ProfileScope>();
+    for (const user of this.users.values()) {
+      if (this.disabled.has(user.sam.toLowerCase()) || !user.department) continue;
+      seen.set(JSON.stringify([user.department, user.office, user.title]), { department: user.department, office: user.office, title: user.title });
+    }
+    return [...seen.values()];
   }
   async memberships(identity: string): Promise<AdMemberships | null> {
     this.check('memberships');

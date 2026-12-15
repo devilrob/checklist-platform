@@ -11,9 +11,10 @@ import { connections } from './directory.js';
 import { manifest } from './manifest.js';
 import { MembershipController } from './membership-api.js';
 import {
-  type CreateInput, createSchema, type LookedUpUser, type NormalizedPlan, PAGE_SIZE, type PlanInput, planSchema, planVersionOf, type RequestDetail, type RequestList, type RequestRow, SETTINGS_KEY, type Settings, settingsSchema,
+  type CreateInput, createSchema, type LookedUpUser, type NormalizedPlan, PAGE_SIZE, type PlanInput, planSchema, planVersionOf, type Recommendations, type RequestDetail, type RequestList, type RequestRow, SETTINGS_KEY, type Settings, settingsSchema,
   type TaskRow,
 } from './model.js';
+import { recommend, scopeChoices } from './recommend.js';
 import { requests, tasks } from './schema.js';
 import { inspect, normalize } from './service.js';
 import { CREDENTIAL_SECRET, GRAPH_SECRET, passwordSecret, readSettings } from './store.js';
@@ -148,6 +149,44 @@ class ProvisioningController {
   @Permission('provisioning.create')
   async lookupOus(@Query('q') q: string | undefined, @Session() session: CurrentSession) {
     return this.asking(async () => (await this.directory(session.orgId)).listOus((q ?? '').trim().slice(0, 100)));
+  }
+
+  private scopeCache = new Map<string, { at: number; items: Awaited<ReturnType<Directory['profileScopes']>> }>();
+
+  /** The departments, offices and titles people have, to choose from while typing. Read at most every two minutes. */
+  @Get('lookup/scopes')
+  @Permission('provisioning.create')
+  async lookupScopes(@Query('department') department: string | undefined, @Query('office') office: string | undefined, @Session() session: CurrentSession) {
+    const cached = this.scopeCache.get(session.orgId);
+    if (!cached || Date.now() - cached.at > 120_000) {
+      const items = await this.asking(async () => (await this.directory(session.orgId)).profileScopes());
+      this.scopeCache.set(session.orgId, { at: Date.now(), items });
+    }
+    return scopeChoices(this.scopeCache.get(session.orgId)!.items, { department: (department ?? '').slice(0, 120), office: (office ?? '').slice(0, 120) });
+  }
+
+  /** Groups that most people with the same department, office and title already have. Only reads. */
+  @Get('recommendations')
+  @Permission('provisioning.create')
+  async recommendations(
+    @Query('department') department: string | undefined, @Query('office') office: string | undefined, @Query('title') title: string | undefined, @Session() session: CurrentSession,
+  ): Promise<Recommendations> {
+    const wanted = { department: (department ?? '').trim().slice(0, 120), office: (office ?? '').trim().slice(0, 120), title: (title ?? '').trim().slice(0, 120) };
+    if (!wanted.department) return { scope: 'none', matched: 0, truncated: false, people: [], groups: [] };
+    const settings = await readSettings(this.db, session.orgId);
+    return this.asking(async () => {
+      const directory = await this.directory(session.orgId, settings);
+      const read = await directory.similarUsers(wanted.department);
+      const found = recommend(read.items, wanted);
+      const known = await directory.groupsByDn(found.groups.map((group) => group.dn));
+      const { privileged, unverified } = classifyGroups(found.groups.map((group) => group.dn), known, settings.protectedGroups);
+      const why = new Map<string, 'privileged' | 'unverified'>([...privileged.map((entry) => [entry.dn.toLowerCase(), 'privileged'] as const), ...unverified.map((entry) => [entry.dn.toLowerCase(), 'unverified'] as const)]);
+      return {
+        scope: found.scope, matched: found.matched, truncated: read.truncated, people: found.people,
+        // A group that gives power over the directory is never put in a plan by itself, however many people have it.
+        groups: found.groups.map((group) => ({ ...group, copy: !why.has(group.dn.toLowerCase()), why: why.get(group.dn.toLowerCase()) ?? null })),
+      };
+    });
   }
 
   // ---- The plan and the request ----

@@ -38,6 +38,23 @@ export interface AdMemberships {
   groups: DirectoryGroup[];
 }
 
+/** An active person of a department, with what is needed to see which groups people in that role have. */
+export interface SimilarUser {
+  sam: string;
+  displayName: string;
+  department: string;
+  office: string;
+  title: string;
+  memberOf: string[];
+}
+
+/** One combination of department, office and title that active people have: it feeds the choices on the creation screen. */
+export interface ProfileScope {
+  department: string;
+  office: string;
+  title: string;
+}
+
 export interface OrganizationalUnit {
   dn: string;
   name: string;
@@ -79,6 +96,10 @@ export interface Directory {
   searchGroups(query: string, limit?: number): Promise<DirectoryGroup[]>;
   groupsByDn(dns: string[]): Promise<DirectoryGroup[]>;
   listOus(query?: string): Promise<OrganizationalUnit[]>;
+  /** Active people whose department contains this text (callers compare exactly), at most `limit`; `truncated` when there are more. */
+  similarUsers(department: string, limit?: number): Promise<{ items: SimilarUser[]; truncated: boolean }>;
+  /** The distinct department, office and title combinations of active people. */
+  profileScopes(): Promise<ProfileScope[]>;
   createUser(user: NewUser): Promise<CreatedUser>;
   addToGroups(sam: string, groupDns: string[]): Promise<GroupResult>;
   /** Null when there is no user with exactly this username or address. */
