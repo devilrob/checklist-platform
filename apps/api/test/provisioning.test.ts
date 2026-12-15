@@ -2,6 +2,7 @@ import { type Connections, realConnections, useConnections } from '@modules/prov
 import { v7Import } from '@modules/provisioning/import';
 import { applyCloudTasks, closeStuck, createAccount, startWaiting } from '@modules/provisioning/job';
 import { recommend, reconcile, scopeChoices } from '@modules/provisioning/recommend';
+import { failureCode } from '@modules/provisioning/service';
 import { daily } from '@modules/provisioning/tasks';
 import { SecretStore, type TaskContext } from '@platform/core';
 import { connect, organizations } from '@platform/db';
@@ -233,6 +234,20 @@ describe('copying from a person', () => {
   });
 });
 
+describe('why the directory refused', () => {
+  it('turns what Windows says into a cause, and keeps its words when it cannot tell', () => {
+    const refused = (text: string, code: 'refused' | 'timeout' = 'refused') => failureCode(new DirectoryError(text, code));
+    expect(refused('Access is denied')).toBe('ad_insufficient_rights');
+    expect(refused('Insufficient access rights to perform the operation')).toBe('ad_insufficient_rights');
+    expect(refused('The specified account already exists')).toBe('ad_already_exists');
+    expect(refused('The password does not meet the length, complexity, or history requirement of the domain.')).toBe('ad_password_policy');
+    expect(refused('Cannot find an object with identity: OU=Gone,DC=x')).toBe('ad_ou_missing');
+    expect(refused('The server is not operational')).toBe('ad_unreachable');
+    expect(refused('anything', 'timeout')).toBe('ad_timeout');
+    expect(refused('Something nobody expected')).toBe('Something nobody expected');
+  });
+});
+
 describe('groups people in the same role have', () => {
   const person = (sam: string, department: string, office: string, title: string, memberOf: string[]) => ({ sam, displayName: sam, department, office, title, memberOf });
   const ALL = 'CN=Domain Users,CN=Users,DC=example,DC=test';
@@ -446,7 +461,7 @@ describe('live creation', () => {
     fake.failWith = { method: 'createUser', error: new DirectoryError('Access denied', 'refused') };
     const first = (await make({ firstName: 'Fail', lastName: 'Then' })).body.id as string;
     await run(first);
-    expect(await detail(first)).toMatchObject({ status: 'failed', message: 'Access denied' });
+    expect(await detail(first)).toMatchObject({ status: 'failed', message: 'ad_insufficient_rights' });
     expect(await secrets.get(orgId, `provisioning.password.${first}`)).toBeNull();
     fake.failWith = null;
     const second = await make({ firstName: 'Fail', lastName: 'Then' });

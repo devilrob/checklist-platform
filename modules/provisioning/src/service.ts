@@ -51,4 +51,19 @@ export async function inspect(directory: Directory, plan: NormalizedPlan, settin
 }
 
 export const isDirectoryError = (error: unknown): error is DirectoryError => error instanceof DirectoryError;
+/**
+ * Why the directory refused to create an account, as a code the screen can explain. What cannot be told stays as the directory's own words,
+ * so nothing is hidden. The wording of a refusal comes from Windows and may be in the language of the server, so only what is stable is matched.
+ */
+export function failureCode(error: unknown): string {
+  const text = error instanceof Error ? error.message : String(error);
+  if (error instanceof DirectoryError && error.code === 'timeout') return 'ad_timeout';
+  if (/access (is )?denied|insufficient access|unauthorizedaccess|not have permission/i.test(text)) return 'ad_insufficient_rights';
+  if (/already exists|alias.*in use|entry exists|name.*in use/i.test(text)) return 'ad_already_exists';
+  if (/password.*(complex|length|history|policy|requirement)|does not meet/i.test(text)) return 'ad_password_policy';
+  if (/cannot find an object|no such object|directory object not found|distinguished name.*(invalid|not valid)|invalid dn|path.*not found/i.test(text)) return 'ad_ou_missing';
+  if (/server is not operational|unable to contact|no logon servers|could not be contacted|connection.*(refused|failed)|did not answer|rpc server/i.test(text)) return 'ad_unreachable';
+  return textOf(error);
+}
+
 export const textOf = (error: unknown): string => (error instanceof Error ? error.message : String(error)).slice(0, 500);

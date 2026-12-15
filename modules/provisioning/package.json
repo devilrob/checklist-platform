@@ -32,6 +32,10 @@
       "types": "./dist/directory.d.ts",
       "default": "./dist/directory.js"
     },
+    "./service": {
+      "types": "./dist/service.d.ts",
+      "default": "./dist/service.js"
+    },
     "./recommend": {
       "types": "./dist/recommend.d.ts",
       "default": "./dist/recommend.js"

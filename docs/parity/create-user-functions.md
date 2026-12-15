@@ -92,7 +92,7 @@ Inicio de sesión en dos pasos (AD y Microsoft) · "Copiar de un usuario de AD" 
 ## Orden propuesto de porte (cada paso: lectura a fondo + PR con datos falsos)
 
 1. **Copiar del modelo** (OU, alias, atributos, grupos protegidos excluidos) + lista de recomendaciones por usuarios parecidos de AD. *Lee a fondo:* nada nuevo, ya está leído.
-2. **Plan y revisión**: huella del plan, avisos, edición del plan (añadir/quitar elementos) y mensajes de fallo de AD.
+2. **Plan y revisión**: huella del plan (hecha: 409 si cambió), avisos y edición del plan (ya existían en V8: grupos privilegiados, sin verificar, usuario repetido, añadir/quitar), y **mensajes de fallo de AD (hecho en el paso 2)**: permisos, ya existe, política de contraseña, OU inexistente, sin conexión, tiempo agotado.
 3. **Nube, solo lectura**: grupos del modelo por Graph y recomendaciones de la nube. *Leer a fondo:* `graphService`.
 4. **Buzones compartidos, solo lectura**: catálogo, caché de permisos y su estado. *Leer a fondo:* `sharedMailbox*`, líneas 684-1100 de `cloudService`, los dos scripts de sincronización.
 5. **Aplicar a la nube**: Graph y Exchange con las reglas de autoridad, reintentos y estados. *Leer a fondo:* `exchangeMembershipAdapter`, `apply-cloud-item.ps1`, `worker.js`, `pendingCloudService`. Solo con respuestas falsas; sin tocar Exchange real hasta que autorices un recurso desechable.

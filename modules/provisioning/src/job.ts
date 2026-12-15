@@ -5,7 +5,7 @@ import { connections } from './directory.js';
 import { manifest } from './manifest.js';
 import type { NormalizedPlan } from './model.js';
 import { requests, tasks } from './schema.js';
-import { textOf } from './service.js';
+import { failureCode, textOf } from './service.js';
 import { passwordSecret, readSettings } from './store.js';
 
 const MAX_ATTEMPTS = 12;
@@ -64,7 +64,7 @@ export async function createAccount(context: TaskContext, requestId: string, id:
       await audit(db, { orgId, actor: claimed.actor, action: 'provisioning.request.partial', detail: { id, sam: plan.sam, simulated: claimed.simulated }, requestId }).catch(() => undefined);
       return;
     }
-    await finish('failed', textOf(error));
+    await finish('failed', failureCode(error));
   }
 }
 

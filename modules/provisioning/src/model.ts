@@ -120,7 +120,7 @@ export function planVersionOf(plan: NormalizedPlan): string {
 }
 
 /** Outcomes the application words itself: stored as codes so each screen can show them in its own language. */
-export const MESSAGE_CODES = ['groups_missing', 'mode_changed', 'record_failed', 'groups_unfinished', 'never_started', 'outcome_unknown'] as const;
+export const MESSAGE_CODES = ['groups_missing', 'mode_changed', 'record_failed', 'groups_unfinished', 'never_started', 'outcome_unknown', 'ad_insufficient_rights', 'ad_already_exists', 'ad_password_policy', 'ad_ou_missing', 'ad_unreachable', 'ad_timeout'] as const;
 
 export type RequestStatus = 'creating' | 'created' | 'partial' | 'failed' | 'simulated';
 export type TaskStatus = 'waiting' | 'applying' | 'applied' | 'failed' | 'cancelled' | 'simulated';
