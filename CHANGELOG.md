@@ -3,6 +3,10 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.8
+
+- TRIAL ONLY, DO NOT KEEP: this version does not start on purpose. Installing it should end with the application back on the previous version and the card saying it did not start. If it ever stays running, something is wrong.
+
 ## 8.0.0-rc.7
 
 - The Updates card has a **Check now** button, and a new release shows up within 5 minutes without restarting the service (it used to take 6 hours).
