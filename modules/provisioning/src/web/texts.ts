@@ -53,6 +53,9 @@ const en = {
     groups_missing: 'The account was created, but some groups were not added. See the list below.', mode_changed: 'The connection changed while the request waited. Nothing was created; start it again.',
     record_failed: 'The account was created, but the result could not be recorded. Check the directory.', groups_unfinished: 'The account was created, but the groups were not finished. Add the missing groups by hand.',
     never_started: 'The request never started, so nothing was created. Try again.', outcome_unknown: 'The creation did not finish and its outcome is unknown. Check the directory before trying again.',
+    ad_insufficient_rights: 'Active Directory refused: the account used does not have rights to create people in that organizational unit. Nothing was created.', ad_already_exists: 'Active Directory says that user already exists. Nothing was created; change the username.',
+    ad_password_policy: 'Active Directory refused the password: it does not meet the domain rules. Nothing was created; type another or let one be made.', ad_ou_missing: 'The organizational unit does not exist or is not valid. Nothing was created; choose another.',
+    ad_unreachable: 'Active Directory could not be reached. Nothing was created; check the connection and try again.', ad_timeout: 'Active Directory did not answer in time. Check the directory before trying again: the account may or may not exist.',
   },
   errors: {
     failed: 'Something went wrong. Try again.', directory_unavailable: 'Active Directory did not answer. Check the connection in Settings.', username_taken: 'That username already exists or is being created.',
@@ -121,6 +124,9 @@ const es: typeof en = {
     groups_missing: 'La cuenta se creó, pero algunos grupos no se agregaron. Mira la lista de abajo.', mode_changed: 'La conexión cambió mientras la solicitud esperaba. No se creó nada; empieza otra vez.',
     record_failed: 'La cuenta se creó, pero no se pudo registrar el resultado. Revisa el directorio.', groups_unfinished: 'La cuenta se creó, pero no se terminaron los grupos. Agrega a mano los que faltan.',
     never_started: 'La solicitud nunca empezó, así que no se creó nada. Inténtalo otra vez.', outcome_unknown: 'La creación no terminó y no se sabe qué pasó. Revisa el directorio antes de intentarlo otra vez.',
+    ad_insufficient_rights: 'Active Directory se negó: la cuenta usada no tiene derechos para crear personas en esa unidad organizativa. No se creó nada.', ad_already_exists: 'Active Directory dice que ese usuario ya existe. No se creó nada; cambia el usuario.',
+    ad_password_policy: 'Active Directory rechazó la contraseña: no cumple las reglas del dominio. No se creó nada; escribe otra o deja que se genere una.', ad_ou_missing: 'La unidad organizativa no existe o no es válida. No se creó nada; elige otra.',
+    ad_unreachable: 'No se pudo llegar a Active Directory. No se creó nada; revisa la conexión e inténtalo otra vez.', ad_timeout: 'Active Directory no respondió a tiempo. Revisa el directorio antes de intentarlo otra vez: la cuenta puede existir o no.',
   },
   errors: {
     failed: 'Algo salió mal. Inténtalo otra vez.', directory_unavailable: 'Active Directory no respondió. Revisa la conexión en Ajustes.', username_taken: 'Ese usuario ya existe o se está creando.',
