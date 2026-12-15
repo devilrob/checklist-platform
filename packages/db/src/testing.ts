@@ -26,6 +26,7 @@ export interface LocalPostgres {
 export async function startLocalPostgres(directory: string, options: { port?: number } = {}): Promise<LocalPostgres> {
   const port = options.port ?? (await freePort());
   const password = 'local-development-only';
+  const output: string[] = [];
   const server = new EmbeddedPostgres({
     databaseDir: directory,
     port,
@@ -35,10 +36,16 @@ export async function startLocalPostgres(directory: string, options: { port?: nu
     persistent: true,
     initdbFlags: ['--encoding=UTF8', '--locale=C'],
     postgresFlags: ['-c', 'listen_addresses=127.0.0.1'],
-    onLog: () => {},
+    onLog: (line) => { output.push(String(line)); output.splice(0, Math.max(0, output.length - 60)); },
+    onError: (line) => { output.push(String(line)); output.splice(0, Math.max(0, output.length - 60)); },
   });
-  if (!existsSync(join(directory, 'PG_VERSION'))) await server.initialise();
-  await server.start();
+  try {
+    if (!existsSync(join(directory, 'PG_VERSION'))) await server.initialise();
+    await server.start();
+  } catch (error) {
+    // The library rejects without a message when the server stops by itself while starting: its own output says why.
+    throw new Error(`PostgreSQL did not start: ${error instanceof Error ? error.message : 'stopped early'}\n${output.join('\n')}`);
+  }
   const url = (database: string) => `postgres://platform:${password}@127.0.0.1:${port}/${database}`;
   return {
     url,
