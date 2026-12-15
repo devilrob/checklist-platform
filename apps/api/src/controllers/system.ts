@@ -32,9 +32,11 @@ export class SystemController {
   @Permission('settings.manage')
   async updates(): Promise<UpdateInfo> {
     const progress = await readUpdateStatus(this.config.DATA_DIR);
+    const available = await this.published();
     return {
       current: version,
-      available: await this.published(),
+      available,
+      checkFailed: this.checked?.failed ?? false,
       updaterRunning: await updaterAlive(this.config.DATA_DIR),
       configured: Boolean(this.config.UPDATE_REPOSITORY && this.config.UPDATE_TOKEN),
       progress: progress && { id: progress.id, state: progress.state, requestedBy: progress.requestedBy, from: progress.from, to: progress.to, startedAt: progress.startedAt, finishedAt: progress.finishedAt, steps: progress.steps, error: progress.error },
@@ -54,19 +56,27 @@ export class SystemController {
     return { queued: true, id: queued.id };
   }
 
-  private checked: { at: number; release: { version: string; notes: string } | null } | null = null;
+  /** Asks GitHub right now, for the administrator who just published a release and does not want to wait. */
+  @Post('updates/check')
+  @HttpCode(200)
+  @Permission('settings.manage')
+  async check(): Promise<UpdateInfo> {
+    this.checked = null;
+    return this.updates();
+  }
+
+  private checked: { at: number; failed: boolean; release: { version: string; notes: string } | null } | null = null;
 
   /** Only an announcement: installing verifies the signature on the server. */
   private async published(): Promise<{ version: string; notes: string } | null> {
     if (this.config.UPDATE_REPOSITORY && this.config.UPDATE_TOKEN) {
-      // GitHub is asked at most every few hours, however many people open the page.
-      if (this.checked && Date.now() - this.checked.at < 6 * 3_600_000) return this.checked.release;
+      // GitHub is asked at most every few minutes, however many people open the page.
+      if (this.checked && Date.now() - this.checked.at < (this.checked.failed ? 60_000 : 300_000)) return this.checked.release;
       try {
         const release = await latestRelease({ repository: this.config.UPDATE_REPOSITORY, token: this.config.UPDATE_TOKEN, channel: this.config.UPDATE_CHANNEL });
-        this.checked = { at: Date.now(), release: release && isNewer(release.version, version) ? { version: release.version, notes: release.notes } : null };
+        this.checked = { at: Date.now(), failed: false, release: release && isNewer(release.version, version) ? { version: release.version, notes: release.notes } : null };
       } catch {
-        // A failed look is tried again in ten minutes, not hidden for hours.
-        this.checked = { at: Date.now() - 6 * 3_600_000 + 600_000, release: this.checked?.release ?? null };
+        this.checked = { at: Date.now(), failed: true, release: this.checked?.release ?? null };
       }
       return this.checked.release;
     }
