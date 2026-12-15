@@ -31,6 +31,7 @@ describe('names', () => {
   it('finds the container of an object, even when its name has an escaped comma', () => {
     expect(parentDn('CN=Ann Lee,OU=Sales,OU=Staff,DC=example,DC=test')).toBe('OU=Sales,OU=Staff,DC=example,DC=test');
     expect(parentDn('CN=Smith\\, John,OU=Users,DC=x')).toBe('OU=Users,DC=x');
+    expect(parentDn('CN=Ends with a backslash\\\\,OU=Staff,DC=x')).toBe('OU=Staff,DC=x');
     expect(parentDn('DC=test')).toBe('');
   });
 

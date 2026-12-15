@@ -200,6 +200,16 @@ describe('copying from a person', () => {
     expect((await preview(copy())).version).not.toBe((await preview(copy({ templateSam: 'template' }))).version);
   });
 
+  it('makes what it copies fit the rules instead of refusing the request', async () => {
+    fake.addUser({ sam: 'raro', dn: 'CN=Raro,OU=Odd,DC=example,DC=test', description: `Floor 2; boss!\nsecond line ${'x'.repeat(400)}`, department: 'R&D | Lab' });
+    const shown = await admin.call('POST', '/api/provisioning/plan', planOf(copy({ templateSam: 'raro' })));
+    expect(shown.status).toBe(200);
+    const plan = (shown.body as { plan: { description: string; department: string } }).plan;
+    expect(plan.description.length).toBeLessThanOrEqual(300);
+    expect(plan.description).toMatch(/^Floor 2 boss second line x+$/);
+    expect(plan.department).toBe('R&D Lab');
+  });
+
   it('says so when the person to copy is not there, and never guesses', async () => {
     const refused = await admin.call('POST', '/api/provisioning/plan', planOf(copy({ templateSam: 'nobody' })));
     expect([refused.status, refused.body]).toEqual([422, expect.objectContaining({ error: 'template_not_found' })]);

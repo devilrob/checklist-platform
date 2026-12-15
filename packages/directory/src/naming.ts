@@ -30,8 +30,13 @@ export function cnFromDn(dn: string): string {
 
 /** The container of an object: `CN=Ann Lee,OU=Sales,DC=x` is `OU=Sales,DC=x`. A comma escaped with a backslash belongs to the name. */
 export function parentDn(dn: string): string {
-  const parts = dn.trim().split(/(?<!\\),/);
-  return parts.slice(1).join(',');
+  const text = dn.trim();
+  // A backslash escapes the next character, including another backslash: `CN=Ann\\,OU=x` ends the name before the comma.
+  for (let index = 0; index < text.length; index += 1) {
+    if (text[index] === '\\') index += 1;
+    else if (text[index] === ',') return text.slice(index + 1);
+  }
+  return '';
 }
 
 /**

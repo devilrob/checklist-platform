@@ -9,6 +9,12 @@ const PERSON_NAME = /^[\p{L}\p{M}'’ .-]+$/u;
 const USERNAME = /^[A-Za-z][A-Za-z0-9._-]{1,19}$/;
 const DN = /^(CN|OU|DC)=[^`|$<>\0]+$/i;
 
+/**
+ * A value read from the directory, made to fit what a request accepts: what the rules do not allow becomes a space and the
+ * length is cut. The screen and the server use the same one, so what is shown is what is created.
+ */
+export const fitText = (value: string, max: number): string => value.replace(/[^\p{L}\p{M}\p{N}_ .@+\-(),'’&:/=\\]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, max).trim();
+
 const text = (max: number) => z.string().trim().max(max).regex(FREE_TEXT, 'unsupported_characters').or(z.literal(''));
 const dn = z.string().trim().max(500).regex(DN, 'invalid_dn');
 const optionalDn = dn.or(z.literal(''));

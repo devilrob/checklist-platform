@@ -3,7 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CLOUD_KINDS, type CloudItem, type LookedUpUser, type NormalizedPlan } from '../model.js';
+import { CLOUD_KINDS, type CloudItem, fitText, type LookedUpUser, type NormalizedPlan } from '../model.js';
 import { ModeBanner, Problem, Tabs, useConfig } from './common.js';
 
 interface Reviewed { plan: NormalizedPlan; version: string; privileged: { dn: string; cn: string }[]; unverified: { dn: string; cn: string }[]; taken: boolean; simulated: boolean }
@@ -36,7 +36,7 @@ function Creator({ permissions }: { permissions: string[] }) {
       setCopied(user);
       setReviewed(null);
       setGroups(user.groups.filter((group) => group.copy).map((group) => group.dn));
-      setForm((current) => ({ ...current, targetOu: user.ou, department: user.department, office: user.office, title: user.title, company: user.company, description: user.description }));
+      setForm((current) => ({ ...current, targetOu: user.ou, department: fitText(user.department, 120), office: fitText(user.office, 120), title: fitText(user.title, 120), company: fitText(user.company, 120), description: fitText(user.description, 300) }));
     },
   });
   const search = useMutation({ mutationFn: () => api<Found[]>('GET', `/api/provisioning/lookup/groups?q=${encodeURIComponent(query.trim())}`), onSuccess: setFound });
