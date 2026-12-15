@@ -3,6 +3,10 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.6
+
+- Version used to try the update button: no functional change.
+
 ## 8.0.0-rc.5
 
 - Fixed: the self-signed certificate could not be made on some machines ("Cannot find drive. A drive with the name 'Cert' does not exist"). It is now made with .NET directly and no longer touches the machine's certificate store.
