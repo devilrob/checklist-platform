@@ -4,6 +4,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CLOUD_KINDS, type CloudItem, fitText, type LookedUpUser, type NormalizedPlan, type Recommendations } from '../model.js';
+import { reconcile } from '../recommend.js';
 import { ModeBanner, Problem, Tabs, useConfig } from './common.js';
 
 interface Reviewed { plan: NormalizedPlan; version: string; privileged: { dn: string; cn: string }[]; unverified: { dn: string; cn: string }[]; taken: boolean; simulated: boolean }
@@ -40,11 +41,16 @@ function Creator({ permissions }: { permissions: string[] }) {
   const change = (changes: Partial<typeof form>) => { setReviewed(null); setForm((current) => ({ ...current, ...changes })); };
   const body = () => ({ mode: copied ? 'template' : 'manual', templateSam: copied?.sam, ...form, adGroups: groups, cloudItems: cloud });
 
+  const groupsNow = useRef(groups);
+  groupsNow.current = groups;
+  const automatic = useRef(new Set<string>());
+  const declined = useRef(new Set<string>());
   const lookup = useMutation({
     mutationFn: () => api<LookedUpUser>('GET', `/api/provisioning/lookup/user?identity=${encodeURIComponent(template.trim())}`),
     onSuccess: (user) => {
       setCopied(user);
       setReviewed(null);
+      automatic.current.clear();
       setGroups(user.groups.filter((group) => group.copy).map((group) => group.dn));
       setForm((current) => ({ ...current, targetOu: user.ou, department: fitText(user.department, 120), office: fitText(user.office, 120), title: fitText(user.title, 120), company: fitText(user.company, 120), description: fitText(user.description, 300) }));
     },
@@ -68,18 +74,29 @@ function Creator({ permissions }: { permissions: string[] }) {
     queryFn: () => api<Recommendations>('GET', `/api/provisioning/recommendations?department=${encodeURIComponent(role.department)}&office=${encodeURIComponent(role.office)}&title=${encodeURIComponent(role.title)}`),
     enabled: !copied && role.department !== '', staleTime: 60_000, retry: false,
   });
-  // The groups nearly everyone in the role has are put in the plan once; whoever removes one is not asked again.
-  const offered = useRef(new Set<string>());
+  // The groups nearly everyone in the role has are put in the plan for it. They follow the role: when it changes, the ones that no
+  // longer apply leave, unless the person chose them. A group the person removed is not put back.
   const suggestions = similar.data;
   useEffect(() => {
-    if (!suggestions || copied) return;
-    const wanted = suggestions.groups.filter((group) => group.decision === 'required' && group.copy && !offered.current.has(group.dn.toLowerCase()));
-    if (!wanted.length) return;
-    for (const group of wanted) offered.current.add(group.dn.toLowerCase());
+    if (copied) return;
+    const required = (suggestions?.groups ?? []).filter((group) => group.decision === 'required' && group.copy).map((group) => group.dn);
+    const current = groupsNow.current;
+    const next = reconcile(current, automatic.current, declined.current, required);
+    automatic.current = next.automatic;
+    if (next.groups.length === current.length && next.groups.every((dn, index) => dn === current[index])) return;
     setReviewed(null);
-    setGroups((current) => [...current, ...wanted.map((group) => group.dn).filter((dn) => !current.includes(dn))]);
-  }, [suggestions, copied]);
-  const toggle = (dn: string) => { setReviewed(null); setGroups((current) => (current.includes(dn) ? current.filter((entry) => entry !== dn) : [...current, dn])); };
+    setGroups(next.groups);
+  }, [suggestions, copied, role.department]);
+  const toggle = (dn: string) => {
+    setReviewed(null);
+    // What the person touches is theirs from then on: it does not follow the role any more.
+    automatic.current.delete(dn);
+    setGroups((current) => {
+      if (current.includes(dn)) { declined.current.add(dn.toLowerCase()); return current.filter((entry) => entry !== dn); }
+      declined.current.delete(dn.toLowerCase());
+      return [...current, dn];
+    });
+  };
   const blocked = reviewed && (reviewed.taken || reviewed.privileged.length > 0 || reviewed.unverified.length > 0);
   const cn = (dn: string) => /^CN=((?:\\.|[^,\\])*)/i.exec(dn)?.[1] ?? dn;
 

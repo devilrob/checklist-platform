@@ -80,3 +80,19 @@ export function scopeChoices(all: { department: string; office: string; title: s
     titles: unique(all.filter((entry) => (!department || norm(entry.department) === department) && (!office || norm(entry.office) === office)).map((entry) => entry.title)),
   };
 }
+
+/**
+ * Which groups are in the plan after the role's recommendations change. Groups put there by a recommendation follow the role:
+ * when the role no longer has them they leave. What the person added or removed is theirs, and is never touched.
+ */
+export function reconcile(selected: string[], automatic: ReadonlySet<string>, declined: ReadonlySet<string>, required: string[]): { groups: string[]; automatic: Set<string> } {
+  const wanted = new Set(required);
+  const leaving = new Set([...automatic].filter((dn) => !wanted.has(dn)));
+  const arriving = required.filter((dn) => !declined.has(dn.toLowerCase()));
+  const kept = selected.filter((dn) => !leaving.has(dn));
+  return {
+    groups: [...kept, ...arriving.filter((dn) => !kept.includes(dn))],
+    // What was already chosen by hand stays the person's: only groups that arrived with this role are followed.
+    automatic: new Set([...[...automatic].filter((dn) => wanted.has(dn)), ...arriving.filter((dn) => !selected.includes(dn))]),
+  };
+}

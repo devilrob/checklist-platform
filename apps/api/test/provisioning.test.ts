@@ -1,7 +1,7 @@
 import { type Connections, realConnections, useConnections } from '@modules/provisioning/directory';
 import { v7Import } from '@modules/provisioning/import';
 import { applyCloudTasks, closeStuck, createAccount, startWaiting } from '@modules/provisioning/job';
-import { recommend, scopeChoices } from '@modules/provisioning/recommend';
+import { recommend, reconcile, scopeChoices } from '@modules/provisioning/recommend';
 import { daily } from '@modules/provisioning/tasks';
 import { SecretStore, type TaskContext } from '@platform/core';
 import { connect, organizations } from '@platform/db';
@@ -264,6 +264,23 @@ describe('groups people in the same role have', () => {
     expect(recommend(mixed, { department: 'ops', office: '', title: '' }).groups).toEqual([]);
     // Exactly half is enough to be offered, not to be taken for granted.
     expect(recommend([...mixed.slice(0, 2)], { department: 'ops', office: '', title: '' }).groups.map((group) => group.decision)).toEqual(['suggested', 'suggested']);
+  });
+
+  it('lets the groups of a role leave with it, and never touches what the person chose', () => {
+    const none = new Set<string>();
+    const first = reconcile([], none, none, [SALES, FINANCE]);
+    expect(first.groups).toEqual([SALES, FINANCE]);
+    // The role changes: Finance no longer applies, Support does. A group the person added by hand stays.
+    const hand = 'CN=Mine,OU=Groups,DC=example,DC=test';
+    const second = reconcile([...first.groups, hand], first.automatic, none, [SALES, 'CN=Tickets,OU=Groups,DC=example,DC=test']);
+    expect(second.groups).toEqual([SALES, hand, 'CN=Tickets,OU=Groups,DC=example,DC=test']);
+    // No role (the department was cleared): everything that came with it goes.
+    expect(reconcile(second.groups, second.automatic, none, []).groups).toEqual([hand]);
+    // A group the person had already chosen is not taken for an automatic one, so it stays when the role stops asking for it.
+    const chosen = reconcile([FINANCE], none, none, [FINANCE]);
+    expect(reconcile(chosen.groups, chosen.automatic, none, []).groups).toEqual([FINANCE]);
+    // A group the person removed is not put back.
+    expect(reconcile([], none, new Set([SALES.toLowerCase()]), [SALES]).groups).toEqual([]);
   });
 
   it('narrows the choices by what was chosen so far', () => {
