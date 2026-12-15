@@ -4,7 +4,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { itemOf } from '../cloud-read.js';
-import { CLOUD_KINDS, type CloudGroupView, type CloudItem, type CloudView, fitText, type LookedUpUser, MAX_AD_GROUPS, MAX_CLOUD_ITEMS, type NormalizedPlan, type Recommendations } from '../model.js';
+import { CLOUD_KINDS, type CloudGroupView, type CloudItem, type CloudView, fitText, type LookedUpUser, type MailboxView, MAX_AD_GROUPS, MAX_CLOUD_ITEMS, type NormalizedPlan, type Recommendations } from '../model.js';
 import { reconcile } from '../recommend.js';
 import { ModeBanner, Problem, Tabs, useConfig } from './common.js';
 
@@ -247,6 +247,8 @@ function Creator({ permissions }: { permissions: string[] }) {
         </div>
         </details>
       </Card>
+      {copied && copied.mailboxes.status !== 'off' && <Mailboxes title={t('provisioning.mailboxesOfModel', { name: copied.displayName })} view={copied.mailboxes} />}
+      {!copied && suggestions && suggestions.mailboxes.status !== 'off' && <Mailboxes title={t('provisioning.mailboxesOfRole')} view={suggestions.mailboxes} />}
       <Field label={t('provisioning.passwordOptional')} hint={t('provisioning.passwordOptionalHint')} type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} />
       <Button disabled={review.isPending || !form.firstName.trim() || !form.lastName.trim()} onClick={() => review.mutate()}>{t('provisioning.review')}</Button>
       <Problem error={review.error ?? create.error} />
@@ -292,6 +294,28 @@ function CloudChoices({ title, view, chosen, onAdd }: { title: string; view: Clo
         ))}
       </ul>
     </div>
+  );
+}
+
+/** Shared mailboxes of the model or of the role, read from Exchange. Shown only: assigning them is not done here yet. */
+function Mailboxes({ title, view }: { title: string; view: MailboxView }) {
+  const { t, i18n } = useTranslation();
+  return (
+    <Card title={title}>
+      {view.status !== 'ok' && <Notice tone="info">{t(`provisioning.mailboxStatus.${view.status}`)}</Notice>}
+      {view.items.length > 0 && (
+        <ul className="space-y-1">
+          {view.items.map((box) => (
+            <li key={box.smtp} className="flex flex-wrap items-center gap-2">
+              <span>{box.name}</span>
+              <span className="text-sm opacity-80">{box.smtp} · {box.rights.map((right) => t(`provisioning.mailboxRights.${right}`)).join(', ')}{box.coverage < 1 && ` · ${t('provisioning.coverage', { percent: Math.round(box.coverage * 100) })}`}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!view.items.length && view.syncedAt && <p className="text-sm opacity-80">{t('provisioning.mailboxNone')}</p>}
+      <p className="text-sm opacity-80">{view.syncedAt && `${t('provisioning.mailboxAsOf', { when: new Date(view.syncedAt).toLocaleString(i18n.language) })} `}{view.unread > 0 && `${t('provisioning.mailboxUnread', { count: view.unread })} `}{t('provisioning.mailboxNotAssigned')}</p>
+    </Card>
   );
 }
 

@@ -1,7 +1,7 @@
 import type { MailTestResult, StoredSmtp } from '@platform/contracts';
 import { audit, type Config, isModuleEnabled, type Logger, readSetting, type ScheduledTask, SecretStore, writeSetting } from '@platform/core';
 import { connect, heartbeats, organizations } from '@platform/db';
-import { DAILY_BACKUP, DAILY_MODULES, FREQUENT_MODULES, MAIL_TEST, MODULE_JOB, startJobs } from '@platform/jobs';
+import { DAILY_BACKUP, DAILY_MODULES, FREQUENT_MODULES, type JobPayloads, LONG_JOB, MAIL_TEST, MODULE_JOB, startJobs } from '@platform/jobs';
 import { sendMail } from '@platform/mailer';
 import { backup, pruneBackups } from '@platform/ops';
 import { join } from 'node:path';
@@ -42,12 +42,15 @@ export async function startWorker(config: Config, logger: Logger): Promise<{ sto
     orgId,
     secrets,
     sendMail: (message: Parameters<typeof sendMail>[2]) => send(orgId, message),
+    queueLong: (moduleId: string, data: Record<string, unknown>) => jobs.send(LONG_JOB, { moduleId, orgId, data, requestId: 'scheduled' }),
   });
 
-  await jobs.work(MODULE_JOB, async ({ moduleId, orgId, data, requestId }) => {
+  const runJob = async ({ moduleId, orgId, data, requestId }: JobPayloads[typeof MODULE_JOB]) => {
     const job = moduleJobs.find((entry) => entry.moduleId === moduleId);
     await job?.run(context(orgId), data, requestId).catch((error: unknown) => logger.error({ requestId, module: moduleId, err: error }, 'module job failed'));
-  });
+  };
+  await jobs.work(MODULE_JOB, runJob);
+  await jobs.work(LONG_JOB, runJob);
 
   /** The tasks of every company that has the module switched on. */
   const runTasks = async (tasks: readonly ScheduledTask[]) => {

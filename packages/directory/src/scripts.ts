@@ -20,6 +20,16 @@ function Escape-Ldap([string]$v) { return $v.Replace('\','\5c').Replace('*','\2a
 function Out-Json($o) { $o | ConvertTo-Json -Depth 6 -Compress }
 `;
 
+/** Exchange Online is reached with its own module and certificate: nothing of Active Directory is loaded for it. */
+const EXCHANGE_PRELUDE = String.raw`$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+$raw = [Console]::In.ReadToEnd().Trim()
+$in = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($raw)) | ConvertFrom-Json
+Import-Module ExchangeOnlineManagement -MinimumVersion 3.1.0 -ErrorAction Stop
+function Out-Json($o) { $o | ConvertTo-Json -Depth 6 -Compress }
+Connect-ExchangeOnline -AppId ([string]$in.appId) -Organization ([string]$in.organization) -CertificateThumbprint ([string]$in.thumbprint) -ShowBanner:$false -ShowProgress $false -CommandName @('Get-Mailbox','Get-MailboxPermission','Get-RecipientPermission','Get-EXORecipientPermission') -ErrorAction Stop
+`;
+
 const body = (text: string) => `${PRELUDE}${text}`;
 
 export const SCRIPTS = {
@@ -108,6 +118,37 @@ foreach ($u in @(Get-ADUser @p)) {
 }
 Out-Json @{ items = @($seen.Values) }
 `),
+  'shared-mailboxes.ps1': `${EXCHANGE_PRELUDE}${String.raw`
+try {
+  $all = @(Get-Mailbox -RecipientTypeDetails SharedMailbox -ResultSize Unlimited)
+  $boxes = [System.Collections.Generic.List[object]]::new()
+  $grants = [System.Collections.Generic.List[object]]::new()
+  $failed = [System.Collections.Generic.List[object]]::new()
+  $fullFailures = 0
+  $lastError = ''
+  $useExo = $null -ne (Get-Command 'Get-EXORecipientPermission' -ErrorAction SilentlyContinue)
+  foreach ($m in $all) {
+    $id = [string]$m.Identity
+    $boxes.Add(@{ identity = $id; name = [string]$m.DisplayName; smtp = [string]$m.PrimarySmtpAddress })
+    try {
+      Get-MailboxPermission -Identity $id | Where-Object { -not $_.IsInherited -and -not $_.Deny -and ($_.AccessRights -contains 'FullAccess') -and ([string]$_.User -notmatch '^NT AUTHORITY') } |
+        ForEach-Object { $grants.Add(@{ mailbox = $id; trustee = [string]$_.User; right = 'FullAccess' }) }
+    } catch { $fullFailures += 1; $lastError = [string]$_.Exception.Message; $failed.Add(@{ mailbox = $id; right = 'FullAccess' }) }
+    foreach ($delegate in @($m.GrantSendOnBehalfTo)) {
+      if ([string]$delegate) { $grants.Add(@{ mailbox = $id; trustee = [string]$delegate; right = 'SendOnBehalf' }) }
+    }
+    try {
+      $sendAs = if ($useExo) { Get-EXORecipientPermission -Identity $id } else { Get-RecipientPermission -Identity $id }
+      @($sendAs) | Where-Object { (@($_.AccessRights) -join ',') -match 'SendAs' -and -not $_.IsInherited -and [string]$_.AccessControlType -ne 'Deny' -and ([string]$_.Trustee -notmatch '^NT AUTHORITY') } |
+        ForEach-Object { $grants.Add(@{ mailbox = $id; trustee = [string]$_.Trustee; right = 'SendAs' }) }
+    } catch { $failed.Add(@{ mailbox = $id; right = 'SendAs' }) }
+  }
+  if ($all.Count -gt 0 -and $fullFailures -eq $all.Count) { throw "No mailbox permission could be read: $lastError" }
+  Out-Json @{ mailboxes = @($boxes); grants = @($grants); failed = @($failed) }
+} finally {
+  Disconnect-ExchangeOnline -Confirm:$false -ErrorAction SilentlyContinue | Out-Null
+}
+`}`,
   'create-user.ps1': body(String.raw`
 $securePassword = ConvertTo-SecureString ([string]$in.password) -AsPlainText -Force
 $in.password = $null

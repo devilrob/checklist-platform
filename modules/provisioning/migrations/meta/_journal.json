@@ -15,6 +15,13 @@
       "when": 1796921990721,
       "tag": "0001_membership",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797378474921,
+      "tag": "0002_lovely_the_call",
+      "breakpoints": true
     }
   ]
 }

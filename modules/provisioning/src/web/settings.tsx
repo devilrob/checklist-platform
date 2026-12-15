@@ -2,7 +2,7 @@ import { api, Button, Card, Field, Notice, Page, Select, TextArea } from '@platf
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Settings } from '../model.js';
+import type { MailboxStatus, Settings } from '../model.js';
 import { Problem, Tabs } from './common.js';
 
 type Loaded = Settings & { hasCredential: boolean; hasGraphSecret: boolean };
@@ -53,6 +53,15 @@ function Form({ initial }: { initial: Loaded }) {
           <Field label={t('provisioning.clientSecret')} hint={initial.hasGraphSecret ? t('provisioning.secretKept') : undefined} type="password" autoComplete="new-password" value={graph} onChange={(event) => setGraph(event.target.value)} />
         </div>
       </Card>
+      <Card title={t('provisioning.exchange')}>
+        <p className="text-sm opacity-80">{t('provisioning.exchangeHelp')}</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label={t('provisioning.exchangeAppId')} value={form.exchangeAppId} onChange={(event) => change({ exchangeAppId: event.target.value })} />
+          <Field label={t('provisioning.exchangeOrganization')} placeholder="contoso.onmicrosoft.com" value={form.exchangeOrganization} onChange={(event) => change({ exchangeOrganization: event.target.value })} />
+          <Field label={t('provisioning.exchangeThumbprint')} hint={t('provisioning.exchangeThumbprintHint')} value={form.exchangeThumbprint} onChange={(event) => change({ exchangeThumbprint: event.target.value.replace(/\s/g, '') })} />
+        </div>
+        <MailboxCache />
+      </Card>
       <Card title={t('provisioning.keeping')}>
         <Field label={t('provisioning.retention')} type="number" min={12} max={240} value={form.retentionMonths} onChange={(event) => change({ retentionMonths: Number(event.target.value) })} />
       </Card>
@@ -60,6 +69,27 @@ function Form({ initial }: { initial: Loaded }) {
       {saved && <Notice tone="success">{t('provisioning.saved')}</Notice>}
       <Button type="submit" disabled={save.isPending}>{t('provisioning.save')}</Button>
     </form>
+  );
+}
+
+/** What has been read from Exchange with the settings that are saved, and a button to read again. */
+function MailboxCache() {
+  const { t, i18n } = useTranslation();
+  const queries = useQueryClient();
+  const state = useQuery({
+    queryKey: ['provisioning', 'mailboxes'], queryFn: () => api<MailboxStatus>('GET', '/api/provisioning/mailboxes/status'),
+    refetchInterval: (query) => (query.state.data?.status === 'syncing' ? 5000 : false),
+  });
+  const sync = useMutation({ mutationFn: () => api('POST', '/api/provisioning/mailboxes/sync'), onSuccess: () => { setTimeout(() => void queries.invalidateQueries({ queryKey: ['provisioning', 'mailboxes'] }), 1500); } });
+  if (!state.data?.configured) return <p className="text-sm opacity-80">{t('provisioning.exchangeSaveFirst')}</p>;
+  const { status, syncedAt, mailboxes, unread, error } = state.data;
+  return (
+    <div className="space-y-2">
+      <p className="text-sm">{t(`provisioning.mailboxStatus.${status}`)}{syncedAt && ` ${t('provisioning.mailboxRead', { count: mailboxes, when: new Date(syncedAt).toLocaleString(i18n.language) })}`}{unread > 0 && ` ${t('provisioning.mailboxUnread', { count: unread })}`}</p>
+      {error && <Notice tone="error">{error}</Notice>}
+      <Problem error={sync.error} />
+      <Button type="button" variant="secondary" disabled={sync.isPending || status === 'syncing'} onClick={() => sync.mutate()}>{t('provisioning.mailboxSync')}</Button>
+    </div>
   );
 }
 

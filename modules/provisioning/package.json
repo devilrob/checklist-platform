@@ -32,6 +32,14 @@
       "types": "./dist/directory.d.ts",
       "default": "./dist/directory.js"
     },
+    "./mailbox": {
+      "types": "./dist/mailbox.d.ts",
+      "default": "./dist/mailbox.js"
+    },
+    "./mailbox-sync": {
+      "types": "./dist/mailbox-sync.d.ts",
+      "default": "./dist/mailbox-sync.js"
+    },
     "./cloud-read": {
       "types": "./dist/cloud-read.d.ts",
       "default": "./dist/cloud-read.js"

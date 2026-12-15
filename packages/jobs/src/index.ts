@@ -5,6 +5,8 @@ export const DAILY_BACKUP = 'backup.daily';
 /** Each module's daily task. */
 export const DAILY_MODULES = 'modules.daily';
 export const MODULE_JOB = 'modules.job';
+/** Module work that takes minutes, in its own queue so it never holds up the rest. */
+export const LONG_JOB = 'modules.long';
 /** Each module's work that runs every quarter hour. */
 export const FREQUENT_MODULES = 'modules.frequent';
 
@@ -14,6 +16,7 @@ export interface JobPayloads {
   [DAILY_MODULES]: object;
   [FREQUENT_MODULES]: object;
   [MODULE_JOB]: { moduleId: string; orgId: string; data: Record<string, unknown>; requestId: string };
+  [LONG_JOB]: { moduleId: string; orgId: string; data: Record<string, unknown>; requestId: string };
 }
 
 export interface Jobs {
@@ -33,6 +36,7 @@ export async function startJobs(connectionString: string, onError: (error: Error
   await boss.createQueue(DAILY_BACKUP, { retryLimit: 2, retryDelay: 600 });
   await boss.createQueue(DAILY_MODULES, { retryLimit: 0 });
   await boss.createQueue(MODULE_JOB, { retryLimit: 0 });
+  await boss.createQueue(LONG_JOB, { retryLimit: 0, expireInSeconds: 45 * 60 });
   // One waiting and one running at most: a slow run does not pile more behind it.
   await boss.createQueue(FREQUENT_MODULES, { retryLimit: 0, policy: 'stately' });
   return {

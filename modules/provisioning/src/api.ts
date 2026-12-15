@@ -3,16 +3,18 @@ import { audit, type SecretStore, writeSetting } from '@platform/core';
 import { type CurrentSession, DB, JOBS, Permission, RequestId, RequiresModule, SECRETS, Session, Validate } from '@platform/core/nest';
 import type { Db } from '@platform/db';
 import { classifyGroups, cnFromDn, type Directory, DirectoryError, type DirectoryUser, generatePassword, parentDn } from '@platform/directory';
-import { type Jobs, MODULE_JOB } from '@platform/jobs';
+import { type Jobs, LONG_JOB, MODULE_JOB } from '@platform/jobs';
 import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { recommendCloud, SAMPLE_SIZE, viewOf } from './cloud-read.js';
 import { type Cloud, connections } from './directory.js';
+import { mailboxesOf, recommendMailboxes, type Person } from './mailbox.js';
+import { exchangeConfigured, readCache, statusOf, wantsSync } from './mailbox-sync.js';
 import { manifest } from './manifest.js';
 import { MembershipController } from './membership-api.js';
 import {
-  type CreateInput, createSchema, type CloudView, type LookedUpUser, type NormalizedPlan, PAGE_SIZE, type PlanInput, planSchema, planVersionOf, type Recommendations, type RequestDetail, type RequestList, type RequestRow, SETTINGS_KEY, type Settings, settingsSchema,
+  type CreateInput, createSchema, type CloudView, type LookedUpUser, type MailboxStatus, type MailboxView, type NormalizedPlan, PAGE_SIZE, type PlanInput, planSchema, planVersionOf, type Recommendations, type RequestDetail, type RequestList, type RequestRow, SETTINGS_KEY, type Settings, settingsSchema,
   type TaskRow,
 } from './model.js';
 import { recommend, scopeChoices } from './recommend.js';
@@ -60,6 +62,37 @@ class ProvisioningController {
     } catch {
       return { status: 'unavailable', groups: [] };
     }
+  }
+
+  /** What was last read from Exchange, asking for a new read in the background when it is old. */
+  private async mailboxCache(orgId: string, settings: Settings, requestId: string) {
+    const configured = exchangeConfigured(settings);
+    const row = configured ? await readCache(this.db, orgId) : null;
+    if (wantsSync(row, configured)) await this.jobs.send(LONG_JOB, { moduleId: manifest.id, orgId, data: { mailboxes: true }, requestId }).catch(() => undefined);
+    return { status: statusOf(row, configured), syncedAt: row?.syncedAt?.toISOString() ?? null, unread: row?.data?.failed.length ?? 0, data: row?.data ?? null };
+  }
+
+  private async mailboxesFor(person: Person, orgId: string, settings: Settings, requestId: string): Promise<MailboxView> {
+    const { status, syncedAt, unread, data } = await this.mailboxCache(orgId, settings, requestId);
+    return { status, syncedAt, unread, items: data ? mailboxesOf(data, person).map((box) => ({ ...box, coverage: 1 })) : [] };
+  }
+
+  @Get('mailboxes/status')
+  @Permission('provisioning.manage')
+  async mailboxStatus(@Session() session: CurrentSession): Promise<MailboxStatus> {
+    const configured = exchangeConfigured(await readSettings(this.db, session.orgId));
+    const row = await readCache(this.db, session.orgId);
+    return { configured, status: statusOf(row, configured), syncedAt: row?.syncedAt?.toISOString() ?? null, mailboxes: row?.data?.mailboxes.length ?? 0, unread: row?.data?.failed.length ?? 0, error: row?.status === 'failed' ? row.error : null };
+  }
+
+  @Post('mailboxes/sync')
+  @HttpCode(202)
+  @Permission('provisioning.manage')
+  async mailboxSync(@Session() session: CurrentSession, @RequestId() requestId: string) {
+    if (!exchangeConfigured(await readSettings(this.db, session.orgId))) throw new UnprocessableEntityException({ error: 'exchange_not_set' });
+    await this.jobs.send(LONG_JOB, { moduleId: manifest.id, orgId: session.orgId, data: { mailboxes: true }, requestId });
+    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'provisioning.mailboxes.requested', requestId });
+    return {};
   }
 
   /** A directory that cannot be reached is the person's problem to see, not a server error. */
@@ -131,7 +164,7 @@ class ProvisioningController {
 
   @Get('lookup/user')
   @Permission('provisioning.create')
-  async lookupUser(@Query('identity') identity: string | undefined, @Session() session: CurrentSession): Promise<LookedUpUser> {
+  async lookupUser(@Query('identity') identity: string | undefined, @Session() session: CurrentSession, @RequestId() requestId: string): Promise<LookedUpUser> {
     const wanted = (identity ?? '').trim();
     if (!wanted || wanted.length > 200) throw new BadRequestException({ error: 'identity_required' });
     const settings = await readSettings(this.db, session.orgId);
@@ -145,6 +178,7 @@ class ProvisioningController {
       return {
         sam: user.sam, upn: user.upn, displayName: user.displayName, department: user.department, office: user.office, title: user.title, company: user.company,
         description: user.description, ou: parentDn(user.dn), cloud: await this.cloudOf(user.upn, session.orgId, settings),
+        mailboxes: await this.mailboxesFor({ upn: user.upn, sam: user.sam, addresses: user.proxyAddresses }, session.orgId, settings, requestId),
         groups: user.memberOf.map((dn) => ({ dn, cn: cnFromDn(dn), copy: !why.has(dn.toLowerCase()), why: why.get(dn.toLowerCase()) ?? null })),
       };
     });
@@ -215,21 +249,26 @@ class ProvisioningController {
   @Get('recommendations')
   @Permission('provisioning.create')
   async recommendations(
-    @Query('department') department: string | undefined, @Query('office') office: string | undefined, @Query('title') title: string | undefined, @Session() session: CurrentSession,
+    @Query('department') department: string | undefined, @Query('office') office: string | undefined, @Query('title') title: string | undefined, @Session() session: CurrentSession, @RequestId() requestId: string,
   ): Promise<Recommendations> {
     const wanted = { department: (department ?? '').trim().slice(0, 120), office: (office ?? '').trim().slice(0, 120), title: (title ?? '').trim().slice(0, 120) };
-    if (!wanted.department) return { scope: 'none', matched: 0, truncated: false, people: [], groups: [], cloud: { status: 'off', groups: [] } };
+    if (!wanted.department) return { scope: 'none', matched: 0, truncated: false, people: [], groups: [], cloud: { status: 'off', groups: [] }, mailboxes: { status: 'off', syncedAt: null, unread: 0, items: [] } };
     const settings = await readSettings(this.db, session.orgId);
     return this.asking(async () => {
       const directory = await this.directory(session.orgId, settings);
       const read = await directory.similarUsers(wanted.department);
       const found = recommend(read.items, wanted);
+      const cache = await this.mailboxCache(session.orgId, settings, requestId);
+      const mailboxes: MailboxView = {
+        status: cache.status, syncedAt: cache.syncedAt, unread: cache.unread,
+        items: cache.data ? recommendMailboxes(cache.data, found.people.map((person) => ({ upn: person.upn, sam: person.sam, addresses: [] }))) : [],
+      };
       const cloud = await this.cloudRecommendations(found.people.map((person) => person.upn).filter(Boolean).slice(0, SAMPLE_SIZE), session.orgId, settings);
       const known = await directory.groupsByDn(found.groups.map((group) => group.dn));
       const { privileged, unverified } = classifyGroups(found.groups.map((group) => group.dn), known, settings.protectedGroups);
       const why = new Map<string, 'privileged' | 'unverified'>([...privileged.map((entry) => [entry.dn.toLowerCase(), 'privileged'] as const), ...unverified.map((entry) => [entry.dn.toLowerCase(), 'unverified'] as const)]);
       return {
-        scope: found.scope, matched: found.matched, truncated: read.truncated, people: found.people.map(({ sam, displayName }) => ({ sam, displayName })), cloud,
+        scope: found.scope, matched: found.matched, truncated: read.truncated, people: found.people.map(({ sam, displayName }) => ({ sam, displayName })), cloud, mailboxes,
         // A group that gives power over the directory is never put in a plan by itself, however many people have it.
         groups: found.groups.map((group) => ({ ...group, copy: !why.has(group.dn.toLowerCase()), why: why.get(group.dn.toLowerCase()) ?? null })),
       };

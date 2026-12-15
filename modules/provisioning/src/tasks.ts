@@ -29,5 +29,7 @@ export const daily: ScheduledTask = {
     const oldChanges = await db.delete(changes).where(and(eq(changes.orgId, orgId), lt(changes.createdAt, cutoff), sql`${changes.status} <> 'applying'`)).returning({ id: changes.id });
     await db.delete(reviews).where(and(eq(reviews.orgId, orgId), lt(reviews.readAt, cutoff)));
     if (old.length || oldChanges.length) await audit(db, { orgId, actor: 'system', action: 'provisioning.retention', detail: { requests: old.length, changes: oldChanges.length }, requestId: 'daily' });
+    // Reading Exchange takes minutes: it goes to its own queue.
+    await context.queueLong?.(manifest.id, { mailboxes: true });
   },
 };
