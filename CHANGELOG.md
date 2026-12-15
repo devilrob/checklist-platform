@@ -3,6 +3,11 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.7
+
+- The Updates card has a **Check now** button, and a new release shows up within 5 minutes without restarting the service (it used to take 6 hours).
+- If GitHub cannot be reached or refuses the token, the card now says so instead of claiming this is the latest version.
+
 ## 8.0.0-rc.6
 
 - Version used to try the update button: no functional change.

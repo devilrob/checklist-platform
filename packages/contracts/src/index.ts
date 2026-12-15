@@ -128,6 +128,8 @@ export interface MailTestResult {
 export interface UpdateInfo {
   current: string;
   available: { version: string; notes: string } | null;
+  /** The last look at GitHub failed (wrong token, no access, no network): "nothing new" would be a wrong answer. */
+  checkFailed: boolean;
   /** The service that installs updates is running, so the button works. */
   updaterRunning: boolean;
   /** Where updates come from is configured. */

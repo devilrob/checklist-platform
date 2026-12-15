@@ -258,7 +258,9 @@ describe('system status', () => {
   it('only queues an update when updates are set up, the updater runs and none is in progress', async () => {
     const files = updatePaths(platform.config.DATA_DIR);
     await rm(files.dir, { recursive: true, force: true });
-    expect((await admin.call('GET', '/api/system/updates')).body).toMatchObject({ configured: false, updaterRunning: false, progress: null });
+    expect((await admin.call('GET', '/api/system/updates')).body).toMatchObject({ configured: false, updaterRunning: false, checkFailed: false, progress: null });
+    // "Check now" answers in the same shape and is for administrators only.
+    expect((await admin.call('POST', '/api/system/updates/check')).body).toMatchObject({ configured: false, checkFailed: false });
     expect((await admin.call('POST', '/api/system/updates/install')).body).toMatchObject({ error: 'updates_not_configured' });
     // Set up for this test only; nothing here asks GitHub.
     Object.assign(platform.config, { UPDATE_REPOSITORY: 'owner/name', UPDATE_TOKEN: 'read-only-token' });

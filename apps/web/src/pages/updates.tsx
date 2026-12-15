@@ -46,6 +46,10 @@ export function UpdatesCard() {
       void queries.invalidateQueries({ queryKey: ['updates'] });
     },
   });
+  const check = useMutation({
+    mutationFn: () => api<UpdateInfo>('POST', '/api/system/updates/check'),
+    onSuccess: (fresh) => queries.setQueryData(['updates'], fresh),
+  });
   const data = info.data;
   const progress = data?.progress;
   // The application is not answering while it restarts: that is part of the update, not an error to show.
@@ -65,6 +69,13 @@ export function UpdatesCard() {
           {data.available ? t('updates.available', { version: data.available.version }) : t('updates.latest')}
         </p>
       )}
+      {data?.configured && !running && (
+        <div className="mt-2">
+          <Button onClick={() => check.mutate()} disabled={check.isPending}>{t('updates.check')}</Button>
+        </div>
+      )}
+      <ErrorNotice error={check.error} />
+      {data?.checkFailed && <Notice tone="error">{t('updates.checkFailed')}</Notice>}
       {data && !data.configured && <Notice tone="info">{t('updates.notConfigured')}</Notice>}
       {data?.configured && !data.updaterRunning && !restarting && <Notice tone="error">{t('updates.updaterDown')}</Notice>}
       {data?.available && (
