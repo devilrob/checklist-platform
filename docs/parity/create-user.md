@@ -1,0 +1,72 @@
+# Ficha de paridad: Crear usuario (Create User Hybrid)
+
+Estado: **borrador para decisión**. Es lectura de código, nada se ejecutó contra AD, Exchange ni Graph.
+Fuente V7: `create-user-hybrid/backend` (`provisioningService.js`, `cloudService.js`, rutas `users`, `cloud`, `pending-cloud`, `membership-*`, `stepup`, `auth`, `audit`, 15 scripts `.ps1`).
+Fuente V8: `modules/provisioning`, `packages/directory`.
+
+Leyenda de estado: **Hecho** = V8 lo cubre igual o mejor · **Parcial** = existe pero distinto o incompleto · **Falta** = V8 no lo hace.
+La columna "Decisión" la rellenas tú: conservar, mejorar o quitar.
+
+## Hallazgo principal
+
+V8 crea la cuenta con lo que se escribe en el formulario. V7 construye la cuenta **a partir del usuario modelo**: su OU, sus atributos, sus correos alias, sus grupos de AD, sus grupos y buzones de la nube. Esa derivación casi no se portó. Hasta cerrar las filas "Falta" que marques como necesarias, **V8 no debe crear usuarios reales**.
+
+## A. Crear la cuenta
+
+| # | Función en V7 | V8 | Estado | Decisión |
+|---|---|---|---|---|
+| A1 | Modo "copiar de usuario" toma la **OU del modelo** (`template.targetOu`) | La OU viene del campo escrito o de la OU por defecto. `lookup/user` ni siquiera devuelve el DN. | **Falta** (causa del fallo que viste) | |
+| A2 | Copia departamento, oficina, cargo, empresa y descripción del modelo si no se escriben | `lookup/user` los devuelve y la pantalla los usa | Hecho (verificar en pantalla) | |
+| A3 | Copia los **correos alias (`proxyAddresses`)** del modelo y arma los del nuevo (`ad.proxyAddresses`) | Fijo `SMTP:<upn>` (`job.ts`) | **Falta** | |
+| A4 | Modo manual: recomienda grupos de AD según usuarios activos parecidos (mismo departamento/oficina/cargo; ≥90 % requerido, ≥50 % sugerido) | Sin recomendaciones; las reglas guardadas de V7 "se reemplazan por plantillas por rol" y no se importan | **Falta** (decisión ya tomada en la importación, no confirmada por ti) | |
+| A5 | Recomendación de grupos de la nube y buzones compartidos por usuarios parecidos (muestra de 10) | No existe | **Falta** | |
+| A6 | Nombre de usuario sugerido, cuenta admin con sufijo, UPN con sufijo configurado | `suggestUsername`, `(Admin)` y sufijo | Hecho | |
+| A7 | Rechaza si el usuario ya existe en AD (sam o upn) | `inspect` → `taken` | Hecho | |
+| A8 | Contraseña temporal generada, cambio obligatorio al primer inicio, se muestra una sola vez | Contraseña en secreto, `POST requests/:id/password` una vez | Hecho | |
+| A9 | `planKey`: lo creado debe coincidir con lo revisado, si no, 409 | Plan guardado en la solicitud antes de crear | Parcial (revisar que no se pueda cambiar tras revisar) | |
+| A10 | Modo simulación (dry-run) por defecto | Simulación por defecto | Hecho | |
+| A11 | Cuenta creada y fallo posterior = "parcial", nunca "fallido"; el aviso `CUH_ACCOUNT_CREATED` | Igual (`partial`, `exists`) | Hecho | |
+
+## B. Grupos y privilegios
+
+| # | Función en V7 | V8 | Estado | Decisión |
+|---|---|---|---|---|
+| B1 | Copia los grupos de AD del modelo salvo los protegidos (`adminCount=1`) | Copia y marca `privileged` / `unverified`, el usuario decide | Hecho | |
+| B2 | Lista blanca de **grupos privilegiados** con confirmación, motivo y auditoría **antes** de escribir | Los privilegiados se rechazan siempre (422) | **Parcial**: V8 es más estricto, pero V7 permitía asignarlos con confirmación. ¿Lo necesitas? | |
+| B3 | **Step-up**: pide otra vez credenciales de AD o de Microsoft para acciones sensibles | No existe | **Falta** | |
+| B4 | Grupos de seguridad de la nube solo si el operador los elige | Igual | Hecho | |
+
+## C. Nube y Exchange
+
+| # | Función en V7 | V8 | Estado | Decisión |
+|---|---|---|---|---|
+| C1 | Lee los grupos de la nube del modelo con Graph (`templateMemberships`): listas de distribución, M365, seguridad de correo, dinámicas (solo informativas) | Graph solo **añade** a grupos (`addMember`), lee membresías solo en Revisión de membresías | **Falta** al copiar | |
+| C2 | Lee los **buzones compartidos** del modelo (FullAccess y SendAs) con Exchange Online | No existe | **Falta** | |
+| C3 | Catálogo de buzones compartidos y caché de permisos, con sincronización en segundo plano | No existe | **Falta** | |
+| C4 | Cola de tareas de nube con reintentos, espera a que la cuenta llegue a Microsoft 365, "ya es miembro", errores de rol de Exchange | Cola con reintentos y espera de 5 minutos, solo grupos de Graph | **Parcial** | |
+| C5 | Aplica permisos de buzón compartido y listas de distribución vía Exchange (PowerShell) | No existe | **Falta** (y la regla fija prohíbe escrituras manuales en Exchange; hay que decidir qué es automático) | |
+| C6 | Inicio de sesión de Microsoft del operador (MSAL delegado) | Una conexión de aplicación guardada en configuración | **Distinto** (decisión de seguridad) | |
+
+## D. Revisión de membresías
+
+| # | Función en V7 | V8 | Estado | Decisión |
+|---|---|---|---|---|
+| D1 | Buscar usuario y recurso, ver membresías directas, heredadas, grupo primario | `review` | Hecho (AD + Graph) | |
+| D2 | Escrituras de membresía con política, vista previa y guardas | `changes` | Parcial | |
+| D3 | Lectura de destinatarios de Exchange para preparar cambios (`exchangeMembershipAdapter`, 557 líneas, `probe-exchange-readiness`) | No existe | **Falta** | |
+
+## E. Acceso, auditoría y operación
+
+| # | Función en V7 | V8 | Estado | Decisión |
+|---|---|---|---|---|
+| E1 | El operador entra con su **cuenta de administrador de AD**; esa credencial crea el usuario y se borra de la sesión | Una **credencial de servicio** guardada cifrada; crea cualquier usuario autorizado | **Distinto**: más cómodo, pero una cuenta con poder fijo | |
+| E2 | Límite de intentos de inicio de sesión de AD | Tiene el de la plataforma | Parcial | |
+| E3 | Auditoría de operador, de nube y de sesiones, consultable | Auditoría general de la plataforma | Parcial (no hay vistas por operador/nube) | |
+| E4 | Importación de V7 a V8: solicitudes y tareas | `import.ts` (no importa tareas pendientes ni sesiones por regla) | Hecho | |
+
+## Lo que propongo
+
+1. **Arreglar ya, riesgo bajo, solo con datos falsos:** A1, A3 (OU y alias del modelo), mostrar de dónde sale la OU.
+2. **Decidir tú:** A4 y A5 (recomendaciones por usuarios parecidos), B2 (privilegiados con confirmación), B3 (step-up), E1 (credencial del operador o de servicio).
+3. **Nube y Exchange (C1–C5, D3):** son lo grande. Primero solo lectura (C1, C2, C3), luego decidir qué escritura es automática y cuál no. Cada paso solo se prueba con datos falsos hasta que autorices recursos desechables.
+4. **Corte:** este módulo sigue en V7 hasta que las filas que marques como necesarias estén en "Hecho" y lo hayamos ensayado con recursos desechables.
