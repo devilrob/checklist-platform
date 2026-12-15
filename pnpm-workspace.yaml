@@ -5,3 +5,5 @@ packages:
 allowBuilds:
   esbuild: true
   "@embedded-postgres/windows-x64": true
+overrides:
+  unzipper: ">=0.12.5"
