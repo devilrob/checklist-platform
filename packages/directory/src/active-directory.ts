@@ -1,5 +1,5 @@
 import type { PowerShellRunner, RunResult } from './powershell.js';
-import { type AdMemberships, type CreatedUser, type Directory, DirectoryError, type DirectoryGroup, type DirectoryUser, type GroupResult, type NewUser, type OrganizationalUnit } from './types.js';
+import { type AdMemberships, type CreatedUser, type Directory, DirectoryError, type DirectoryGroup, type DirectoryUser, type GroupResult, type NewUser, type OrganizationalUnit, type ProfileScope, type SimilarUser } from './types.js';
 
 export interface ActiveDirectoryOptions {
   /** A domain controller to talk to; empty lets Windows choose. */
@@ -64,6 +64,18 @@ export class ActiveDirectory implements Directory {
 
   async listOus(query = ''): Promise<OrganizationalUnit[]> {
     return (await this.call<{ items: OrganizationalUnit[] }>('list-ous.ps1', { query, baseDn: this.options.baseDn ?? '' })).items;
+  }
+
+  async similarUsers(department: string, limit = 2000): Promise<{ items: SimilarUser[]; truncated: boolean }> {
+    const found = await this.call<{ items: Partial<SimilarUser>[]; truncated: boolean }>('similar-users.ps1', { department, limit });
+    return {
+      truncated: found.truncated === true,
+      items: found.items.map((item) => ({ sam: item.sam ?? '', displayName: item.displayName ?? '', department: item.department ?? '', office: item.office ?? '', title: item.title ?? '', memberOf: item.memberOf ?? [] })),
+    };
+  }
+
+  async profileScopes(): Promise<ProfileScope[]> {
+    return (await this.call<{ items: ProfileScope[] }>('profile-scopes.ps1', {})).items;
   }
 
   async createUser(user: NewUser): Promise<CreatedUser> {

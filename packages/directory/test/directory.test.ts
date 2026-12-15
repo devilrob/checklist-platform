@@ -105,9 +105,11 @@ describe('the PowerShell runner', () => {
     await ad.searchGroups('ab');
     await ad.groupsByDn(['CN=A,DC=x']);
     await ad.listOus();
+    await ad.similarUsers('Sales');
+    await ad.profileScopes();
     await ad.addToGroups('a', ['CN=A,DC=x']);
     const names = used.map((file) => basename(file).replace(/-[0-9a-f]{12}[.]ps1$/, '.ps1'));
-    expect(new Set(names)).toEqual(new Set(['get-user.ps1', 'search-groups.ps1', 'get-groups.ps1', 'list-ous.ps1', 'add-groups.ps1']));
+    expect(new Set(names)).toEqual(new Set(['get-user.ps1', 'search-groups.ps1', 'get-groups.ps1', 'list-ous.ps1', 'similar-users.ps1', 'profile-scopes.ps1', 'add-groups.ps1']));
     for (const file of used) expect((await readFile(file, 'utf8')).length).toBeGreaterThan(100);
   });
 });
@@ -121,6 +123,14 @@ describe('Active Directory through the runner', () => {
         return { code: output.code ?? 0, stdout: output.stdout ?? '', stderr: output.stderr ?? '', timedOut: output.timedOut ?? false };
       },
     }), { server: 'dc1.example.test', credential: { username: 'svc', password: 'p@ss' } });
+
+  it('reads similar people and the role combinations as plain lists', async () => {
+    const sent: Launch[] = [];
+    const people = await directory({ stdout: JSON.stringify({ truncated: true, items: [{ sam: 'a', displayName: 'A', department: 'Sales', memberOf: ['CN=G,DC=x'] }] }) }, sent).similarUsers('Sales', 10);
+    expect(people).toEqual({ truncated: true, items: [{ sam: 'a', displayName: 'A', department: 'Sales', office: '', title: '', memberOf: ['CN=G,DC=x'] }] });
+    expect(JSON.parse(Buffer.from(sent[0]!.stdin, 'base64').toString('utf8'))).toMatchObject({ department: 'Sales', limit: 10 });
+    expect(await directory({ stdout: JSON.stringify({ items: [{ department: 'Sales', office: 'HQ', title: 'Rep' }] }) }).profileScopes()).toEqual([{ department: 'Sales', office: 'HQ', title: 'Rep' }]);
+  });
 
   it('reads a user and a missing user', async () => {
     const found = await directory({ stdout: JSON.stringify({ found: true, sam: 'jdoe', upn: 'jdoe@example.test', dn: 'CN=J,DC=x', memberOf: ['CN=A,DC=x'] }) }).findUser('jdoe');
