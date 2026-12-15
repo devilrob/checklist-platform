@@ -290,8 +290,12 @@ describe('the guided setup', () => {
     const source = join(pgBin, '..');
     // Stands in for the Windows service: the same cluster, started by hand.
     const start = async (folder: string) => {
-      // Detached with no pipes: the server must not hold this test's output open.
-      spawn(join(folder, 'pgsql', 'bin', 'postgres.exe'), ['-D', join(folder, 'pgdata')], { stdio: 'ignore', detached: true, windowsHide: true }).unref();
+      // pg_ctl, because postgres.exe refuses to run from an administrator account (a hosted runner is one). With no pipes: the server must not hold this test's output open.
+      await new Promise<void>((resolve, reject) => {
+        const child = spawn(join(folder, 'pgsql', 'bin', 'pg_ctl.exe'), ['-D', join(folder, 'pgdata'), '-l', join(folder, 'pg-start.log'), '-w', '-t', '60', 'start'], { stdio: 'ignore', windowsHide: true });
+        child.on('error', reject);
+        child.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`pg_ctl start stopped with code ${code}`))));
+      });
       await expect.poll(() => run(join(folder, 'pgsql', 'bin', 'pg_isready.exe'), ['-h', '127.0.0.1', '-p', port]).then(() => true, () => false), { timeout: 60_000, interval: 500 }).toBe(true);
     };
     try {
