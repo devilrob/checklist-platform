@@ -3,6 +3,10 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.9
+
+- Same as 8.0.0-rc.7 (Check now button, 5-minute release check, visible check failures). Version 8.0.0-rc.8 was a trial that does not start on purpose: skip it.
+
 ## 8.0.0-rc.7
 
 - The Updates card has a **Check now** button, and a new release shows up within 5 minutes without restarting the service (it used to take 6 hours).
