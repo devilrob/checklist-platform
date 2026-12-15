@@ -1,8 +1,22 @@
 import EmbeddedPostgres from 'embedded-postgres';
+import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:net';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import pg from 'pg';
+
+const run = promisify(execFile);
+
+/**
+ * Windows refuses to run postgres.exe from an administrator account, which is what a hosted CI runner is. pg_ctl starts the same
+ * server with a restricted token, so it works there; the library only knows how to run postgres.exe itself.
+ */
+function pgCtl(): string {
+  const library = fileURLToPath(import.meta.resolve('embedded-postgres'));
+  return join(dirname(library), '..', '..', '@embedded-postgres', 'windows-x64', 'native', 'bin', 'pg_ctl.exe');
+}
 
 async function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -39,9 +53,16 @@ export async function startLocalPostgres(directory: string, options: { port?: nu
     onLog: (line) => { output.push(String(line)); output.splice(0, Math.max(0, output.length - 60)); },
     onError: (line) => { output.push(String(line)); output.splice(0, Math.max(0, output.length - 60)); },
   });
+  let viaPgCtl = false;
   try {
     if (!existsSync(join(directory, 'PG_VERSION'))) await server.initialise();
-    await server.start();
+    try {
+      await server.start();
+    } catch (error) {
+      if (process.platform !== 'win32' || !output.join('\n').includes('administrative permissions')) throw error;
+      await run(pgCtl(), ['-D', directory, '-l', `${directory}.log`, '-o', `-p ${port} -c listen_addresses=127.0.0.1`, '-w', '-t', '60', 'start'], { windowsHide: true });
+      viaPgCtl = true;
+    }
   } catch (error) {
     // The library rejects without a message when the server stops by itself while starting: its own output says why.
     throw new Error(`PostgreSQL did not start: ${error instanceof Error ? error.message : 'stopped early'}\n${output.join('\n')}`, { cause: error });
@@ -60,6 +81,9 @@ export async function startLocalPostgres(directory: string, options: { port?: nu
       }
       return url(name);
     },
-    stop: () => server.stop(),
+    stop: async () => {
+      if (viaPgCtl) await run(pgCtl(), ['-D', directory, '-m', 'fast', '-w', 'stop'], { windowsHide: true });
+      else await server.stop();
+    },
   };
 }
