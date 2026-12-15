@@ -4,7 +4,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { itemOf } from '../cloud-read.js';
-import { CLOUD_KINDS, type CloudGroupView, type CloudItem, type CloudView, fitText, type LookedUpUser, type NormalizedPlan, type Recommendations } from '../model.js';
+import { CLOUD_KINDS, type CloudGroupView, type CloudItem, type CloudView, fitText, type LookedUpUser, MAX_AD_GROUPS, MAX_CLOUD_ITEMS, type NormalizedPlan, type Recommendations } from '../model.js';
 import { reconcile } from '../recommend.js';
 import { ModeBanner, Problem, Tabs, useConfig } from './common.js';
 
@@ -49,6 +49,8 @@ function Creator({ permissions }: { permissions: string[] }) {
   // The same for Microsoft 365 groups, by their identifier.
   const automaticCloud = useRef(new Set<string>());
   const declinedCloud = useRef(new Set<string>());
+  // Some of what was to be chosen by itself did not fit in a plan.
+  const [capped, setCapped] = useState(false);
   const [cloudQuery, setCloudQuery] = useState('');
   const [cloudFound, setCloudFound] = useState<CloudView | null>(null);
   const cloudSearch = useMutation({ mutationFn: () => api<CloudView>('GET', `/api/provisioning/lookup/cloud-groups?q=${encodeURIComponent(cloudQuery.trim())}`), onSuccess: setCloudFound });
@@ -59,11 +61,14 @@ function Creator({ permissions }: { permissions: string[] }) {
       setReviewed(null);
       automatic.current.clear();
       // The model's Microsoft 365 groups that are safe to give come with the copy; the rest are listed below, with why they are not.
-      const items = user.cloud.groups.flatMap((group) => (group.auto ? [itemOf(group)] : [])).flatMap((item) => (item ? [item] : []));
+      const wantedCloud = user.cloud.groups.flatMap((group) => (group.auto ? [itemOf(group)] : [])).flatMap((item) => (item ? [item] : []));
+      const items = wantedCloud.slice(0, MAX_CLOUD_ITEMS);
+      const wantedAd = user.groups.filter((group) => group.copy).map((group) => group.dn);
+      setCapped(items.length < wantedCloud.length || wantedAd.length > MAX_AD_GROUPS);
       automaticCloud.current = new Set(items.map((item) => item.graphId));
       declinedCloud.current.clear();
       setCloud(items);
-      setGroups(user.groups.filter((group) => group.copy).map((group) => group.dn));
+      setGroups(wantedAd.slice(0, MAX_AD_GROUPS));
       setForm((current) => ({ ...current, targetOu: user.ou, department: fitText(user.department, 120), office: fitText(user.office, 120), title: fitText(user.title, 120), company: fitText(user.company, 120), description: fitText(user.description, 300) }));
     },
   });
@@ -94,10 +99,12 @@ function Creator({ permissions }: { permissions: string[] }) {
     const required = (suggestions?.groups ?? []).filter((group) => group.decision === 'required' && group.copy).map((group) => group.dn);
     const current = groupsNow.current;
     const next = reconcile(current, automatic.current, declined.current, required);
-    automatic.current = next.automatic;
-    if (next.groups.length === current.length && next.groups.every((dn, index) => dn === current[index])) return;
+    const fitting = next.groups.slice(0, MAX_AD_GROUPS);
+    automatic.current = new Set([...next.automatic].filter((dn) => fitting.includes(dn)));
+    setCapped(next.groups.length > fitting.length);
+    if (fitting.length === current.length && fitting.every((dn, index) => dn === current[index])) return;
     setReviewed(null);
-    setGroups(next.groups);
+    setGroups(fitting);
   }, [suggestions, copied, role.department]);
   const cloudNow = useRef(cloud);
   cloudNow.current = cloud;
@@ -109,16 +116,18 @@ function Creator({ permissions }: { permissions: string[] }) {
     const required = [...views.values()].filter((group) => group.auto && group.addable).map((group) => group.id);
     const current = cloudNow.current;
     const next = reconcile(current.map((item) => item.graphId), automaticCloud.current, declinedCloud.current, required);
-    automaticCloud.current = next.automatic;
+    const fitting = next.groups.slice(0, MAX_CLOUD_ITEMS);
+    automaticCloud.current = new Set([...next.automatic].filter((id) => fitting.includes(id)));
+    if (next.groups.length > fitting.length) setCapped(true);
     const kept = new Map(current.map((item) => [item.graphId, item] as const));
-    const items = next.groups.flatMap((id) => { const known = kept.get(id) ?? (views.has(id) ? itemOf(views.get(id)!) : null); return known ? [known] : []; });
+    const items = fitting.flatMap((id) => { const known = kept.get(id) ?? (views.has(id) ? itemOf(views.get(id)!) : null); return known ? [known] : []; });
     if (items.length === current.length && items.every((item, index) => item.graphId === current[index]?.graphId)) return;
     setReviewed(null);
     setCloud(items);
   }, [suggestions, copied, role.department]);
   const addCloud = (view: CloudGroupView) => {
     const item = itemOf(view);
-    if (!item) return;
+    if (!item || cloud.length >= MAX_CLOUD_ITEMS) return;
     setReviewed(null);
     automaticCloud.current.delete(item.graphId);
     declinedCloud.current.delete(item.graphId);
@@ -137,7 +146,7 @@ function Creator({ permissions }: { permissions: string[] }) {
     setGroups((current) => {
       if (current.includes(dn)) { declined.current.add(dn.toLowerCase()); return current.filter((entry) => entry !== dn); }
       declined.current.delete(dn.toLowerCase());
-      return [...current, dn];
+      return current.length >= MAX_AD_GROUPS ? current : [...current, dn];
     });
   };
   const blocked = reviewed && (reviewed.taken || reviewed.privileged.length > 0 || reviewed.unverified.length > 0);
@@ -194,6 +203,7 @@ function Creator({ permissions }: { permissions: string[] }) {
           </ul>
         </Card>
       )}
+      {capped && <Notice tone="info">{t('provisioning.capped', { ad: MAX_AD_GROUPS, cloud: MAX_CLOUD_ITEMS })}</Notice>}
       <Card title={t('provisioning.adGroups')}>
         {groups.length === 0 && <p>{t('provisioning.none')}</p>}
         <ul className="space-y-1">

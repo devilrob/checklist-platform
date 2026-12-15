@@ -45,6 +45,10 @@ export const DEFAULT_SETTINGS: Settings = {
   mode: 'simulated', server: '', baseDn: '', defaultOu: '', upnSuffix: '', company: '', credentialUsername: '', protectedGroups: [], powershellPath: '', retentionMonths: 60, graphTenantId: '', graphClientId: '',
 };
 
+/** The most groups one plan holds. What is chosen by itself stops here: the rest is offered, never silently cut or refused. */
+export const MAX_AD_GROUPS = 200;
+export const MAX_CLOUD_ITEMS = 100;
+
 export const CLOUD_KINDS = ['security', 'm365'] as const;
 export type CloudKind = (typeof CLOUD_KINDS)[number];
 export const cloudItemSchema = z.object({
@@ -70,8 +74,8 @@ export const planSchema = z.object({
   title: text(120).default(''),
   company: text(120).default(''),
   description: text(300).default(''),
-  adGroups: z.array(dn).max(200),
-  cloudItems: z.array(cloudItemSchema).max(100),
+  adGroups: z.array(dn).max(MAX_AD_GROUPS),
+  cloudItems: z.array(cloudItemSchema).max(MAX_CLOUD_ITEMS),
 });
 export type PlanInput = z.infer<typeof planSchema>;
 
