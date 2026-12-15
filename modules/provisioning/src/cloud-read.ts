@@ -4,7 +4,7 @@
  * part of this step, so those are shown and explained, never put in a plan.
  */
 import type { CloudGroup } from '@platform/directory';
-import type { CloudGroupView, CloudItem } from './model.js';
+import { type CloudGroupView, type CloudItem, fitText } from './model.js';
 
 /** Where a group stands as something a plan can contain. */
 export function classifyCloud(group: CloudGroup): Pick<CloudGroupView, 'kind' | 'addable' | 'auto' | 'why'> {
@@ -18,8 +18,8 @@ export function classifyCloud(group: CloudGroup): Pick<CloudGroupView, 'kind' | 
   return { kind: null, addable: false, auto: false, why: 'unknown' };
 }
 
-/** The plan entry for a group, or null when a plan may not contain it. */
-export const itemOf = (view: CloudGroupView): CloudItem | null => (view.addable && view.kind ? { graphId: view.id, name: view.name, kind: view.kind } : null);
+/** The plan entry for a group, or null when a plan may not contain it. The name is fitted to what a plan accepts: a long one must not refuse the whole form. */
+export const itemOf = (view: CloudGroupView): CloudItem | null => (view.addable && view.kind ? { graphId: view.id, name: fitText(view.name, 200) || view.id, kind: view.kind } : null);
 
 export const viewOf = (group: CloudGroup, coverage = 1): CloudGroupView => ({ id: group.id, name: group.name, type: group.type, coverage, ...classifyCloud(group) });
 

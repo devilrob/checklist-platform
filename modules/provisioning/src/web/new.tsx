@@ -103,6 +103,8 @@ function Creator({ permissions }: { permissions: string[] }) {
   cloudNow.current = cloud;
   useEffect(() => {
     if (copied) return;
+    // A read that did not work says nothing about the role: what was chosen for it stays.
+    if (suggestions && suggestions.cloud.status !== 'ok') return;
     const views = new Map((suggestions?.cloud.groups ?? []).map((group) => [group.id, group] as const));
     const required = [...views.values()].filter((group) => group.auto && group.addable).map((group) => group.id);
     const current = cloudNow.current;

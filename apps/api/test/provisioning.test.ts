@@ -2,7 +2,7 @@ import { type Connections, realConnections, useConnections } from '@modules/prov
 import { v7Import } from '@modules/provisioning/import';
 import { applyCloudTasks, closeStuck, createAccount, startWaiting } from '@modules/provisioning/job';
 import { recommend, reconcile, scopeChoices } from '@modules/provisioning/recommend';
-import { classifyCloud, recommendCloud } from '@modules/provisioning/cloud-read';
+import { classifyCloud, itemOf, recommendCloud, viewOf } from '@modules/provisioning/cloud-read';
 import { failureCode } from '@modules/provisioning/service';
 import { daily } from '@modules/provisioning/tasks';
 import { SecretStore, type TaskContext } from '@platform/core';
@@ -267,6 +267,14 @@ describe('reading Microsoft 365 groups', () => {
     expect(classifyCloud(rule)).toMatchObject({ addable: false, why: 'dynamic' });
     expect(classifyCloud(synced)).toMatchObject({ addable: false, why: 'synced' });
     expect(classifyCloud(g(ID(7), 'x', { type: 'Unknown' }))).toMatchObject({ addable: false, why: 'unknown' });
+  });
+
+  it('fits a long group name to what a plan accepts', () => {
+    const long = viewOf(g(ID(8), `${'x'.repeat(250)}[team]`), 1);
+    const item = itemOf(long);
+    expect(item?.name.length).toBeLessThanOrEqual(200);
+    expect(itemOf({ ...long, addable: false })).toBeNull();
+    expect(itemOf(viewOf(g(ID(9), '[[]]'), 1))?.name).toBe(ID(9));
   });
 
   it('counts only the people Microsoft answered for, and puts by itself only what nearly all have', () => {
