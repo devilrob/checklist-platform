@@ -45,7 +45,7 @@ Ya estaba anotado en `docs/v7-retirement.md`: no hay importador para este módul
 | C7 | Política de excepciones recurrentes, restaurar política por defecto | No existe | **Falta** | |
 | C8 | Analítica: resumen, técnica, calendario de riesgos, anomalías del escáner, excepciones recurrentes, CSV | Una ruta `vulnerabilities/analytics` y gráficos | **Parcial** | |
 | C9 | Documentos de remediación y de riesgo (DOCX de la empresa), validación previa, descarga | `documents.ts`, subida/descarga | Parcial (la plantilla `.dotx` de la empresa no viaja, ver `v7-retirement.md`) | |
-| C10 | Reglas fijas: Greenbone solo lectura, QoD mínimo 70, cobertura READY requerida | En el código portado | Hecho (verificar con pruebas golden) | |
+| C10 | Reglas fijas: Greenbone solo lectura, QoD mínimo 70, cobertura READY requerida | Solo lectura: sí. QoD: `minQod` es configurable y admite valores bajo 70 (70 es solo el valor por defecto). Cobertura: `coverageOf` calcula estados informativos y la subida de reportes (`VulnerabilitiesController.upload`) no exige cobertura READY | **Parcial**: falta fijar el umbral mínimo de 70 y exigir READY para reportar. Debe decidirse y cerrarse antes del corte | |
 
 ## D. Reportes y salida
 

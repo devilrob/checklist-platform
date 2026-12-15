@@ -16,7 +16,7 @@ V8 crea la cuenta con lo que se escribe en el formulario. V7 construye la cuenta
 | # | Función en V7 | V8 | Estado | Decisión |
 |---|---|---|---|---|
 | A1 | Modo "copiar de usuario" toma la **OU del modelo** (`template.targetOu`) | La OU viene del campo escrito o de la OU por defecto. `lookup/user` ni siquiera devuelve el DN. | **Falta** (causa del fallo que viste) | |
-| A2 | Copia departamento, oficina, cargo, empresa y descripción del modelo si no se escriben | `lookup/user` los devuelve y la pantalla los usa | Hecho (verificar en pantalla) | |
+| A2 | Copia departamento, oficina, cargo, empresa y descripción del modelo si no se escriben | `lookup/user` devuelve departamento, oficina, cargo y empresa y la pantalla los copia. **No devuelve la descripción** (`LookedUpUser` no tiene ese campo), así que queda lo que se escribió a mano | **Parcial** (falta la descripción) | |
 | A3 | Copia los **correos alias (`proxyAddresses`)** del modelo y arma los del nuevo (`ad.proxyAddresses`) | Fijo `SMTP:<upn>` (`job.ts`) | **Falta** | |
 | A4 | Modo manual: recomienda grupos de AD según usuarios activos parecidos (mismo departamento/oficina/cargo; ≥90 % requerido, ≥50 % sugerido) | Sin recomendaciones; las reglas guardadas de V7 "se reemplazan por plantillas por rol" y no se importan | **Falta** (decisión ya tomada en la importación, no confirmada por ti) | |
 | A5 | Recomendación de grupos de la nube y buzones compartidos por usuarios parecidos (muestra de 10) | No existe | **Falta** | |
@@ -33,7 +33,7 @@ V8 crea la cuenta con lo que se escribe en el formulario. V7 construye la cuenta
 |---|---|---|---|---|
 | B1 | Copia los grupos de AD del modelo salvo los protegidos (`adminCount=1`) | Copia y marca `privileged` / `unverified`, el usuario decide | Hecho | |
 | B2 | Lista blanca de **grupos privilegiados** con confirmación, motivo y auditoría **antes** de escribir | Los privilegiados se rechazan siempre (422) | **Parcial**: V8 es más estricto, pero V7 permitía asignarlos con confirmación. ¿Lo necesitas? | |
-| B3 | **Step-up**: pide otra vez credenciales de AD o de Microsoft para acciones sensibles | No existe | **Falta** | |
+| B3 | **Step-up**: pide otra vez credenciales de AD o de Microsoft para acciones sensibles | Existe solo en las **membresías**: `MembershipController.change` llama a `reauthenticate`, que verifica la contraseña de la propia plataforma del operador y limita los intentos fallidos. No pide credenciales de AD ni de Microsoft, y **no cubre la creación de cuentas** | **Parcial** (otro tipo de credencial y menos alcance) | |
 | B4 | Grupos de seguridad de la nube solo si el operador los elige | Igual | Hecho | |
 
 ## C. Nube y Exchange
