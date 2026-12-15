@@ -32,6 +32,10 @@
       "types": "./dist/directory.d.ts",
       "default": "./dist/directory.js"
     },
+    "./cloud-read": {
+      "types": "./dist/cloud-read.d.ts",
+      "default": "./dist/cloud-read.js"
+    },
     "./service": {
       "types": "./dist/service.d.ts",
       "default": "./dist/service.js"

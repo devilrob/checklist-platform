@@ -70,7 +70,7 @@ export class ActiveDirectory implements Directory {
     const found = await this.call<{ items: Partial<SimilarUser>[]; truncated: boolean }>('similar-users.ps1', { department, limit });
     return {
       truncated: found.truncated === true,
-      items: found.items.map((item) => ({ sam: item.sam ?? '', displayName: item.displayName ?? '', department: item.department ?? '', office: item.office ?? '', title: item.title ?? '', memberOf: item.memberOf ?? [] })),
+      items: found.items.map((item) => ({ sam: item.sam ?? '', upn: item.upn ?? '', displayName: item.displayName ?? '', department: item.department ?? '', office: item.office ?? '', title: item.title ?? '', memberOf: item.memberOf ?? [] })),
     };
   }
 
