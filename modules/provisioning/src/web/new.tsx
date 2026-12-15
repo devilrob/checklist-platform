@@ -36,7 +36,7 @@ function Creator({ permissions }: { permissions: string[] }) {
       setCopied(user);
       setReviewed(null);
       setGroups(user.groups.filter((group) => group.copy).map((group) => group.dn));
-      setForm((current) => ({ ...current, department: user.department, office: user.office, title: user.title, company: user.company }));
+      setForm((current) => ({ ...current, targetOu: user.ou, department: user.department, office: user.office, title: user.title, company: user.company, description: user.description }));
     },
   });
   const search = useMutation({ mutationFn: () => api<Found[]>('GET', `/api/provisioning/lookup/groups?q=${encodeURIComponent(query.trim())}`), onSuccess: setFound });
@@ -123,7 +123,8 @@ function Creator({ permissions }: { permissions: string[] }) {
             <dt>{t('provisioning.displayName')}</dt><dd>{reviewed.plan.displayName}</dd>
             <dt>{t('provisioning.username')}</dt><dd>{reviewed.plan.sam}</dd>
             <dt>{t('provisioning.address')}</dt><dd>{reviewed.plan.upn}</dd>
-            <dt>{t('provisioning.ou')}</dt><dd>{reviewed.plan.targetOu}</dd>
+            <dt>{t('provisioning.ou')}</dt><dd>{reviewed.plan.targetOu}{copied && reviewed.plan.targetOu === copied.ou ? ` (${t('provisioning.ouCopied', { name: copied.displayName })})` : ''}</dd>
+            <dt>{t('provisioning.aliases')}</dt><dd>{(reviewed.plan.proxyAddresses ?? []).map((address) => address.replace(/^smtp:/i, '')).join(', ') || '—'}</dd>
             <dt>{t('provisioning.adGroups')}</dt><dd>{reviewed.plan.adGroups.map(cn).join(', ') || t('provisioning.none')}</dd>
             <dt>{t('provisioning.cloudGroups')}</dt><dd>{reviewed.plan.cloudItems.map((item) => item.name).join(', ') || t('provisioning.none')}</dd>
           </dl>

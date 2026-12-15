@@ -28,5 +28,26 @@ export function cnFromDn(dn: string): string {
   return (match?.[1] ?? dn).replace(/\\(.)/g, '$1');
 }
 
+/** The container of an object: `CN=Ann Lee,OU=Sales,DC=x` is `OU=Sales,DC=x`. A comma escaped with a backslash belongs to the name. */
+export function parentDn(dn: string): string {
+  const parts = dn.trim().split(/(?<!\\),/);
+  return parts.slice(1).join(',');
+}
+
+/**
+ * The mail addresses of a new account. A model user's own domains win, and the one it uses as primary (`SMTP:`) stays primary;
+ * without a model the configured domains are used. The first of them is the primary one.
+ */
+export function proxyAddressesFor(sam: string, modelAddresses: string[], fallbackDomains: string[]): string[] {
+  const local = sam.trim().toLowerCase();
+  const fromModel = modelAddresses
+    .map((address) => /^(smtp):[^@]+@([^@\s]+)$/i.exec(address.trim()))
+    .filter((match): match is RegExpExecArray => match !== null)
+    .map((match) => ({ primary: match[1] === 'SMTP', domain: match[2]!.toLowerCase() }));
+  const domains = [...new Set((fromModel.length ? fromModel.map((entry) => entry.domain) : fallbackDomains.map((domain) => domain.trim().toLowerCase())).filter(Boolean))];
+  const primary = fromModel.find((entry) => entry.primary)?.domain ?? domains[0];
+  return domains.map((domain) => `${domain === primary ? 'SMTP' : 'smtp'}:${local}@${domain}`);
+}
+
 /** A distinguished name that is safe to hand to a script: no control characters or shell metacharacters. */
 export const isDistinguishedName = (value: string): boolean => /^(CN|OU|DC)=/i.test(value) && !/[`|$<>\0]/.test(value);

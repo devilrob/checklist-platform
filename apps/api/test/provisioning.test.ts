@@ -174,6 +174,54 @@ describe('the plan', () => {
   });
 });
 
+describe('copying from a person', () => {
+  const MODEL_OU = 'OU=Sales,OU=Staff,DC=example,DC=test';
+  const copy = (changes: object = {}) => ({ mode: 'template', templateSam: 'modelo', department: '', office: '', title: '', company: '', description: '', adGroups: [SALES], ...changes });
+
+  it('offers the container and the description of the person, and builds the plan from them on the server', async () => {
+    await settings();
+    fake.addUser({
+      sam: 'modelo', dn: `CN=Modelo\\, Ana,${MODEL_OU}`, department: 'Ventas', office: 'Madrid', title: 'Lead', company: 'Model Co', description: 'Sales lead',
+      proxyAddresses: ['SMTP:modelo@corp.example', 'smtp:modelo@alias.example', 'X500:/o=x'], memberOf: [SALES],
+    });
+    const found = (await admin.call('GET', '/api/provisioning/lookup/user?identity=modelo')).body as { ou: string; description: string };
+    expect(found).toMatchObject({ ou: MODEL_OU, description: 'Sales lead' });
+    // Nothing was typed: everything empty comes from the person, and the container is theirs, not the default.
+    const shown = await preview(copy());
+    expect(shown.plan).toMatchObject({
+      targetOu: MODEL_OU, department: 'Ventas', office: 'Madrid', title: 'Lead', company: 'Model Co', description: 'Sales lead',
+      upn: 'josemunoz@example.test', proxyAddresses: ['SMTP:josemunoz@corp.example', 'smtp:josemunoz@alias.example'],
+    });
+    // What is typed wins.
+    expect((await preview(copy({ targetOu: OU, description: 'Mine' }))).plan).toMatchObject({ targetOu: OU, description: 'Mine', department: 'Ventas' });
+    // Another mode, or nobody to copy: the default container and the configured domain.
+    expect((await preview({ templateSam: 'modelo', department: '' })).plan).toMatchObject({ targetOu: OU, proxyAddresses: ['SMTP:josemunoz@example.test'] });
+    // The version changes with the container and the addresses, so a different copy is a different plan.
+    expect((await preview(copy())).version).not.toBe((await preview(copy({ templateSam: 'template' }))).version);
+  });
+
+  it('says so when the person to copy is not there, and never guesses', async () => {
+    const refused = await admin.call('POST', '/api/provisioning/plan', planOf(copy({ templateSam: 'nobody' })));
+    expect([refused.status, refused.body]).toEqual([422, expect.objectContaining({ error: 'template_not_found' })]);
+    const body = planOf(copy({ templateSam: 'nobody' }));
+    expect((await admin.call('POST', '/api/provisioning/requests', { ...body, id: crypto.randomUUID(), planVersion: 'x', password: '' })).status).toBe(422);
+  });
+
+  it('creates the account in their container with their mail domains', async () => {
+    await settings({ mode: 'live' });
+    const created = await make(copy({ firstName: 'Nuria', lastName: 'Gil' }));
+    await run(created.body.id as string);
+    expect(fake.created.find((entry) => entry.sam === 'nuriagil')).toMatchObject({
+      targetOu: MODEL_OU, department: 'Ventas', description: 'Sales lead', proxyAddresses: ['SMTP:nuriagil@corp.example', 'smtp:nuriagil@alias.example'],
+    });
+    // The shared fake directory is left as it was found: later tests count what was created.
+    fake.created.length = 0;
+    fake.added.length = 0;
+    fake.users.delete('nuriagil');
+    await settings();
+  });
+});
+
 describe('simulated creation', () => {
   it('changes nothing in the directory and says so', async () => {
     const created = await make();

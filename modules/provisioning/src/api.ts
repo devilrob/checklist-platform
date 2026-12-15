@@ -2,7 +2,7 @@ import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode
 import { audit, type SecretStore, writeSetting } from '@platform/core';
 import { type CurrentSession, DB, JOBS, Permission, RequestId, RequiresModule, SECRETS, Session, Validate } from '@platform/core/nest';
 import type { Db } from '@platform/db';
-import { classifyGroups, cnFromDn, DirectoryError, generatePassword } from '@platform/directory';
+import { classifyGroups, cnFromDn, type Directory, DirectoryError, type DirectoryUser, generatePassword, parentDn } from '@platform/directory';
 import { type Jobs, MODULE_JOB } from '@platform/jobs';
 import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
@@ -50,6 +50,14 @@ class ProvisioningController {
       if (error instanceof DirectoryError) throw new ServiceUnavailableException({ error: 'directory_unavailable', message: error.message, code: error.code });
       throw error;
     }
+  }
+
+  /** The person being copied, read again now: the plan never trusts what the screen remembers about them. */
+  private async modelOf(input: { mode: string; templateSam?: string }, directory: () => Promise<Directory>): Promise<DirectoryUser | null> {
+    if (input.mode !== 'template' || !input.templateSam) return null;
+    const found = await (await directory()).findUser(input.templateSam);
+    if (!found) throw new UnprocessableEntityException({ error: 'template_not_found' });
+    return found;
   }
 
   // ---- Settings ----
@@ -116,6 +124,7 @@ class ProvisioningController {
       const why = new Map<string, string>([...privileged.map((entry) => [entry.dn.toLowerCase(), 'privileged'] as const), ...unverified.map((entry) => [entry.dn.toLowerCase(), 'unverified'] as const)]);
       return {
         sam: user.sam, upn: user.upn, displayName: user.displayName, department: user.department, office: user.office, title: user.title, company: user.company,
+        description: user.description, ou: parentDn(user.dn),
         groups: user.memberOf.map((dn) => ({ dn, cn: cnFromDn(dn), copy: !why.has(dn.toLowerCase()), why: why.get(dn.toLowerCase()) ?? null })),
       };
     });
@@ -149,10 +158,12 @@ class ProvisioningController {
   @Permission('provisioning.create')
   async plan(@Body(new Validate(planSchema)) input: PlanInput, @Session() session: CurrentSession) {
     const settings = await readSettings(this.db, session.orgId);
-    const made = normalize(input, settings);
-    if ('problem' in made) throw new UnprocessableEntityException({ error: made.problem });
     return this.asking(async () => {
-      const found = await inspect(await this.directory(session.orgId, settings), made.plan, settings);
+      let directory: Directory | null = null;
+      const connect = async () => (directory ??= await this.directory(session.orgId, settings));
+      const made = normalize(input, settings, await this.modelOf(input, connect));
+      if ('problem' in made) throw new UnprocessableEntityException({ error: made.problem });
+      const found = await inspect(await connect(), made.plan, settings);
       return { plan: made.plan, version: versionOf(made.plan, settings.mode), ...found, simulated: settings.mode !== 'live' };
     });
   }
@@ -174,11 +185,12 @@ class ProvisioningController {
       return { id: existing.id, status: existing.status };
     }
     const settings = await readSettings(this.db, session.orgId);
-    const made = normalize(rest, settings);
+    const directory = await this.asking(() => this.directory(session.orgId, settings));
+    const model = await this.asking(() => this.modelOf(rest, async () => directory));
+    const made = normalize(rest, settings, model);
     if ('problem' in made) throw new UnprocessableEntityException({ error: made.problem });
     const plan = made.plan;
     if (versionOf(plan, settings.mode) !== planVersion) throw new ConflictException({ error: 'plan_changed' });
-    const directory = await this.asking(() => this.directory(session.orgId, settings));
     const found = await this.asking(() => inspect(directory, plan, settings));
     // Privileged groups are refused here whoever asks and whatever the screen said.
     if (found.privileged.length) throw new UnprocessableEntityException({ error: 'privileged_groups', groups: found.privileged });

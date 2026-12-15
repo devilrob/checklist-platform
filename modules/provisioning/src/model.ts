@@ -92,6 +92,8 @@ export interface NormalizedPlan {
   title: string;
   company: string;
   description: string;
+  /** The mail addresses the account gets, the primary one (`SMTP:`) first. Missing in requests saved before this existed. */
+  proxyAddresses?: string[];
   adGroups: string[];
   cloudItems: CloudItem[];
 }
@@ -100,6 +102,7 @@ export interface NormalizedPlan {
 export function planVersionOf(plan: NormalizedPlan): string {
   const canonical = JSON.stringify([
     plan.sam, plan.upn, plan.displayName, plan.givenName, plan.surname, plan.targetOu, plan.department, plan.office, plan.title, plan.company, plan.description,
+    plan.proxyAddresses ?? [],
     [...plan.adGroups].map((entry) => entry.toLowerCase()).sort(), [...plan.cloudItems].map((entry) => entry.graphId.toLowerCase()).sort(),
   ]);
   let hash = 0x811c9dc5;
@@ -169,6 +172,9 @@ export interface LookedUpUser {
   office: string;
   title: string;
   company: string;
+  description: string;
+  /** The container the user is in: a copy of this person is created beside them. */
+  ou: string;
   /** The user's direct groups, each marked with whether it may be copied. */
   groups: { dn: string; cn: string; copy: boolean; why: string | null }[];
 }

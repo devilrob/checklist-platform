@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  ActiveDirectory, asciiName, GraphClient, classifyGroups, cnFromDn, DirectoryError, DryRunDirectory, FakeDirectory, type Launch, PowerShellRunner, suggestUsername,
+  ActiveDirectory, asciiName, GraphClient, classifyGroups, cnFromDn, DirectoryError, DryRunDirectory, FakeDirectory, type Launch, parentDn, PowerShellRunner, proxyAddressesFor, suggestUsername,
 } from '../src/index.js';
 
 let folder: string;
@@ -26,6 +26,23 @@ describe('names', () => {
   it('reads the common name out of a distinguished name', () => {
     expect(cnFromDn('CN=Sales Team,OU=Groups,DC=example,DC=test')).toBe('Sales Team');
     expect(cnFromDn('CN=Smith\\, John,OU=Users,DC=x')).toBe('Smith, John');
+  });
+
+  it('finds the container of an object, even when its name has an escaped comma', () => {
+    expect(parentDn('CN=Ann Lee,OU=Sales,OU=Staff,DC=example,DC=test')).toBe('OU=Sales,OU=Staff,DC=example,DC=test');
+    expect(parentDn('CN=Smith\\, John,OU=Users,DC=x')).toBe('OU=Users,DC=x');
+    expect(parentDn('DC=test')).toBe('');
+  });
+
+  it('gives a new account the mail domains of the person it copies, keeping their primary one', () => {
+    const model = ['SMTP:ann@example.com', 'smtp:ann@example.org', 'smtp:ann@example.com', 'X500:/o=x', 'SIP:ann@example.com'];
+    expect(proxyAddressesFor('Bob', model, ['fallback.test'])).toEqual(['SMTP:bob@example.com', 'smtp:bob@example.org']);
+    // Another domain is the primary one: it stays the primary one.
+    expect(proxyAddressesFor('bob', ['smtp:a@one.test', 'SMTP:a@two.test'], [])).toEqual(['smtp:bob@one.test', 'SMTP:bob@two.test']);
+    // Nobody to copy, or a model without mail addresses: the configured domains, the first one primary.
+    expect(proxyAddressesFor('bob', [], ['Example.Test'])).toEqual(['SMTP:bob@example.test']);
+    expect(proxyAddressesFor('bob', ['X500:/o=x'], ['a.test', 'b.test'])).toEqual(['SMTP:bob@a.test', 'smtp:bob@b.test']);
+    expect(proxyAddressesFor('bob', [], [])).toEqual([]);
   });
 });
 
