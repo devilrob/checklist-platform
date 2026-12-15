@@ -3,7 +3,8 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CLOUD_KINDS, type CloudItem, fitText, type LookedUpUser, type NormalizedPlan, type Recommendations } from '../model.js';
+import { itemOf } from '../cloud-read.js';
+import { CLOUD_KINDS, type CloudGroupView, type CloudItem, type CloudView, fitText, type LookedUpUser, type NormalizedPlan, type Recommendations } from '../model.js';
 import { reconcile } from '../recommend.js';
 import { ModeBanner, Problem, Tabs, useConfig } from './common.js';
 
@@ -45,12 +46,23 @@ function Creator({ permissions }: { permissions: string[] }) {
   groupsNow.current = groups;
   const automatic = useRef(new Set<string>());
   const declined = useRef(new Set<string>());
+  // The same for Microsoft 365 groups, by their identifier.
+  const automaticCloud = useRef(new Set<string>());
+  const declinedCloud = useRef(new Set<string>());
+  const [cloudQuery, setCloudQuery] = useState('');
+  const [cloudFound, setCloudFound] = useState<CloudView | null>(null);
+  const cloudSearch = useMutation({ mutationFn: () => api<CloudView>('GET', `/api/provisioning/lookup/cloud-groups?q=${encodeURIComponent(cloudQuery.trim())}`), onSuccess: setCloudFound });
   const lookup = useMutation({
     mutationFn: () => api<LookedUpUser>('GET', `/api/provisioning/lookup/user?identity=${encodeURIComponent(template.trim())}`),
     onSuccess: (user) => {
       setCopied(user);
       setReviewed(null);
       automatic.current.clear();
+      // The model's Microsoft 365 groups that are safe to give come with the copy; the rest are listed below, with why they are not.
+      const items = user.cloud.groups.flatMap((group) => (group.auto ? [itemOf(group)] : [])).flatMap((item) => (item ? [item] : []));
+      automaticCloud.current = new Set(items.map((item) => item.graphId));
+      declinedCloud.current.clear();
+      setCloud(items);
       setGroups(user.groups.filter((group) => group.copy).map((group) => group.dn));
       setForm((current) => ({ ...current, targetOu: user.ou, department: fitText(user.department, 120), office: fitText(user.office, 120), title: fitText(user.title, 120), company: fitText(user.company, 120), description: fitText(user.description, 300) }));
     },
@@ -87,6 +99,35 @@ function Creator({ permissions }: { permissions: string[] }) {
     setReviewed(null);
     setGroups(next.groups);
   }, [suggestions, copied, role.department]);
+  const cloudNow = useRef(cloud);
+  cloudNow.current = cloud;
+  useEffect(() => {
+    if (copied) return;
+    const views = new Map((suggestions?.cloud.groups ?? []).map((group) => [group.id, group] as const));
+    const required = [...views.values()].filter((group) => group.auto && group.addable).map((group) => group.id);
+    const current = cloudNow.current;
+    const next = reconcile(current.map((item) => item.graphId), automaticCloud.current, declinedCloud.current, required);
+    automaticCloud.current = next.automatic;
+    const kept = new Map(current.map((item) => [item.graphId, item] as const));
+    const items = next.groups.flatMap((id) => { const known = kept.get(id) ?? (views.has(id) ? itemOf(views.get(id)!) : null); return known ? [known] : []; });
+    if (items.length === current.length && items.every((item, index) => item.graphId === current[index]?.graphId)) return;
+    setReviewed(null);
+    setCloud(items);
+  }, [suggestions, copied, role.department]);
+  const addCloud = (view: CloudGroupView) => {
+    const item = itemOf(view);
+    if (!item) return;
+    setReviewed(null);
+    automaticCloud.current.delete(item.graphId);
+    declinedCloud.current.delete(item.graphId);
+    setCloud((current) => [...current.filter((entry) => entry.graphId !== item.graphId), item]);
+  };
+  const removeCloud = (graphId: string) => {
+    setReviewed(null);
+    automaticCloud.current.delete(graphId);
+    declinedCloud.current.add(graphId);
+    setCloud((current) => current.filter((entry) => entry.graphId !== graphId));
+  };
   const toggle = (dn: string) => {
     setReviewed(null);
     // What the person touches is theirs from then on: it does not follow the role any more.
@@ -173,8 +214,17 @@ function Creator({ permissions }: { permissions: string[] }) {
       <Card title={t('provisioning.cloudGroups')}>
         <p className="text-sm opacity-80">{t('provisioning.cloudHelp')}</p>
         <ul className="space-y-1">
-          {cloud.map((item) => <li key={item.graphId} className="flex items-center gap-2"><span>{item.name}</span><Button variant="secondary" onClick={() => { setReviewed(null); setCloud(cloud.filter((entry) => entry.graphId !== item.graphId)); }}>{t('provisioning.remove')}</Button></li>)}
+          {cloud.map((item) => <li key={item.graphId} className="flex items-center gap-2"><span>{item.name}</span><Button variant="secondary" onClick={() => removeCloud(item.graphId)}>{t('provisioning.remove')}</Button></li>)}
         </ul>
+        {copied && <CloudChoices title={t('provisioning.cloudOfModel', { name: copied.displayName })} view={copied.cloud} chosen={cloud} onAdd={addCloud} />}
+        {!copied && suggestions && suggestions.cloud.status !== 'off' && <CloudChoices title={t('provisioning.cloudOfRole', { count: suggestions.cloud.sampled ?? 0 })} view={suggestions.cloud} chosen={cloud} onAdd={addCloud} />}
+        <div className="flex flex-wrap items-end gap-2">
+          <Field label={t('provisioning.cloudSearch')} value={cloudQuery} onChange={(event) => setCloudQuery(event.target.value)} />
+          <Button variant="secondary" disabled={cloudQuery.trim().length < 2 || cloudSearch.isPending} onClick={() => cloudSearch.mutate()}>{t('provisioning.search')}</Button>
+        </div>
+        {cloudFound && <CloudChoices title={t('provisioning.cloudResults')} view={cloudFound} chosen={cloud} onAdd={addCloud} />}
+        <details>
+          <summary className="cursor-pointer text-sm">{t('provisioning.cloudByHand')}</summary>
         <div className="grid items-end gap-2 sm:grid-cols-4">
           <Field label={t('provisioning.groupName')} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
           <Field label={t('provisioning.groupId')} value={draft.graphId} onChange={(event) => setDraft({ ...draft, graphId: event.target.value })} />
@@ -183,6 +233,7 @@ function Creator({ permissions }: { permissions: string[] }) {
           </Select>
           <Button variant="secondary" disabled={!draft.name.trim() || !draft.graphId.trim()} onClick={() => { setReviewed(null); setCloud([...cloud.filter((entry) => entry.graphId !== draft.graphId.trim()), { ...draft, name: draft.name.trim(), graphId: draft.graphId.trim() }]); setDraft({ graphId: '', name: '', kind: 'security' }); }}>{t('provisioning.add')}</Button>
         </div>
+        </details>
       </Card>
       <Field label={t('provisioning.passwordOptional')} hint={t('provisioning.passwordOptionalHint')} type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} />
       <Button disabled={review.isPending || !form.firstName.trim() || !form.lastName.trim()} onClick={() => review.mutate()}>{t('provisioning.review')}</Button>
@@ -206,6 +257,29 @@ function Creator({ permissions }: { permissions: string[] }) {
         </Card>
       )}
     </Page>
+  );
+}
+
+/** Microsoft 365 groups read from the cloud: the ones a plan may hold have a button, the others say why not. */
+function CloudChoices({ title, view, chosen, onAdd }: { title: string; view: CloudView; chosen: CloudItem[]; onAdd: (group: CloudGroupView) => void }) {
+  const { t } = useTranslation();
+  if (view.status !== 'ok') return <Notice tone="info">{t(`provisioning.cloudStatus.${view.status}`)}</Notice>;
+  if (!view.groups.length) return <p className="text-sm opacity-80">{t('provisioning.cloudNone')}</p>;
+  return (
+    <div className="space-y-1">
+      <h4 className="text-sm font-medium">{title}</h4>
+      <ul className="space-y-1">
+        {view.groups.map((group) => (
+          <li key={group.id} className="flex flex-wrap items-center gap-2">
+            <span>{group.name}</span>
+            <span className="text-sm opacity-80">{t(`provisioning.cloudTypes.${group.type}`)}{group.coverage < 1 && ` · ${t('provisioning.coverage', { percent: Math.round(group.coverage * 100) })}`}</span>
+            {group.addable
+              ? <Button variant="secondary" disabled={chosen.some((item) => item.graphId === group.id)} onClick={() => onAdd(group)}>{t('provisioning.add')}</Button>
+              : <span className="text-sm opacity-80">{t(`provisioning.cloudWhy.${group.why ?? 'unknown'}`)}</span>}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

@@ -2,11 +2,12 @@ import { type Connections, realConnections, useConnections } from '@modules/prov
 import { v7Import } from '@modules/provisioning/import';
 import { applyCloudTasks, closeStuck, createAccount, startWaiting } from '@modules/provisioning/job';
 import { recommend, reconcile, scopeChoices } from '@modules/provisioning/recommend';
+import { classifyCloud, recommendCloud } from '@modules/provisioning/cloud-read';
 import { failureCode } from '@modules/provisioning/service';
 import { daily } from '@modules/provisioning/tasks';
 import { SecretStore, type TaskContext } from '@platform/core';
 import { connect, organizations } from '@platform/db';
-import { DirectoryError, DryRunDirectory, FakeDirectory, type GraphOutcome } from '@platform/directory';
+import { type CloudGroup, DirectoryError, DryRunDirectory, FakeDirectory, type GraphOutcome } from '@platform/directory';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -37,6 +38,10 @@ const fake = new FakeDirectory();
 let cloudAnswer: GraphOutcome = { result: 'added' };
 const cloudCalls: { upn: string; group: string }[] = [];
 let cloudOff = false;
+/** What Microsoft says each person belongs to, by sign-in name; a missing name is a person who is not there yet. */
+const cloudOf = new Map<string, CloudGroup[]>();
+let cloudBroken = false;
+let cloudCatalog: CloudGroup[] = [];
 
 const connections: Connections = {
   async directory(_org, settings) {
@@ -44,7 +49,16 @@ const connections: Connections = {
   },
   async cloud() {
     if (cloudOff) return null;
-    return { addMember: async (upn, group) => { cloudCalls.push({ upn, group }); return cloudAnswer; } };
+    return {
+      addMember: async (upn, group) => { cloudCalls.push({ upn, group }); return cloudAnswer; },
+      removeMember: async () => ({ result: 'already' }),
+      memberships: async (upn) => {
+        if (cloudBroken) throw new Error('Microsoft is down');
+        const groups = cloudOf.get(upn);
+        return groups ? { userId: upn, upn, direct: groups.map((group) => group.id), groups } : null;
+      },
+      searchGroups: async (query) => { if (cloudBroken) throw new Error('Microsoft is down'); return cloudCatalog.filter((group) => group.name.toLowerCase().includes(query.toLowerCase())); },
+    };
   },
 };
 
@@ -231,6 +245,94 @@ describe('copying from a person', () => {
     fake.added.length = 0;
     fake.users.delete('nuriagil');
     await settings();
+  });
+});
+
+const g = (id: string, name: string, extra: Partial<CloudGroup> = {}): CloudGroup => ({ id, name, type: 'M365Group', dynamic: false, syncedFromAd: false, ...extra });
+
+describe('reading Microsoft 365 groups', () => {
+  const ID = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
+  const teams = g(ID(1), 'Sales team');
+  const list = g(ID(2), 'All sales', { type: 'DistributionList' });
+  const secure = g(ID(3), 'Sales files', { type: 'CloudSecurityGroup' });
+  const rule = g(ID(4), 'Everyone in HQ', { dynamic: true });
+  const synced = g(ID(5), 'Synced', { syncedFromAd: true });
+
+  it('says what a plan may hold and why the rest cannot be added', () => {
+    expect(classifyCloud(teams)).toMatchObject({ kind: 'm365', addable: true, auto: true, why: null });
+    // A security group may give a lot of access: offered, never put in by itself.
+    expect(classifyCloud(secure)).toMatchObject({ kind: 'security', addable: true, auto: false });
+    expect(classifyCloud(list)).toMatchObject({ addable: false, why: 'needs_exchange' });
+    expect(classifyCloud(g(ID(6), 'x', { type: 'MailEnabledSecurityGroup' }))).toMatchObject({ addable: false, why: 'needs_exchange' });
+    expect(classifyCloud(rule)).toMatchObject({ addable: false, why: 'dynamic' });
+    expect(classifyCloud(synced)).toMatchObject({ addable: false, why: 'synced' });
+    expect(classifyCloud(g(ID(7), 'x', { type: 'Unknown' }))).toMatchObject({ addable: false, why: 'unknown' });
+  });
+
+  it('counts only the people Microsoft answered for, and puts by itself only what nearly all have', () => {
+    const read = [[teams, secure], [teams, secure], [teams], [teams, list]];
+    const found = recommendCloud(read);
+    expect(found.sampled).toBe(4);
+    // Teams: 4 of 4 and safe to give. Security: 2 of 4, offered. The list: 1 of 4, dropped.
+    expect(found.groups.map((group) => [group.name, group.coverage, group.auto])).toEqual([['Sales team', 1, true], ['Sales files', 0.5, false]]);
+    expect(recommendCloud([])).toEqual({ sampled: 0, groups: [] });
+  });
+
+  it('reads the groups of the person being copied, and a Microsoft that is off or down never stops the plan', async () => {
+    await settings();
+    fake.addUser({ sam: 'nube', displayName: 'Nube Uno', dn: 'CN=Nube,OU=Staff,DC=example,DC=test' });
+    cloudOf.set('nube@example.test', [teams, list, rule]);
+    const found = (await admin.call('GET', '/api/provisioning/lookup/user?identity=nube')).body as { cloud: { status: string; groups: { name: string; addable: boolean; auto: boolean; why: string | null }[] } };
+    expect(found.cloud.status).toBe('ok');
+    expect(found.cloud.groups.map((group) => [group.name, group.addable, group.auto, group.why])).toEqual([['Sales team', true, true, null], ['All sales', false, false, 'needs_exchange'], ['Everyone in HQ', false, false, 'dynamic']]);
+    cloudOf.delete('nube@example.test');
+    expect(((await admin.call('GET', '/api/provisioning/lookup/user?identity=nube')).body as { cloud: { status: string } }).cloud.status).toBe('not_in_cloud');
+    cloudBroken = true;
+    const down = await admin.call('GET', '/api/provisioning/lookup/user?identity=nube');
+    expect(down.status).toBe(200);
+    expect((down.body as { cloud: { status: string } }).cloud.status).toBe('unavailable');
+    cloudBroken = false;
+    cloudOff = true;
+    expect(((await admin.call('GET', '/api/provisioning/lookup/user?identity=nube')).body as { cloud: { status: string } }).cloud.status).toBe('off');
+    cloudOff = false;
+    fake.users.delete('nube');
+  });
+
+  it('searches groups by name, and only for people who may create users', async () => {
+    cloudCatalog = [teams, list, secure];
+    const found = (await admin.call('GET', '/api/provisioning/lookup/cloud-groups?q=sales')).body as { status: string; groups: { name: string }[] };
+    expect(found.status).toBe('ok');
+    expect(found.groups.map((group) => group.name)).toEqual(['Sales team', 'All sales', 'Sales files']);
+    expect((await admin.call('GET', '/api/provisioning/lookup/cloud-groups?q=s')).status).toBe(400);
+    cloudBroken = true;
+    expect(((await admin.call('GET', '/api/provisioning/lookup/cloud-groups?q=sales')).body as { status: string }).status).toBe('unavailable');
+    cloudBroken = false;
+    cloudOff = true;
+    expect(((await admin.call('GET', '/api/provisioning/lookup/cloud-groups?q=sales')).body as { status: string }).status).toBe('off');
+    cloudOff = false;
+    expect((await viewer.call('GET', '/api/provisioning/lookup/cloud-groups?q=sales')).status).toBe(403);
+  });
+
+  it('recommends cloud groups from up to ten similar people', async () => {
+    await settings();
+    for (let index = 1; index <= 12; index += 1) {
+      const sam = `c${index}`;
+      fake.addUser({ sam, displayName: sam, department: 'Nube', office: 'Sede', title: 'Analista' });
+      cloudOf.set(`${sam}@example.test`, index <= 11 ? [teams, secure] : [teams]);
+    }
+    // One person Microsoft does not know yet is left out of the count, not counted as having nothing.
+    cloudOf.delete('c1@example.test');
+    const found = (await admin.call('GET', '/api/provisioning/recommendations?department=Nube&office=Sede&title=Analista')).body as {
+      cloud: { status: string; sampled: number; groups: { name: string; auto: boolean; coverage: number }[] };
+    };
+    expect(found.cloud.status).toBe('ok');
+    expect(found.cloud.sampled).toBeLessThanOrEqual(10);
+    expect(found.cloud.sampled).toBeGreaterThan(5);
+    expect(found.cloud.groups.find((group) => group.name === 'Sales team')).toMatchObject({ auto: true, coverage: 1 });
+    cloudBroken = true;
+    expect(((await admin.call('GET', '/api/provisioning/recommendations?department=Nube&office=Sede&title=Analista')).body as { cloud: { status: string } }).cloud.status).toBe('unavailable');
+    cloudBroken = false;
+    for (let index = 1; index <= 12; index += 1) { fake.users.delete(`c${index}`); cloudOf.delete(`c${index}@example.test`); }
   });
 });
 

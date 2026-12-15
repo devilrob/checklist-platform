@@ -59,7 +59,7 @@ export class FakeDirectory implements Directory {
     const all = [...this.users.values()].filter((user) => user.department.toLowerCase().includes(wanted) && !this.disabled.has(user.sam.toLowerCase()));
     return {
       truncated: all.length > limit,
-      items: all.slice(0, limit).map((user) => ({ sam: user.sam, displayName: user.displayName, department: user.department, office: user.office, title: user.title, memberOf: [...user.memberOf] })),
+      items: all.slice(0, limit).map((user) => ({ sam: user.sam, upn: user.upn, displayName: user.displayName, department: user.department, office: user.office, title: user.title, memberOf: [...user.memberOf] })),
     };
   }
   async profileScopes(): Promise<ProfileScope[]> {

@@ -19,7 +19,7 @@ V8 crea la cuenta con lo que se escribe en el formulario. V7 construye la cuenta
 | A2 | Copia departamento, oficina, cargo, empresa y descripción del modelo si no se escriben | Hecho en el servidor (y la pantalla los rellena) | **Hecho** (paso 1) | |
 | A3 | Copia los **correos alias (`proxyAddresses`)** del modelo y arma los del nuevo | Hecho: dominios del modelo, conserva cuál es el principal; sin modelo, el dominio configurado | **Hecho** (paso 1) | |
 | A4 | Modo manual: recomienda grupos de AD según usuarios activos parecidos (mismo departamento/oficina/cargo; ≥90 % requerido, ≥50 % sugerido) | Hecho: usa el grupo más estrecho que exista (exacto → departamento y oficina → departamento), cuenta solo personas activas, ignora Domain Users, los ≥90 % entran al plan una sola vez y el resto se ofrece con un botón; los privilegiados o sin verificar se muestran pero no se pueden añadir | **Hecho** (paso 1b). Diferencia: V7 elegía el nivel por cobertura; V8 usa el más estrecho con gente | |
-| A5 | Recomendación de grupos de la nube y buzones compartidos por usuarios parecidos (muestra de 10) | No existe | **Falta** | |
+| A5 | Recomendación de grupos de la nube y buzones compartidos por usuarios parecidos (muestra de 10) | Hecho para **grupos** de nube: muestra de hasta 10 personas parecidas, solo cuenta a quienes Microsoft conoce, ≥90 % entran solos si son seguros (M365), ≥50 % se ofrecen. Los **buzones compartidos** siguen en el paso 4 | **Parcial** (paso 3) | |
 | A6 | Nombre de usuario sugerido, cuenta admin con sufijo, UPN con sufijo configurado | `suggestUsername`, `(Admin)` y sufijo | Hecho | |
 | A7 | Rechaza si el usuario ya existe en AD (sam o upn) | `inspect` → `taken` | Hecho | |
 | A8 | Contraseña temporal generada, cambio obligatorio al primer inicio, se muestra una sola vez | Contraseña en secreto, `POST requests/:id/password` una vez | Hecho | |
@@ -40,7 +40,7 @@ V8 crea la cuenta con lo que se escribe en el formulario. V7 construye la cuenta
 
 | # | Función en V7 | V8 | Estado | Decisión |
 |---|---|---|---|---|
-| C1 | Lee los grupos de la nube del modelo con Graph (`templateMemberships`): listas de distribución, M365, seguridad de correo, dinámicas (solo informativas) | Graph solo **añade** a grupos (`addMember`), lee membresías solo en Revisión de membresías | **Falta** al copiar | |
+| C1 | Lee los grupos de la nube del modelo con Graph (`templateMemberships`): listas de distribución, M365, seguridad de correo, dinámicas (solo informativas) | Hecho (solo lectura): al copiar muestra todos; los M365 seguros entran al plan, los de seguridad se ofrecen, y listas de distribución, de correo, dinámicos y sincronizados se muestran con el motivo. Si Microsoft falla, es un aviso y el plan sigue | **Hecho** (paso 3) | |
 | C2 | Lee los **buzones compartidos** del modelo (FullAccess y SendAs) con Exchange Online | No existe | **Falta** | |
 | C3 | Catálogo de buzones compartidos y caché de permisos, con sincronización en segundo plano | No existe | **Falta** | |
 | C4 | Cola de tareas de nube con reintentos, espera a que la cuenta llegue a Microsoft 365, "ya es miembro", errores de rol de Exchange | Cola con reintentos y espera de 5 minutos, solo grupos de Graph | **Parcial** | |

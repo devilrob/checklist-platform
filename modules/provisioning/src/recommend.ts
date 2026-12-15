@@ -26,7 +26,7 @@ export interface Similar {
   scope: Scope;
   /** How many people were compared. */
   matched: number;
-  people: { sam: string; displayName: string }[];
+  people: { sam: string; upn: string; displayName: string }[];
   groups: Candidate[];
 }
 
@@ -66,7 +66,7 @@ export function recommend(users: SimilarUser[], wanted: { department: string; of
     })
     .filter((entry): entry is Candidate => entry !== null)
     .sort((a, b) => b.coverage - a.coverage || a.cn.localeCompare(b.cn));
-  return { scope: tier.scope, matched: tier.rows.length, people: tier.rows.slice(0, 25).map((user) => ({ sam: user.sam, displayName: user.displayName })), groups };
+  return { scope: tier.scope, matched: tier.rows.length, people: tier.rows.slice(0, 25).map((user) => ({ sam: user.sam, upn: user.upn, displayName: user.displayName })), groups };
 }
 
 /** The values the screen offers while typing: each list narrowed by what was already chosen, like the directory's own hierarchy. */

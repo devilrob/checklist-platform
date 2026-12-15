@@ -7,11 +7,12 @@ import { type Jobs, MODULE_JOB } from '@platform/jobs';
 import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { connections } from './directory.js';
+import { recommendCloud, SAMPLE_SIZE, viewOf } from './cloud-read.js';
+import { type Cloud, connections } from './directory.js';
 import { manifest } from './manifest.js';
 import { MembershipController } from './membership-api.js';
 import {
-  type CreateInput, createSchema, type LookedUpUser, type NormalizedPlan, PAGE_SIZE, type PlanInput, planSchema, planVersionOf, type Recommendations, type RequestDetail, type RequestList, type RequestRow, SETTINGS_KEY, type Settings, settingsSchema,
+  type CreateInput, createSchema, type CloudView, type LookedUpUser, type NormalizedPlan, PAGE_SIZE, type PlanInput, planSchema, planVersionOf, type Recommendations, type RequestDetail, type RequestList, type RequestRow, SETTINGS_KEY, type Settings, settingsSchema,
   type TaskRow,
 } from './model.js';
 import { recommend, scopeChoices } from './recommend.js';
@@ -41,6 +42,24 @@ class ProvisioningController {
 
   private async directory(orgId: string, settings?: Settings) {
     return connections().directory(orgId, settings ?? await readSettings(this.db, orgId), this.secrets);
+  }
+
+  /** Microsoft 365, or null when it is not connected. */
+  private async cloud(orgId: string, settings: Settings): Promise<Cloud | null> {
+    return connections().cloud(orgId, settings, this.secrets);
+  }
+
+  /** The cloud side of one person, read only. What Microsoft cannot say is a status, never an error: the plan can still be made. */
+  private async cloudOf(upn: string, orgId: string, settings: Settings): Promise<CloudView> {
+    const cloud = await this.cloud(orgId, settings);
+    if (!cloud) return { status: 'off', groups: [] };
+    try {
+      const found = await cloud.memberships(upn);
+      if (!found) return { status: 'not_in_cloud', groups: [] };
+      return { status: 'ok', groups: found.groups.map((group) => viewOf(group)) };
+    } catch {
+      return { status: 'unavailable', groups: [] };
+    }
   }
 
   /** A directory that cannot be reached is the person's problem to see, not a server error. */
@@ -125,10 +144,24 @@ class ProvisioningController {
       const why = new Map<string, string>([...privileged.map((entry) => [entry.dn.toLowerCase(), 'privileged'] as const), ...unverified.map((entry) => [entry.dn.toLowerCase(), 'unverified'] as const)]);
       return {
         sam: user.sam, upn: user.upn, displayName: user.displayName, department: user.department, office: user.office, title: user.title, company: user.company,
-        description: user.description, ou: parentDn(user.dn),
+        description: user.description, ou: parentDn(user.dn), cloud: await this.cloudOf(user.upn, session.orgId, settings),
         groups: user.memberOf.map((dn) => ({ dn, cn: cnFromDn(dn), copy: !why.has(dn.toLowerCase()), why: why.get(dn.toLowerCase()) ?? null })),
       };
     });
+  }
+
+  @Get('lookup/cloud-groups')
+  @Permission('provisioning.create')
+  async lookupCloudGroups(@Query('q') q: string | undefined, @Session() session: CurrentSession): Promise<CloudView> {
+    const query = (q ?? '').trim();
+    if (query.length < 2 || query.length > 100) throw new BadRequestException({ error: 'query_too_short' });
+    const cloud = await this.cloud(session.orgId, await readSettings(this.db, session.orgId));
+    if (!cloud) return { status: 'off', groups: [] };
+    try {
+      return { status: 'ok', groups: (await cloud.searchGroups(query)).map((group) => viewOf(group, 1)) };
+    } catch {
+      return { status: 'unavailable', groups: [] };
+    }
   }
 
   @Get('lookup/groups')
@@ -165,6 +198,19 @@ class ProvisioningController {
     return scopeChoices(this.scopeCache.get(session.orgId)!.items, { department: (department ?? '').slice(0, 120), office: (office ?? '').slice(0, 120) });
   }
 
+  /** The cloud groups of up to ten similar people. A person Microsoft does not know is left out of the count. */
+  private async cloudRecommendations(upns: string[], orgId: string, settings: Settings): Promise<CloudView> {
+    const cloud = await this.cloud(orgId, settings);
+    if (!cloud) return { status: 'off', groups: [] };
+    if (!upns.length) return { status: 'ok', groups: [], sampled: 0 };
+    const answers = await Promise.allSettled(upns.map((upn) => cloud.memberships(upn)));
+    // Not one answer: Microsoft could not be asked, which is not the same as nobody having groups.
+    if (answers.every((answer) => answer.status === 'rejected')) return { status: 'unavailable', groups: [] };
+    const read = answers.flatMap((answer) => (answer.status === 'fulfilled' && answer.value ? [answer.value.groups] : []));
+    const found = recommendCloud(read);
+    return { status: 'ok', groups: found.groups, sampled: found.sampled };
+  }
+
   /** Groups that most people with the same department, office and title already have. Only reads. */
   @Get('recommendations')
   @Permission('provisioning.create')
@@ -172,17 +218,18 @@ class ProvisioningController {
     @Query('department') department: string | undefined, @Query('office') office: string | undefined, @Query('title') title: string | undefined, @Session() session: CurrentSession,
   ): Promise<Recommendations> {
     const wanted = { department: (department ?? '').trim().slice(0, 120), office: (office ?? '').trim().slice(0, 120), title: (title ?? '').trim().slice(0, 120) };
-    if (!wanted.department) return { scope: 'none', matched: 0, truncated: false, people: [], groups: [] };
+    if (!wanted.department) return { scope: 'none', matched: 0, truncated: false, people: [], groups: [], cloud: { status: 'off', groups: [] } };
     const settings = await readSettings(this.db, session.orgId);
     return this.asking(async () => {
       const directory = await this.directory(session.orgId, settings);
       const read = await directory.similarUsers(wanted.department);
       const found = recommend(read.items, wanted);
+      const cloud = await this.cloudRecommendations(found.people.map((person) => person.upn).filter(Boolean).slice(0, SAMPLE_SIZE), session.orgId, settings);
       const known = await directory.groupsByDn(found.groups.map((group) => group.dn));
       const { privileged, unverified } = classifyGroups(found.groups.map((group) => group.dn), known, settings.protectedGroups);
       const why = new Map<string, 'privileged' | 'unverified'>([...privileged.map((entry) => [entry.dn.toLowerCase(), 'privileged'] as const), ...unverified.map((entry) => [entry.dn.toLowerCase(), 'unverified'] as const)]);
       return {
-        scope: found.scope, matched: found.matched, truncated: read.truncated, people: found.people,
+        scope: found.scope, matched: found.matched, truncated: read.truncated, people: found.people.map(({ sam, displayName }) => ({ sam, displayName })), cloud,
         // A group that gives power over the directory is never put in a plan by itself, however many people have it.
         groups: found.groups.map((group) => ({ ...group, copy: !why.has(group.dn.toLowerCase()), why: why.get(group.dn.toLowerCase()) ?? null })),
       };

@@ -183,6 +183,32 @@ export interface LookedUpUser {
   ou: string;
   /** The user's direct groups, each marked with whether it may be copied. */
   groups: { dn: string; cn: string; copy: boolean; why: string | null }[];
+  /** The groups the user has in Microsoft 365, read only. */
+  cloud: CloudView;
+}
+
+/** A group in Microsoft 365 as the screen shows it: what it is, and whether a plan may contain it. */
+export interface CloudGroupView {
+  id: string;
+  name: string;
+  type: 'M365Group' | 'CloudSecurityGroup' | 'MailEnabledSecurityGroup' | 'DistributionList' | 'Unknown';
+  /** The kind a plan stores it as, or null when it cannot be put in one. */
+  kind: CloudKind | null;
+  addable: boolean;
+  /** Put in the plan without being asked (only groups that are safe to give and that most people in the role have). */
+  auto: boolean;
+  /** Why it cannot be added: its membership follows a rule, it comes from the on-premises directory, it needs Exchange. */
+  why: 'dynamic' | 'synced' | 'needs_exchange' | 'unknown' | null;
+  /** The share of the people read who have it (1 for a single person copied). */
+  coverage: number;
+}
+
+/** What Microsoft 365 could say about the cloud side of a person or a role. */
+export interface CloudView {
+  status: 'off' | 'ok' | 'not_in_cloud' | 'unavailable';
+  groups: CloudGroupView[];
+  /** For a role: how many people were read. */
+  sampled?: number;
 }
 
 /** The groups people in the same role already have, as the creation screen shows them. */
@@ -194,6 +220,7 @@ export interface Recommendations {
   truncated: boolean;
   people: { sam: string; displayName: string }[];
   groups: { dn: string; cn: string; coverage: number; decision: 'required' | 'suggested'; sample: string[]; copy: boolean; why: 'privileged' | 'unverified' | null }[];
+  cloud: CloudView;
 }
 
 // ---- Membership review ----

@@ -49,6 +49,11 @@ const typeOf = (group: RawGroup): CloudGroup['type'] => {
   return 'Unknown';
 };
 
+const fromRaw = (group: RawGroup & { id: string }): CloudGroup => ({
+  id: group.id, name: group.displayName ?? group.id, type: typeOf(group),
+  dynamic: Boolean(group.membershipRule?.trim()) || Boolean(group.groupTypes?.includes('DynamicMembership')), syncedFromAd: group.onPremisesSyncEnabled === true,
+});
+
 export class GraphClient {
   private token: { value: string; until: number } | null = null;
   private readonly http: typeof fetch;
@@ -118,9 +123,21 @@ export class GraphClient {
     const known = new Map<string, CloudGroup>();
     for (const group of [...all.items, ...direct.items]) {
       if (!group.id) continue;
-      known.set(group.id.toLowerCase(), { id: group.id, name: group.displayName ?? group.id, type: typeOf(group), dynamic: Boolean(group.membershipRule?.trim()) || Boolean(group.groupTypes?.includes('DynamicMembership')), syncedFromAd: group.onPremisesSyncEnabled === true });
+      known.set(group.id.toLowerCase(), fromRaw({ ...group, id: group.id }));
     }
     return { userId: user.json.id, upn, direct: direct.items.flatMap((group) => (group.id ? [group.id] : [])), groups: [...known.values()] };
+  }
+
+  /** Groups whose name contains the text, to choose from instead of typing an identifier. Only reads. */
+  async searchGroups(query: string, limit = 25): Promise<CloudGroup[]> {
+    // The search expression is quoted: quotes and backslashes inside would end it early.
+    const text = query.replace(/["\\]/g, ' ').trim().slice(0, 100);
+    if (text.length < 2) return [];
+    const select = '$select=id,displayName,groupTypes,mailEnabled,securityEnabled,membershipRule,onPremisesSyncEnabled';
+    const search = encodeURIComponent(`"displayName:${text}"`);
+    const found = await this.call('GET', `/groups?${select}&$search=${search}&$top=${Math.min(Math.max(limit, 1), 50)}&$count=true`);
+    if (found.status !== 200) throw new Error(`Microsoft could not search groups (${found.status}).`);
+    return (found.json.value ?? []).flatMap((group) => (group.id ? [fromRaw({ ...group, id: group.id })] : []));
   }
 
   /** Removes the person from the group. A person who was not a member counts as done. */

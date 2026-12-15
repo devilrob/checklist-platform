@@ -41,6 +41,7 @@ export interface AdMemberships {
 /** An active person of a department, with what is needed to see which groups people in that role have. */
 export interface SimilarUser {
   sam: string;
+  upn: string;
   displayName: string;
   department: string;
   office: string;
