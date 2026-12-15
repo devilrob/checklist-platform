@@ -61,7 +61,8 @@ export class SystemController {
   @HttpCode(200)
   @Permission('settings.manage')
   async check(): Promise<UpdateInfo> {
-    this.checked = null;
+    // Expired, not forgotten: if this look fails, the release already known stays on screen.
+    if (this.checked) this.checked = { ...this.checked, at: 0 };
     return this.updates();
   }
 
