@@ -44,7 +44,7 @@ export async function startLocalPostgres(directory: string, options: { port?: nu
     await server.start();
   } catch (error) {
     // The library rejects without a message when the server stops by itself while starting: its own output says why.
-    throw new Error(`PostgreSQL did not start: ${error instanceof Error ? error.message : 'stopped early'}\n${output.join('\n')}`);
+    throw new Error(`PostgreSQL did not start: ${error instanceof Error ? error.message : 'stopped early'}\n${output.join('\n')}`, { cause: error });
   }
   const url = (database: string) => `postgres://platform:${password}@127.0.0.1:${port}/${database}`;
   return {
