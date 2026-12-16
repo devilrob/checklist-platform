@@ -3,6 +3,17 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.11
+
+Inventory joins, classifies and reports devices more like version 7.
+
+- Names that differ only in spaces are the same device; Linux, ESXi and appliances are expected in Active Directory only as appliances; Intune is expected only of Windows 10 and 11, and only once an Intune export is loaded.
+- A Sophos record with a look-alike name is suggested, never joined.
+- A Location Logic report with both kinds is split: computers are devices, network equipment has its own list.
+- The Excel report follows version 7: devices, network equipment, summary and action lists. It can also be downloaded from the inventory page. *Inventory settings* can leave the action lists out or add a Debug sheet.
+
+Not there yet: notes per device and approved exceptions. Compare the report with version 7 using the same files before relying on it.
+
 ## 8.0.0-rc.10
 
 User provisioning now does what version 7 did. It starts in **simulation**: nothing is changed until you switch it on under *User provisioning > Settings*.
