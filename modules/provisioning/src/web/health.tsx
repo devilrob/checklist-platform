@@ -18,12 +18,12 @@ function Line({ label, ok, text }: { label: string; ok?: boolean | null; text: s
 
 export function HealthPage({ permissions }: { permissions: string[] }) {
   const { t, i18n } = useTranslation();
-  // After asking for the Exchange check, the page looks again until the answer is newer than the request.
-  const [askedAt, setAskedAt] = useState<number | null>(null);
-  const waiting = (health?: Health) => askedAt !== null && !(health?.exchange.check && Date.parse(health.exchange.check.at) >= askedAt - 60_000);
+  // After asking for the Exchange check, the page looks again until there is an answer other than the one it had.
+  const [asked, setAsked] = useState<{ before: string | null } | null>(null);
+  const waiting = (health?: Health) => asked !== null && (health?.exchange.check?.at ?? null) === asked.before;
   const health = useQuery({ queryKey: ['provisioning', 'health'], queryFn: () => api<Health>('GET', '/api/provisioning/health'), refetchInterval: (query) => (waiting(query.state.data) ? 5000 : false) });
   const check = useMutation({ mutationFn: () => api<CheckAnswer>('POST', '/api/provisioning/health/check') });
-  const exchangeCheck = useMutation({ mutationFn: () => api('POST', '/api/provisioning/health/exchange-check'), onMutate: () => setAskedAt(Date.now()), onError: () => setAskedAt(null) });
+  const exchangeCheck = useMutation({ mutationFn: () => api('POST', '/api/provisioning/health/exchange-check'), onMutate: () => setAsked({ before: health.data?.exchange.check?.at ?? null }), onError: () => setAsked(null) });
   const data = health.data;
   const yes = (value: boolean) => t(value ? 'provisioning.yes' : 'provisioning.no');
   const on = (value: boolean) => t(value ? 'provisioning.switchedOn' : 'provisioning.switchedOff');
