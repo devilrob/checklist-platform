@@ -373,6 +373,19 @@ describe('a device whose name is now spelled differently', () => {
   });
 });
 
+describe('two old spellings that could be one device', () => {
+  it('leaves both alone instead of moving or closing them while the weakness is still there', async () => {
+    const devices = (rows: string) => admin.upload('/api/inventory/snapshots?source=ad', 'ad.csv', Buffer.from(`Name,Operating System,IPv4 Address\n${rows}`, 'utf8'));
+    const scan = (end: string, ips: string[]) => load(report({ task: 'task-two', end, hosts: ips, results: ips.map((ip) => ({ id: uuid(), host: ip, oid: hexOid(901), severity: 9 })) }));
+    await devices('Q-R-31,Windows 11 Pro,10.0.0.31\nQR-31,Windows 11 Pro,10.0.0.32\n');
+    await scan('2027-04-01T10:00:00Z', ['10.0.0.31', '10.0.0.32']);
+    await devices('QR31,Windows 11 Pro,10.0.0.31\n');
+    expect((await scan('2027-04-02T10:00:00Z', ['10.0.0.31'])).body.outcome).toMatchObject({ created: 1, pendingValidation: 0, remediated: 0 });
+    const rows = (await findings()).items.filter((item: { oid: string }) => item.oid === hexOid(901));
+    expect(rows.map((item: { assetKey: string; status: string }) => `${item.assetKey} ${item.status}`).sort()).toEqual(['Q-R-31 OPEN', 'QR-31 OPEN', 'QR31 OPEN']);
+  });
+});
+
 describe('settings', () => {
   it('carries the rules of this module and refuses nonsense', async () => {
     const current = (await admin.call('GET', '/api/inventory/settings')).body;

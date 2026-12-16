@@ -172,9 +172,11 @@ export async function reconcile(tx: Tx, orgId: string, report: ScanReport, repor
     const keys = new Set(report.hosts.map((host) => match(host.ip, host.hostname)));
     const open = await tx.select().from(findings).where(and(eq(findings.orgId, orgId), eq(findings.taskId, report.taskId), ne(findings.status, 'REMEDIATED'))).for('update');
     for (const row of open) {
-      if (seen.has(row.stableKey) || scanEnd <= row.lastReportAt) continue;
+      // A finding under an older spelling is still there when the report has it under the current one, moved or not.
+      const target = movedTo(row);
+      if (seen.has(row.stableKey) || (target && seen.has(stableKey(target, row.oid, row.port, row.protocol))) || scanEnd <= row.lastReportAt) continue;
       // The host the report scanned must resolve to the device of the finding; an address once held by it proves nothing.
-      if (!keys.has(row.assetKey) && !keys.has(movedTo(row) ?? '') && !(row.assetKey.startsWith('ip:') && ips.has(row.ip))) continue;
+      if (!keys.has(row.assetKey) && !keys.has(target ?? '') && !(row.assetKey.startsWith('ip:') && ips.has(row.ip))) continue;
       const next = scannerTransition({
         status: row.status, present: false, absenceStreak: row.absenceStreak, confirmations: rules.confirmations,
         riskActive: row.status === 'RISK_ACCEPTED' && row.risk?.status === 'approved' && Date.parse(row.risk.expiresAt) > now.getTime(),
