@@ -37,6 +37,11 @@ export interface CloudMemberships {
   direct: string[];
   /** Every group, direct or inherited. */
   groups: CloudGroup[];
+  /** Whether the account may sign in, and how many licenses it holds; null when Microsoft did not say. */
+  enabled?: boolean | null;
+  licenses?: number | null;
+  /** For a group held through others: which direct groups lead to it (ids). */
+  through?: Record<string, string[]>;
 }
 
 interface RawGroup { id?: string; displayName?: string; groupTypes?: string[]; mailEnabled?: boolean; securityEnabled?: boolean; membershipRule?: string | null; onPremisesSyncEnabled?: boolean | null }
@@ -87,7 +92,7 @@ export class GraphClient {
       signal: AbortSignal.timeout(30_000),
     });
     const text = await response.text();
-    let json: { id?: string; value?: RawGroup[]; '@odata.nextLink'?: string; error?: { message?: string } } = {};
+    let json: { id?: string; accountEnabled?: boolean; assignedLicenses?: unknown[]; value?: RawGroup[]; '@odata.nextLink'?: string; error?: { message?: string } } = {};
     try {
       json = text ? JSON.parse(text) : {};
     } catch {
@@ -113,7 +118,7 @@ export class GraphClient {
 
   /** Null when the user is not in the cloud. Throws when Microsoft cannot be asked. */
   async memberships(upn: string): Promise<CloudMemberships | null> {
-    const user = await this.call('GET', `/users/${encodeURIComponent(upn)}?$select=id,userPrincipalName`);
+    const user = await this.call('GET', `/users/${encodeURIComponent(upn)}?$select=id,userPrincipalName,accountEnabled,assignedLicenses`);
     if (user.status === 404) return null;
     if (user.status !== 200 || !user.json.id) throw new Error(`Microsoft could not look the user up (${user.status}).`);
     const select = '$select=id,displayName,groupTypes,mailEnabled,securityEnabled,membershipRule,onPremisesSyncEnabled&$top=100&$count=true';
@@ -125,7 +130,36 @@ export class GraphClient {
       if (!group.id) continue;
       known.set(group.id.toLowerCase(), fromRaw({ ...group, id: group.id }));
     }
-    return { userId: user.json.id, upn, direct: direct.items.flatMap((group) => (group.id ? [group.id] : [])), groups: [...known.values()] };
+    const held = direct.items.flatMap((group) => (group.id ? [group.id] : []));
+    return {
+      userId: user.json.id, upn, direct: held, groups: [...known.values()],
+      enabled: user.json.accountEnabled ?? null, licenses: user.json.assignedLicenses?.length ?? null,
+      through: await this.through(held, [...known.keys()].filter((id) => !held.some((direct) => direct.toLowerCase() === id))),
+    };
+  }
+
+  /** Which direct groups each inherited one comes through. Only explains: what cannot be read is left unexplained. */
+  private async through(direct: string[], inherited: string[]): Promise<Record<string, string[]>> {
+    const wanted = new Set(inherited);
+    const found: Record<string, string[]> = {};
+    if (!wanted.size) return found;
+    for (const id of direct.slice(0, 40)) {
+      const parents = await this.collect(`/groups/${id}/transitiveMemberOf/microsoft.graph.group?$select=id&$top=100`).catch(() => null);
+      for (const parent of parents?.items ?? []) {
+        const key = parent.id?.toLowerCase();
+        if (key && wanted.has(key)) found[key] = [...(found[key] ?? []), id];
+      }
+    }
+    return found;
+  }
+
+  /** One group by its identifier, or null when there is none. */
+  async group(groupId: string): Promise<CloudGroup | null> {
+    if (!GUID.test(groupId)) return null;
+    const found = await this.call('GET', `/groups/${groupId}?$select=id,displayName,groupTypes,mailEnabled,securityEnabled,membershipRule,onPremisesSyncEnabled`);
+    if (found.status === 404) return null;
+    if (found.status !== 200 || !found.json.id) throw new Error(`Microsoft could not look the group up (${found.status}).`);
+    return fromRaw({ ...(found.json as RawGroup), id: found.json.id });
   }
 
   /** Groups whose name contains the text, to choose from instead of typing an identifier. Only reads. */

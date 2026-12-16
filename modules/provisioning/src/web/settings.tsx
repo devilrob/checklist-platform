@@ -62,6 +62,9 @@ function Form({ initial }: { initial: Loaded }) {
         </div>
         <label className="flex items-center gap-2"><input type="checkbox" checked={form.exchangeWrites} onChange={(event) => change({ exchangeWrites: event.target.checked })} /> {t('provisioning.exchangeWrites')}</label>
         <p className="text-sm opacity-80">{t('provisioning.exchangeWritesHelp')}</p>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={form.adMembershipWrites} onChange={(event) => change({ adMembershipWrites: event.target.checked })} /> {t('provisioning.adMembershipWrites')}</label>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={form.cloudMembershipWrites} onChange={(event) => change({ cloudMembershipWrites: event.target.checked })} /> {t('provisioning.cloudMembershipWrites')}</label>
+        <p className="text-sm opacity-80">{t('provisioning.membershipWritesHelp')}</p>
         <MailboxCache />
       </Card>
       <Card title={t('provisioning.keeping')}>

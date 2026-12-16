@@ -2,9 +2,9 @@
 
 Creates a person's account in Active Directory, adds it to groups, and queues the Microsoft 365
 groups that can only be added once the account reaches the cloud. Replaces V7 "Create User Hybrid"
-for the create flow. Membership Review (reading and changing existing memberships) comes later.
+for the create flow, and Membership Review (reading and changing existing memberships).
 
-- Permissions: `provisioning.read` (admin, operator), `provisioning.create` (admin), `provisioning.manage` (admin).
+- Permissions: `provisioning.read` (admin, operator), `provisioning.create` (admin), `provisioning.review` (admin, operator), `provisioning.change` (admin), `provisioning.manage` (admin).
 - Two modes in settings: `simulated` (default) and `live`. In simulated mode the directory is a
   `DryRunDirectory`: reads may reach the real directory (only if a server or base DN is set), writes are
   pretended and the request says so everywhere (banner, tag, status `simulated`). Never change the
@@ -44,5 +44,7 @@ for the create flow. Membership Review (reading and changing existing membership
   directories, applies the same rules, records the attempt as `applying` before writing, writes only in
   live mode, then reads again to confirm. Provider errors are settled by looking: `applied`, `failed` or
   `uncertain`; an uncertain one is never retried by itself.
-- Adding is Active Directory only, with the same refusals as at creation. Exchange and shared mailboxes stay read-only
-  and are not in this module yet.
+- Adding: Active Directory with the same refusals as at creation; Microsoft 365 only static cloud security or
+  Microsoft 365 groups. Distribution lists and shared mailboxes are only shown (from the cache): no manual Exchange writes.
+- A real change needs `adMembershipWrites` or `cloudMembershipWrites` (off by default), and in Active Directory the
+  operator's own AD account, checked first and never stored.

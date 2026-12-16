@@ -5,7 +5,7 @@ import type { Settings } from './model.js';
 import { CREDENTIAL_SECRET, GRAPH_SECRET } from './store.js';
 
 /** What the module needs from Microsoft 365. */
-export type Cloud = Pick<GraphClient, 'addMember' | 'removeMember' | 'memberships' | 'searchGroups'>;
+export type Cloud = Pick<GraphClient, 'addMember' | 'removeMember' | 'memberships' | 'searchGroups' | 'group'>;
 
 /** What the module needs from the outside world. Tests replace it; production builds it from the saved settings. */
 export interface Connections {

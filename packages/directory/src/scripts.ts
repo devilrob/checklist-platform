@@ -263,6 +263,20 @@ Add-Common $g
 $u = Get-ADUser @g
 Out-Json @{ sam = [string]$u.SamAccountName; upn = [string]$u.UserPrincipalName; dn = [string]$u.DistinguishedName }
 `),
+  'search-users.ps1': body(String.raw`
+$safe = Escape-Ldap ([string]$in.query)
+$p = @{
+  LDAPFilter = "(&(objectCategory=person)(objectClass=user)(|(displayName=*$safe*)(sAMAccountName=*$safe*)(userPrincipalName=*$safe*)(mail=*$safe*)))"
+  Properties = @('sAMAccountName','userPrincipalName','displayName','department','title')
+  ResultSetSize = 26
+}
+Add-Common $p
+$all = @(Get-ADUser @p)
+$items = @($all | Select-Object -First 25 | ForEach-Object {
+  @{ sam = [string]$_.SamAccountName; upn = [string]$_.UserPrincipalName; displayName = [string]$_.DisplayName; department = [string]$_.Department; title = [string]$_.Title; enabled = [bool]$_.Enabled }
+})
+Out-Json @{ truncated = ($all.Count -gt 25); items = $items }
+`),
   'get-memberships.ps1': body(String.raw`
 $safe = Escape-Ldap ([string]$in.identity)
 $p = @{
@@ -277,7 +291,7 @@ $escapedDn = $u.DistinguishedName.Replace('\','\5c').Replace('*','\2a').Replace(
 # Direct and inherited memberships in one query (the chain matching rule), plus the primary group below.
 $g = @{
   LDAPFilter = "(member:1.2.840.113556.1.4.1941:=$escapedDn)"
-  Properties = @('adminCount','groupCategory','groupScope','groupType','objectSid','isCriticalSystemObject')
+  Properties = @('adminCount','groupCategory','groupScope','groupType','objectSid','isCriticalSystemObject','memberOf')
 }
 Add-Common $g
 $all = @(Get-ADGroup @g)
@@ -286,22 +300,22 @@ foreach ($x in $all) { $byDn[[string]$x.DistinguishedName] = $x }
 $primary = $null
 if ($u.primaryGroupID) {
   $domainSid = ([string]$u.SID.Value).Substring(0, ([string]$u.SID.Value).LastIndexOf('-'))
-  $pp = @{ Identity = "$domainSid-$($u.primaryGroupID)"; Properties = @('adminCount','groupCategory','groupScope','groupType','objectSid','isCriticalSystemObject') }
+  $pp = @{ Identity = "$domainSid-$($u.primaryGroupID)"; Properties = @('adminCount','groupCategory','groupScope','groupType','objectSid','isCriticalSystemObject','memberOf') }
   Add-Common $pp
   try { $primary = Get-ADGroup @pp } catch { $primary = $null }
   if ($primary) {
     $byDn[[string]$primary.DistinguishedName] = $primary
     # Users are not listed in their primary group's member attribute, so its parents are found from the group itself.
     $primaryDn = ([string]$primary.DistinguishedName).Replace('\','\5c').Replace('*','\2a').Replace('(','\28').Replace(')','\29')
-    $pa = @{ LDAPFilter = "(member:1.2.840.113556.1.4.1941:=$primaryDn)"; Properties = @('adminCount','groupCategory','groupScope','groupType','objectSid','isCriticalSystemObject') }
+    $pa = @{ LDAPFilter = "(member:1.2.840.113556.1.4.1941:=$primaryDn)"; Properties = @('adminCount','groupCategory','groupScope','groupType','objectSid','isCriticalSystemObject','memberOf') }
     Add-Common $pa
     foreach ($x in @(Get-ADGroup @pa)) { $byDn[[string]$x.DistinguishedName] = $x }
   }
 }
 $items = @($byDn.Values | ForEach-Object {
-  @{ dn = [string]$_.DistinguishedName; cn = [string]$_.Name; adminCount = $(if ($null -eq $_.adminCount) { $null } else { [int]$_.adminCount }); category = [string]$_.GroupCategory; scope = [string]$_.GroupScope; groupType = [int64]$_.groupType; sid = [string]$_.objectSid.Value; critical = [bool]$_.isCriticalSystemObject }
+  @{ dn = [string]$_.DistinguishedName; cn = [string]$_.Name; adminCount = $(if ($null -eq $_.adminCount) { $null } else { [int]$_.adminCount }); category = [string]$_.GroupCategory; scope = [string]$_.GroupScope; groupType = [int64]$_.groupType; sid = [string]$_.objectSid.Value; critical = [bool]$_.isCriticalSystemObject; memberOf = @($_.memberOf | ForEach-Object { [string]$_ }) }
 })
-Out-Json @{ found = $true; sam = [string]$u.SamAccountName; upn = [string]$u.UserPrincipalName; dn = [string]$u.DistinguishedName; primaryGroupId = $(if ($u.primaryGroupID) { [int]$u.primaryGroupID } else { $null }); direct = @($u.memberOf | ForEach-Object { [string]$_ }); items = $items }
+Out-Json @{ found = $true; enabled = [bool]$u.Enabled; sam = [string]$u.SamAccountName; upn = [string]$u.UserPrincipalName; dn = [string]$u.DistinguishedName; primaryGroupId = $(if ($u.primaryGroupID) { [int]$u.primaryGroupID } else { $null }); direct = @($u.memberOf | ForEach-Object { [string]$_ }); items = $items }
 `),
   'remove-groups.ps1': body(String.raw`
 $applied = @()

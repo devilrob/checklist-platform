@@ -1,4 +1,4 @@
-import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode, Inject, NotFoundException, Post, Query, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode, Inject, NotFoundException, Post, Query, ServiceUnavailableException, UnprocessableEntityException } from '@nestjs/common';
 import { audit, type SecretStore } from '@platform/core';
 import { type CurrentSession, DB, Permission, RequestId, RequiresModule, SECRETS, Session, Validate } from '@platform/core/nest';
 import { type Db } from '@platform/db';
@@ -7,10 +7,12 @@ import { and, count, desc, eq, gt, inArray } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import { type Cloud, connections } from './directory.js';
 import { manifest } from './manifest.js';
-import { classifyAd, classifyGraph, type Membership, reached, same } from './membership.js';
+import { exchangeConfigured, readCache, statusOf } from './mailbox-sync.js';
+import { mailboxesOf } from './mailbox.js';
+import { classifyAd, classifyGraph, cloudBlocked, type Membership, reached, same } from './membership.js';
 import { type ChangeInput, changeSchema, type ChangeRow, PAGE_SIZE, type ReviewAnswer, type ReviewInput, reviewSchema, type ReviewSnapshot, type Settings } from './model.js';
 import { changes, reviews } from './schema.js';
-import { reauthenticate } from './reauth.js';
+import { limited, reauthenticate } from './reauth.js';
 import { judge, textOf } from './service.js';
 import { readPrivileged, readSettings } from './store.js';
 
@@ -21,6 +23,8 @@ const isUnique = (error: unknown) => (error as { code?: string })?.code === '235
 const toChange = (row: typeof changes.$inferSelect): ChangeRow => ({
   id: row.id, actor: row.actor, identity: row.identity, source: row.source, action: row.action, resourceName: row.resourceName, reason: row.reason, status: row.status, message: row.message, at: row.createdAt.toISOString(),
 });
+
+const writesOf = (settings: Settings) => ({ ad: settings.adMembershipWrites, cloud: settings.cloudMembershipWrites });
 
 @Controller('api/provisioning/membership')
 @RequiresModule(manifest.id)
@@ -43,22 +47,41 @@ class MembershipController {
     const ad = await directory.memberships(identity);
     if (!ad) throw new NotFoundException({ error: 'not_found' });
     const found = await directory.findUser(ad.user.sam);
+    let account: ReviewSnapshot['account'] = { enabled: ad.user.enabled ?? null, cloudEnabled: null, licenses: null };
+    const kept = await readCache(this.db, orgId, settings);
+    const person = { upn: ad.user.upn, sam: ad.user.sam, addresses: found?.proxyAddresses ?? [] };
+    const mailboxes: ReviewSnapshot['mailboxes'] = {
+      status: statusOf(kept, exchangeConfigured(settings)), syncedAt: kept?.syncedAt?.toISOString() ?? null,
+      items: exchangeConfigured(settings) && kept?.data ? mailboxesOf(kept.data, person) : [],
+    };
     let cloudList: Membership[] | null = null;
     let cloudNote: ReviewSnapshot['cloudNote'] = null;
     if (!cloud) cloudNote = 'not_connected';
     else {
       try {
         const memberships = await cloud.memberships(ad.user.upn);
-        if (memberships) cloudList = classifyGraph(memberships);
-        else cloudNote = 'not_in_cloud';
+        if (memberships) {
+          cloudList = classifyGraph(memberships);
+          account = { ...account, cloudEnabled: memberships.enabled ?? null, licenses: memberships.licenses ?? null };
+        } else cloudNote = 'not_in_cloud';
       } catch {
         cloudNote = 'unavailable';
       }
     }
     return {
       directory, cloud,
-      snapshot: { user: { sam: ad.user.sam, upn: ad.user.upn, displayName: found?.displayName ?? ad.user.sam }, ad: classifyAd(ad, settings.protectedGroups), cloud: cloudList, cloudNote },
+      snapshot: { user: { sam: ad.user.sam, upn: ad.user.upn, displayName: found?.displayName ?? ad.user.sam }, ad: classifyAd(ad, settings.protectedGroups), cloud: cloudList, cloudNote, account, mailboxes },
     };
+  }
+
+  /** Finds people by part of their name, to pick one to review. */
+  @Get('people')
+  @Permission('provisioning.review')
+  async people(@Query('q') q: string | undefined, @Session() session: CurrentSession) {
+    const query = (q ?? '').trim();
+    if (query.length < 2 || query.length > 100) throw new BadRequestException({ error: 'query_too_short' });
+    const settings = await readSettings(this.db, session.orgId);
+    return this.asking(async () => (await connections().directory(session.orgId, settings, this.secrets)).searchUsers(query));
   }
 
   /** A read is a POST: it keeps the last answer, so it is not a GET that writes. */
@@ -70,19 +93,20 @@ class MembershipController {
     const key = input.identity.toLowerCase();
     if (!input.refresh) {
       const [cached] = await this.db.select().from(reviews).where(and(eq(reviews.orgId, session.orgId), eq(reviews.key, key), gt(reviews.readAt, new Date(Date.now() - FRESH_MS))));
-      if (cached) return { ...cached.snapshot, readAt: cached.readAt.toISOString(), cached: true, mode: settings.mode };
+      // One kept by an earlier version lacks what is shown now: it is read again.
+      if (cached?.snapshot.mailboxes) return { ...cached.snapshot, readAt: cached.readAt.toISOString(), cached: true, mode: settings.mode, writes: writesOf(settings) };
     }
     const { snapshot } = await this.asking(() => this.read(session.orgId, input.identity, settings));
     const readAt = new Date();
     await this.db.insert(reviews).values({ orgId: session.orgId, key, snapshot, readAt }).onConflictDoUpdate({ target: [reviews.orgId, reviews.key], set: { snapshot, readAt } });
-    return { ...snapshot, readAt: readAt.toISOString(), cached: false, mode: settings.mode };
+    return { ...snapshot, readAt: readAt.toISOString(), cached: false, mode: settings.mode, writes: writesOf(settings) };
   }
 
   @Post('changes')
   @HttpCode(200)
   @Permission('provisioning.change')
   async change(@Body(new Validate(changeSchema)) input: ChangeInput, @Session() session: CurrentSession, @RequestId() requestId: string) {
-    const { id, password, ...rest } = input;
+    const { id, password, operator, ...rest } = input;
     const hash = createHash('sha256').update(JSON.stringify([rest.identity.toLowerCase(), rest.source, rest.action, rest.resourceId.toLowerCase(), rest.fingerprint, rest.reason])).digest('hex');
     const [existing] = await this.db.select().from(changes).where(and(eq(changes.id, id), eq(changes.orgId, session.orgId)));
     if (existing) {
@@ -93,7 +117,8 @@ class MembershipController {
     await reauthenticate(this.db, session, password, requestId);
     const settings = await readSettings(this.db, session.orgId);
     if (rest.mode !== settings.mode) throw new ConflictException({ error: 'mode_changed' });
-    if (rest.action === 'add' && rest.source !== 'ad') throw new BadRequestException({ error: 'add_not_supported' });
+    // A real change needs its switch, which is off until an administrator turns it on.
+    if (settings.mode === 'live' && !(rest.source === 'ad' ? settings.adMembershipWrites : settings.cloudMembershipWrites)) throw new ConflictException({ error: 'membership_writes_off' });
     const { snapshot, directory, cloud } = await this.asking(() => this.read(session.orgId, rest.identity, settings));
     const list = rest.source === 'ad' ? snapshot.ad : snapshot.cloud;
     if (rest.source === 'graph' && !cloud) throw new ConflictException({ error: 'cloud_not_connected' });
@@ -106,6 +131,13 @@ class MembershipController {
       if (!current.removable) throw new ConflictException({ error: 'not_removable', reason: current.blocked });
       if (rest.fingerprint !== current.fingerprint) throw new ConflictException({ error: 'stale_review' });
       name = current.name;
+    } else if (rest.source === 'graph') {
+      const group = await cloud!.group(rest.resourceId).catch(() => { throw new ServiceUnavailableException({ error: 'cloud_unavailable' }); });
+      if (!group) throw new ConflictException({ error: 'unverified_groups' });
+      const blocked = cloudBlocked(group);
+      if (blocked) throw new ConflictException({ error: 'not_addable', reason: blocked });
+      if (list.some((entry) => same(entry.resourceId, group.id))) throw new ConflictException({ error: 'stale_review' });
+      name = group.name;
     } else {
       // Adding is refused on the same grounds as at creation: privileged, unconfirmed, not a security group, or already a member.
       const [group] = await this.asking(() => directory.groupsByDn([rest.resourceId]));
@@ -118,6 +150,18 @@ class MembershipController {
       if (list.some((entry) => same(entry.resourceId, group.dn))) throw new ConflictException({ error: 'stale_review' });
       name = group.cn;
     }
+
+    // A real change in Active Directory is made with the person's own administrator account, checked first.
+    const signed = settings.mode === 'live' && rest.source === 'ad';
+    if (signed) {
+      if (!operator) throw new UnprocessableEntityException({ error: 'operator_required' });
+      const accepted = await this.asking(() => limited(this.db, `adcred|${session.userId}`, () => directory.checkCredential(operator)));
+      if (!accepted) {
+        await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'provisioning.operator.rejected', detail: { account: operator.username }, requestId });
+        throw new UnprocessableEntityException({ error: 'operator_rejected' });
+      }
+    }
+    const writer = signed ? operator : undefined;
 
     // From here the outcome of a write may be unknown, so the attempt is recorded first and never repeated by itself.
     try {
@@ -141,10 +185,10 @@ class MembershipController {
     let providerError: string | null = null;
     try {
       if (rest.source === 'ad') {
-        const result = rest.action === 'remove' ? await directory.removeFromGroups(snapshot.user.sam, [rest.resourceId]) : await directory.addToGroups(snapshot.user.sam, [rest.resourceId]);
+        const result = rest.action === 'remove' ? await directory.removeFromGroups(snapshot.user.sam, [rest.resourceId], writer) : await directory.addToGroups(snapshot.user.sam, [rest.resourceId], writer);
         if (result.errors.length) providerError = result.errors[0]!.error;
       } else {
-        const outcome = await cloud!.removeMember(snapshot.user.upn, rest.resourceId);
+        const outcome = rest.action === 'remove' ? await cloud!.removeMember(snapshot.user.upn, rest.resourceId) : await cloud!.addMember(snapshot.user.upn, rest.resourceId);
         if (outcome.result === 'refused' || outcome.result === 'wait') providerError = outcome.reason;
       }
     } catch (error) {

@@ -114,7 +114,7 @@ afterEach(() => {
 const OPERATOR = { username: 'ana-admin@example.test', password: 'Operator-Secret-1' };
 const settings = (changes: object = {}) => admin.call('PUT', '/api/provisioning/settings', {
   mode: 'simulated', server: 'dc1.example.test', baseDn: 'DC=example,DC=test', defaultOu: OU, upnSuffix: 'example.test', company: 'Example Co', credentialUsername: '', protectedGroups: [],
-  powershellPath: '', retentionMonths: 60, graphTenantId: '', graphClientId: '', exchangeAppId: '', exchangeOrganization: '', exchangeThumbprint: '', exchangeWrites: false, ...changes,
+  powershellPath: '', retentionMonths: 60, graphTenantId: '', graphClientId: '', exchangeAppId: '', exchangeOrganization: '', exchangeThumbprint: '', exchangeWrites: false, adMembershipWrites: false, cloudMembershipWrites: false, ...changes,
 });
 const planOf = (changes: object = {}) => ({
   mode: 'manual', firstName: 'José', lastName: 'Muñoz', sam: '', admin: false, targetOu: '', department: 'Sales', office: 'HQ', title: 'Rep', company: '', description: '', adGroups: [SALES], cloudItems: [], ...changes,
