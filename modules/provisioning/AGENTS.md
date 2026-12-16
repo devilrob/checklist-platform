@@ -32,6 +32,9 @@ for the create flow, and Membership Review (reading and changing existing member
   refusal stops. People can retry or cancel a task.
 - `import.ts` brings V7's `user.create` audit rows as read-only history. It applies nothing.
 
+- Activity and Health (`health-api.ts`, admin only) read what the application holds. `GET health` contacts nothing;
+  trying connections is a POST, and the Exchange check (`health.ts`) is a long job that only reads.
+
 ## Membership review
 
 - `membership.ts` is the one place that decides what may be removed: only a direct, ordinary, security group

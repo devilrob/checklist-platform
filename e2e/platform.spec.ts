@@ -277,6 +277,13 @@ test('user provisioning says it is a simulation and asks for the connection befo
   await page.getByLabel('Username or address').fill('ana');
   await page.getByRole('button', { name: 'Look up' }).click();
   await expect(page.getByText('Active Directory did not answer').first()).toBeVisible();
+
+  await page.getByRole('link', { name: 'Activity' }).click();
+  await expect(page.getByRole('heading', { name: 'Last 30 days' })).toBeVisible();
+  await page.getByRole('link', { name: 'Health' }).click();
+  await expect(page.getByRole('heading', { name: 'What may be changed' })).toBeVisible();
+  await page.getByRole('button', { name: 'Try the connections now' }).click();
+  await expect(page.getByText('not set up').first()).toBeVisible();
   expect(errors).toEqual([]);
 });
 

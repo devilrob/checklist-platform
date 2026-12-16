@@ -7,4 +7,4 @@ export { PowerShellRunner, powerShellLauncher, type Launch, type Launcher, type 
 export { classifyGroups, type Classification } from './privileged.js';
 export { SCRIPTS, type ScriptName } from './scripts.js';
 export * from './types.js';
-export { type Exchange, type ExchangeGrant, type ExchangeOptions, ExchangeOnline, type MailboxGrant, type MailboxRead, type MailboxRight, type SharedMailbox } from './exchange.js';
+export { type Exchange, type ExchangeGrant, type ExchangeOptions, type ExchangeProbe, ExchangeOnline, type MailboxGrant, type MailboxRead, type MailboxRight, type SharedMailbox } from './exchange.js';

@@ -1,4 +1,6 @@
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { SCRIPTS } from '../src/scripts.js';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -174,6 +176,34 @@ describe('Active Directory through the runner', () => {
     expect(await graph.group(id(3))).toMatchObject({ name: 'Room', type: 'M365Group' });
     expect(await graph.group(id(4))).toBeNull();
   });
+
+  it.skipIf(process.platform !== 'win32')('asks Exchange what it allows without ever running a command that writes', async () => {
+    // The real script against stand-ins: no module is loaded and nothing is contacted. A write would say so on stderr.
+    const writes = ['Set-Mailbox', 'Add-DistributionGroupMember', 'Add-MailboxPermission', 'Add-RecipientPermission'];
+    const stand = [
+      'function Import-Module { }',
+      'function Connect-ExchangeOnline { }',
+      'function Disconnect-ExchangeOnline { }',
+      "function Get-Recipient { 'x' }",
+      "function Get-DistributionGroup { throw 'Access denied for this application' }",
+      "function Get-EXOMailbox { 'x' }",
+      ...writes.map((name) => `function ${name} { [Console]::Error.WriteLine('WROTE ${name}') }`),
+    ].join('\n');
+    const folder = await mkdtemp(join(tmpdir(), 'probe-'));
+    try {
+      const file = join(folder, 'probe.ps1');
+      await writeFile(file, `${stand}\n${SCRIPTS['probe-exchange.ps1']}`);
+      const input = Buffer.from(JSON.stringify({ appId: 'a', organization: 'example.onmicrosoft.com', thumbprint: 'A'.repeat(40) })).toString('base64');
+      const run = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', file], { input, encoding: 'utf8' });
+      expect(run.stderr).toBe('');
+      expect(JSON.parse(run.stdout)).toMatchObject({
+        reads: { recipient: true, distributionGroup: false, mailbox: true }, error: 'Access denied for this application',
+        commands: { 'Set-Mailbox': true, 'Add-MailboxPermission': true, 'Get-MailboxPermission': false }, certificate: { found: false },
+      });
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
+  }, 60_000);
 
   it('says it timed out instead of showing a script error', async () => {
     const error = await directory({ timedOut: true, code: null }).listOus().catch((caught: unknown) => caught);

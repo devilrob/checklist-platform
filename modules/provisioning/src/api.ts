@@ -13,6 +13,7 @@ import { mailboxesOf, recommendMailboxes, type Person } from './mailbox.js';
 import { exchangeConfigured, isRunning, readCache, statusOf } from './mailbox-sync.js';
 import { manifest } from './manifest.js';
 import { limited, reauthenticate } from './reauth.js';
+import { HealthController } from './health-api.js';
 import { MembershipController } from './membership-api.js';
 import {
   type CreateInput, createSchema, type CloudView, type LookedUpUser, type MailboxStatus, type MailboxView, type NormalizedPlan, PAGE_SIZE, type PlanInput, planSchema, planVersionOf, type Recommendations, type RequestDetail, type RequestList, type RequestRow, SETTINGS_KEY, type Settings, settingsSchema,
@@ -493,5 +494,5 @@ class ProvisioningController {
   }
 }
 
-@Module({ controllers: [ProvisioningController, MembershipController] })
+@Module({ controllers: [ProvisioningController, MembershipController, HealthController] })
 export class ProvisioningModule {}
