@@ -18,12 +18,13 @@ export async function coverageOf(db: Pick<Db, 'select'>, orgId: string): Promise
     const latest = new Map<string, (typeof reportRows)[number]>();
     for (const report of reportRows) if (!latest.has(report.taskId)) latest.set(report.taskId, report);
     const match = hostMatcher(assets);
+    const listed = new Set(assets.map((asset) => asset.key));
     const scanned = new Map<string, number>();
     const unmatched = new Map<string, { ip: string; hostname: string; scannedAt: string }>();
     for (const report of latest.values()) {
       for (const host of report.hosts) {
-        // The device a host was resolved to when its report was loaded stays; only a host nobody matched then is tried again.
-        const key = host.key.startsWith('ip:') ? match(host.ip, host.hostname) : host.key;
+        // The device a host was resolved to when its report was loaded stays; a host nobody lists under that key is tried again.
+        const key = listed.has(host.key) ? host.key : match(host.ip, host.hostname);
         if (key.startsWith('ip:')) {
           if (!unmatched.has(host.ip)) unmatched.set(host.ip, { ip: host.ip, hostname: host.hostname, scannedAt: report.scanEnd.toISOString() });
           continue;
@@ -35,7 +36,7 @@ export async function coverageOf(db: Pick<Db, 'select'>, orgId: string): Promise
     const counts = new Map<string, number>();
     for (const finding of openFindings) {
       // A finding recorded before its device was in the inventory is counted on the device it resolves to now.
-      const owner = finding.assetKey.startsWith('ip:') ? match(finding.ip, finding.hostname) : finding.assetKey;
+      const owner = listed.has(finding.assetKey) ? finding.assetKey : match(finding.ip, finding.hostname);
       counts.set(owner, (counts.get(owner) ?? 0) + 1);
     }
     const now = Date.now();

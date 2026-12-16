@@ -16,7 +16,10 @@ the systems' APIs come in a later part.
 - Devices join on the exact normalized name only (upper case, no domain or spaces, accents kept). A name that
   merely looks alike is another device: `similar.ts` only suggests a Sophos record for a person to check.
 - Rules ported from V7 (`docs/parity/inventory-functions.md`): Intune is expected only of a confirmed Windows
-  client; Linux, Unix, ESXi or appliance words route the AD expectation to the appliance row.
+  client; a Linux or Unix OS, or ESXi and appliance words in OS, type or name, route the AD expectation to the
+  appliance row.
+- Lookalike Sophos names are compared only for the devices being answered (it is costly). A finding kept under an
+  older spelling of a name (a dash where a space was) moves to the current key on the next report.
 - `classify.ts` uses type (Location Logic), then OS, then host name patterns from settings. Whole words only.
   Every server lands in a server row of the expectations matrix, never in "unknown" (`isServer` is what the
   coverage part will use).

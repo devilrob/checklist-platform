@@ -53,7 +53,6 @@ export function consolidate(inputs: SourceInput[], settings: Settings, now = Dat
     }
   }
 
-  const similarSophos = lookalikes([...byName].flatMap(([key, records]) => (records.sophos ? [key] : [])));
   const assets: Asset[] = [];
   for (const [key, records] of byName) {
     const sources = SOURCES.filter((source) => records[source]);
@@ -83,10 +82,8 @@ export function consolidate(inputs: SourceInput[], settings: Settings, now = Dat
       return !(column === 'intune' && !isWindowsClient(os.os));
     });
     const present = (column: ExpectedColumn) => (column === 'mdr' ? Boolean(records.sophos || records.defender) : Boolean(records[column]));
-    const lookalike = records.sophos ? '' : similarSophos(key);
-    const possibleSophos = lookalike && Object.keys(byName.get(lookalike)!).every((source) => source === 'sophos') ? lookalike : '';
     assets.push({
-      key, name, presence, mdr, possibleSophos, ...os, ...chooseIp(records),
+      key, name, presence, mdr, possibleSophos: '', ...os, ...chooseIp(records),
       assetClass: kind.assetClass, subClass: kind.subClass, matrixKey: kind.matrixKey, isServer: kind.isServer, evidence: kind.evidence, confidence: kind.confidence,
       expected, missing: expected.filter((column) => !present(column)), staleIn,
       user: first('user'), model: first('model'), serial: first('serial'),
@@ -94,6 +91,20 @@ export function consolidate(inputs: SourceInput[], settings: Settings, now = Dat
   }
   // The most complete devices first, then by name: a stable order, so a page does not shuffle between reads.
   return assets.sort((a, b) => Object.keys(b.presence).length - Object.keys(a.presence).length || a.name.localeCompare(b.name));
+}
+
+/**
+ * Fills in, for the devices about to be shown, a Sophos record under a lookalike name that no other system knows.
+ * Comparing names costs far more than joining them, so it is not done for devices nobody is looking at.
+ */
+export function suggestSophos(all: Asset[], shown: Asset[]): Asset[] {
+  const sophos = all.filter((asset) => asset.presence.sophos);
+  const similar = lookalikes(sophos.map((asset) => asset.key));
+  const alone = new Set(sophos.filter((asset) => Object.keys(asset.presence).length === 1).map((asset) => asset.key));
+  return shown.map((asset) => {
+    const found = asset.presence.sophos ? '' : similar(asset.key);
+    return alone.has(found) ? { ...asset, possibleSophos: found } : asset;
+  });
 }
 
 export function issuesOf(asset: Asset): Issue[] {

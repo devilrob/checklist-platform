@@ -47,7 +47,7 @@ Cada tramo "solo nombres" se lee a fondo **justo antes de portarlo**.
 | `classifyByType`, `matchedKeywords` | Palabras completas; "server" gana sobre las clases de equipo de usuario | Hecho |
 | `classifyByOS` | Un SO de servidor queda con subclase genérica y cae en la fila **desconocido** | **Distinto a propósito**: en V8 todo servidor cae en una fila de servidor |
 | `classifyByHostname` | Patrones configurables; V7 trae además los `EAM-*` de la empresa | Hecho (los patrones de empresa se ponen en ajustes) |
-| `adEligibility` | Linux, Unix, ESXi o texto de appliance en SO, tipo o **nombre** mandan sobre la clase para AD | Hecho (paso 1) |
+| `adEligibility` | Linux o Unix en el SO, y ESXi o texto de appliance en SO, tipo o **nombre**, mandan sobre la clase para AD | Hecho (paso 1) |
 | `intuneEligibility` | Solo cliente Windows 10/11 **confirmado**: sin SO no se espera | Hecho (paso 1) |
 | `sophosEligibility`, `manageEngineEligibility`, `locationLogicEligibility` | La matriz de expectativas manda | Hecho |
 | `validateClassificationRules` y edición de palabras clave | El administrador puede editar las listas de palabras | **Falta** (V8: patrones y matriz) |

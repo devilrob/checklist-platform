@@ -33,6 +33,17 @@ function classOf(name: string): string {
 /** DESK01 and DESK02 are two machines; DESK3 and DESK03 write one the same way twice. */
 const numbersOf = (name: string) => (name.match(/\d+/g) ?? []).map(Number).join(',');
 
+function shared(a: string, b: string): number {
+  const left = new Map<string, number>();
+  for (const letter of a) left.set(letter, (left.get(letter) ?? 0) + 1);
+  let count = 0;
+  for (const letter of b) {
+    const remaining = left.get(letter) ?? 0;
+    if (remaining) { count += 1; left.set(letter, remaining - 1); }
+  }
+  return count;
+}
+
 const THRESHOLD = 0.92;
 /** The best has to stand out from the second by this much, or neither is suggested. */
 const GAP = 0.03;
@@ -53,6 +64,8 @@ export function lookalikes(candidates: string[]): (name: string) => string {
       if (own && other && own !== other) continue;
       // The ratio cannot exceed this, so shorter or longer names are skipped without comparing.
       if ((2 * Math.min(name.length, candidate.length)) / (name.length + candidate.length) < THRESHOLD - GAP) continue;
+      // Nor can it exceed what the two names share letter by letter, which is far cheaper to count.
+      if ((2 * shared(name, candidate)) / (name.length + candidate.length) < THRESHOLD - GAP) continue;
       const score = ratio(name, candidate);
       if (score > best) [second, best, found] = [best, score, candidate];
       else if (score > second) second = score;

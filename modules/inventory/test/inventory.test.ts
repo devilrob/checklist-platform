@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { classify, hasWord } from '../src/classify.js';
-import { consolidate, issuesOf, summarize } from '../src/consolidate.js';
+import { consolidate, issuesOf, summarize, suggestSophos } from '../src/consolidate.js';
 import { DEFAULT_SETTINGS, type SourceKey, type SourceRecord } from '../src/model.js';
 import { normalizeName, osFamily, timeOf } from '../src/normalize.js';
 import { readTable, Refused } from '../src/readers.js';
@@ -180,8 +180,10 @@ describe('consolidation', () => {
   });
 
   it('suggests a Sophos record with a lookalike name and never joins it', () => {
-    const suggest = (sophos: string[]) => run([{ source: 'ad', records: [record('RECEPTION-DESK-7')] }, { source: 'sophos', records: sophos.map((name) => record(name)) }])
-      .find((asset) => asset.key === 'RECEPTION-DESK-7')!;
+    const suggest = (sophos: string[]) => {
+      const all = run([{ source: 'ad', records: [record('RECEPTION-DESK-7')] }, { source: 'sophos', records: sophos.map((name) => record(name)) }]);
+      return suggestSophos(all, all).find((asset) => asset.key === 'RECEPTION-DESK-7')!;
+    };
     expect(suggest(['RECEPTON-DESK-7'])).toMatchObject({ possibleSophos: 'RECEPTON-DESK-7', mdr: '' });
     // Another number is another machine, and two equally close names suggest neither.
     expect(suggest(['RECEPTON-DESK-8']).possibleSophos).toBe('');

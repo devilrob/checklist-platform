@@ -359,6 +359,20 @@ describe('keeping the evidence honest', () => {
   });
 });
 
+describe('a device whose name is now spelled differently', () => {
+  it('keeps its findings, owner and history instead of starting new ones', async () => {
+    const devices = (name: string) => admin.upload('/api/inventory/snapshots?source=ad', 'ad.csv', Buffer.from(`Name,Operating System,IPv4 Address\n${name},Windows 11 Pro,10.0.0.30\n`, 'utf8'));
+    const scan = (end: string) => load(report({ task: 'task-desk', end, hosts: ['10.0.0.30'], results: [{ id: uuid(), host: '10.0.0.30', oid: hexOid(900), severity: 9 }] }));
+    await devices('DESK-30');
+    await scan('2027-03-01T10:00:00Z');
+    const before = await byOid(900);
+    // "DESK 30" used to be joined as DESK-30 and is DESK30 now.
+    await devices('DESK 30');
+    expect((await scan('2027-03-02T10:00:00Z')).body.outcome).toMatchObject({ created: 0, seenAgain: 1 });
+    expect(await byOid(900)).toMatchObject({ id: before.id, assetKey: 'DESK30', firstSeen: before.firstSeen });
+  });
+});
+
 describe('settings', () => {
   it('carries the rules of this module and refuses nonsense', async () => {
     const current = (await admin.call('GET', '/api/inventory/settings')).body;
