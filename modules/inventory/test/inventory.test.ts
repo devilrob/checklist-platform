@@ -1,3 +1,4 @@
+import { networkRows } from '../src/report.js';
 import { splitLocationLogic } from '../src/location-logic.js';
 import { describe, expect, it } from 'vitest';
 import { classify, hasWord } from '../src/classify.js';
@@ -182,6 +183,17 @@ describe('consolidation', () => {
     const [printer] = run([{ source: 'ad', records: [record('PRN-1')] }, { source: 'locationLogic', records }]).filter((asset) => asset.name === 'PRN-1');
     expect(printer).toMatchObject({ network: false, presence: { ad: {} } });
     expect(printer!.presence.locationLogic).toBeUndefined();
+  });
+
+  it('keeps network equipment listed when the only other system that knows it is turned off', () => {
+    const inputs = [{ source: 'locationLogic' as const, records: [record('SW-9', { type: 'Switch' })] }, { source: 'intune' as const, records: [record('SW-9')] }];
+    expect(run(inputs, { ...DEFAULT_SETTINGS, includeIntuneOnly: false })).toMatchObject([{ name: 'SW-9', network: true, expected: [] }]);
+    expect(run(inputs)).toMatchObject([{ name: 'SW-9', network: false }]);
+  });
+
+  it('matches a finding recorded under the address of another unit of the same name', () => {
+    const rows = networkRows({ assets: [], network: [{ key: 'SW-1', name: 'SW-1', ip: '10.1.0.1' }, { key: 'SW-1', name: 'SW-1', ip: '10.1.0.2' }], withFindings: new Set(['ip:10.1.0.2']) });
+    expect(rows.map((row) => row[3])).toEqual(['No Finding Match', 'Finding Match']);
   });
 
   it('keeps every unit of a report about one kind only', () => {

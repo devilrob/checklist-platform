@@ -93,7 +93,11 @@ export function deviceRows({ assets, withFindings }: ReportInput): Cell[][] {
 }
 
 export const networkRows = ({ network, withFindings }: ReportInput): Cell[][] =>
-  network.map((row) => [row.name || null, 'LL', row.ip || null, finding(withFindings, row.key || `ip:${row.ip}`, row.ip), null]);
+  network.map((row) => [
+    row.name || null, 'LL', row.ip || null,
+    // Another unit under the same name has an address the device no longer carries: what was recorded under it still counts.
+    finding(withFindings, withFindings?.has(`ip:${row.ip}`) ? `ip:${row.ip}` : row.key, row.ip), null,
+  ]);
 
 interface Item {
   asset: Asset;

@@ -55,11 +55,17 @@ export function consolidate(inputs: SourceInput[], settings: Settings, now = Dat
   for (const { source, records } of inputs) {
     for (const record of source === 'locationLogic' ? locationLogic.devices : records) join(source, record);
   }
-  // Network equipment no other system knows is still a thing to scan and to look at, but nothing is expected of it.
+  // A device only Intune or only Defender knows is often a phone or a stray: listed unless the company turned that off.
+  const leftOut = (records: Partial<Record<SourceKey, SourceRecord>>) => {
+    const sources = SOURCES.filter((source) => records[source]);
+    return sources.length === 1 && ((sources[0] === 'intune' && !settings.includeIntuneOnly) || (sources[0] === 'defender' && !settings.includeDefenderOnly));
+  };
+  // Network equipment no other system lists is still a thing to scan and to look at, but nothing is expected of it.
   const networkOnly = new Set<string>();
   const inReport = new Map(inputs.find((input) => input.source === 'locationLogic')?.records.map((record) => [record.name, record]));
   for (const row of locationLogic.network) {
-    if (!row.key || byName.has(row.key)) continue;
+    const other = byName.get(row.key);
+    if (!row.key || (other && !leftOut(other))) continue;
     join('locationLogic', inReport.get(row.key)!);
     networkOnly.add(row.key);
   }
@@ -68,8 +74,7 @@ export function consolidate(inputs: SourceInput[], settings: Settings, now = Dat
   const assets: Asset[] = [];
   for (const [key, records] of byName) {
     const sources = SOURCES.filter((source) => records[source]);
-    // A device only Intune or only Defender knows is often a phone or a stray: listed unless the company turned that off.
-    if (sources.length === 1 && ((sources[0] === 'intune' && !settings.includeIntuneOnly) || (sources[0] === 'defender' && !settings.includeDefenderOnly))) continue;
+    if (leftOut(records)) continue;
 
     const presence: Asset['presence'] = {};
     const staleIn: SourceKey[] = [];
