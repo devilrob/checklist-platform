@@ -19,7 +19,19 @@ export interface MailboxRead {
 /** One thing to give: a distribution list by its identifier, or a permission on a shared mailbox by its address. */
 export interface ExchangeGrant { id: string; kind: 'distribution' | 'mailbox'; target: string; right?: MailboxRight }
 
+/** What this application can do in Exchange, found out by trying only reads. */
+export interface ExchangeProbe {
+  moduleVersion: string;
+  certificate: { found: boolean; privateKey: boolean; expiresAt: string };
+  reads: { recipient: boolean; distributionGroup: boolean; mailbox: boolean };
+  /** Whether each command the application uses was offered to it. */
+  commands: Record<string, boolean>;
+  /** Why the last read that failed did. */
+  error: string;
+}
+
 export interface Exchange {
+  probe(): Promise<ExchangeProbe>;
   sharedMailboxes(): Promise<MailboxRead>;
   /** What happened with each grant, by its id. Throws when Exchange cannot be asked at all. */
   apply(user: string, grants: ExchangeGrant[]): Promise<Map<string, GraphOutcome>>;
@@ -37,7 +49,7 @@ export class ExchangeOnline implements Exchange {
   /** Writing gets its own runner: it must give up much sooner than a full read. */
   constructor(private readonly runner: PowerShellRunner, private readonly options: ExchangeOptions, private readonly writer: PowerShellRunner = runner) {}
 
-  private async ask<T>(runner: PowerShellRunner, script: 'shared-mailboxes.ps1' | 'apply-exchange.ps1', input: Record<string, unknown>): Promise<Partial<T>> {
+  private async ask<T>(runner: PowerShellRunner, script: 'shared-mailboxes.ps1' | 'apply-exchange.ps1' | 'probe-exchange.ps1', input: Record<string, unknown>): Promise<Partial<T>> {
     const result = await runner.run(script, { ...this.options, ...input });
     if (!result.ok) {
       const line = (result.stderr || result.stdout).split(/\r?\n/).map((entry) => entry.trim()).find(Boolean);
@@ -49,6 +61,12 @@ export class ExchangeOnline implements Exchange {
     } catch {
       throw new DirectoryError('Exchange answered with something that could not be read.');
     }
+  }
+
+  async probe(): Promise<ExchangeProbe> {
+    const answer = await this.ask<ExchangeProbe>(this.runner, 'probe-exchange.ps1', {});
+    if (!answer.certificate || !answer.reads || !answer.commands) throw new DirectoryError('Exchange answered with something that could not be read.');
+    return { moduleVersion: answer.moduleVersion ?? '', certificate: answer.certificate, reads: answer.reads, commands: answer.commands, error: answer.error ?? '' };
   }
 
   async sharedMailboxes(): Promise<MailboxRead> {

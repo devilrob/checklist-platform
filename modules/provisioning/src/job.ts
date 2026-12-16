@@ -7,6 +7,7 @@ import { manifest } from './manifest.js';
 import { type CloudKind, EXCHANGE_KINDS, GRAPH_KINDS, type NormalizedPlan } from './model.js';
 import { requests, tasks } from './schema.js';
 import { failureCode, textOf } from './service.js';
+import { probeExchange } from './health.js';
 import { operatorSecret, passwordSecret, readSettings } from './store.js';
 
 const MAX_ATTEMPTS = 12;
@@ -220,5 +221,6 @@ export const job: ModuleJob = {
     if (data.cloud === true) await applyCloudTasks(context, requestId);
     if (data.exchange === true) await applyExchangeTasks(context, requestId);
     if (data.mailboxes === true) await syncMailboxes(context, requestId);
+    if (data.probe === true) await probeExchange(context, requestId);
   },
 };

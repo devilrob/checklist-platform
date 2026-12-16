@@ -128,6 +128,30 @@ foreach ($u in @(Get-ADUser @p)) {
 }
 Out-Json @{ items = @($seen.Values) }
 `),
+  'probe-exchange.ps1': `${exchangePrelude(['Get-Recipient', 'Get-Mailbox', 'Set-Mailbox', 'Get-EXOMailbox', 'Get-DistributionGroup', 'Get-DistributionGroupMember', 'Add-DistributionGroupMember', 'Get-MailboxPermission', 'Add-MailboxPermission', 'Get-RecipientPermission', 'Add-RecipientPermission'])}${String.raw`
+# Reads only: nothing in Exchange is changed by asking.
+try {
+  $commands = @{}
+  foreach ($name in @('Get-Recipient','Get-Mailbox','Set-Mailbox','Get-EXOMailbox','Get-DistributionGroup','Get-DistributionGroupMember','Add-DistributionGroupMember','Get-MailboxPermission','Add-MailboxPermission','Get-RecipientPermission','Add-RecipientPermission')) {
+    $commands[$name] = [bool](Get-Command $name -ErrorAction SilentlyContinue)
+  }
+  $reads = @{ recipient = $false; distributionGroup = $false; mailbox = $false }
+  $lastError = ''
+  foreach ($pair in @(@('recipient','Get-Recipient'), @('distributionGroup','Get-DistributionGroup'), @('mailbox','Get-EXOMailbox'))) {
+    try { & $pair[1] -ResultSize 1 -ErrorAction Stop -WarningAction SilentlyContinue | Out-Null; $reads[$pair[0]] = $true }
+    catch { $lastError = [string]$_.Exception.Message }
+  }
+  $certificate = @{ found = $false; privateKey = $false; expiresAt = '' }
+  foreach ($store in @('Cert:\LocalMachine\My', 'Cert:\CurrentUser\My')) {
+    $found = Get-ChildItem $store -ErrorAction SilentlyContinue | Where-Object { $_.Thumbprint -eq [string]$in.thumbprint } | Select-Object -First 1
+    if ($found) { $certificate = @{ found = $true; privateKey = [bool]$found.HasPrivateKey; expiresAt = $found.NotAfter.ToUniversalTime().ToString('o') }; break }
+  }
+  $module = Get-Module ExchangeOnlineManagement | Sort-Object Version -Descending | Select-Object -First 1
+  Out-Json @{ moduleVersion = [string]$module.Version; certificate = $certificate; reads = $reads; commands = $commands; error = $lastError }
+} finally {
+  Disconnect-ExchangeOnline -Confirm:$false -ErrorAction SilentlyContinue | Out-Null
+}
+`}`,
   'shared-mailboxes.ps1': `${exchangePrelude(['Get-Mailbox', 'Get-Recipient', 'Get-MailboxPermission', 'Get-RecipientPermission', 'Get-EXORecipientPermission'])}${String.raw`
 try {
   $all = @(Get-Mailbox -RecipientTypeDetails SharedMailbox -ResultSize Unlimited)

@@ -53,7 +53,7 @@ V8 crea la cuenta con lo que se escribe en el formulario. V7 construye la cuenta
 |---|---|---|---|---|
 | D1 | Buscar usuario y recurso, ver membresías directas, heredadas, grupo primario | Búsqueda por nombre, directas y heredadas con el grupo por el que llegan, estado de la cuenta y licencias, filtro y resumen, buzones compartidos (solo lectura, desde la caché) | **Hecho** (paso 7). No se consulta a Exchange si el destinatario ya existe | |
 | D2 | Escrituras de membresía con política, vista previa y guardas | Quitar y agregar en AD y Microsoft 365, con interruptor por directorio (apagado), motivo, contraseña y, en AD, la cuenta de administrador del operador | **Hecho** (paso 7). Sin bloqueos por recurso como el step-up de V7 | |
-| D3 | Lectura de destinatarios de Exchange para preparar cambios (`exchangeMembershipAdapter`, 557 líneas, `probe-exchange-readiness`) | No existe; en V7 los cambios manuales de Exchange también están prohibidos | **Falta** la comprobación de preparación (paso 7b) | |
+| D3 | Lectura de destinatarios de Exchange para preparar cambios (`exchangeMembershipAdapter`, `probe-exchange-readiness`) | Comprobación de solo lectura en Salud: módulo, certificado, lecturas y comandos permitidos. No se hacen cambios manuales de Exchange, así que no se preparan | **Parcial** (paso 7b): sin las pruebas de alcance RBAC de V7 | |
 
 ## E. Acceso, auditoría y operación
 
@@ -61,7 +61,7 @@ V8 crea la cuenta con lo que se escribe en el formulario. V7 construye la cuenta
 |---|---|---|---|---|
 | E1 | El operador entra con su **cuenta de administrador de AD**; esa credencial crea el usuario y se borra de la sesión | Se pide al crear, se comprueba, se guarda cifrada solo hasta que termina el trabajo (máximo 1 hora) y la cuenta de servicio solo lee | **Hecho** (paso 6) | |
 | E2 | Límite de intentos de inicio de sesión de AD | Tiene el de la plataforma | Parcial | |
-| E3 | Auditoría de operador, de nube y de sesiones, consultable | Auditoría general de la plataforma | Parcial (no hay vistas por operador/nube) | |
+| E3 | Auditoría de operador, de nube y de sesiones, consultable | Pantalla Actividad (personas / automática / todo, resumen de 30 días) y Salud | **Hecho** (paso 7b). Sin agrupar por sesión | |
 | E4 | Importación de V7 a V8: solicitudes y tareas | `import.ts` (no importa tareas pendientes ni sesiones por regla) | Hecho | |
 
 ## Lo que propongo

@@ -1,4 +1,4 @@
-import type { Exchange, ExchangeGrant, MailboxRead } from './exchange.js';
+import type { Exchange, ExchangeGrant, MailboxRead, ExchangeProbe } from './exchange.js';
 import type { GraphOutcome } from './graph.js';
 import { cnFromDn } from './naming.js';
 import { type AdMemberships, type CreatedUser, type Directory, DirectoryError, type DirectoryGroup, type DirectoryUser, type GroupResult, type NewUser, type OrganizationalUnit, type ProfileScope, type DirectoryCredential } from './types.js';
@@ -152,6 +152,13 @@ export class FakeExchange implements Exchange {
   read: MailboxRead = { mailboxes: [], grants: [], failed: [] };
   failWith: DirectoryError | null = null;
   reads = 0;
+
+  probed: ExchangeProbe = { moduleVersion: '3.4.0', certificate: { found: true, privateKey: true, expiresAt: '2030-01-01T00:00:00.000Z' }, reads: { recipient: true, distributionGroup: true, mailbox: true }, commands: { 'Get-Mailbox': true }, error: '' };
+
+  async probe(): Promise<ExchangeProbe> {
+    if (this.failWith) throw this.failWith;
+    return structuredClone(this.probed);
+  }
 
   async sharedMailboxes(): Promise<MailboxRead> {
     this.reads += 1;

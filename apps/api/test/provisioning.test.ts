@@ -5,6 +5,7 @@ import { recommend, reconcile, scopeChoices } from '@modules/provisioning/recomm
 import { classifyCloud, itemOf, recommendCloud, viewOf } from '@modules/provisioning/cloud-read';
 import { isHolder, mailboxesOf, mergeRead, recommendMailboxes } from '@modules/provisioning/mailbox';
 import { statusOf, syncMailboxes, wantsSync } from '@modules/provisioning/mailbox-sync';
+import { probeExchange } from '@modules/provisioning/health';
 import { failureCode } from '@modules/provisioning/service';
 import { eq } from 'drizzle-orm';
 import { mailboxCache, tasks } from '@modules/provisioning/schema';
@@ -491,6 +492,51 @@ describe('the operator account and privileged groups', () => {
     expect(tries).toEqual([422, 422, 422, 422, 422, 429]);
     await sql("delete from login_attempts where key like 'adcred|%'");
     await settings();
+  });
+});
+
+describe('activity and health', () => {
+  const EXCHANGE = { exchangeAppId: 'app', exchangeOrganization: 'example.onmicrosoft.com', exchangeThumbprint: 'A'.repeat(40) };
+  const health = async () => (await admin.call('GET', '/api/provisioning/health')).body;
+
+  it('is for administrators only', async () => {
+    for (const path of ['/api/provisioning/health', '/api/provisioning/activity']) expect((await operator.call('GET', path)).status).toBe(403);
+    expect((await operator.call('POST', '/api/provisioning/health/check')).status).toBe(403);
+  });
+
+  it('says what is set up and what answers', async () => {
+    await settings();
+    expect(await health()).toMatchObject({ mode: 'simulated', directory: { configured: true }, exchange: { configured: false, check: null }, membershipWrites: { ad: false, cloud: false } });
+    expect((await admin.call('POST', '/api/provisioning/health/check')).body.ad).toEqual({ status: 'ok', message: '' });
+    fake.failWith = { method: 'searchGroups', error: new DirectoryError('Server down', 'timeout') };
+    cloudOff = true;
+    expect((await admin.call('POST', '/api/provisioning/health/check')).body).toEqual({ ad: { status: 'failed', message: 'Server down' }, cloud: { status: 'off', message: '' } });
+    expect((await admin.call('POST', '/api/provisioning/health/exchange-check')).body).toMatchObject({ error: 'exchange_not_set' });
+  });
+
+  it('keeps the last Exchange check of the connected organization', async () => {
+    await settings(EXCHANGE);
+    expect((await admin.call('POST', '/api/provisioning/health/exchange-check')).status).toBe(201);
+    await probeExchange(context, 'test');
+    expect((await health()).exchange.check).toMatchObject({ error: '', result: { moduleVersion: '3.4.0', reads: { mailbox: true } } });
+    exchange.failWith = new DirectoryError('The certificate was not found', 'unavailable');
+    await probeExchange(context, 'test');
+    exchange.failWith = null;
+    expect((await health()).exchange.check).toMatchObject({ result: null, error: 'The certificate was not found' });
+    // Another organization's answer says nothing about this one.
+    await settings({ ...EXCHANGE, exchangeOrganization: 'other.onmicrosoft.com' });
+    expect((await health()).exchange.check).toBeNull();
+    await settings();
+  });
+
+  it('lists what people did apart from what happened by itself', async () => {
+    const list = async (view: string) => (await admin.call('GET', `/api/provisioning/activity?view=${view}`)).body;
+    const [people, automatic, all] = [await list('people'), await list('automatic'), await list('all')];
+    expect(people.total + automatic.total).toBe(all.total);
+    expect(people.items.every((row: { actor: string }) => row.actor !== 'system')).toBe(true);
+    expect(automatic.items.map((row: { action: string }) => row.action)).toContain('provisioning.exchange.checked');
+    expect(people.summary.lastPerson.actor).toBe('admin@example.com');
+    expect((await admin.call('GET', '/api/provisioning/activity?view=all&page=999')).body.items).toEqual([]);
   });
 });
 

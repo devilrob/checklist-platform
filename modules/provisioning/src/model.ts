@@ -293,6 +293,33 @@ export interface Recommendations {
   mailboxes: MailboxView;
 }
 
+// ---- Activity and health ----
+
+export type ActivityView = 'all' | 'people' | 'automatic';
+export interface ActivityList {
+  summary: { days: number; requests: Record<string, number>; changes: Record<string, number>; lastPerson: { actor: string; at: string } | null };
+  items: { id: number; at: string; actor: string; action: string; detail: Record<string, unknown> }[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+export interface Health {
+  mode: Mode;
+  directory: { configured: boolean; serviceAccount: boolean };
+  cloud: { configured: boolean };
+  exchange: {
+    configured: boolean;
+    writes: boolean;
+    mailboxes: { status: MailboxView['status']; syncedAt: string | null; count: number; unread: number; error: string };
+    check: import('./health.js').StoredProbe | null;
+  };
+  membershipWrites: { ad: boolean; cloud: boolean };
+  queue: { creating: number; waiting: number; failed: number; oldestWaiting: string | null };
+  groups: { privileged: number; reserved: number };
+}
+type Checked = { status: 'ok' | 'failed' | 'off'; message: string };
+export interface CheckAnswer { ad: Checked; cloud: Checked }
+
 // ---- Membership review ----
 
 export type ChangeStatus = 'applying' | 'applied' | 'simulated' | 'failed' | 'uncertain';

@@ -1,3 +1,4 @@
+import { SCRIPTS } from '../src/scripts.js';
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
@@ -173,6 +174,10 @@ describe('Active Directory through the runner', () => {
     expect(await graph.memberships('a@example.com', { explain: true })).toMatchObject({ enabled: false, licenses: 1, direct: [id(1)], through: { [id(2)]: [id(1)] } });
     expect(await graph.group(id(3))).toMatchObject({ name: 'Room', type: 'M365Group' });
     expect(await graph.group(id(4))).toBeNull();
+  });
+
+  it('asks Exchange what it allows with a script of reads only', async () => {
+    for (const name of ['Add-', 'Remove-', 'Set-', 'New-']) expect(SCRIPTS['probe-exchange.ps1']).not.toMatch(new RegExp(`(^|[;{(|]\\s*)${name}(Mailbox|Distribution|Recipient)`, 'm'));
   });
 
   it('says it timed out instead of showing a script error', async () => {
