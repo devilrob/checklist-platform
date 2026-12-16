@@ -127,7 +127,7 @@ describe('Active Directory through the runner', () => {
   it('reads similar people and the role combinations as plain lists', async () => {
     const sent: Launch[] = [];
     const people = await directory({ stdout: JSON.stringify({ truncated: true, items: [{ sam: 'a', displayName: 'A', department: 'Sales', memberOf: ['CN=G,DC=x'] }] }) }, sent).similarUsers('Sales', 10);
-    expect(people).toEqual({ truncated: true, items: [{ sam: 'a', upn: '', displayName: 'A', department: 'Sales', office: '', title: '', memberOf: ['CN=G,DC=x'] }] });
+    expect(people).toEqual({ truncated: true, items: [{ sam: 'a', upn: '', displayName: 'A', department: 'Sales', office: '', title: '', addresses: [], memberOf: ['CN=G,DC=x'] }] });
     expect(JSON.parse(Buffer.from(sent[0]!.stdin, 'base64').toString('utf8'))).toMatchObject({ department: 'Sales', limit: 10 });
     expect(await directory({ stdout: JSON.stringify({ items: [{ department: 'Sales', office: 'HQ', title: 'Rep' }] }) }).profileScopes()).toEqual([{ department: 'Sales', office: 'HQ', title: 'Rep' }]);
   });

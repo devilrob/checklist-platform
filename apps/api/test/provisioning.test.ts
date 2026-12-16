@@ -321,6 +321,16 @@ describe('shared mailboxes', () => {
     expect(await lookup()).toMatchObject({ status: 'stale', items: [{ name: 'Sales' }] });
     const status = (await admin.call('GET', '/api/provisioning/mailboxes/status')).body as { status: string; mailboxes: number; error: string };
     expect(status).toMatchObject({ status: 'stale', mailboxes: 2, error: 'Exchange is down' });
+    // Another organization never sees what was read from the first one.
+    await settings({ ...EXCHANGE, exchangeOrganization: 'other.example.com' });
+    expect(await lookup()).toMatchObject({ status: 'never', items: [] });
+    await syncMailboxes(context, 'test');
+    expect(await lookup()).toMatchObject({ status: 'failed', items: [] });
+    await settings(EXCHANGE);
+    exchange.failWith = null;
+    await syncMailboxes(context, 'test');
+    exchange.failWith = new DirectoryError('Exchange is down');
+    await syncMailboxes(context, 'test');
     exchange.failWith = null;
     const queued: unknown[] = [];
     const scheduled = () => frequent.run({ ...context, queueLong: async (moduleId, data) => { queued.push([moduleId, data]); } });

@@ -17,8 +17,11 @@ export const exchangeConfigured = (settings: Settings): boolean => Boolean(setti
 
 export type CacheRow = typeof mailboxCache.$inferSelect;
 
-export async function readCache(db: Pick<Db, 'select'>, orgId: string): Promise<CacheRow | null> {
-  const [row] = await db.select().from(mailboxCache).where(eq(mailboxCache.orgId, orgId));
+export const sourceOf = (settings: Settings): string => settings.exchangeOrganization.toLowerCase();
+
+/** What is kept for the organization that is connected now; what was read from another one counts as never read. */
+export async function readCache(db: Pick<Db, 'select'>, orgId: string, settings: Settings): Promise<CacheRow | null> {
+  const [row] = await db.select().from(mailboxCache).where(and(eq(mailboxCache.orgId, orgId), eq(mailboxCache.source, sourceOf(settings))));
   return row ?? null;
 }
 
@@ -47,7 +50,10 @@ export async function syncMailboxes(context: TaskContext, requestId: string): Pr
   const exchange = await connections().exchange(orgId, settings, secrets);
   if (!exchange) return;
   const started = new Date();
-  const [claimed] = await db.insert(mailboxCache).values({ orgId, status: 'syncing', startedAt: started })
+  const source = sourceOf(settings);
+  // Data of another organization is dropped here, so that a failed read cannot leave it behind.
+  await db.delete(mailboxCache).where(and(eq(mailboxCache.orgId, orgId), ne(mailboxCache.source, source)));
+  const [claimed] = await db.insert(mailboxCache).values({ orgId, source, status: 'syncing', startedAt: started })
     .onConflictDoUpdate({
       target: mailboxCache.orgId,
       set: { status: 'syncing', startedAt: started },

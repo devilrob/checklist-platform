@@ -67,7 +67,7 @@ class ProvisioningController {
   /** What was last read from Exchange. It only reads: asking for a new one is the scheduled task's or the button's. */
   private async mailboxCache(orgId: string, settings: Settings) {
     const configured = exchangeConfigured(settings);
-    const row = configured ? await readCache(this.db, orgId) : null;
+    const row = configured ? await readCache(this.db, orgId, settings) : null;
     return { status: statusOf(row, configured), syncedAt: row?.syncedAt?.toISOString() ?? null, unread: row?.data?.failed.length ?? 0, data: row?.data ?? null };
   }
 
@@ -79,8 +79,9 @@ class ProvisioningController {
   @Get('mailboxes/status')
   @Permission('provisioning.manage')
   async mailboxStatus(@Session() session: CurrentSession): Promise<MailboxStatus> {
-    const configured = exchangeConfigured(await readSettings(this.db, session.orgId));
-    const row = await readCache(this.db, session.orgId);
+    const settings = await readSettings(this.db, session.orgId);
+    const configured = exchangeConfigured(settings);
+    const row = await readCache(this.db, session.orgId, settings);
     return { configured, running: isRunning(row), status: statusOf(row, configured), syncedAt: row?.syncedAt?.toISOString() ?? null, mailboxes: row?.data?.mailboxes.length ?? 0, unread: row?.data?.failed.length ?? 0, error: row?.status === 'failed' ? row.error : null };
   }
 
@@ -260,7 +261,7 @@ class ProvisioningController {
       const cache = await this.mailboxCache(session.orgId, settings);
       const mailboxes: MailboxView = {
         status: cache.status, syncedAt: cache.syncedAt, unread: cache.unread,
-        items: cache.data ? recommendMailboxes(cache.data, found.people.map((person) => ({ upn: person.upn, sam: person.sam, addresses: [] }))) : [],
+        items: cache.data ? recommendMailboxes(cache.data, found.rows) : [],
       };
       const cloud = await this.cloudRecommendations(found.people.map((person) => person.upn).filter(Boolean).slice(0, SAMPLE_SIZE), session.orgId, settings);
       const known = await directory.groupsByDn(found.groups.map((group) => group.dn));

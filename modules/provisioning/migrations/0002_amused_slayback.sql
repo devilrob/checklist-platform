@@ -1,5 +1,6 @@
 CREATE TABLE "provisioning_mailbox_cache" (
 	"org_id" uuid PRIMARY KEY NOT NULL,
+	"source" text NOT NULL,
 	"status" text NOT NULL,
 	"started_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"synced_at" timestamp with time zone,

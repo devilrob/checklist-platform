@@ -94,13 +94,13 @@ if ($limit -lt 1 -or $limit -gt 5000) { $limit = 2000 }
 $p = @{
   # Active people only (the disabled bit is off). The caller compares the department exactly; this only narrows the search.
   LDAPFilter = "(&(objectCategory=person)(objectClass=user)(!(userAccountControl:1.2.840.113556.1.4.803:=2))(department=*$safe*))"
-  Properties = @('sAMAccountName','userPrincipalName','displayName','department','physicalDeliveryOfficeName','title','memberOf')
+  Properties = @('sAMAccountName','userPrincipalName','displayName','department','physicalDeliveryOfficeName','title','memberOf','proxyAddresses')
   ResultSetSize = $limit + 1
 }
 Add-Common $p
 $all = @(Get-ADUser @p)
 $items = @($all | Select-Object -First $limit | ForEach-Object {
-  @{ sam = [string]$_.SamAccountName; upn = [string]$_.UserPrincipalName; displayName = [string]$_.DisplayName; department = [string]$_.Department; office = [string]$_.physicalDeliveryOfficeName; title = [string]$_.Title; memberOf = @($_.MemberOf | ForEach-Object { [string]$_ }) }
+  @{ sam = [string]$_.SamAccountName; upn = [string]$_.UserPrincipalName; displayName = [string]$_.DisplayName; department = [string]$_.Department; office = [string]$_.physicalDeliveryOfficeName; title = [string]$_.Title; addresses = @($_.proxyAddresses | Where-Object { $_ -like 'smtp:*' } | ForEach-Object { [string]$_ }); memberOf = @($_.MemberOf | ForEach-Object { [string]$_ }) }
 })
 Out-Json @{ truncated = ($all.Count -gt $limit); items = $items }
 `),

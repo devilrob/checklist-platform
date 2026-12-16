@@ -1,5 +1,5 @@
 {
-  "id": "4427c306-a6bb-4fc3-9e9d-9fe10063f571",
+  "id": "35f86d70-bc6c-41b4-9421-1e5dfac529f6",
   "prevId": "906eb9e3-813e-485d-a9ce-3f83adb8105e",
   "version": "7",
   "dialect": "postgresql",
@@ -147,6 +147,12 @@
           "name": "org_id",
           "type": "uuid",
           "primaryKey": true,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
           "notNull": true
         },
         "status": {

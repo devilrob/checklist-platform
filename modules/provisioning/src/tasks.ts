@@ -15,8 +15,9 @@ export const frequent: ScheduledTask = {
     await closeStuck(context);
     await applyCloudTasks(context, 'frequent');
     // Reading Exchange takes minutes: it goes to its own queue, only when what is kept is old or missing.
-    const configured = exchangeConfigured(await readSettings(context.db, context.orgId));
-    if (configured && wantsSync(await readCache(context.db, context.orgId), configured)) await context.queueLong?.(manifest.id, { mailboxes: true });
+    const settings = await readSettings(context.db, context.orgId);
+    const configured = exchangeConfigured(settings);
+    if (configured && wantsSync(await readCache(context.db, context.orgId, settings), configured)) await context.queueLong?.(manifest.id, { mailboxes: true });
   },
 };
 
