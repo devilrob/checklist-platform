@@ -382,7 +382,16 @@ describe('two old spellings that could be one device', () => {
     await devices('QR31,Windows 11 Pro,10.0.0.31\n');
     expect((await scan('2027-04-02T10:00:00Z', ['10.0.0.31'])).body.outcome).toMatchObject({ created: 1, pendingValidation: 0, remediated: 0 });
     const rows = (await findings()).items.filter((item: { oid: string }) => item.oid === hexOid(901));
-    expect(rows.map((item: { assetKey: string; status: string }) => `${item.assetKey} ${item.status}`).sort()).toEqual(['Q-R-31 OPEN', 'QR-31 OPEN', 'QR31 OPEN']);
+    const states = async () => (await findings()).items.filter((item: { oid: string }) => item.oid === hexOid(901)).map((item: { assetKey: string; status: string }) => `${item.assetKey} ${item.status}`).sort();
+    expect(rows.length).toBe(3);
+    expect(await states()).toEqual(['Q-R-31 OPEN', 'QR-31 OPEN', 'QR31 OPEN']);
+    // A clean report puts them in doubt; seeing the weakness again takes the doubt away, for the old ones too.
+    await admin.call('PUT', '/api/inventory/settings', { ...(await admin.call('GET', '/api/inventory/settings')).body, vulnerabilities: { ...(await admin.call('GET', '/api/inventory/settings')).body.vulnerabilities, confirmations: 2 } });
+    const clean = (end: string) => load(report({ task: 'task-two', end, hosts: ['10.0.0.31'] }));
+    await clean('2027-04-03T10:00:00Z');
+    await scan('2027-04-04T10:00:00Z', ['10.0.0.31']);
+    await clean('2027-04-05T10:00:00Z');
+    expect((await states()).filter((state: string) => state.endsWith('REMEDIATED'))).toEqual([]);
   });
 });
 

@@ -174,7 +174,17 @@ export async function reconcile(tx: Tx, orgId: string, report: ScanReport, repor
     for (const row of open) {
       // A finding under an older spelling is still there when the report has it under the current one, moved or not.
       const target = movedTo(row);
-      if (seen.has(row.stableKey) || (target && seen.has(stableKey(target, row.oid, row.port, row.protocol))) || scanEnd <= row.lastReportAt) continue;
+      if (seen.has(row.stableKey) || scanEnd <= row.lastReportAt) continue;
+      if (target && seen.has(stableKey(target, row.oid, row.port, row.protocol))) {
+        // Reported, though nothing says this is the row it belongs to: its count of clean reports starts over, where it is.
+        const back = scannerTransition({
+          status: row.status, present: true, absenceStreak: row.absenceStreak, confirmations: rules.confirmations,
+          riskActive: row.status === 'RISK_ACCEPTED' && row.risk?.status === 'approved' && Date.parse(row.risk.expiresAt) > now.getTime(),
+        });
+        await tx.update(findings).set({ status: back.status, absenceStreak: back.absenceStreak, lastReportAt: scanEnd, updatedAt: now }).where(and(eq(findings.id, row.id), eq(findings.orgId, orgId)));
+        if (back.status !== row.status) await event(row.id, back.rule!, row.status, back.status, 'scan');
+        continue;
+      }
       // The host the report scanned must resolve to the device of the finding; an address once held by it proves nothing.
       if (!keys.has(row.assetKey) && !keys.has(target ?? '') && !(row.assetKey.startsWith('ip:') && ips.has(row.ip))) continue;
       const next = scannerTransition({
