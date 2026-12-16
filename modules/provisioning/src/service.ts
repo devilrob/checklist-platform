@@ -46,9 +46,15 @@ export function judge(dns: string[], known: DirectoryGroup[], settings: Settings
   const listed = new Set(allowed.map((group) => group.dn.toLowerCase()));
   const privileged: Privileged[] = found.privileged.map((group) => ({ ...group, allowed: group.why !== 'company_list' && listed.has(group.dn.toLowerCase()) }));
   const seen = new Set([...found.privileged, ...found.unverified].map((group) => group.dn.toLowerCase()));
-  for (const group of known) {
-    const key = group.dn.toLowerCase();
-    if (listed.has(key) && !seen.has(key) && dns.some((wanted) => wanted.toLowerCase() === key)) privileged.push({ dn: group.dn, cn: group.cn, why: 'listed', allowed: true });
+  const byDn = new Map(known.map((group) => [group.dn.toLowerCase(), group]));
+  // Named as it was asked for, so that what is later reported as added can be matched against it.
+  for (const dn of dns) {
+    const key = dn.toLowerCase();
+    const group = byDn.get(key);
+    if (group && listed.has(key) && !seen.has(key)) {
+      privileged.push({ dn, cn: group.cn, why: 'listed', allowed: true });
+      seen.add(key);
+    }
   }
   return { privileged, unverified: found.unverified };
 }

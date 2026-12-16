@@ -469,6 +469,12 @@ describe('the operator account and privileged groups', () => {
     await list({ groups: [FINANCE] });
     expect((await preview({ adGroups: [FINANCE] })).privileged).toMatchObject([{ why: 'listed', allowed: true }]);
     await list({});
+    // What the directory refuses to add is not reported as assigned.
+    fake.refuse.set(ADMINS.toLowerCase(), 'Insufficient access rights');
+    const refused = (await make({ firstName: 'Priv', lastName: 'Three', adGroups: [ADMINS] }, { confirmation })).body.id as string;
+    await run(refused);
+    expect((await audits('provisioning.privileged.assigned')).at(-1)!.detail).toMatchObject({ outcome: 'assignment_failed' });
+    fake.refuse.clear();
     // A group the company keeps out of reach stays out, listed or not.
     await settings({ mode: 'live', protectedGroups: [ADMINS] });
     expect((await make({ firstName: 'Priv', lastName: 'Two', adGroups: [ADMINS] }, { confirmation })).body).toMatchObject({ error: 'privileged_groups' });

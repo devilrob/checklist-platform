@@ -32,7 +32,9 @@ export async function createAccount(context: TaskContext, requestId: string, id:
     // A password only outlives the request when it was made for the person and still has to be shown to them once.
     if (!generated || status === 'failed' || status === 'simulated') await secrets.remove(orgId, passwordSecret(id));
     if (plan.privileged?.length) {
-      const missed = (extra.groups?.errors ?? []).some((entry) => plan.privileged!.includes(entry.group));
+      // "Assigned" only when the directory said so for every one of them.
+      const applied = new Set((extra.groups?.applied ?? []).map((group) => group.toLowerCase()));
+      const missed = plan.privileged.some((group) => !applied.has(group.toLowerCase()));
       const outcome = status === 'simulated' ? 'dry_run' : status === 'failed' ? 'account_not_created' : missed ? 'assignment_failed' : 'assigned';
       await audit(db, { orgId, actor: claimed.actor, action: 'provisioning.privileged.assigned', detail: { id, sam: plan.sam, groups: plan.privileged, outcome }, requestId });
     }
