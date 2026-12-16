@@ -3,6 +3,17 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.12
+
+Inventory: notes about what a device is missing, and approved exceptions.
+
+- A new *Notes* page under Inventory. A note belongs to a device and its set of gaps; several devices can be written at once, and earlier versions are kept.
+- Operators write notes. Only an administrator turns one into an approved exception.
+- Notes and approved exceptions appear in the Excel report.
+- **The Excel report cannot be downloaded while a required note is missing**, as version 7 does by default. To turn this off, or to choose which gaps need a note, see *Inventory settings* under "Notes and exceptions".
+
+Not there yet: notes kept in version 7 are not brought over, and nothing is fetched automatically from the systems.
+
 ## 8.0.0-rc.11
 
 Inventory joins, classifies and reports devices more like version 7.
