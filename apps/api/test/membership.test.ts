@@ -364,6 +364,15 @@ describe('changing memberships', () => {
     expect(fake.added).toHaveLength(1);
   });
 
+  it('does not call a change failed when it was accepted but cannot be seen yet', async () => {
+    resetDirectory();
+    resetCloud();
+    await mode('live');
+    // Accepted, then the next read still shows the person in the group.
+    afterWrite = () => { fake.users.get('ana')!.memberOf.push(dn('Sales')); };
+    expect((await change()).body).toMatchObject({ status: 'uncertain', message: 'not_verified' });
+  });
+
   it('needs the switch for that directory, and the person\'s own administrator account for Active Directory', async () => {
     resetDirectory();
     resetCloud();

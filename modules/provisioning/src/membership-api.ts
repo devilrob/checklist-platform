@@ -207,8 +207,9 @@ class MembershipController {
       verifyError = textOf(error);
     }
     if (confirmed) return finish('applied', providerError ? 'already_in_state' : null);
-    if (verifyError) return finish('uncertain', 'not_verified');
-    return finish('failed', providerError ?? 'not_confirmed');
+    // Accepted but not yet seen is most often replication lag: that is not a failure.
+    if (verifyError || !providerError) return finish('uncertain', 'not_verified');
+    return finish('failed', providerError);
   }
 
   @Get('changes')

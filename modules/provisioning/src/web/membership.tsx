@@ -47,7 +47,7 @@ function Review({ permissions }: { permissions: string[] }) {
   const people = useMutation({ mutationFn: () => api<{ items: { sam: string; upn: string; displayName: string; department: string; title: string; enabled: boolean }[]; truncated: boolean }>('GET', `/api/provisioning/membership/people?q=${encodeURIComponent(identity.trim())}`) });
   const foundCloud = useMutation({ mutationFn: () => api<CloudView>('GET', `/api/provisioning/lookup/cloud-groups?q=${encodeURIComponent(cloudQuery.trim())}`) });
   const open = (sam: string) => { setIdentity(sam); setDone(null); setAnswer(null); people.reset(); pick.mutate(sam); };
-  const pick = useMutation({ mutationFn: (sam: string) => api<ReviewAnswer>('POST', '/api/provisioning/membership/review', { identity: sam, refresh: false }), onSuccess: (body) => { setAnswer(body); setPending(null); } });
+  const pick = useMutation({ mutationFn: (sam: string) => api<ReviewAnswer>('POST', '/api/provisioning/membership/review', { identity: sam, refresh: false }), onSuccess: (body) => { setAnswer(body); setPending(null); found.reset(); foundCloud.reset(); } });
   const found = useMutation({ mutationFn: () => api<{ dn: string; cn: string; copy: boolean }[]>('GET', `/api/provisioning/lookup/groups?q=${encodeURIComponent(query.trim())}`) });
   // One id per attempt: a second click or a retry after a lost answer finds the same change.
   const [attempt, setAttempt] = useState(() => crypto.randomUUID());
