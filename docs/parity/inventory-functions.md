@@ -1,0 +1,77 @@
+# Inventory Master: inventario función por función (V7 → V8)
+
+Complementa `inventory.md` (la ficha por funcionalidad). Aquí están los **detalles de comportamiento que no pueden perderse**. Decisión del dueño: **todo lo de V7 pasa a V8**, módulo por módulo.
+
+## Cómo se leyó (honesto)
+
+| Parte de V7 (`inventory-master/backend`, 20.398 líneas) | Profundidad |
+|---|---|
+| `pipeline/consolidator`, `classifier`, `normalizers`, `ip-validator`, `hostname-parser`, `sequence-matcher`, `source-registry`, `source-detector` | **Leídos completos** |
+| `pipeline/pipeline.js` | Leído hasta la llamada de consolidación y los avisos; la segunda mitad, solo por encima |
+| `module.js` (4.578), `vulnerability-coverage` (2.522), `summary-builder`, `excel-exporter`, `endpoint-notes`, `source-adapters/*`, clientes, historial, políticas, documentos, correo | **Solo nombres de funciones y rutas** |
+| Pantalla (`public/inventory-master`) | **Sin leer** |
+
+Cada tramo "solo nombres" se lee a fondo **justo antes de portarlo**.
+
+## 1. Leer y detectar archivos (`readers`, `source-registry`, `source-detector`)
+
+| V7 | Qué hace | V8 |
+|---|---|---|
+| `detectSource`, `buildAutoMapping` | Adivina de qué sistema es cada archivo por columnas y nombre; se suben todos juntos | **Falta** (V8 sube uno por fuente) |
+| `probableGeneratedOutput` | Rechaza un reporte ya generado usado como entrada | **Falta** (las columnas obligatorias lo rechazan casi siempre) |
+| `locationLogicVariant` | Distingue reporte de Location Logic mixto, solo cómputo, solo red o desconocido | **Falta** |
+| `parseVulnerabilityReports`, `applyVAFindingStatus` | CSV de hallazgos cruzado por IP | Reemplazado por los reportes de Greenbone |
+| `sourceWarnings` | Filas sin nombre y nombres repetidos; si ninguna fila sirve, se detiene | Hecho (`records.ts`) |
+
+## 2. Juntar equipos (`consolidator`, `normalizers`, `hostname-parser`, `ip-validator`)
+
+| V7 | Detalle que hay que conservar | V8 |
+|---|---|---|
+| `normalizeHostname` | Mayúsculas, sin dominio ni `$`; **los espacios desaparecen** (`DESK 01` = `DESK01`); `_` pasa a `-`; una IP se conserva entera | Hecho (paso 1) |
+| `supersedes`, `countRepeat` | Fila repetida: gana la activa más reciente; avisa si los dominios difieren | Hecho |
+| Variante de Location Logic en `consolidate` | En un reporte mixto solo los de cómputo son equipos; impresoras y demás quedan fuera; uno solo de red no crea equipos | **Falta** (paso 2): V8 los lista como red/periférico sin nada esperado |
+| `buildNetworkSheet` | Hoja "Network Infrastructure" con todas las filas de red, sin quitar repetidas | **Falta** (paso 2) |
+| `scoreHostnameCandidates`, `ratio` | Registro de Sophos con nombre parecido (≥ 92 %, mismos números, misma clase): se **sugiere**, no se une | Hecho (paso 1) |
+| `bestDisplayName` | AD > ManageEngine > Sophos > LL > Intune > Defender | Hecho |
+| `bestOS` | ManageEngine > Sophos > AD > LL > Intune > Defender; marca conflicto | Hecho (V8 compara familia y versión, no el texto exacto) |
+| `decideIP` | Entre Sophos y ManageEngine, el visto más recientemente; si no, Location Logic | Hecho (V8 además usa la de AD antes que LL) |
+| `resolveIPv4` con `dnsLookup` | Comprobación opcional contra DNS: "DNS OK" / "DNS Only" | **Falta** (con los conectores) |
+| Intune/Defender sin pareja | Con archivos subidos siempre entran; por API, solo si se activa | Hecho (ajustes `includeIntuneOnly`, `includeDefenderOnly`) |
+| `recommendedNote`, `assetNotes` | Nota propuesta según lo que falta; nota guardada por equipo | **Falta** (paso 3) |
+| Orden | Por cantidad de sistemas (Sophos+Defender cuenta una vez) y nombre | Parcial (V8 cuenta las fuentes) |
+
+## 3. Clasificar (`classifier`)
+
+| V7 | Detalle que hay que conservar | V8 |
+|---|---|---|
+| `classifyByType`, `matchedKeywords` | Palabras completas; "server" gana sobre las clases de equipo de usuario | Hecho |
+| `classifyByOS` | Un SO de servidor queda con subclase genérica y cae en la fila **desconocido** | **Distinto a propósito**: en V8 todo servidor cae en una fila de servidor |
+| `classifyByHostname` | Patrones configurables; V7 trae además los `EAM-*` de la empresa | Hecho (los patrones de empresa se ponen en ajustes) |
+| `adEligibility` | Linux, Unix, ESXi o texto de appliance en SO, tipo o **nombre** mandan sobre la clase para AD | Hecho (paso 1) |
+| `intuneEligibility` | Solo cliente Windows 10/11 **confirmado**: sin SO no se espera | Hecho (paso 1) |
+| `sophosEligibility`, `manageEngineEligibility`, `locationLogicEligibility` | La matriz de expectativas manda | Hecho |
+| `validateClassificationRules` y edición de palabras clave | El administrador puede editar las listas de palabras | **Falta** (V8: patrones y matriz) |
+| Columnas de diagnóstico (hoja Debug), `deviceTypeLabel` | Explica por qué cada equipo quedó así | **Falta** (paso 2) |
+
+## 4. Lo que falta leer a fondo
+
+| V7 | Por sus nombres y rutas, hace | Paso |
+|---|---|---|
+| `pipeline.js` (segunda mitad), `summary-builder`, `excel-exporter` | Arma el Excel: hojas, columnas, resumen, colores | 2 |
+| `endpoint-notes`, `note-store`, rutas `endpoint-notes`, `device-trace`, `note-trace`, `required-notes-reconcile` | Notas obligatorias por equipo, historial, excepciones resueltas | 3 |
+| `source-adapters/*`, `*-client`, `*-secret`, `source-settings`, `settings-validators`, rutas `admin/<fuente>` y `source-run` | Traer los datos directamente de AD, ManageEngine, Sophos, Location Logic, Intune y Defender | 4 |
+| `history-store`, `report-naming`, rutas `history`, `jobs`, `download` | Historial de ejecuciones y descargas | 4 |
+| `live-inventory`, rutas `inventory/live` | Vista en vivo, filtros, detalle, CSV | 5 |
+| `email-renderer`, `mailBridge`, rutas `email-preview`, `send-latest` | Correo del reporte | 6 |
+| `greenbone-*`, `vulnerability-*`, `vulnerability-coverage*` | API/SSH de Greenbone, cobertura, políticas de asignación y SLA, avisos, excepciones, analítica, documentos | 7 |
+
+## Orden de porte
+
+1. **Juntar y clasificar igual que V7** (hecho en el primer PR).
+2. Redes de Location Logic y **Excel como el de V7**.
+3. Notas por equipo.
+4. Conectores de solo lectura, uno por uno, con respuestas falsas; contra el real solo con permiso por cada uno.
+5. Inventario en vivo y CSV.
+6. Correo del reporte.
+7. Vulnerabilidades.
+8. Importador de V7.

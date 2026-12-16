@@ -1,13 +1,13 @@
 /** Cleaning of the values sources report. Pure. */
 
-/** The key devices are joined on: letters (any alphabet), digits, dash and underscore-as-dash, upper case, no domain. */
+/** The key devices are joined on: letters (any alphabet), digits, dash and underscore-as-dash, upper case, no domain, no spaces. */
 export function normalizeName(value: unknown): string {
   let text = String(value ?? '').trim().replace(/\$$/, '');
   if (!text) return '';
   // A device named by its address keeps every octet.
   if (/^\d{1,3}(\.\d{1,3}){3}$/.test(text)) return text;
   if (text.includes('.')) text = text.split('.')[0]!;
-  return text.normalize('NFC').toUpperCase().replace(/[^\p{L}\p{M}\p{N}\-_\s]/gu, '').replace(/[\s_]+/g, '-').replace(/^-+|-+$/g, '');
+  return text.normalize('NFC').toUpperCase().replace(/[^\p{L}\p{M}\p{N}\-_]/gu, '').replace(/_+/g, '-').replace(/^-+|-+$/g, '');
 }
 
 const unknownText = new Set(['', 'nan', 'none', 'null', 'undefined', 'n/a', 'na', '-', 'unknown']);

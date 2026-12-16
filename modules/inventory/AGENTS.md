@@ -13,8 +13,10 @@ the systems' APIs come in a later part.
   use. Reading (`assets`) joins them on the fly in `consolidate.ts`: a GET never writes.
 - Files are refused, never guessed: unknown encoding, wrong columns for the source, no rows or no device
   names. Rows without a name, repeated devices and different domains for one name are counted and shown.
-- Devices join on the exact normalized name only (upper case, no domain, accents kept). A name that merely
-  looks alike is another device; suggestions for possible duplicates are not built yet.
+- Devices join on the exact normalized name only (upper case, no domain or spaces, accents kept). A name that
+  merely looks alike is another device: `similar.ts` only suggests a Sophos record for a person to check.
+- Rules ported from V7 (`docs/parity/inventory-functions.md`): Intune is expected only of a confirmed Windows
+  client; Linux, Unix, ESXi or appliance words route the AD expectation to the appliance row.
 - `classify.ts` uses type (Location Logic), then OS, then host name patterns from settings. Whole words only.
   Every server lands in a server row of the expectations matrix, never in "unknown" (`isServer` is what the
   coverage part will use).

@@ -1,8 +1,9 @@
-import { classify, isWindowsClient } from './classify.js';
+import { adRowOf, classify, isWindowsClient } from './classify.js';
 import {
   type Asset, type AssetClass, type ExpectedColumn, EXPECTED_COLUMNS, type Issue, ISSUES, type Settings, type SourceKey, type SourceRecord, SOURCES,
 } from './model.js';
 import { osDiffers, timeOf } from './normalize.js';
+import { lookalikes } from './similar.js';
 
 export interface SourceInput {
   source: SourceKey;
@@ -52,6 +53,7 @@ export function consolidate(inputs: SourceInput[], settings: Settings, now = Dat
     }
   }
 
+  const similarSophos = lookalikes([...byName].flatMap(([key, records]) => (records.sophos ? [key] : [])));
   const assets: Asset[] = [];
   for (const [key, records] of byName) {
     const sources = SOURCES.filter((source) => records[source]);
@@ -74,14 +76,17 @@ export function consolidate(inputs: SourceInput[], settings: Settings, now = Dat
     const mdr = records.sophos && records.defender ? 'Sophos + Defender' : records.sophos ? 'Sophos' : records.defender ? 'Defender' : '';
 
     const row = settings.expectations[kind.matrixKey];
+    const adRow = settings.expectations[adRowOf(kind.matrixKey, { type, os: os.os, name: key })];
     const expected = EXPECTED_COLUMNS.filter((column) => {
-      if (!row[column]) return false;
-      // Intune only manages Windows clients; a device whose OS is known to be something else is not expected there.
-      return !(column === 'intune' && os.os && !isWindowsClient(os.os));
+      if (!(column === 'ad' ? adRow : row)[column]) return false;
+      // Intune is expected only of a device confirmed to run a Windows client: without an OS, it is not.
+      return !(column === 'intune' && !isWindowsClient(os.os));
     });
     const present = (column: ExpectedColumn) => (column === 'mdr' ? Boolean(records.sophos || records.defender) : Boolean(records[column]));
+    const lookalike = records.sophos ? '' : similarSophos(key);
+    const possibleSophos = lookalike && Object.keys(byName.get(lookalike)!).every((source) => source === 'sophos') ? lookalike : '';
     assets.push({
-      key, name, presence, mdr, ...os, ...chooseIp(records),
+      key, name, presence, mdr, possibleSophos, ...os, ...chooseIp(records),
       assetClass: kind.assetClass, subClass: kind.subClass, matrixKey: kind.matrixKey, isServer: kind.isServer, evidence: kind.evidence, confidence: kind.confidence,
       expected, missing: expected.filter((column) => !present(column)), staleIn,
       user: first('user'), model: first('model'), serial: first('serial'),

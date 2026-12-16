@@ -154,6 +154,8 @@ export interface Asset {
   /** Which sources know the device, with when each last saw it. */
   presence: Partial<Record<SourceKey, { lastSeen: string; stale: boolean }>>;
   mdr: '' | 'Sophos' | 'Defender' | 'Sophos + Defender';
+  /** A Sophos record with a name that looks like this one: for a person to check, never joined. */
+  possibleSophos: string;
   os: string;
   osSource: SourceKey | '';
   osConflict: boolean;
