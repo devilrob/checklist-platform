@@ -93,7 +93,7 @@ export function deviceRows({ assets, withFindings }: ReportInput): Cell[][] {
 }
 
 export const networkRows = ({ network, withFindings }: ReportInput): Cell[][] =>
-  network.map((row) => [row.name || null, 'LL', row.ip || null, finding(withFindings, row.key, row.ip), null]);
+  network.map((row) => [row.name || null, 'LL', row.ip || null, finding(withFindings, row.key || `ip:${row.ip}`, row.ip), null]);
 
 interface Item {
   asset: Asset;
@@ -120,9 +120,10 @@ const actionRow = ({ asset, problem }: Item): Cell[] => [asset.name, typeLabel(a
 
 function bucketOs(os: string): string {
   const low = os.toLowerCase();
-  if (low.includes('server')) return 'Windows Server';
   if (low.includes('mac') || low.includes('os x') || low.includes('darwin')) return 'macOS';
+  // Before the server word: "Ubuntu Server" is Linux.
   if (['linux', 'ubuntu', 'centos', 'debian', 'fedora', 'rhel', 'red hat', 'suse'].some((word) => low.includes(word))) return 'Linux';
+  if (low.includes('server')) return 'Windows Server';
   return low.includes('windows') ? 'Windows' : 'Other';
 }
 

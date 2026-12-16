@@ -71,10 +71,14 @@ export function parseRows(source: SourceKey, rows: Row[]): Parsed {
       const earlier = timeOf(current.lastSeen);
       if (Number.isFinite(later) && Number.isFinite(earlier) && later < earlier) {
         warnings.add('older_row_kept_out');
-        if (source === 'locationLogic') current.also = [...(current.also ?? []), row(record)];
+        // Appended in place: a file may repeat one name thousands of times.
+        if (source === 'locationLogic') (current.also ??= []).push(row(record));
         continue;
       }
-      if (source === 'locationLogic') record.also = [...(current.also ?? []), row(current)];
+      if (source === 'locationLogic') {
+        record.also = current.also ?? [];
+        record.also.push(row(current));
+      }
     }
     records.set(name, record);
   }

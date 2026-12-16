@@ -61,6 +61,7 @@ Diferencias a propósito:
 
 - "Installed" de la cobertura accionable cuenta solo equipos elegibles (V7 podía pasar de 100 %).
 - En "IP Validation", una fila de red con dirección cuenta como "From LL" (V7 la contaba como "Missing").
+- En "OS Breakdown", "Ubuntu Server" y similares cuentan como Linux (V7 los contaba como Windows Server).
 - Columna "Device Type" siempre presente (en V7 es opcional y empieza apagada).
 - Sin reporte de Intune cargado no se espera Intune de nadie (igual que V7).
 

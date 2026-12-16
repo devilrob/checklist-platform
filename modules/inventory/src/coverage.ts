@@ -1,11 +1,22 @@
 import type { Db } from '@platform/db';
 import { and, desc, eq, ne } from 'drizzle-orm';
-import { type CoverageRow, type CoverageState } from './model.js';
+import { type Asset, type CoverageRow, type CoverageState } from './model.js';
 import { hostMatcher, respellings } from './reconcile.js';
 import { findings, scanReports } from './schema.js';
 import { loadAssets, readSettings } from './store.js';
 
 const DAY = 86_400_000;
+
+/**
+ * The device a finding belongs to in today's inventory. One recorded before its device was listed, or under an
+ * older spelling of its name, resolves to the device it is now.
+ */
+export function ownersIn(assets: Asset[]): (finding: { assetKey: string; ip: string; hostname: string }) => string {
+  const match = hostMatcher(assets);
+  const listed = new Set(assets.map((asset) => asset.key));
+  const respelled = respellings(listed);
+  return ({ assetKey, ip, hostname }) => (assetKey.startsWith('ip:') ? match(ip, hostname) : listed.has(assetKey) ? assetKey : respelled(assetKey) ?? assetKey);
+}
 
 /** Which inventory devices the newest report of each task looked at, how long ago, and how many findings each has open. */
 export async function coverageOf(db: Pick<Db, 'select'>, orgId: string): Promise<{ rows: CoverageRow[]; reports: number; unmatched: { ip: string; hostname: string; scannedAt: string }[] }> {
@@ -20,6 +31,7 @@ export async function coverageOf(db: Pick<Db, 'select'>, orgId: string): Promise
     const match = hostMatcher(assets);
     const listed = new Set(assets.map((asset) => asset.key));
     const respelled = respellings(listed);
+    const ownerOf = ownersIn(assets);
     const scanned = new Map<string, number>();
     const unmatched = new Map<string, { ip: string; hostname: string; scannedAt: string }>();
     for (const report of latest.values()) {
@@ -37,8 +49,7 @@ export async function coverageOf(db: Pick<Db, 'select'>, orgId: string): Promise
     const incomplete = [...latest.values()].some((report) => !report.hostsComplete);
     const counts = new Map<string, number>();
     for (const finding of openFindings) {
-      // A finding recorded before its device was in the inventory is counted on the device it resolves to now.
-      const owner = finding.assetKey.startsWith('ip:') ? match(finding.ip, finding.hostname) : listed.has(finding.assetKey) ? finding.assetKey : respelled(finding.assetKey) ?? finding.assetKey;
+      const owner = ownerOf(finding);
       counts.set(owner, (counts.get(owner) ?? 0) + 1);
     }
     const now = Date.now();

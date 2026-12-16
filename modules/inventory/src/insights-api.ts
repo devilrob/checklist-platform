@@ -6,7 +6,7 @@ import type { Db } from '@platform/db';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { type Analytics, analyse } from './analytics.js';
-import { coverageOf } from './coverage.js';
+import { coverageOf, ownersIn } from './coverage.js';
 import { DOCX_MIME, type DocumentKind, type FindingFacts, hashOf, remediationContent, renderDocx, riskContent } from './documents.js';
 import { workbook } from './export.js';
 import { sha256 as hash } from './hash.js';
@@ -67,7 +67,7 @@ export class InsightsController {
     const now = new Date();
     const content = await workbook({
       assets: suggestSophos(assets, assets), network, findings: rows.map((row) => view(row, settings.vulnerabilities, keys, now.getTime())), coverage: coverage.rows, now,
-      withFindings: reports.length ? new Set(rows.filter((row) => row.status !== 'REMEDIATED').map((row) => row.assetKey)) : null,
+      withFindings: reports.length ? new Set(rows.filter((row) => row.status !== 'REMEDIATED').map(ownersIn(assets))) : null,
       sheets: settings.workbook, uploads: Object.values(uploads),
     });
     await audit(this.db, { orgId, actor: session.email, action: 'inventory.export', detail: { devices: assets.length, findings: rows.length }, requestId });
