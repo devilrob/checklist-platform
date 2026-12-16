@@ -132,7 +132,7 @@ try {
     $id = [string]$m.Identity
     $boxes.Add(@{ identity = $id; name = [string]$m.DisplayName; smtp = [string]$m.PrimarySmtpAddress })
     try {
-      Get-MailboxPermission -Identity $id | Where-Object { -not $_.IsInherited -and -not $_.Deny -and ($_.AccessRights -contains 'FullAccess') -and ([string]$_.User -notmatch '^NT AUTHORITY') } |
+      Get-MailboxPermission -Identity $id | Where-Object { [string]$_.IsInherited -ne 'True' -and [string]$_.Deny -ne 'True' -and ($_.AccessRights -contains 'FullAccess') -and ([string]$_.User -notmatch '^NT AUTHORITY') } |
         ForEach-Object { $grants.Add(@{ mailbox = $id; trustee = [string]$_.User; right = 'FullAccess' }) }
     } catch { $fullFailures += 1; $lastError = [string]$_.Exception.Message; $failed.Add(@{ mailbox = $id; right = 'FullAccess' }) }
     # Delegates come as directory names, which match nobody: each is turned into its address.
@@ -150,7 +150,7 @@ try {
     }
     try {
       $sendAs = if ($useExo) { Get-EXORecipientPermission -Identity $id } else { Get-RecipientPermission -Identity $id }
-      @($sendAs) | Where-Object { (@($_.AccessRights) -join ',') -match 'SendAs' -and -not $_.IsInherited -and [string]$_.AccessControlType -ne 'Deny' -and ([string]$_.Trustee -notmatch '^NT AUTHORITY') } |
+      @($sendAs) | Where-Object { (@($_.AccessRights) -join ',') -match 'SendAs' -and [string]$_.IsInherited -ne 'True' -and [string]$_.AccessControlType -ne 'Deny' -and ([string]$_.Trustee -notmatch '^NT AUTHORITY') } |
         ForEach-Object { $grants.Add(@{ mailbox = $id; trustee = [string]$_.Trustee; right = 'SendAs' }) }
     } catch { $failed.Add(@{ mailbox = $id; right = 'SendAs' }) }
   }
@@ -167,7 +167,8 @@ function Add-Result($id, $result, $reason) { $results.Add(@{ id = [string]$id; r
 # Whether the person already has a permission on a mailbox, is denied it, or gets it some other way.
 function Get-Held($mailbox, $right, $target) {
   if ($right -eq 'SendOnBehalf') {
-    $names = @($user, [string]$target.Name, [string]$target.Alias, [string]$target.PrimarySmtpAddress) | Where-Object { $_ }
+    # Exchange names delegates in several ways; any of the account's own identifiers counts.
+    $names = @($user, [string]$target.Name, [string]$target.Alias, [string]$target.PrimarySmtpAddress, [string]$target.Identity, [string]$target.ExternalDirectoryObjectId, [string]$target.Guid, [string]$target.DistinguishedName) | Where-Object { $_ }
     $box = Get-Mailbox -Identity $mailbox -ErrorAction Stop
     if (@($box.GrantSendOnBehalfTo | ForEach-Object { [string]$_ } | Where-Object { $names -contains $_ }).Count) { return 'has' }
     return 'none'
@@ -202,7 +203,7 @@ try {
       }
       try {
         if ($i.kind -eq 'distribution') {
-          if ($resource.IsDirSynced) { Add-Result $i.id 'refused' 'The list is managed in Active Directory: add the person there.'; continue }
+          if ([string]$resource.IsDirSynced -eq 'True') { Add-Result $i.id 'refused' 'The list is managed in Active Directory: add the person there.'; continue }
           try { Add-DistributionGroupMember -Identity $where -Member $user -BypassSecurityGroupManagerCheck -ErrorAction Stop; Add-Result $i.id 'added' '' }
           catch { if ([string]$_.Exception.Message -match 'already a member') { Add-Result $i.id 'already' '' } else { throw } }
           continue
