@@ -32,7 +32,7 @@ V8 crea la cuenta con lo que se escribe en el formulario. V7 construye la cuenta
 | # | Función en V7 | V8 | Estado | Decisión |
 |---|---|---|---|---|
 | B1 | Copia los grupos de AD del modelo salvo los protegidos (`adminCount=1`) | Copia y marca `privileged` / `unverified`, el usuario decide | Hecho | |
-| B2 | Lista blanca de **grupos privilegiados** con confirmación, motivo y auditoría **antes** de escribir | Los privilegiados se rechazan siempre (422) | **Parcial**: V8 es más estricto, pero V7 permitía asignarlos con confirmación. ¿Lo necesitas? | |
+| B2 | Lista blanca de **grupos privilegiados** con confirmación, motivo y auditoría **antes** de escribir | Igual: lista autorizada (se cambia con motivo y contraseña), solo a mano, motivo, auditoría antes y después. La segunda confirmación es la contraseña de la plataforma: V8 aún no tiene código de dos pasos como V7 | **Hecho** (paso 6) | |
 | B3 | **Step-up**: pide otra vez credenciales de AD o de Microsoft para acciones sensibles | Existe solo en las **membresías**: `MembershipController.change` llama a `reauthenticate`, que verifica la contraseña de la propia plataforma del operador y limita los intentos fallidos. No pide credenciales de AD ni de Microsoft, y **no cubre la creación de cuentas** | **Parcial** (otro tipo de credencial y menos alcance) | |
 | B4 | Grupos de seguridad de la nube solo si el operador los elige | Igual | Hecho | |
 
@@ -59,7 +59,7 @@ V8 crea la cuenta con lo que se escribe en el formulario. V7 construye la cuenta
 
 | # | Función en V7 | V8 | Estado | Decisión |
 |---|---|---|---|---|
-| E1 | El operador entra con su **cuenta de administrador de AD**; esa credencial crea el usuario y se borra de la sesión | Una **credencial de servicio** guardada cifrada; crea cualquier usuario autorizado | **Distinto**: más cómodo, pero una cuenta con poder fijo | |
+| E1 | El operador entra con su **cuenta de administrador de AD**; esa credencial crea el usuario y se borra de la sesión | Se pide al crear, se comprueba, se guarda cifrada solo hasta que termina el trabajo (máximo 1 hora) y la cuenta de servicio solo lee | **Hecho** (paso 6) | |
 | E2 | Límite de intentos de inicio de sesión de AD | Tiene el de la plataforma | Parcial | |
 | E3 | Auditoría de operador, de nube y de sesiones, consultable | Auditoría general de la plataforma | Parcial (no hay vistas por operador/nube) | |
 | E4 | Importación de V7 a V8: solicitudes y tareas | `import.ts` (no importa tareas pendientes ni sesiones por regla) | Hecho | |

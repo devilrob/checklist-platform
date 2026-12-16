@@ -1,22 +1,21 @@
-import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode, HttpException, Inject, NotFoundException, Post, Query, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
-import { audit, type SecretStore, verifyPassword } from '@platform/core';
+import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode, Inject, NotFoundException, Post, Query, ServiceUnavailableException } from '@nestjs/common';
+import { audit, type SecretStore } from '@platform/core';
 import { type CurrentSession, DB, Permission, RequestId, RequiresModule, SECRETS, Session, Validate } from '@platform/core/nest';
-import { type Db, loginAttempts, users } from '@platform/db';
-import { classifyGroups, type Directory, DirectoryError } from '@platform/directory';
-import { and, count, desc, eq, gt, inArray, lt } from 'drizzle-orm';
+import { type Db } from '@platform/db';
+import { type Directory, DirectoryError } from '@platform/directory';
+import { and, count, desc, eq, gt, inArray } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import { type Cloud, connections } from './directory.js';
 import { manifest } from './manifest.js';
 import { classifyAd, classifyGraph, type Membership, reached, same } from './membership.js';
 import { type ChangeInput, changeSchema, type ChangeRow, PAGE_SIZE, type ReviewAnswer, type ReviewInput, reviewSchema, type ReviewSnapshot, type Settings } from './model.js';
 import { changes, reviews } from './schema.js';
-import { textOf } from './service.js';
-import { readSettings } from './store.js';
+import { reauthenticate } from './reauth.js';
+import { judge, textOf } from './service.js';
+import { readPrivileged, readSettings } from './store.js';
 
 /** A read this recent is shown as it is, with the time it was read. */
 const FRESH_MS = 5 * 60_000;
-const REAUTH_WINDOW_MS = 15 * 60_000;
-const REAUTH_MAX_FAILURES = 5;
 const isUnique = (error: unknown) => (error as { code?: string })?.code === '23505' || (error as { cause?: { code?: string } })?.cause?.code === '23505';
 
 const toChange = (row: typeof changes.$inferSelect): ChangeRow => ({
@@ -79,22 +78,6 @@ class MembershipController {
     return { ...snapshot, readAt: readAt.toISOString(), cached: false, mode: settings.mode };
   }
 
-  /** The person's own password, asked again; wrong guesses are counted and stop after a few. */
-  private async reauthenticate(session: CurrentSession, password: string, requestId: string): Promise<void> {
-    const key = `reauth|${session.userId}`;
-    const since = new Date(Date.now() - REAUTH_WINDOW_MS);
-    await this.db.insert(loginAttempts).values({ key });
-    const [recent] = await this.db.select({ total: count() }).from(loginAttempts).where(and(eq(loginAttempts.key, key), gt(loginAttempts.at, since)));
-    if ((recent?.total ?? 0) > REAUTH_MAX_FAILURES) throw new HttpException({ error: 'too_many_attempts' }, 429);
-    const [user] = await this.db.select().from(users).where(eq(users.id, session.userId));
-    if (!user || !user.active || !(await verifyPassword(user.passwordHash, password))) {
-      await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'provisioning.change.reauth_failed', requestId });
-      throw new UnauthorizedException({ error: 'invalid_credentials' });
-    }
-    await this.db.delete(loginAttempts).where(eq(loginAttempts.key, key));
-    await this.db.delete(loginAttempts).where(lt(loginAttempts.at, since));
-  }
-
   @Post('changes')
   @HttpCode(200)
   @Permission('provisioning.change')
@@ -107,7 +90,7 @@ class MembershipController {
       if (existing.requestHash !== hash) throw new ConflictException({ error: 'id_reused' });
       return toChange(existing);
     }
-    await this.reauthenticate(session, password, requestId);
+    await reauthenticate(this.db, session, password, requestId);
     const settings = await readSettings(this.db, session.orgId);
     if (rest.mode !== settings.mode) throw new ConflictException({ error: 'mode_changed' });
     if (rest.action === 'add' && rest.source !== 'ad') throw new BadRequestException({ error: 'add_not_supported' });
@@ -127,7 +110,8 @@ class MembershipController {
       // Adding is refused on the same grounds as at creation: privileged, unconfirmed, not a security group, or already a member.
       const [group] = await this.asking(() => directory.groupsByDn([rest.resourceId]));
       if (!group) throw new ConflictException({ error: 'unverified_groups' });
-      const { privileged } = classifyGroups([group.dn], [group], settings.protectedGroups);
+      // A group on the authorized list is privileged too: it is only given at creation, with confirmation.
+      const { privileged } = judge([group.dn], [group], settings, await readPrivileged(this.db, session.orgId));
       const probe = classifyAd({ user: { sam: '', upn: '', dn: '', primaryGroupId: null }, direct: [group.dn], groups: [group] }, settings.protectedGroups)[0]!;
       if (privileged.length || probe.blocked === 'protected_group') throw new ConflictException({ error: 'privileged_groups' });
       if (!probe.removable) throw new ConflictException({ error: 'not_addable', reason: probe.blocked });

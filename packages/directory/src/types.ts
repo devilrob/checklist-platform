@@ -1,5 +1,7 @@
 /** What the platform needs from a company directory. Active Directory is one implementation; a fake is another. */
 
+export interface DirectoryCredential { username: string; password: string }
+
 export interface DirectoryUser {
   sam: string;
   upn: string;
@@ -103,8 +105,11 @@ export interface Directory {
   similarUsers(department: string, limit?: number): Promise<{ items: SimilarUser[]; truncated: boolean }>;
   /** The distinct department, office and title combinations of active people. */
   profileScopes(): Promise<ProfileScope[]>;
-  createUser(user: NewUser): Promise<CreatedUser>;
-  addToGroups(sam: string, groupDns: string[]): Promise<GroupResult>;
+  /** Whether Active Directory accepts this account and password. Throws when it cannot be asked. */
+  checkCredential(credential: DirectoryCredential): Promise<boolean>;
+  /** `operator` is the person's own account, for the writes; without it the service's is used. */
+  createUser(user: NewUser, operator?: DirectoryCredential): Promise<CreatedUser>;
+  addToGroups(sam: string, groupDns: string[], operator?: DirectoryCredential): Promise<GroupResult>;
   /** Null when there is no user with exactly this username or address. */
   memberships(identity: string): Promise<AdMemberships | null>;
   removeFromGroups(sam: string, groupDns: string[]): Promise<GroupResult>;

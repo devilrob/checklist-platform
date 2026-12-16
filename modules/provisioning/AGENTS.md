@@ -16,6 +16,8 @@ for the create flow. Membership Review (reading and changing existing membership
   The read runs in the long queue (`LONG_JOB`); a failed or empty read keeps what was known.
 - Exchange writes (`applyExchangeTasks`) need `exchangeWrites` on and mode `live`; they only add, run in the long
   queue, and give a new account shared mailboxes only, never a person's own.
+- Real accounts are created with the operator's own AD account (`operatorSecret`): checked first, limited, and
+  removed when the job ends, always. Privileged groups need the authorized list, a reason and the password again.
 - Privileged groups are refused by the server (`create`), whatever the screen said: built-in names,
   `adminCount = 1`, and the company list in settings. Groups the directory cannot confirm are refused too.
 - A request has a client id (idempotent), a plan version (the plan that was reviewed) and a hash. The

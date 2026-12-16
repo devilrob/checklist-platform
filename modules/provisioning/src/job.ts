@@ -1,5 +1,5 @@
 import { audit, type ModuleJob, type TaskContext } from '@platform/core';
-import type { GraphOutcome } from '@platform/directory';
+import type { DirectoryCredential, GraphOutcome } from '@platform/directory';
 import { and, eq, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 import { connections } from './directory.js';
 import { syncMailboxes } from './mailbox-sync.js';
@@ -7,7 +7,7 @@ import { manifest } from './manifest.js';
 import { type CloudKind, EXCHANGE_KINDS, GRAPH_KINDS, type NormalizedPlan } from './model.js';
 import { requests, tasks } from './schema.js';
 import { failureCode, textOf } from './service.js';
-import { passwordSecret, readSettings } from './store.js';
+import { operatorSecret, passwordSecret, readSettings } from './store.js';
 
 const MAX_ATTEMPTS = 12;
 /** An attempt that has been running longer than this is given up on: its outcome is unknown and is never repeated by itself. */
@@ -31,6 +31,13 @@ export async function createAccount(context: TaskContext, requestId: string, id:
     await db.update(requests).set({ status, message, updatedAt: new Date(), ...extra }).where(eq(requests.id, id));
     // A password only outlives the request when it was made for the person and still has to be shown to them once.
     if (!generated || status === 'failed' || status === 'simulated') await secrets.remove(orgId, passwordSecret(id));
+    if (plan.privileged?.length) {
+      // "Assigned" only when the directory said so for every one of them.
+      const applied = new Set((extra.groups?.applied ?? []).map((group) => group.toLowerCase()));
+      const missed = plan.privileged.some((group) => !applied.has(group.toLowerCase()));
+      const outcome = status === 'simulated' ? 'dry_run' : status === 'failed' ? 'account_not_created' : missed ? 'assignment_failed' : 'assigned';
+      await audit(db, { orgId, actor: claimed.actor, action: 'provisioning.privileged.assigned', detail: { id, sam: plan.sam, groups: plan.privileged, outcome }, requestId });
+    }
     if (status === 'failed') await db.update(tasks).set({ status: 'cancelled', error: 'The account was not created.', updatedAt: new Date() }).where(and(eq(tasks.requestId, id), eq(tasks.status, 'waiting')));
     await audit(db, { orgId, actor: claimed.actor, action: `provisioning.request.${status}`, detail: { id, sam: plan.sam, simulated: claimed.simulated }, requestId });
   };
@@ -42,16 +49,23 @@ export async function createAccount(context: TaskContext, requestId: string, id:
       await finish('failed', 'mode_changed');
       return;
     }
+    // A real account is only ever made with the account of the person who asked for it.
+    const kept = claimed.simulated ? null : await secrets.get(orgId, operatorSecret(id));
+    if (!claimed.simulated && !kept) {
+      await finish('failed', 'operator_missing');
+      return;
+    }
+    const operator = kept ? (JSON.parse(kept) as DirectoryCredential) : undefined;
     const created = await directory.createUser({
       sam: plan.sam, upn: plan.upn, displayName: plan.displayName, givenName: plan.givenName, surname: plan.surname, targetOu: plan.targetOu, department: plan.department,
       office: plan.office, title: plan.title, company: plan.company, description: plan.description, password, proxyAddresses: plan.proxyAddresses?.length ? plan.proxyAddresses : [`SMTP:${plan.upn}`],
-    });
+    }, operator);
     // From here the account exists: whatever fails next is reported as "partial", never as "failed".
     exists = true;
     await db.update(requests).set({ dn: created.dn, message: 'account_created', updatedAt: new Date() }).where(eq(requests.id, id));
     let groups = { applied: [] as string[], errors: [] as { group: string; error: string }[] };
     try {
-      groups = await directory.addToGroups(plan.sam, plan.adGroups);
+      groups = await directory.addToGroups(plan.sam, plan.adGroups, operator);
     } catch (error) {
       groups = { applied: [], errors: plan.adGroups.map((group) => ({ group, error: textOf(error) })) };
     }
@@ -66,6 +80,9 @@ export async function createAccount(context: TaskContext, requestId: string, id:
       return;
     }
     await finish('failed', failureCode(error));
+  } finally {
+    // The person's own account is not kept a moment longer than the work that needed it.
+    await secrets.remove(orgId, operatorSecret(id)).catch(() => undefined);
   }
 }
 
@@ -178,6 +195,7 @@ export async function closeStuck(context: TaskContext): Promise<void> {
   for (const row of recovered) await audit(db, { orgId, actor: row.actor, action: 'provisioning.request.partial', detail: { id: row.id, sam: row.sam, simulated: row.simulated, recovered: true }, requestId: 'frequent' });
   // Adding a member is safe to repeat, so a write that never reported back is simply tried again.
   await db.update(tasks).set({ status: 'waiting', updatedAt: new Date() }).where(and(eq(tasks.orgId, orgId), eq(tasks.status, 'applying'), lte(tasks.updatedAt, old)));
+  for (const row of recovered) await context.secrets.remove(orgId, operatorSecret(row.id));
   const stuck = await db.update(requests).set({
     status: 'failed',
     message: sql`case when ${requests.message} is null then 'never_started' else 'outcome_unknown' end`,
@@ -189,6 +207,7 @@ export async function closeStuck(context: TaskContext): Promise<void> {
   ))).returning({ id: requests.id, actor: requests.actor, sam: requests.sam });
   for (const row of stuck) {
     await context.secrets.remove(context.orgId, passwordSecret(row.id));
+    await context.secrets.remove(context.orgId, operatorSecret(row.id));
     await audit(db, { orgId, actor: 'system', action: 'provisioning.request.stuck', detail: { id: row.id, sam: row.sam }, requestId: 'frequent' });
   }
 }

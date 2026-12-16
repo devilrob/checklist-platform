@@ -8,8 +8,8 @@ import { type CloudGroupView, type CloudItem, cloudKey, type CloudView, fitText,
 import { reconcile } from '../recommend.js';
 import { ModeBanner, Problem, Tabs, useConfig } from './common.js';
 
-interface Reviewed { plan: NormalizedPlan; version: string; privileged: { dn: string; cn: string }[]; unverified: { dn: string; cn: string }[]; taken: boolean; simulated: boolean }
-interface Found { dn: string; cn: string; copy: boolean }
+interface Reviewed { plan: NormalizedPlan; version: string; privileged: { dn: string; cn: string; allowed: boolean }[]; unverified: { dn: string; cn: string }[]; taken: boolean; simulated: boolean }
+interface Found { dn: string; cn: string; copy: boolean; allowed: boolean }
 
 /** One permission on one shared mailbox, as a plan holds it. */
 const boxItem = (box: { smtp: string; name: string }, right: NonNullable<CloudItem['right']>): CloudItem => ({ graphId: box.smtp, name: fitText(box.name, 200) || box.smtp, kind: 'mailbox', right });
@@ -40,6 +40,8 @@ function Creator({ permissions }: { permissions: string[] }) {
   const [found, setFound] = useState<Found[]>([]);
   const [draft, setDraft] = useState({ graphId: '', name: '', kind: 'security' as CloudItem['kind'] });
   const [password, setPassword] = useState('');
+  const [operator, setOperator] = useState({ username: '', password: '' });
+  const [confirmation, setConfirmation] = useState({ reason: '', password: '' });
   const [reviewed, setReviewed] = useState<Reviewed | null>(null);
   // One id per creation: a second click or a retry after a lost answer finds the same request.
   const id = useRef(crypto.randomUUID());
@@ -87,7 +89,10 @@ function Creator({ permissions }: { permissions: string[] }) {
   const search = useMutation({ mutationFn: () => api<Found[]>('GET', `/api/provisioning/lookup/groups?q=${encodeURIComponent(query.trim())}`), onSuccess: setFound });
   const review = useMutation({ mutationFn: () => api<Reviewed>('POST', '/api/provisioning/plan', body()), onSuccess: setReviewed });
   const create = useMutation({
-    mutationFn: () => api<{ id: string }>('POST', '/api/provisioning/requests', { ...body(), id: id.current, planVersion: reviewed?.version, password }),
+    mutationFn: () => api<{ id: string }>('POST', '/api/provisioning/requests', {
+      ...body(), id: id.current, planVersion: reviewed?.version, password,
+      ...(reviewed && !reviewed.simulated ? { operator } : {}), ...(reviewed?.privileged.length ? { confirmation } : {}),
+    }),
     onSuccess: (made) => void navigate({ to: '/provisioning/$id', params: { id: made.id } }),
   });
   // People with the same role usually have the same groups: offered when nobody is being copied.
@@ -189,7 +194,10 @@ function Creator({ permissions }: { permissions: string[] }) {
       return current.length >= MAX_AD_GROUPS ? current : [...current, dn];
     });
   };
-  const blocked = reviewed && (reviewed.taken || reviewed.privileged.length > 0 || reviewed.unverified.length > 0);
+  const refused = reviewed?.privileged.filter((group) => !group.allowed) ?? [];
+  const toConfirm = reviewed?.privileged.filter((group) => group.allowed) ?? [];
+  const blocked = reviewed && (reviewed.taken || refused.length > 0 || reviewed.unverified.length > 0);
+  const unsigned = reviewed && ((!reviewed.simulated && (!operator.username.trim() || !operator.password)) || (toConfirm.length > 0 && (confirmation.reason.trim().length < 10 || !confirmation.password)));
   const cn = (dn: string) => /^CN=((?:\\.|[^,\\])*)/i.exec(dn)?.[1] ?? dn;
 
   return (
@@ -259,7 +267,9 @@ function Creator({ permissions }: { permissions: string[] }) {
           {found.map((group) => (
             <li key={group.dn} className="flex items-center gap-2">
               <span>{group.cn}</span>
-              {group.copy ? <Button variant="secondary" disabled={groups.includes(group.dn)} onClick={() => toggle(group.dn)}>{t('provisioning.add')}</Button> : <span className="text-sm opacity-80">{t('provisioning.why.privileged')}</span>}
+              {group.copy || group.allowed
+                ? <Button variant="secondary" disabled={groups.includes(group.dn)} onClick={() => toggle(group.dn)}>{t(group.allowed ? 'provisioning.addPrivileged' : 'provisioning.add')}</Button>
+                : <span className="text-sm opacity-80">{t('provisioning.why.privileged')}</span>}
             </li>
           ))}
         </ul>
@@ -306,10 +316,26 @@ function Creator({ permissions }: { permissions: string[] }) {
             <dt>{t('provisioning.cloudGroups')}</dt><dd>{reviewed.plan.cloudItems.map((item) => (item.right ? `${item.name} (${t(`provisioning.mailboxRights.${item.right}`)})` : item.name)).join(', ') || t('provisioning.none')}</dd>
           </dl>
           {reviewed.taken && <Notice tone="error">{t('provisioning.errors.username_taken')}</Notice>}
-          {reviewed.privileged.length > 0 && <Notice tone="error">{t('provisioning.errors.privileged_groups')} {reviewed.privileged.map((group) => group.cn).join(', ')}</Notice>}
+          {refused.length > 0 && <Notice tone="error">{t('provisioning.errors.privileged_groups')} {refused.map((group) => group.cn).join(', ')}</Notice>}
           {reviewed.unverified.length > 0 && <Notice tone="error">{t('provisioning.errors.unverified_groups')} {reviewed.unverified.map((group) => group.cn).join(', ')}</Notice>}
           <Notice tone={reviewed.simulated ? 'success' : 'info'}>{t(reviewed.simulated ? 'provisioning.willSimulate' : 'provisioning.willCreateReal')}</Notice>
-          <Button disabled={Boolean(blocked) || create.isPending} onClick={() => create.mutate()}>{t(reviewed.simulated ? 'provisioning.simulate' : 'provisioning.create')}</Button>
+          {!blocked && toConfirm.length > 0 && (
+            <div className="space-y-2">
+              <Notice tone="error">{t('provisioning.privilegedWarning')} {toConfirm.map((group) => group.cn).join(', ')}</Notice>
+              <Field label={t('provisioning.reason')} hint={t('provisioning.reasonHint')} value={confirmation.reason} onChange={(event) => setConfirmation({ ...confirmation, reason: event.target.value })} />
+              <Field label={t('provisioning.yourPassword')} hint={t('provisioning.yourPasswordHint')} type="password" autoComplete="current-password" value={confirmation.password} onChange={(event) => setConfirmation({ ...confirmation, password: event.target.value })} />
+            </div>
+          )}
+          {!blocked && !reviewed.simulated && (
+            <div className="space-y-2">
+              <p className="text-sm opacity-80">{t('provisioning.operatorHelp')}</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label={t('provisioning.operatorUser')} autoComplete="off" value={operator.username} onChange={(event) => setOperator({ ...operator, username: event.target.value })} />
+                <Field label={t('provisioning.operatorPassword')} type="password" autoComplete="off" value={operator.password} onChange={(event) => setOperator({ ...operator, password: event.target.value })} />
+              </div>
+            </div>
+          )}
+          <Button disabled={Boolean(blocked) || Boolean(unsigned) || create.isPending} onClick={() => create.mutate()}>{t(reviewed.simulated ? 'provisioning.simulate' : 'provisioning.create')}</Button>
         </Card>
       )}
     </Page>

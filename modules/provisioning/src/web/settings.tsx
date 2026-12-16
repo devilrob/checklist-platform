@@ -2,7 +2,7 @@ import { api, Button, Card, Field, Notice, Page, Select, TextArea } from '@platf
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { MailboxStatus, Settings } from '../model.js';
+import type { AllowedGroup, MailboxStatus, Settings } from '../model.js';
 import { Problem, Tabs } from './common.js';
 
 type Loaded = Settings & { hasCredential: boolean; hasGraphSecret: boolean };
@@ -97,6 +97,48 @@ function MailboxCache() {
   );
 }
 
+/** Which privileged groups may be given when creating a user. Saved apart from the rest, with a reason and the password again. */
+function PrivilegedGroups() {
+  const { t } = useTranslation();
+  const queries = useQueryClient();
+  const saved = useQuery({ queryKey: ['provisioning', 'privileged'], queryFn: () => api<AllowedGroup[]>('GET', '/api/provisioning/privileged-groups') });
+  const [draft, setDraft] = useState<AllowedGroup[] | null>(null);
+  const [query, setQuery] = useState('');
+  const [reason, setReason] = useState('');
+  const [password, setPassword] = useState('');
+  const list = draft ?? saved.data ?? [];
+  const search = useMutation({ mutationFn: () => api<AllowedGroup[]>('GET', `/api/provisioning/lookup/groups?q=${encodeURIComponent(query.trim())}`) });
+  const save = useMutation({
+    mutationFn: () => api<AllowedGroup[]>('PUT', '/api/provisioning/privileged-groups', { groups: list.map((group) => group.dn), reason, password }),
+    onSuccess: () => { setDraft(null); setReason(''); setPassword(''); void queries.invalidateQueries({ queryKey: ['provisioning', 'privileged'] }); },
+  });
+  return (
+    <Card title={t('provisioning.privilegedTitle')}>
+      <p className="text-sm opacity-80">{t('provisioning.privilegedHelp')}</p>
+      {list.length === 0 && <p>{t('provisioning.none')}</p>}
+      <ul className="space-y-1">
+        {list.map((group) => <li key={group.dn} className="flex items-center gap-2"><span>{group.cn}</span><Button type="button" variant="secondary" onClick={() => setDraft(list.filter((entry) => entry.dn !== group.dn))}>{t('provisioning.remove')}</Button></li>)}
+      </ul>
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label={t('provisioning.findGroup')} value={query} onChange={(event) => setQuery(event.target.value)} />
+        <Button type="button" variant="secondary" disabled={query.trim().length < 2 || search.isPending} onClick={() => search.mutate()}>{t('provisioning.search')}</Button>
+      </div>
+      <Problem error={search.error} />
+      <ul className="space-y-1">
+        {search.data?.map((group) => <li key={group.dn} className="flex items-center gap-2"><span>{group.cn}</span><Button type="button" variant="secondary" disabled={list.some((entry) => entry.dn === group.dn)} onClick={() => setDraft([...list, { dn: group.dn, cn: group.cn }])}>{t('provisioning.add')}</Button></li>)}
+      </ul>
+      {draft && (
+        <div className="space-y-2">
+          <Field label={t('provisioning.reason')} hint={t('provisioning.reasonHint')} value={reason} onChange={(event) => setReason(event.target.value)} />
+          <Field label={t('provisioning.yourPassword')} hint={t('provisioning.yourPasswordHint')} type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} />
+          <Button type="button" disabled={reason.trim().length < 10 || !password || save.isPending} onClick={() => save.mutate()}>{t('provisioning.save')}</Button>
+        </div>
+      )}
+      <Problem error={save.error} />
+    </Card>
+  );
+}
+
 export function SettingsPage({ permissions }: { permissions: string[] }) {
   const { t } = useTranslation();
   const settings = useQuery({ queryKey: ['provisioning', 'settings'], queryFn: () => api<Loaded>('GET', '/api/provisioning/settings'), staleTime: Infinity });
@@ -105,6 +147,7 @@ export function SettingsPage({ permissions }: { permissions: string[] }) {
       <Tabs permissions={permissions} current="/provisioning/settings" />
       <Problem error={settings.error} />
       {settings.data && <Form initial={settings.data} />}
+      {settings.data && <PrivilegedGroups />}
     </Page>
   );
 }

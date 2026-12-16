@@ -33,6 +33,16 @@ Connect-ExchangeOnline -AppId ([string]$in.appId) -Organization ([string]$in.org
 const body = (text: string) => `${PRELUDE}${text}`;
 
 export const SCRIPTS = {
+  'check-credential.ps1': body(String.raw`
+if (-not $cred) { throw 'No account was given.' }
+$p = @{}
+Add-Common $p
+try { Get-ADRootDSE @p | Out-Null; Out-Json @{ ok = $true } }
+catch [System.Security.Authentication.AuthenticationException] { Out-Json @{ ok = $false } }
+catch {
+  if ([string]$_.Exception.Message -match 'rejected the client credentials|user name or password|logon failure') { Out-Json @{ ok = $false } } else { throw }
+}
+`),
   'get-user.ps1': body(String.raw`
 $safe = Escape-Ldap ([string]$in.identity)
 $p = @{

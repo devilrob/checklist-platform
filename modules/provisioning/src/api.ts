@@ -2,7 +2,7 @@ import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode
 import { audit, type SecretStore, writeSetting } from '@platform/core';
 import { type CurrentSession, DB, JOBS, Permission, RequestId, RequiresModule, SECRETS, Session, Validate } from '@platform/core/nest';
 import type { Db } from '@platform/db';
-import { classifyGroups, cnFromDn, type Directory, DirectoryError, type DirectoryUser, generatePassword, parentDn } from '@platform/directory';
+import { cnFromDn, type Directory, DirectoryError, type DirectoryUser, generatePassword, parentDn } from '@platform/directory';
 import { type Jobs, LONG_JOB, MODULE_JOB } from '@platform/jobs';
 import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
@@ -12,14 +12,15 @@ import { type Cloud, connections } from './directory.js';
 import { mailboxesOf, recommendMailboxes, type Person } from './mailbox.js';
 import { exchangeConfigured, isRunning, readCache, statusOf } from './mailbox-sync.js';
 import { manifest } from './manifest.js';
+import { limited, reauthenticate } from './reauth.js';
 import { MembershipController } from './membership-api.js';
 import {
   type CreateInput, createSchema, type CloudView, type LookedUpUser, type MailboxStatus, type MailboxView, type NormalizedPlan, PAGE_SIZE, type PlanInput, planSchema, planVersionOf, type Recommendations, type RequestDetail, type RequestList, type RequestRow, SETTINGS_KEY, type Settings, settingsSchema,
-  type TaskRow, isExchangeKind } from './model.js';
+  type TaskRow, isExchangeKind, type AllowedGroup, type PrivilegedListInput, privilegedListSchema } from './model.js';
 import { recommend, scopeChoices } from './recommend.js';
 import { requests, tasks } from './schema.js';
-import { inspect, normalize } from './service.js';
-import { CREDENTIAL_SECRET, GRAPH_SECRET, passwordSecret, readSettings } from './store.js';
+import { inspect, normalize, judge } from './service.js';
+import { CREDENTIAL_SECRET, GRAPH_SECRET, operatorSecret, passwordSecret, PRIVILEGED_KEY, readPrivileged, readSettings } from './store.js';
 
 export { manifest } from './manifest.js';
 export { migrations } from './migrations.js';
@@ -172,6 +173,34 @@ class ProvisioningController {
     return { ok: true };
   }
 
+  @Get('privileged-groups')
+  @Permission('provisioning.create')
+  async privilegedGroups(@Session() session: CurrentSession): Promise<AllowedGroup[]> {
+    return readPrivileged(this.db, session.orgId);
+  }
+
+  /** Which privileged groups may be given. Saying so takes a reason and the person's password again, and is recorded with what was there before. */
+  @Put('privileged-groups')
+  @Permission('provisioning.manage')
+  async savePrivilegedGroups(@Body(new Validate(privilegedListSchema)) input: PrivilegedListInput, @Session() session: CurrentSession, @RequestId() requestId: string): Promise<AllowedGroup[]> {
+    await reauthenticate(this.db, session, input.password, requestId);
+    const settings = await readSettings(this.db, session.orgId);
+    const before = await readPrivileged(this.db, session.orgId);
+    const wanted = [...new Map(input.groups.map((dn) => [dn.toLowerCase(), dn])).values()];
+    // What is already on the list stays without asking the directory again.
+    const kept = new Map(before.map((group) => [group.dn.toLowerCase(), group]));
+    const added = wanted.filter((dn) => !kept.has(dn.toLowerCase()));
+    const found = added.length ? await this.asking(async () => (await this.directory(session.orgId, settings)).groupsByDn(added)) : [];
+    for (const group of found) kept.set(group.dn.toLowerCase(), { dn: group.dn, cn: group.cn });
+    if (added.some((dn) => !kept.has(dn.toLowerCase()))) throw new UnprocessableEntityException({ error: 'unverified_groups' });
+    const reserved = new Set(settings.protectedGroups.map((dn) => dn.toLowerCase()));
+    if (wanted.some((dn) => reserved.has(dn.toLowerCase()))) throw new UnprocessableEntityException({ error: 'group_reserved' });
+    const groups = wanted.map((dn) => kept.get(dn.toLowerCase())!);
+    await writeSetting(this.db, session.orgId, PRIVILEGED_KEY, { groups });
+    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'provisioning.privileged.list_changed', detail: { reason: input.reason, groups: groups.map((group) => group.dn), previous: before.map((group) => group.dn) }, requestId });
+    return groups;
+  }
+
   // ---- Looking things up ----
 
   @Get('lookup/user')
@@ -185,7 +214,7 @@ class ProvisioningController {
       const user = await directory.findUser(wanted);
       if (!user) throw notFound();
       const known = await directory.groupsByDn(user.memberOf);
-      const { privileged, unverified } = classifyGroups(user.memberOf, known, settings.protectedGroups);
+      const { privileged, unverified } = judge(user.memberOf, known, settings, await readPrivileged(this.db, session.orgId));
       const why = new Map<string, string>([...privileged.map((entry) => [entry.dn.toLowerCase(), 'privileged'] as const), ...unverified.map((entry) => [entry.dn.toLowerCase(), 'unverified'] as const)]);
       return {
         sam: user.sam, upn: user.upn, displayName: user.displayName, department: user.department, office: user.office, title: user.title, company: user.company,
@@ -219,9 +248,10 @@ class ProvisioningController {
     const settings = await readSettings(this.db, session.orgId);
     return this.asking(async () => {
       const groups = await (await this.directory(session.orgId, settings)).searchGroups(query, 50);
-      const { privileged } = classifyGroups(groups.map((group) => group.dn), groups, settings.protectedGroups);
-      const blocked = new Set(privileged.map((entry) => entry.dn.toLowerCase()));
-      return groups.map((group) => ({ dn: group.dn, cn: group.cn, copy: !blocked.has(group.dn.toLowerCase()) }));
+      const { privileged } = judge(groups.map((group) => group.dn), groups, settings, await readPrivileged(this.db, session.orgId));
+      const found = new Map(privileged.map((entry) => [entry.dn.toLowerCase(), entry]));
+      // `copy`: may go in by itself or with one click. `allowed`: privileged, but may be chosen and confirmed.
+      return groups.map((group) => ({ dn: group.dn, cn: group.cn, copy: !found.has(group.dn.toLowerCase()), allowed: found.get(group.dn.toLowerCase())?.allowed === true }));
     });
   }
 
@@ -278,7 +308,7 @@ class ProvisioningController {
       };
       const cloud = await this.cloudRecommendations(found.people.map((person) => person.upn).filter(Boolean).slice(0, SAMPLE_SIZE), session.orgId, settings);
       const known = await directory.groupsByDn(found.groups.map((group) => group.dn));
-      const { privileged, unverified } = classifyGroups(found.groups.map((group) => group.dn), known, settings.protectedGroups);
+      const { privileged, unverified } = judge(found.groups.map((group) => group.dn), known, settings, await readPrivileged(this.db, session.orgId));
       const why = new Map<string, 'privileged' | 'unverified'>([...privileged.map((entry) => [entry.dn.toLowerCase(), 'privileged'] as const), ...unverified.map((entry) => [entry.dn.toLowerCase(), 'unverified'] as const)]);
       return {
         scope: found.scope, matched: found.matched, truncated: read.truncated, people: found.people.map(({ sam, displayName }) => ({ sam, displayName })), cloud, mailboxes,
@@ -302,7 +332,7 @@ class ProvisioningController {
       const made = normalize(input, settings, await this.modelOf(input, connect));
       if ('problem' in made) throw new UnprocessableEntityException({ error: made.problem });
       await this.checkExchange(made.plan, session.orgId, settings);
-      const found = await inspect(await connect(), made.plan, settings);
+      const found = await inspect(await connect(), made.plan, settings, await readPrivileged(this.db, session.orgId));
       return { plan: made.plan, version: versionOf(made.plan, settings.mode), ...found, simulated: settings.mode !== 'live' };
     });
   }
@@ -310,7 +340,7 @@ class ProvisioningController {
   @Post('requests')
   @Permission('provisioning.create')
   async create(@Body(new Validate(createSchema)) input: CreateInput, @Session() session: CurrentSession, @RequestId() requestId: string) {
-    const { id, planVersion, password: typed, ...rest } = input;
+    const { id, planVersion, password: typed, operator, confirmation, ...rest } = input;
     const hash = createHash('sha256').update(JSON.stringify([rest, planVersion])).digest('hex');
     const [existing] = await this.db.select().from(requests).where(and(eq(requests.id, id), eq(requests.orgId, session.orgId)));
     if (existing) {
@@ -331,12 +361,28 @@ class ProvisioningController {
     const plan = made.plan;
     if (versionOf(plan, settings.mode) !== planVersion) throw new ConflictException({ error: 'plan_changed' });
     await this.checkExchange(plan, session.orgId, settings);
-    const found = await this.asking(() => inspect(directory, plan, settings));
-    // Privileged groups are refused here whoever asks and whatever the screen said.
-    if (found.privileged.length) throw new UnprocessableEntityException({ error: 'privileged_groups', groups: found.privileged });
+    const allowed = await readPrivileged(this.db, session.orgId);
+    const found = await this.asking(() => inspect(directory, plan, settings, allowed));
+    // A privileged group that is not on the authorized list is refused here whoever asks and whatever the screen said.
+    const refused = found.privileged.filter((group) => !group.allowed);
+    if (refused.length) throw new UnprocessableEntityException({ error: 'privileged_groups', groups: refused });
     if (found.unverified.length) throw new UnprocessableEntityException({ error: 'unverified_groups', groups: found.unverified });
     if (found.taken) throw new ConflictException({ error: 'username_taken' });
     const simulated = directory.simulated;
+    const privileged = found.privileged.map((group) => group.dn);
+    if (privileged.length) {
+      if (!confirmation) throw new UnprocessableEntityException({ error: 'privileged_confirmation', groups: found.privileged });
+      await reauthenticate(this.db, session, confirmation.password, requestId);
+    }
+    // Real accounts are made with the person's own administrator account, checked before anything is saved.
+    if (!simulated) {
+      if (!operator) throw new UnprocessableEntityException({ error: 'operator_required' });
+      const accepted = await this.asking(() => limited(this.db, `adcred|${session.userId}`, () => directory.checkCredential(operator)));
+      if (!accepted) {
+        await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'provisioning.operator.rejected', detail: { account: operator.username }, requestId });
+        throw new UnprocessableEntityException({ error: 'operator_rejected' });
+      }
+    }
     const generated = typed === '';
     try {
       // The password, the request, its groups and the audit entry are saved together or not at all; two submissions with the same id are taken one at a time.
@@ -350,9 +396,11 @@ class ProvisioningController {
         }
         await this.secrets.set(session.orgId, passwordSecret(id), `${generated ? 'g' : 't'}:${generated ? generatePassword() : typed}`, tx);
         await tx.insert(requests).values({
-          id, orgId: session.orgId, status: 'creating', sam: plan.sam, upn: plan.upn, displayName: plan.displayName, simulated, actor: session.email, templateSam: rest.templateSam ?? null, plan,
+          id, orgId: session.orgId, status: 'creating', sam: plan.sam, upn: plan.upn, displayName: plan.displayName, simulated, actor: session.email, templateSam: rest.templateSam ?? null, plan: privileged.length ? { ...plan, privileged } : plan,
           planVersion, requestHash: hash, groups: { applied: [], errors: [] },
         });
+        if (!simulated && operator) await this.secrets.set(session.orgId, operatorSecret(id), JSON.stringify(operator), tx);
+        if (privileged.length) await audit(tx, { orgId: session.orgId, actor: session.email, action: 'provisioning.privileged.assigning', target: id, detail: { sam: plan.sam, groups: privileged, reason: confirmation!.reason, simulated }, requestId });
         if (plan.cloudItems.length) {
           await tx.insert(tasks).values(plan.cloudItems.map((item) => ({
             orgId: session.orgId, requestId: id, graphId: item.graphId, name: item.name, kind: item.kind, permission: item.right ?? '' as const, status: simulated ? ('simulated' as const) : ('waiting' as const),
