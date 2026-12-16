@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { recommendCloud, SAMPLE_SIZE, viewOf } from './cloud-read.js';
 import { type Cloud, connections } from './directory.js';
 import { mailboxesOf, recommendMailboxes, type Person } from './mailbox.js';
-import { exchangeConfigured, readCache, statusOf, wantsSync } from './mailbox-sync.js';
+import { exchangeConfigured, isRunning, readCache, statusOf } from './mailbox-sync.js';
 import { manifest } from './manifest.js';
 import { MembershipController } from './membership-api.js';
 import {
@@ -64,16 +64,15 @@ class ProvisioningController {
     }
   }
 
-  /** What was last read from Exchange, asking for a new read in the background when it is old. */
-  private async mailboxCache(orgId: string, settings: Settings, requestId: string) {
+  /** What was last read from Exchange. It only reads: asking for a new one is the scheduled task's or the button's. */
+  private async mailboxCache(orgId: string, settings: Settings) {
     const configured = exchangeConfigured(settings);
     const row = configured ? await readCache(this.db, orgId) : null;
-    if (wantsSync(row, configured)) await this.jobs.send(LONG_JOB, { moduleId: manifest.id, orgId, data: { mailboxes: true }, requestId }).catch(() => undefined);
     return { status: statusOf(row, configured), syncedAt: row?.syncedAt?.toISOString() ?? null, unread: row?.data?.failed.length ?? 0, data: row?.data ?? null };
   }
 
-  private async mailboxesFor(person: Person, orgId: string, settings: Settings, requestId: string): Promise<MailboxView> {
-    const { status, syncedAt, unread, data } = await this.mailboxCache(orgId, settings, requestId);
+  private async mailboxesFor(person: Person, orgId: string, settings: Settings): Promise<MailboxView> {
+    const { status, syncedAt, unread, data } = await this.mailboxCache(orgId, settings);
     return { status, syncedAt, unread, items: data ? mailboxesOf(data, person).map((box) => ({ ...box, coverage: 1 })) : [] };
   }
 
@@ -82,7 +81,7 @@ class ProvisioningController {
   async mailboxStatus(@Session() session: CurrentSession): Promise<MailboxStatus> {
     const configured = exchangeConfigured(await readSettings(this.db, session.orgId));
     const row = await readCache(this.db, session.orgId);
-    return { configured, status: statusOf(row, configured), syncedAt: row?.syncedAt?.toISOString() ?? null, mailboxes: row?.data?.mailboxes.length ?? 0, unread: row?.data?.failed.length ?? 0, error: row?.status === 'failed' ? row.error : null };
+    return { configured, running: isRunning(row), status: statusOf(row, configured), syncedAt: row?.syncedAt?.toISOString() ?? null, mailboxes: row?.data?.mailboxes.length ?? 0, unread: row?.data?.failed.length ?? 0, error: row?.status === 'failed' ? row.error : null };
   }
 
   @Post('mailboxes/sync')
@@ -164,7 +163,7 @@ class ProvisioningController {
 
   @Get('lookup/user')
   @Permission('provisioning.create')
-  async lookupUser(@Query('identity') identity: string | undefined, @Session() session: CurrentSession, @RequestId() requestId: string): Promise<LookedUpUser> {
+  async lookupUser(@Query('identity') identity: string | undefined, @Session() session: CurrentSession): Promise<LookedUpUser> {
     const wanted = (identity ?? '').trim();
     if (!wanted || wanted.length > 200) throw new BadRequestException({ error: 'identity_required' });
     const settings = await readSettings(this.db, session.orgId);
@@ -178,7 +177,7 @@ class ProvisioningController {
       return {
         sam: user.sam, upn: user.upn, displayName: user.displayName, department: user.department, office: user.office, title: user.title, company: user.company,
         description: user.description, ou: parentDn(user.dn), cloud: await this.cloudOf(user.upn, session.orgId, settings),
-        mailboxes: await this.mailboxesFor({ upn: user.upn, sam: user.sam, addresses: user.proxyAddresses }, session.orgId, settings, requestId),
+        mailboxes: await this.mailboxesFor({ upn: user.upn, sam: user.sam, addresses: user.proxyAddresses }, session.orgId, settings),
         groups: user.memberOf.map((dn) => ({ dn, cn: cnFromDn(dn), copy: !why.has(dn.toLowerCase()), why: why.get(dn.toLowerCase()) ?? null })),
       };
     });
@@ -249,7 +248,7 @@ class ProvisioningController {
   @Get('recommendations')
   @Permission('provisioning.create')
   async recommendations(
-    @Query('department') department: string | undefined, @Query('office') office: string | undefined, @Query('title') title: string | undefined, @Session() session: CurrentSession, @RequestId() requestId: string,
+    @Query('department') department: string | undefined, @Query('office') office: string | undefined, @Query('title') title: string | undefined, @Session() session: CurrentSession,
   ): Promise<Recommendations> {
     const wanted = { department: (department ?? '').trim().slice(0, 120), office: (office ?? '').trim().slice(0, 120), title: (title ?? '').trim().slice(0, 120) };
     if (!wanted.department) return { scope: 'none', matched: 0, truncated: false, people: [], groups: [], cloud: { status: 'off', groups: [] }, mailboxes: { status: 'off', syncedAt: null, unread: 0, items: [] } };
@@ -258,7 +257,7 @@ class ProvisioningController {
       const directory = await this.directory(session.orgId, settings);
       const read = await directory.similarUsers(wanted.department);
       const found = recommend(read.items, wanted);
-      const cache = await this.mailboxCache(session.orgId, settings, requestId);
+      const cache = await this.mailboxCache(session.orgId, settings);
       const mailboxes: MailboxView = {
         status: cache.status, syncedAt: cache.syncedAt, unread: cache.unread,
         items: cache.data ? recommendMailboxes(cache.data, found.people.map((person) => ({ upn: person.upn, sam: person.sam, addresses: [] }))) : [],

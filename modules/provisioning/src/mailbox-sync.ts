@@ -22,11 +22,12 @@ export async function readCache(db: Pick<Db, 'select'>, orgId: string): Promise<
   return row ?? null;
 }
 
+export const isRunning = (row: CacheRow | null, now = Date.now()): boolean => row?.status === 'syncing' && now - row.startedAt.getTime() < STUCK_AFTER_MINUTES * 60_000;
+
 export function statusOf(row: CacheRow | null, configured: boolean, now = Date.now()): MailboxView['status'] {
   if (!configured) return 'off';
   if (!row) return 'never';
-  const running = row.status === 'syncing' && now - row.startedAt.getTime() < STUCK_AFTER_MINUTES * 60_000;
-  if (!row.syncedAt) return running ? 'syncing' : 'failed';
+  if (!row.syncedAt) return isRunning(row, now) ? 'syncing' : 'failed';
   if (row.status === 'failed' || now - row.syncedAt.getTime() > STALE_AFTER_HOURS * 3_600_000) return 'stale';
   return 'ok';
 }
@@ -34,7 +35,7 @@ export function statusOf(row: CacheRow | null, configured: boolean, now = Date.n
 /** Whether it is worth asking for a new read: what is there is old or missing, and nothing was tried in the last hour. */
 export function wantsSync(row: CacheRow | null, configured: boolean, now = Date.now()): boolean {
   const status = statusOf(row, configured, now);
-  if (status === 'off' || status === 'ok' || status === 'syncing') return false;
+  if (status === 'off' || status === 'ok' || isRunning(row, now)) return false;
   return !row || now - row.startedAt.getTime() > 3_600_000;
 }
 

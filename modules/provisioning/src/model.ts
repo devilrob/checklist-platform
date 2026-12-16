@@ -210,6 +210,8 @@ export interface MailboxView {
 /** For the settings screen. */
 export interface MailboxStatus {
   configured: boolean;
+  /** A read is under way, whether or not there is older data to show meanwhile. */
+  running: boolean;
   status: MailboxView['status'];
   syncedAt: string | null;
   mailboxes: number;

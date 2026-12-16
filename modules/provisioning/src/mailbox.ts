@@ -69,5 +69,8 @@ export function mergeRead(previous: MailboxRead | null, fresh: MailboxRead): Mai
   const key = (grant: MailboxGrant) => `${grant.right}\n${grant.mailbox.toLowerCase()}`;
   const still = new Set(fresh.mailboxes.map((box: SharedMailbox) => box.identity.toLowerCase()));
   const kept = previous.grants.filter((grant) => unread.has(key(grant)) && still.has(grant.mailbox.toLowerCase()));
-  return { ...fresh, grants: [...fresh.grants.filter((grant) => !unread.has(key(grant))), ...kept] };
+  // What a partly failed read did see is added to what was known, so a new holder is not held back by one that cannot be read.
+  const same = (grant: MailboxGrant) => `${key(grant)}\n${grant.trustee.toLowerCase()}`;
+  const known = new Set(kept.map(same));
+  return { ...fresh, grants: [...fresh.grants.filter((grant) => !known.has(same(grant))), ...kept] };
 }

@@ -21,7 +21,7 @@ export interface ExchangeReader {
 
 export interface ExchangeOptions {
   appId: string;
-  /** The tenant's domain, such as contoso.onmicrosoft.com. */
+  /** The tenant's domain, such as example.onmicrosoft.com. */
   organization: string;
   /** Of a certificate in the certificate store of the account the service runs as. */
   thumbprint: string;

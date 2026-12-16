@@ -6,7 +6,8 @@ import { classifyCloud, itemOf, recommendCloud, viewOf } from '@modules/provisio
 import { isHolder, mailboxesOf, mergeRead, recommendMailboxes } from '@modules/provisioning/mailbox';
 import { statusOf, syncMailboxes, wantsSync } from '@modules/provisioning/mailbox-sync';
 import { failureCode } from '@modules/provisioning/service';
-import { daily } from '@modules/provisioning/tasks';
+import { mailboxCache } from '@modules/provisioning/schema';
+import { daily, frequent } from '@modules/provisioning/tasks';
 import { SecretStore, type TaskContext } from '@platform/core';
 import { connect, organizations } from '@platform/db';
 import { type CloudGroup, DirectoryError, DryRunDirectory, FakeDirectory, FakeExchange, type GraphOutcome, type MailboxRead } from '@platform/directory';
@@ -284,6 +285,8 @@ describe('shared mailboxes', () => {
   it('keeps what a failed read could not see, and never lets an empty answer wipe everything', () => {
     const fresh: MailboxRead = { mailboxes: read.mailboxes, grants: [], failed: [{ mailbox: 'box-sales', right: 'FullAccess' }] };
     expect(mergeRead(read, fresh).grants).toEqual([read.grants[0]]);
+    const partly: MailboxRead = { ...fresh, grants: [{ mailbox: 'box-hr', trustee: 'new@example.test', right: 'SendOnBehalf' }], failed: [{ mailbox: 'box-hr', right: 'SendOnBehalf' }] };
+    expect(mergeRead(read, partly).grants).toEqual(partly.grants);
     expect(() => mergeRead(read, { mailboxes: [], grants: [], failed: [] })).toThrow(/kept/);
     expect(mergeRead(null, { mailboxes: [], grants: [], failed: [] }).mailboxes).toEqual([]);
   });
@@ -320,7 +323,12 @@ describe('shared mailboxes', () => {
     expect(status).toMatchObject({ status: 'stale', mailboxes: 2, error: 'Exchange is down' });
     exchange.failWith = null;
     const queued: unknown[] = [];
-    await daily.run({ ...context, queueLong: async (moduleId, data) => { queued.push([moduleId, data]); } });
+    const scheduled = () => frequent.run({ ...context, queueLong: async (moduleId, data) => { queued.push([moduleId, data]); } });
+    await scheduled();
+    // The last try was a moment ago: it is not repeated yet.
+    expect(queued).toEqual([]);
+    await database.db.update(mailboxCache).set({ startedAt: new Date(Date.now() - 2 * 3_600_000) });
+    await scheduled();
     expect(queued).toEqual([['provisioning', { mailboxes: true }]]);
     fake.users.delete('ana');
     await settings();

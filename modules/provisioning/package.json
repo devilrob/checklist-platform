@@ -32,6 +32,10 @@
       "types": "./dist/directory.d.ts",
       "default": "./dist/directory.js"
     },
+    "./schema": {
+      "types": "./dist/schema.d.ts",
+      "default": "./dist/schema.js"
+    },
     "./mailbox": {
       "types": "./dist/mailbox.d.ts",
       "default": "./dist/mailbox.js"

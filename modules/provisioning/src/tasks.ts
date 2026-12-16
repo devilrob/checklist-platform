@@ -2,6 +2,7 @@ import { audit, type ScheduledTask } from '@platform/core';
 import { secrets as secretRows } from '@platform/db';
 import { and, eq, like, lt, sql } from 'drizzle-orm';
 import { applyCloudTasks, closeStuck, startWaiting } from './job.js';
+import { exchangeConfigured, readCache, wantsSync } from './mailbox-sync.js';
 import { manifest } from './manifest.js';
 import { changes, requests, reviews } from './schema.js';
 import { readSettings } from './store.js';
@@ -13,6 +14,9 @@ export const frequent: ScheduledTask = {
     await startWaiting(context, 'frequent');
     await closeStuck(context);
     await applyCloudTasks(context, 'frequent');
+    // Reading Exchange takes minutes: it goes to its own queue, only when what is kept is old or missing.
+    const configured = exchangeConfigured(await readSettings(context.db, context.orgId));
+    if (configured && wantsSync(await readCache(context.db, context.orgId), configured)) await context.queueLong?.(manifest.id, { mailboxes: true });
   },
 };
 
@@ -29,7 +33,5 @@ export const daily: ScheduledTask = {
     const oldChanges = await db.delete(changes).where(and(eq(changes.orgId, orgId), lt(changes.createdAt, cutoff), sql`${changes.status} <> 'applying'`)).returning({ id: changes.id });
     await db.delete(reviews).where(and(eq(reviews.orgId, orgId), lt(reviews.readAt, cutoff)));
     if (old.length || oldChanges.length) await audit(db, { orgId, actor: 'system', action: 'provisioning.retention', detail: { requests: old.length, changes: oldChanges.length }, requestId: 'daily' });
-    // Reading Exchange takes minutes: it goes to its own queue.
-    await context.queueLong?.(manifest.id, { mailboxes: true });
   },
 };
