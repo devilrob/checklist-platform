@@ -191,8 +191,8 @@ describe('consolidation', () => {
     expect(run(inputs)).toMatchObject([{ name: 'SW-9', network: false }]);
   });
 
-  it('matches a finding recorded under the address of another unit of the same name', () => {
-    const rows = networkRows({ assets: [], network: [{ key: 'SW-1', name: 'SW-1', ip: '10.1.0.1' }, { key: 'SW-1', name: 'SW-1', ip: '10.1.0.2' }], withFindings: new Set(['ip:10.1.0.2']) });
+  it('matches each network row by its own address, not by the name it shares', () => {
+    const rows = networkRows({ assets: [], network: [{ key: 'SW-1', name: 'SW-1', ip: '10.1.0.1' }, { key: 'SW-1', name: 'SW-1', ip: '10.1.0.2' }], withFindings: new Set(['SW-1']), findingAddresses: new Set(['10.1.0.2']) });
     expect(rows.map((row) => row[3])).toEqual(['No Finding Match', 'Finding Match']);
   });
 

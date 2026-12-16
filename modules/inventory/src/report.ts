@@ -33,6 +33,8 @@ export interface ReportInput {
   network: NetworkLine[];
   /** Devices with a finding that is not remediated, or null when no scan report was ever loaded. */
   withFindings: Set<string> | null;
+  /** The addresses those findings were seen on. */
+  findingAddresses: Set<string>;
 }
 
 const SYSTEMS: { column: ExpectedColumn; name: string; issue: string; label: string; noteName: string }[] = [
@@ -92,12 +94,9 @@ export function deviceRows({ assets, withFindings }: ReportInput): Cell[][] {
   ]);
 }
 
-export const networkRows = ({ network, withFindings }: ReportInput): Cell[][] =>
-  network.map((row) => [
-    row.name || null, 'LL', row.ip || null,
-    // Another unit under the same name has an address the device no longer carries: what was recorded under it still counts.
-    finding(withFindings, withFindings?.has(`ip:${row.ip}`) ? `ip:${row.ip}` : row.key, row.ip), null,
-  ]);
+// A network row is one unit with its own address, as V7 matches it: another unit of the same name does not count for it.
+export const networkRows = ({ network, withFindings, findingAddresses }: ReportInput): Cell[][] =>
+  network.map((row) => [row.name || null, 'LL', row.ip || null, finding(withFindings && findingAddresses, row.ip, row.ip), null]);
 
 interface Item {
   asset: Asset;

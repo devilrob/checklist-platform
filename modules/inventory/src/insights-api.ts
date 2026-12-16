@@ -68,6 +68,7 @@ export class InsightsController {
     const content = await workbook({
       assets: suggestSophos(assets, assets), network, findings: rows.map((row) => view(row, settings.vulnerabilities, keys, now.getTime())), coverage: coverage.rows, now,
       withFindings: reports.length ? new Set(rows.filter((row) => row.status !== 'REMEDIATED').map(ownersIn(assets))) : null,
+      findingAddresses: new Set(rows.filter((row) => row.status !== 'REMEDIATED').map((row) => row.ip)),
       sheets: settings.workbook, uploads: Object.values(uploads),
     });
     await audit(this.db, { orgId, actor: session.email, action: 'inventory.export', detail: { devices: assets.length, findings: rows.length }, requestId });
