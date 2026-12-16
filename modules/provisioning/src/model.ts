@@ -307,7 +307,7 @@ export interface ReviewSnapshot {
   /** Whether the account may sign in, in each place, and whether it holds a licence; null when not known. */
   account: { enabled: boolean | null; cloudEnabled: boolean | null; licenses: number | null };
   /** Shared mailboxes from what was last read from Exchange. Only an `ok` read proves that there are none. */
-  mailboxes: { status: MailboxView['status']; syncedAt: string | null; items: import('./mailbox.js').PersonMailbox[] };
+  mailboxes: { status: MailboxView['status']; syncedAt: string | null; items: import('./mailbox.js').PersonMailbox[]; unread: number };
 }
 export interface ReviewAnswer extends ReviewSnapshot {
   readAt: string;

@@ -41,7 +41,7 @@ class MembershipController {
   }
 
   /** Reads one person from both directories. Active Directory must answer; Microsoft 365 being absent or down is reported, not hidden. */
-  private async read(orgId: string, identity: string, settings: Settings): Promise<{ snapshot: ReviewSnapshot; directory: Directory; cloud: Cloud | null }> {
+  private async read(orgId: string, identity: string, settings: Settings, explain = false): Promise<{ snapshot: ReviewSnapshot; directory: Directory; cloud: Cloud | null }> {
     const directory = await connections().directory(orgId, settings, this.secrets);
     const cloud = await connections().cloud(orgId, settings, this.secrets);
     const ad = await directory.memberships(identity);
@@ -53,13 +53,15 @@ class MembershipController {
     const mailboxes: ReviewSnapshot['mailboxes'] = {
       status: statusOf(kept, exchangeConfigured(settings)), syncedAt: kept?.syncedAt?.toISOString() ?? null,
       items: exchangeConfigured(settings) && kept?.data ? mailboxesOf(kept.data, person) : [],
+      // Permissions the last read could not get: what is shown may be old, and "none" proves nothing.
+      unread: exchangeConfigured(settings) ? (kept?.data?.failed.length ?? 0) : 0,
     };
     let cloudList: Membership[] | null = null;
     let cloudNote: ReviewSnapshot['cloudNote'] = null;
     if (!cloud) cloudNote = 'not_connected';
     else {
       try {
-        const memberships = await cloud.memberships(ad.user.upn);
+        const memberships = await cloud.memberships(ad.user.upn, { explain });
         if (memberships) {
           cloudList = classifyGraph(memberships);
           account = { ...account, cloudEnabled: memberships.enabled ?? null, licenses: memberships.licenses ?? null };
@@ -96,7 +98,7 @@ class MembershipController {
       // One kept by an earlier version lacks what is shown now: it is read again.
       if (cached?.snapshot.mailboxes) return { ...cached.snapshot, readAt: cached.readAt.toISOString(), cached: true, mode: settings.mode, writes: writesOf(settings) };
     }
-    const { snapshot } = await this.asking(() => this.read(session.orgId, input.identity, settings));
+    const { snapshot } = await this.asking(() => this.read(session.orgId, input.identity, settings, true));
     const readAt = new Date();
     await this.db.insert(reviews).values({ orgId: session.orgId, key, snapshot, readAt }).onConflictDoUpdate({ target: [reviews.orgId, reviews.key], set: { snapshot, readAt } });
     return { ...snapshot, readAt: readAt.toISOString(), cached: false, mode: settings.mode, writes: writesOf(settings) };

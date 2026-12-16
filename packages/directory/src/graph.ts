@@ -18,6 +18,8 @@ export interface GraphOptions {
 }
 
 const GUID = /^[0-9a-fA-F-]{36}$/;
+/** How long explaining inherited groups may take in all. */
+const THROUGH_MS = 10_000;
 
 export interface CloudGroup {
   id: string;
@@ -116,8 +118,11 @@ export class GraphClient {
     return { status: 200, items };
   }
 
-  /** Null when the user is not in the cloud. Throws when Microsoft cannot be asked. */
-  async memberships(upn: string): Promise<CloudMemberships | null> {
+  /**
+   * Null when the user is not in the cloud. Throws when Microsoft cannot be asked. `explain` also asks through which direct
+   * groups the inherited ones come: more requests, only worth it when a person is going to read the answer.
+   */
+  async memberships(upn: string, { explain = false }: { explain?: boolean } = {}): Promise<CloudMemberships | null> {
     const user = await this.call('GET', `/users/${encodeURIComponent(upn)}?$select=id,userPrincipalName,accountEnabled,assignedLicenses`);
     if (user.status === 404) return null;
     if (user.status !== 200 || !user.json.id) throw new Error(`Microsoft could not look the user up (${user.status}).`);
@@ -134,7 +139,7 @@ export class GraphClient {
     return {
       userId: user.json.id, upn, direct: held, groups: [...known.values()],
       enabled: user.json.accountEnabled ?? null, licenses: user.json.assignedLicenses?.length ?? null,
-      through: await this.through(held, [...known.keys()].filter((id) => !held.some((direct) => direct.toLowerCase() === id))),
+      through: explain ? await this.through(held, [...known.keys()].filter((id) => !held.some((direct) => direct.toLowerCase() === id))) : {},
     };
   }
 
@@ -143,13 +148,24 @@ export class GraphClient {
     const wanted = new Set(inherited);
     const found: Record<string, string[]> = {};
     if (!wanted.size) return found;
-    for (const id of direct.slice(0, 40)) {
-      const parents = await this.collect(`/groups/${id}/transitiveMemberOf/microsoft.graph.group?$select=id&$top=100`).catch(() => null);
-      for (const parent of parents?.items ?? []) {
-        const key = parent.id?.toLowerCase();
-        if (key && wanted.has(key)) found[key] = [...(found[key] ?? []), id];
+    const asked = direct.slice(0, 40);
+    let over = false;
+    const ask = async () => {
+      // A few at a time, and no new ones once the time is up.
+      for (let start = 0; start < asked.length && !over; start += 5) {
+        await Promise.all(asked.slice(start, start + 5).map(async (id) => {
+          const parents = await this.collect(`/groups/${id}/transitiveMemberOf/microsoft.graph.group?$select=id&$top=100`).catch(() => null);
+          for (const parent of parents?.items ?? []) {
+            const key = parent.id?.toLowerCase();
+            if (!over && key && wanted.has(key)) found[key] = [...(found[key] ?? []), id];
+          }
+        }));
       }
-    }
+    };
+    let timer: NodeJS.Timeout | undefined;
+    await Promise.race([ask(), new Promise<void>((done) => { timer = setTimeout(done, THROUGH_MS); })]);
+    over = true;
+    clearTimeout(timer);
     return found;
   }
 

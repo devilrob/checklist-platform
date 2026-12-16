@@ -413,6 +413,6 @@ describe('changing memberships', () => {
     const shown = (await review()).body as { account: object; mailboxes: object; ad: { name: string; via: string[] }[] };
     expect(shown.ad.find((entry) => entry.name === 'Parent')!.via).toEqual(['Sales']);
     expect(shown.account).toMatchObject({ enabled: true });
-    expect(shown.mailboxes).toEqual({ status: 'off', syncedAt: null, items: [] });
+    expect(shown.mailboxes).toEqual({ status: 'off', syncedAt: null, items: [], unread: 0 });
   });
 });

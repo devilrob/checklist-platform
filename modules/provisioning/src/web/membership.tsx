@@ -46,7 +46,7 @@ function Review({ permissions }: { permissions: string[] }) {
   const look = useMutation({ mutationFn: (refresh: boolean) => api<ReviewAnswer>('POST', '/api/provisioning/membership/review', { identity: identity.trim(), refresh }), onSuccess: (body) => { setAnswer(body); setPending(null); found.reset(); foundCloud.reset(); people.reset(); } });
   const people = useMutation({ mutationFn: () => api<{ items: { sam: string; upn: string; displayName: string; department: string; title: string; enabled: boolean }[]; truncated: boolean }>('GET', `/api/provisioning/membership/people?q=${encodeURIComponent(identity.trim())}`) });
   const foundCloud = useMutation({ mutationFn: () => api<CloudView>('GET', `/api/provisioning/lookup/cloud-groups?q=${encodeURIComponent(cloudQuery.trim())}`) });
-  const open = (sam: string) => { setIdentity(sam); setDone(null); setAnswer(null); people.reset(); pick.mutate(sam); };
+  const open = (sam: string) => { setIdentity(sam); setDone(null); setAnswer(null); setPending(null); setPassword(''); setOperator({ username: '', password: '' }); people.reset(); pick.mutate(sam); };
   const pick = useMutation({ mutationFn: (sam: string) => api<ReviewAnswer>('POST', '/api/provisioning/membership/review', { identity: sam, refresh: false }), onSuccess: (body) => { setAnswer(body); setPending(null); found.reset(); foundCloud.reset(); } });
   const found = useMutation({ mutationFn: () => api<{ dn: string; cn: string; copy: boolean }[]>('GET', `/api/provisioning/lookup/groups?q=${encodeURIComponent(query.trim())}`) });
   // One id per attempt: a second click or a retry after a lost answer finds the same change.
@@ -124,7 +124,8 @@ function Review({ permissions }: { permissions: string[] }) {
                 {answer.mailboxes.items.map((box) => <li key={box.smtp}>{box.name} <span className="text-sm opacity-80">{box.smtp} · {box.rights.map((right) => t(`provisioning.mailboxRights.${right}`)).join(', ')}</span></li>)}
               </ul>
             )}
-            {answer.mailboxes.items.length === 0 && answer.mailboxes.status === 'ok' && <p>{t('provisioning.none')}</p>}
+            {answer.mailboxes.items.length === 0 && answer.mailboxes.status === 'ok' && !answer.mailboxes.unread && <p>{t('provisioning.none')}</p>}
+            {answer.mailboxes.unread > 0 && <Notice tone="info">{t('provisioning.mailboxUnread', { count: answer.mailboxes.unread })}</Notice>}
             {answer.mailboxes.syncedAt && <p className="text-sm opacity-80">{t('provisioning.mailboxAsOf', { when: when(answer.mailboxes.syncedAt, i18n.language) })}</p>}
           </Card>
           {may('ad') && (

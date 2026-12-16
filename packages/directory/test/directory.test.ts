@@ -169,7 +169,8 @@ describe('Active Directory through the runner', () => {
       return key ? new Response(JSON.stringify(answers[key])) : new Response('{}', { status: 404 });
     }) as typeof globalThis.fetch;
     const graph = new GraphClient({ tenantId: 't', clientId: 'c', clientSecret: 's', fetch });
-    expect(await graph.memberships('a@example.com')).toMatchObject({ enabled: false, licenses: 1, direct: [id(1)], through: { [id(2)]: [id(1)] } });
+    expect((await graph.memberships('a@example.com'))!.through).toEqual({});
+    expect(await graph.memberships('a@example.com', { explain: true })).toMatchObject({ enabled: false, licenses: 1, direct: [id(1)], through: { [id(2)]: [id(1)] } });
     expect(await graph.group(id(3))).toMatchObject({ name: 'Room', type: 'M365Group' });
     expect(await graph.group(id(4))).toBeNull();
   });
