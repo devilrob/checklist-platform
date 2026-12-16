@@ -1,9 +1,20 @@
+import { respellings } from '../src/reconcile.js';
 import { describe, expect, it } from 'vitest';
 import { hostsComplete, parseReport, reportComplete, splitCves, splitPort } from '../src/greenbone.js';
 import { bucketOf, InvalidTransition, scannerTransition, slaOf, stableKey, userTransition } from '../src/lifecycle.js';
 import { hostMatcher } from '../src/reconcile.js';
 
 const xml = (inner: string, task = '<task id="t1"><name>Weekly</name></task>') => `<get_reports_response><report id="r1"><report id="r1"><scan_run_status>Done</scan_run_status>${task}<scan_end>2026-12-01T10:00:00Z</scan_end>${inner}</report></report></get_reports_response>`;
+
+describe('keys kept under an older spelling', () => {
+  it('move only when exactly one listed device can be that one', () => {
+    expect(respellings(['DESK30'])('DESK-30')).toBe('DESK30');
+    expect(respellings(['AB-C', 'A-BC'])('A-B-C')).toBeNull();
+    expect(respellings(['DESK-30'])('DESK30')).toBeNull();
+    expect(respellings(['OTHER1'])('DESK-30')).toBeNull();
+    expect(respellings(['ip10'])('ip:10')).toBeNull();
+  });
+});
 
 describe('reading a report', () => {
   it('reads hosts, the count they should have, and the findings', () => {

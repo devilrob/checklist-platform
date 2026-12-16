@@ -28,8 +28,8 @@ export async function workbook(input: { assets: Asset[]; findings: FindingView[]
     ['Open findings', live.length], ['Late findings', live.filter((finding) => finding.sla.state === 'overdue').length], ['Unassigned open findings', live.filter((finding) => !finding.assigneeId && finding.status !== 'RISK_ACCEPTED').length],
     ['Devices not scanned', input.coverage.filter((row) => row.state === 'not_scanned').length],
   ]);
-  sheet(book, 'Devices', ['Name', 'Kind', 'OS', 'Address', 'Known by', 'Missing from', 'Person', 'Serial'], input.assets.map((asset) => [
-    asset.name, asset.assetClass, asset.os, asset.ip, Object.keys(asset.presence).join(', '), asset.missing.join(', '), asset.user, asset.serial,
+  sheet(book, 'Devices', ['Name', 'Kind', 'OS', 'Address', 'Known by', 'Missing from', 'Person', 'Serial', 'Possible Sophos record'], input.assets.map((asset) => [
+    asset.name, asset.assetClass, asset.os, asset.ip, Object.keys(asset.presence).join(', '), asset.missing.join(', '), asset.user, asset.serial, asset.possibleSophos,
   ]));
   sheet(book, 'Findings', ['Severity', 'Score', 'Title', 'Device', 'Address', 'Service', 'Status', 'Term', 'Due (UTC)', 'Owner', 'CVE', 'First seen (UTC)', 'Last seen (UTC)'], input.findings.map((finding) => [
     finding.bucket, finding.severity, finding.title, finding.hostname || finding.assetKey, finding.ip, `${finding.port}/${finding.protocol}`, finding.status, finding.sla.state, finding.sla.dueAt,

@@ -1,8 +1,9 @@
-import { classify, isWindowsClient } from './classify.js';
+import { adRowOf, classify, isWindowsClient } from './classify.js';
 import {
   type Asset, type AssetClass, type ExpectedColumn, EXPECTED_COLUMNS, type Issue, ISSUES, type Settings, type SourceKey, type SourceRecord, SOURCES,
 } from './model.js';
 import { osDiffers, timeOf } from './normalize.js';
+import { lookalikes } from './similar.js';
 
 export interface SourceInput {
   source: SourceKey;
@@ -74,14 +75,15 @@ export function consolidate(inputs: SourceInput[], settings: Settings, now = Dat
     const mdr = records.sophos && records.defender ? 'Sophos + Defender' : records.sophos ? 'Sophos' : records.defender ? 'Defender' : '';
 
     const row = settings.expectations[kind.matrixKey];
+    const adRow = settings.expectations[adRowOf(kind.matrixKey, { type, os: os.os, name: key })];
     const expected = EXPECTED_COLUMNS.filter((column) => {
-      if (!row[column]) return false;
-      // Intune only manages Windows clients; a device whose OS is known to be something else is not expected there.
-      return !(column === 'intune' && os.os && !isWindowsClient(os.os));
+      if (!(column === 'ad' ? adRow : row)[column]) return false;
+      // Intune is expected only of a device confirmed to run a Windows client: without an OS, it is not.
+      return !(column === 'intune' && !isWindowsClient(os.os));
     });
     const present = (column: ExpectedColumn) => (column === 'mdr' ? Boolean(records.sophos || records.defender) : Boolean(records[column]));
     assets.push({
-      key, name, presence, mdr, ...os, ...chooseIp(records),
+      key, name, presence, mdr, possibleSophos: '', ...os, ...chooseIp(records),
       assetClass: kind.assetClass, subClass: kind.subClass, matrixKey: kind.matrixKey, isServer: kind.isServer, evidence: kind.evidence, confidence: kind.confidence,
       expected, missing: expected.filter((column) => !present(column)), staleIn,
       user: first('user'), model: first('model'), serial: first('serial'),
@@ -89,6 +91,20 @@ export function consolidate(inputs: SourceInput[], settings: Settings, now = Dat
   }
   // The most complete devices first, then by name: a stable order, so a page does not shuffle between reads.
   return assets.sort((a, b) => Object.keys(b.presence).length - Object.keys(a.presence).length || a.name.localeCompare(b.name));
+}
+
+/**
+ * Fills in, for the devices about to be shown, a Sophos record under a lookalike name that no other system knows.
+ * Comparing names costs far more than joining them, so it is not done for devices nobody is looking at.
+ */
+export function suggestSophos(all: Asset[], shown: Asset[]): Asset[] {
+  const sophos = all.filter((asset) => asset.presence.sophos);
+  const similar = lookalikes(sophos.map((asset) => asset.key));
+  const alone = new Set(sophos.filter((asset) => Object.keys(asset.presence).length === 1).map((asset) => asset.key));
+  return shown.map((asset) => {
+    const found = asset.presence.sophos ? '' : similar(asset.key);
+    return alone.has(found) ? { ...asset, possibleSophos: found } : asset;
+  });
 }
 
 export function issuesOf(asset: Asset): Issue[] {

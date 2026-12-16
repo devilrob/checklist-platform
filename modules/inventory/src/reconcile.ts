@@ -10,6 +10,31 @@ import { findingEvents, findings } from './schema.js';
 type Tx = Pick<Db, 'select' | 'insert' | 'update' | 'execute'>;
 
 /** Decides which inventory device a scanned host is: the exact name first, then an address only one device holds. Anything else stays "not in the inventory". */
+const flat = (key: string) => key.replaceAll('-', '');
+/** Whether `now` is `old` with some of its dashes taken out: a space in a name used to become a dash and is now dropped. */
+function undashed(old: string, now: string): boolean {
+  let at = 0;
+  for (const letter of old) {
+    if (letter === now[at]) at += 1;
+    else if (letter !== '-') return false;
+  }
+  return at === now.length && old !== now;
+}
+
+/**
+ * The listed device a key kept under the older spelling belongs to, only when exactly one can be it. Only the
+ * spelling is evidence: an address says who holds it today, not who was scanned.
+ */
+export function respellings(keys: Iterable<string>): (old: string) => string | null {
+  const byFlat = new Map<string, string[]>();
+  for (const key of keys) byFlat.set(flat(key), [...(byFlat.get(flat(key)) ?? []), key]);
+  return (old) => {
+    if (old.startsWith('ip:')) return null;
+    const candidates = (byFlat.get(flat(old)) ?? []).filter((key) => undashed(old, key));
+    return candidates.length === 1 ? candidates[0]! : null;
+  };
+}
+
 export function hostMatcher(assets: Pick<Asset, 'key' | 'ip'>[]): (ip: string, hostname: string) => string {
   const names = new Set(assets.map((asset) => asset.key));
   const byIp = new Map<string, string | null>();
@@ -78,6 +103,27 @@ export async function reconcile(tx: Tx, orgId: string, report: ScanReport, repor
   }
   const byKey = new Map(existing.map((row) => [row.stableKey, row]));
   for (const [key, old] of legacy) if (!byKey.has(key) && byKey.has(old) && sameHost(byKey.get(old)!.hostname, present.get(key)!.assetKey)) byKey.set(key, { ...byKey.get(old)!, stableKey: key, assetKey: present.get(key)!.assetKey });
+  // A finding kept under an older spelling of a device no longer listed under it is the same device's: it keeps its owner, term and history.
+  const listed = new Set(assets.map((asset) => asset.key));
+  const respelled = respellings(listed);
+  const movedTo = (row: { assetKey: string }) => (listed.has(row.assetKey) ? null : respelled(row.assetKey));
+  const unfound = [...present].filter(([key, { assetKey }]) => !byKey.has(key) && !assetKey.startsWith('ip:'));
+  const spellings = [...new Set(unfound.map(([, { assetKey }]) => flat(assetKey)))];
+  // Two old findings that would land on the same one are left where they are: nothing says which it is.
+  const older = new Map<string, typeof findings.$inferSelect | null>();
+  for (let at = 0; at < spellings.length; at += 5000) {
+    const rows = await tx.select().from(findings).where(and(eq(findings.orgId, orgId), inArray(sql<string>`replace(${findings.assetKey}, '-', '')`, spellings.slice(at, at + 5000)))).for('update');
+    for (const row of rows) {
+      const target = movedTo(row);
+      if (!target) continue;
+      const slot = stableKey(target, row.oid, row.port, row.protocol);
+      older.set(slot, older.has(slot) ? null : row);
+    }
+  }
+  for (const [key, { assetKey }] of unfound) {
+    const row = older.get(key);
+    if (row) byKey.set(key, { ...row, stableKey: key, assetKey });
+  }
   const event = (findingId: string, rule: string, from: Status | null, to: Status, key: string, detail: Record<string, unknown> = {}) =>
     tx.insert(findingEvents).values({ orgId, findingId, actor: 'scanner', rule, fromStatus: from, toStatus: to, reportId, detail, key: `${key}:${findingId}:${reportId}` }).onConflictDoNothing();
 
@@ -126,9 +172,21 @@ export async function reconcile(tx: Tx, orgId: string, report: ScanReport, repor
     const keys = new Set(report.hosts.map((host) => match(host.ip, host.hostname)));
     const open = await tx.select().from(findings).where(and(eq(findings.orgId, orgId), eq(findings.taskId, report.taskId), ne(findings.status, 'REMEDIATED'))).for('update');
     for (const row of open) {
+      // A finding under an older spelling is still there when the report has it under the current one, moved or not.
+      const target = movedTo(row);
       if (seen.has(row.stableKey) || scanEnd <= row.lastReportAt) continue;
+      if (target && seen.has(stableKey(target, row.oid, row.port, row.protocol))) {
+        // Reported, though nothing says this is the row it belongs to: its count of clean reports starts over, where it is.
+        const back = scannerTransition({
+          status: row.status, present: true, absenceStreak: row.absenceStreak, confirmations: rules.confirmations,
+          riskActive: row.status === 'RISK_ACCEPTED' && row.risk?.status === 'approved' && Date.parse(row.risk.expiresAt) > now.getTime(),
+        });
+        await tx.update(findings).set({ status: back.status, absenceStreak: back.absenceStreak, lastReportAt: scanEnd, updatedAt: now }).where(and(eq(findings.id, row.id), eq(findings.orgId, orgId)));
+        if (back.status !== row.status) await event(row.id, back.rule!, row.status, back.status, 'scan');
+        continue;
+      }
       // The host the report scanned must resolve to the device of the finding; an address once held by it proves nothing.
-      if (!keys.has(row.assetKey) && !(row.assetKey.startsWith('ip:') && ips.has(row.ip))) continue;
+      if (!keys.has(row.assetKey) && !keys.has(target ?? '') && !(row.assetKey.startsWith('ip:') && ips.has(row.ip))) continue;
       const next = scannerTransition({
         status: row.status, present: false, absenceStreak: row.absenceStreak, confirmations: rules.confirmations,
         riskActive: row.status === 'RISK_ACCEPTED' && row.risk?.status === 'approved' && Date.parse(row.risk.expiresAt) > now.getTime(),

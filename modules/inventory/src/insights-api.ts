@@ -1,3 +1,4 @@
+import { suggestSophos } from './consolidate.js';
 import { Controller, ConflictException, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Body, Res } from '@nestjs/common';
 import { audit } from '@platform/core';
 import { type CurrentSession, DB, Permission, RequestId, RequiresModule, Session, Validate } from '@platform/core/nest';
@@ -61,7 +62,7 @@ export class InsightsController {
     const [settings, assets, rows, coverage] = await Promise.all([readSettings(this.db, orgId), loadAssets(this.db, orgId), this.db.select().from(findings).where(eq(findings.orgId, orgId)), coverageOf(this.db, orgId)]);
     const keys = new Set(assets.map((asset) => asset.key));
     const now = new Date();
-    const content = await workbook({ assets, findings: rows.map((row) => view(row, settings.vulnerabilities, keys, now.getTime())), coverage: coverage.rows, now });
+    const content = await workbook({ assets: suggestSophos(assets, assets), findings: rows.map((row) => view(row, settings.vulnerabilities, keys, now.getTime())), coverage: coverage.rows, now });
     await audit(this.db, { orgId, actor: session.email, action: 'inventory.export', detail: { devices: assets.length, findings: rows.length }, requestId });
     reply
       .header('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')

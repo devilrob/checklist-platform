@@ -53,8 +53,19 @@ const BY_TYPE: [AssetClass, string, string[]][] = [
 ];
 
 const isLinux = (os: string) => /\b(linux|ubuntu|debian|red\s*hat|rhel|centos|suse|oracle\s+linux|fedora)\b/.test(os);
+const isUnix = (os: string) => /\b(unix|aix|solaris|freebsd|openbsd|netbsd)\b/.test(os);
 const isEsxi = (text: string) => /\b(vmware\s*)?(esx|esxi)\b/.test(text);
-const isAppliance = (text: string) => /\b(appliance|mitel|ruckus|qnap|synology|nas|vcenter)\b/.test(text);
+const isAppliance = (text: string) => /\b(appliance|mitel|ruckus|qvsa|qnap|synology|nas|ups|pdu|controller|vcenter)\b/.test(text);
+
+/**
+ * Linux, Unix, ESXi or an appliance is often a backup box or a host that never joins the domain: whatever
+ * else the device looks like, Active Directory is expected of it only as the appliance row says.
+ */
+export function adRowOf(matrixKey: MatrixKey, evidence: { type: string; os: string; name: string }): MatrixKey {
+  const os = spaced(evidence.os).toLowerCase();
+  const all = [os, evidence.type.toLowerCase(), evidence.name.toLowerCase()].join(' ');
+  return isLinux(os) || isUnix(os) || isEsxi(all) || isAppliance(all) ? 'esxi_appliance' : matrixKey;
+}
 
 /** Where a classification lands in the expectations matrix. Every server lands in a server row, never in "unknown". */
 export function matrixKeyOf(assetClass: AssetClass, subClass: string, os: string): MatrixKey {
@@ -119,4 +130,4 @@ export function classify(evidence: { type: string; os: string; name: string }, p
   return { ...found, matrixKey: matrixKeyOf(found.assetClass, found.subClass, evidence.os), isServer: found.assetClass === 'server' };
 }
 
-export const isWindowsClient = (os: string) => /\bwindows\s+(10|11)\b/i.test(os) && !/\bserver\b/i.test(os);
+export const isWindowsClient = (os: string) => /\bwin(dows)?\s*(10|11)\b/i.test(os) && !/\bserver\b/i.test(os);

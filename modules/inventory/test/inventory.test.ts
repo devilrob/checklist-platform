@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { classify, hasWord } from '../src/classify.js';
-import { consolidate, issuesOf, summarize } from '../src/consolidate.js';
+import { consolidate, issuesOf, summarize, suggestSophos } from '../src/consolidate.js';
 import { DEFAULT_SETTINGS, type SourceKey, type SourceRecord } from '../src/model.js';
 import { normalizeName, osFamily, timeOf } from '../src/normalize.js';
 import { readTable, Refused } from '../src/readers.js';
@@ -17,7 +17,9 @@ const rowsOf = (text: string, name = 'file.csv') => readTable(csv(text), name);
 describe('names', () => {
   it('joins on the exact name, without the domain, and keeps real accents', () => {
     expect(normalizeName('pc-01.corp.example.com')).toBe('PC-01');
-    expect(normalizeName('PC_RECEPCIÓN 1$')).toBe('PC-RECEPCIÓN-1');
+    expect(normalizeName('PC_RECEPCIÓN 1$')).toBe('PC-RECEPCIÓN1');
+    // As in V7: a space written by one system and not by another is the same device.
+    expect(normalizeName('DESK 01')).toBe(normalizeName('desk01'));
     expect(normalizeName('10.1.2.3')).toBe('10.1.2.3');
     expect(normalizeName('  ')).toBe('');
     expect(normalizeName('--')).toBe('');
@@ -162,6 +164,30 @@ describe('consolidation', () => {
     expect(mac!.expected).not.toContain('intune');
     const [server] = run([{ source: 'ad', records: [record('SRV-1', { os: 'Windows Server 2022' })] }]);
     expect(server).toMatchObject({ isServer: true, expected: ['locationLogic', 'ad'], missing: ['locationLogic'] });
+  });
+
+  it('does not expect Intune of a device whose OS nothing reports', () => {
+    const [asset] = run([{ source: 'ad', records: [record('LPT-1')] }]);
+    expect(asset!.expected).toContain('ad');
+    expect(asset!.expected).not.toContain('intune');
+  });
+
+  it('asks Active Directory of Linux and appliances only as the appliance row says', () => {
+    for (const [name, os] of [['LPT-2', 'Ubuntu 22.04 Desktop'], ['NAS-BACKUP', 'Windows 11']] as const) {
+      const [asset] = run([{ source: 'manageEngine', records: [record(name, { os })] }]);
+      expect(asset!.expected).not.toContain('ad');
+    }
+  });
+
+  it('suggests a Sophos record with a lookalike name and never joins it', () => {
+    const suggest = (sophos: string[]) => {
+      const all = run([{ source: 'ad', records: [record('RECEPTION-DESK-7')] }, { source: 'sophos', records: sophos.map((name) => record(name)) }]);
+      return suggestSophos(all, all).find((asset) => asset.key === 'RECEPTION-DESK-7')!;
+    };
+    expect(suggest(['RECEPTON-DESK-7'])).toMatchObject({ possibleSophos: 'RECEPTON-DESK-7', mdr: '' });
+    // Another number is another machine, and two equally close names suggest neither.
+    expect(suggest(['RECEPTON-DESK-8']).possibleSophos).toBe('');
+    expect(suggest(['RECEPTON-DESK-7', 'RECEPTIO-DESK-7']).possibleSophos).toBe('');
   });
 
   it('picks the address of the agent that spoke last, then the directory, then the asset record', () => {

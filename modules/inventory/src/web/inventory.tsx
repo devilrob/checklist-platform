@@ -151,7 +151,7 @@ export function InventoryPage({ permissions }: { permissions: string[] }) {
             {data.items.length > 0 && <Table headings={[t('inventory.name'), t('inventory.kind'), t('inventory.os'), t('inventory.address'), t('inventory.present'), t('inventory.gaps'), t('inventory.person')]}>
               {data.items.map((asset) => (
                 <tr key={asset.key}>
-                  <td><button type="button" className="underline" onClick={() => setOpen(asset.key)}>{asset.name}</button></td>
+                  <td><button type="button" className="underline" onClick={() => setOpen(asset.key)}>{asset.name}</button>{asset.possibleSophos && <p className="text-sm opacity-80">{t('inventory.possibleSophos', { name: asset.possibleSophos })}</p>}</td>
                   <td>{t(`inventory.classes.${asset.assetClass}`)}</td>
                   <td>{asset.os || '—'}{asset.osConflict && ' ⚠'}</td>
                   <td>{asset.ip || '—'}</td>

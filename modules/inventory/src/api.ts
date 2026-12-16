@@ -5,7 +5,7 @@ import { audit, writeSetting } from '@platform/core';
 import { type CurrentSession, DB, Permission, RequestId, RequiresModule, Session, Validate } from '@platform/core/nest';
 import type { Db } from '@platform/db';
 import { and, desc, eq } from 'drizzle-orm';
-import { consolidate, issuesOf, summarize } from './consolidate.js';
+import { consolidate, issuesOf, summarize, suggestSophos } from './consolidate.js';
 import { manifest } from './manifest.js';
 import {
   type Asset, type AssetPage, type ExpectedColumn, type Issue, PAGE_SIZE, SETTINGS_KEY, type Settings, settingsSchema, SOURCES, type SnapshotInfo, type SourceKey,
@@ -118,7 +118,7 @@ class InventoryController {
       return true;
     });
     const page = Math.max(1, Math.floor(Number(pageText)) || 1);
-    return { items: filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total: filtered.length, page, pageSize: PAGE_SIZE, summary: summarize(assets), empty };
+    return { items: suggestSophos(assets, filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)), total: filtered.length, page, pageSize: PAGE_SIZE, summary: summarize(assets), empty };
   }
 
   @Get('assets/:key')
@@ -127,7 +127,7 @@ class InventoryController {
     const { assets, records } = await this.assets(session);
     const asset = assets.find((entry) => entry.key === key);
     if (!asset) throw notFound();
-    return { asset, issues: issuesOf(asset), records: records.flatMap(({ source, records: list }) => { const record = list.find((entry) => entry.name === key); return record ? [{ source, record }] : []; }) };
+    return { asset: suggestSophos(assets, [asset])[0]!, issues: issuesOf(asset), records: records.flatMap(({ source, records: list }) => { const record = list.find((entry) => entry.name === key); return record ? [{ source, record }] : []; }) };
   }
 
   @Get('settings')

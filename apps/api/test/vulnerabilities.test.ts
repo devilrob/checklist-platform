@@ -359,6 +359,42 @@ describe('keeping the evidence honest', () => {
   });
 });
 
+describe('a device whose name is now spelled differently', () => {
+  it('keeps its findings, owner and history instead of starting new ones', async () => {
+    const devices = (name: string) => admin.upload('/api/inventory/snapshots?source=ad', 'ad.csv', Buffer.from(`Name,Operating System,IPv4 Address\n${name},Windows 11 Pro,10.0.0.30\n`, 'utf8'));
+    const scan = (end: string) => load(report({ task: 'task-desk', end, hosts: ['10.0.0.30'], results: [{ id: uuid(), host: '10.0.0.30', oid: hexOid(900), severity: 9 }] }));
+    await devices('DESK-30');
+    await scan('2027-03-01T10:00:00Z');
+    const before = await byOid(900);
+    // "DESK 30" used to be joined as DESK-30 and is DESK30 now.
+    await devices('DESK 30');
+    expect((await scan('2027-03-02T10:00:00Z')).body.outcome).toMatchObject({ created: 0, seenAgain: 1 });
+    expect(await byOid(900)).toMatchObject({ id: before.id, assetKey: 'DESK30', firstSeen: before.firstSeen });
+  });
+});
+
+describe('two old spellings that could be one device', () => {
+  it('leaves both alone instead of moving or closing them while the weakness is still there', async () => {
+    const devices = (rows: string) => admin.upload('/api/inventory/snapshots?source=ad', 'ad.csv', Buffer.from(`Name,Operating System,IPv4 Address\n${rows}`, 'utf8'));
+    const scan = (end: string, ips: string[]) => load(report({ task: 'task-two', end, hosts: ips, results: ips.map((ip) => ({ id: uuid(), host: ip, oid: hexOid(901), severity: 9 })) }));
+    await devices('Q-R-31,Windows 11 Pro,10.0.0.31\nQR-31,Windows 11 Pro,10.0.0.32\n');
+    await scan('2027-04-01T10:00:00Z', ['10.0.0.31', '10.0.0.32']);
+    await devices('QR31,Windows 11 Pro,10.0.0.31\n');
+    expect((await scan('2027-04-02T10:00:00Z', ['10.0.0.31'])).body.outcome).toMatchObject({ created: 1, pendingValidation: 0, remediated: 0 });
+    const rows = (await findings()).items.filter((item: { oid: string }) => item.oid === hexOid(901));
+    const states = async () => (await findings()).items.filter((item: { oid: string }) => item.oid === hexOid(901)).map((item: { assetKey: string; status: string }) => `${item.assetKey} ${item.status}`).sort();
+    expect(rows.length).toBe(3);
+    expect(await states()).toEqual(['Q-R-31 OPEN', 'QR-31 OPEN', 'QR31 OPEN']);
+    // A clean report puts them in doubt; seeing the weakness again takes the doubt away, for the old ones too.
+    await admin.call('PUT', '/api/inventory/settings', { ...(await admin.call('GET', '/api/inventory/settings')).body, vulnerabilities: { ...(await admin.call('GET', '/api/inventory/settings')).body.vulnerabilities, confirmations: 2 } });
+    const clean = (end: string) => load(report({ task: 'task-two', end, hosts: ['10.0.0.31'] }));
+    await clean('2027-04-03T10:00:00Z');
+    await scan('2027-04-04T10:00:00Z', ['10.0.0.31']);
+    await clean('2027-04-05T10:00:00Z');
+    expect((await states()).filter((state: string) => state.endsWith('REMEDIATED'))).toEqual([]);
+  });
+});
+
 describe('settings', () => {
   it('carries the rules of this module and refuses nonsense', async () => {
     const current = (await admin.call('GET', '/api/inventory/settings')).body;
