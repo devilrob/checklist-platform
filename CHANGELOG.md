@@ -3,6 +3,19 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.10
+
+User provisioning now does what version 7 did. It starts in **simulation**: nothing is changed until you switch it on under *User provisioning > Settings*.
+
+- Copying a person brings their folder (OU), description and mail domains. Groups that people in the same role already have are suggested, and the screen says why.
+- Microsoft 365 groups, distribution lists and shared mailboxes can be read and, with their switches on, given to the new account.
+- Privileged groups can be given after a confirmation with your password. Changes in Active Directory use your own AD administrator account, asked for when needed.
+- Membership review shows more about a person before you change anything.
+- New *Activity* and *Health* screens for administrators; *Health* can try the connections.
+- Changes to memberships have their own switches (Active Directory and Microsoft 365), off by default.
+
+Not tried against a real Active Directory, Microsoft 365 or Exchange. Try it first with a test account.
+
 ## 8.0.0-rc.9
 
 - Same as 8.0.0-rc.7 (Check now button, 5-minute release check, visible check failures). Version 8.0.0-rc.8 was a trial that does not start on purpose: skip it.
