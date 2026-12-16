@@ -75,6 +75,62 @@ export const DEFAULT_EXPECTATIONS: Expectations = {
 
 export const expectationsSchema = z.object(Object.fromEntries(MATRIX_KEYS.map((key) => [key, z.object(Object.fromEntries(EXPECTED_COLUMNS.map((column) => [column, z.boolean()])))]))) as unknown as z.ZodType<Expectations>;
 
+export const NOTE_STATUSES = ['Needs Review', 'Approved Exception'] as const;
+export type NoteStatus = (typeof NOTE_STATUSES)[number];
+export const MAX_NOTE_LENGTH = 5000;
+/** The kinds of gap a note can be about, under V7's names. "Missing Systems" is several at once. */
+export const NOTE_ISSUES = ['Missing Intune', 'Missing MDR', 'Missing ManageEngine', 'Missing AD', 'Missing Location Logic', 'No Valid IP', 'Missing Systems'] as const;
+export type NoteIssue = (typeof NOTE_ISSUES)[number];
+
+const threshold = z.number().int().min(0).max(100);
+export const notePolicySchema = z.object({
+  /** The report is not produced while a required note is missing. */
+  requireBeforeReport: z.boolean(),
+  /** An approved exception no longer counts as open. */
+  excludeApproved: z.boolean(),
+  required: z.array(z.enum(NOTE_ISSUES)),
+  /** The gaps that count in the summary and the action lists. */
+  priority: z.array(z.enum(NOTE_ISSUES)),
+  thresholds: z.object({ intune: threshold, mdr: threshold, ipReadiness: threshold }),
+});
+export type NotePolicy = z.infer<typeof notePolicySchema>;
+export const DEFAULT_NOTE_POLICY: NotePolicy = {
+  requireBeforeReport: true,
+  excludeApproved: true,
+  required: ['Missing Intune', 'Missing MDR', 'Missing ManageEngine', 'Missing AD'],
+  priority: [...NOTE_ISSUES],
+  thresholds: { intune: 95, mdr: 95, ipReadiness: 95 },
+};
+
+export interface NoteEntry {
+  key: string;
+  assetKey: string;
+  device: string;
+  subClass: string;
+  os: string;
+  ip: string;
+  issues: NoteIssue[];
+  problem: string;
+  status: NoteStatus;
+  note: string;
+  updatedBy: string;
+  updatedAt: string;
+  satisfied: boolean;
+  required: boolean;
+  closed: boolean;
+  inSummary: boolean;
+  stale: boolean;
+  claimsCoverage: boolean;
+}
+
+export interface NotesAnswer {
+  items: NoteEntry[];
+  /** Notes kept for devices that have no gap now. */
+  resolved: { noteKey: string; device: string; problem: string; status: NoteStatus; note: string; updatedBy: string; updatedAt: string; archived: boolean }[];
+  missingRequired: number;
+  blocksReport: boolean;
+}
+
 export const settingsSchema = z.object({
   /** A device not seen by a source for this long still counts as present there, but is flagged. */
   staleDays: z.number().int().min(1).max(3650),
@@ -93,6 +149,7 @@ export const settingsSchema = z.object({
   retentionDays: z.number().int().min(7).max(3650),
   /** Optional sheets of the Excel report. */
   workbook: z.object({ actionSheets: z.boolean(), debug: z.boolean() }).default({ actionSheets: true, debug: false }),
+  notes: notePolicySchema.default(DEFAULT_NOTE_POLICY),
   vulnerabilities: z.object({
     /** A scanner result below this quality of detection is not recorded as a finding. */
     minQod: z.number().int().min(0).max(100),
@@ -116,6 +173,7 @@ export const DEFAULT_SETTINGS: Settings = {
   includeDefenderOnly: true,
   retentionDays: 180,
   workbook: { actionSheets: true, debug: false },
+  notes: DEFAULT_NOTE_POLICY,
   vulnerabilities: { minQod: 70, confirmations: 2, slaDays: { critical: 7, high: 30, medium: 90, low: 180 }, warnPercent: 80, riskMaxDays: 365 },
 };
 

@@ -17,6 +17,7 @@ import { snapshots } from './schema.js';
 import { currentRecords, currentSnapshots, infoOf, readSettings, withoutRecords } from './store.js';
 
 import { InsightsController } from './insights-api.js';
+import { NotesController } from './notes-api.js';
 import { VulnerabilitiesController } from './vulnerabilities-api.js';
 
 export { manifest } from './manifest.js';
@@ -153,5 +154,5 @@ class InventoryController {
   }
 }
 
-@Module({ controllers: [InventoryController, VulnerabilitiesController, InsightsController] })
+@Module({ controllers: [InventoryController, VulnerabilitiesController, InsightsController, NotesController] })
 export class InventoryModule {}

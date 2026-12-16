@@ -6,7 +6,7 @@ consolidation and Live Inventory parts of V7 Inventory Master, plus Greenbone fi
 and risk acceptance (ADR 0013). Also the Excel export, DOCX finding records and the analysis charts (ADR 0014). Connectors that fetch from
 the systems' APIs come in a later part.
 
-- Permissions: `inventory.read` (admin, operator), `inventory.upload` (admin, operator), `inventory.manage` (admin);
+- Permissions: `inventory.notes.write` (admin, operator), `inventory.notes.approve` (admin), `inventory.read` (admin, operator), `inventory.upload` (admin, operator), `inventory.manage` (admin);
   `inventory.vulns.read|upload|work` (admin, operator) and `inventory.vulns.approve` (admin).
 - Nothing here contacts a system. An upload (`POST snapshots?source=`) is parsed by `readers.ts` and
   `records.ts` and stored whole as a row of `inventory_snapshots`; the newest of each source is the one in
@@ -34,6 +34,9 @@ the systems' APIs come in a later part.
 - `location-logic.ts` splits a Location Logic report as V7 does: in a mixed one only computers are devices, network
   equipment goes to its own sheet (and stays listed with nothing expected). `report.ts` says what the Excel report
   says (devices, network, summary, action lists); `export.ts` only draws it.
+- Notes (`notes.ts` pure, `notes-api.ts`): keyed by device and its set of gaps; without the approve permission an
+  approval is saved as "Needs Review"; each change keeps the earlier version. The report answers 400 `notes_required`
+  while the policy (`settings.notes`) asks for a missing note.
 - Tests use the compiled `dist` of this module: run `pnpm exec tsc -b` here before the API tests.
 - The daily task also reopens findings whose accepted risk has ended (`expireRisks`).
 - `insights-api.ts`: analysis (`analytics.ts`, pure), Excel (`export.ts`; every cell goes through `safe`), and finding records

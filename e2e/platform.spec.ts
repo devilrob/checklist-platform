@@ -311,6 +311,16 @@ test('inventory joins uploaded exports and shows what is missing', async ({ page
   await page.getByLabel('Search').fill('srv');
   await expect(page.getByRole('button', { name: 'LPT-1' })).toBeHidden();
 
+  // The report waits for the required notes; writing them opens it.
+  await expect(page.getByText('the report cannot be downloaded yet')).toBeVisible();
+  await page.getByRole('link', { name: 'Notes', exact: true }).click();
+  await page.getByRole('button', { name: 'Select or clear this page' }).click();
+  await page.getByLabel('Note for the selected devices').fill('Agent rollout pending');
+  await page.getByRole('button', { name: /^Save for \d+ selected$/ }).click();
+  await expect(page.getByText('Saved: ')).toBeVisible();
+  await page.getByRole('link', { name: 'Devices', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Download the Excel report' })).toBeVisible();
+
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await expect(page.getByText('What each kind of device must be present in')).toBeVisible();
   await page.getByRole('button', { name: 'Save' }).click();

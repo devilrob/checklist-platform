@@ -1,6 +1,8 @@
-import { ApiError, Notice } from '@platform/ui';
+import { api, ApiError, Notice } from '@platform/ui';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import type { NotesAnswer } from '../model.js';
 
 export function Problem({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -11,10 +13,21 @@ export function Problem({ error }: { error: unknown }) {
 
 export const when = (value: string | null, language: string) => (value ? new Date(value).toLocaleString(language) : '—');
 
+/** The report link, or why there is none yet: the policy can ask for the notes first. */
+export function ReportLink({ label }: { label: string }) {
+  const { t } = useTranslation();
+  const notes = useQuery({ queryKey: ['inventory', 'notes'], queryFn: () => api<NotesAnswer>('GET', '/api/inventory/notes') });
+  if (notes.data?.blocksReport) {
+    return <Notice tone="info">{t('inventory.notes.blocking', { count: notes.data.missingRequired })} <Link className="underline" to="/inventory/notes">{t('inventory.notes.write')}</Link></Notice>;
+  }
+  return <p><a className="underline" href="/api/inventory/export.xlsx">{label}</a></p>;
+}
+
 export function Tabs({ permissions, current }: { permissions: string[]; current: string }) {
   const { t } = useTranslation();
   const tabs = [
     { to: '/inventory', label: t('inventory.devices') },
+    { to: '/inventory/notes', label: t('inventory.notes.title') },
     permissions.includes('inventory.vulns.read') && { to: '/inventory/vulnerabilities', label: t('inventory.vulns.title') },
     permissions.includes('inventory.manage') && { to: '/inventory/settings', label: t('inventory.settings') },
   ].filter(Boolean) as { to: string; label: string }[];

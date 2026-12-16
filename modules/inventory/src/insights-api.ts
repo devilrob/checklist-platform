@@ -1,5 +1,5 @@
 import { suggestSophos } from './consolidate.js';
-import { Controller, ConflictException, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Body, Res } from '@nestjs/common';
+import { BadRequestException, Controller, ConflictException, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Body, Res } from '@nestjs/common';
 import { audit } from '@platform/core';
 import { type CurrentSession, DB, Permission, RequestId, RequiresModule, Session, Validate } from '@platform/core/nest';
 import type { Db } from '@platform/db';
@@ -11,8 +11,9 @@ import { DOCX_MIME, type DocumentKind, type FindingFacts, hashOf, remediationCon
 import { workbook } from './export.js';
 import { sha256 as hash } from './hash.js';
 import { manifest } from './manifest.js';
+import { missingRequired, noteItems } from './notes.js';
 import { documents, findingEvents, findings, scanReports } from './schema.js';
-import { currentSnapshots, loadReport, readSettings } from './store.js';
+import { currentSnapshots, loadNotes, loadReport, readSettings } from './store.js';
 import { view } from './vulnerabilities-api.js';
 
 interface Reply {
@@ -59,17 +60,23 @@ export class InsightsController {
   @Permission('inventory.vulns.read')
   async exportExcel(@Session() session: CurrentSession, @RequestId() requestId: string, @Res() reply: Reply) {
     const orgId = session.orgId;
-    const [{ settings, assets, network }, rows, coverage, uploads, reports] = await Promise.all([
+    const [{ settings, assets, network }, rows, coverage, uploads, reports, saved] = await Promise.all([
       loadReport(this.db, orgId), this.db.select().from(findings).where(eq(findings.orgId, orgId)), coverageOf(this.db, orgId), currentSnapshots(this.db, orgId),
       this.db.select({ id: scanReports.id }).from(scanReports).where(eq(scanReports.orgId, orgId)).limit(1),
+      loadNotes(this.db, orgId),
     ]);
+    const notes = noteItems(assets, saved, settings.notes);
+    const unwritten = missingRequired(notes);
+    if (settings.notes.requireBeforeReport && unwritten.length) {
+      throw new BadRequestException({ error: 'notes_required', count: unwritten.length, devices: unwritten.slice(0, 25).map((item) => ({ device: item.asset.name, problem: item.problem })) });
+    }
     const keys = new Set(assets.map((asset) => asset.key));
     const now = new Date();
     const content = await workbook({
       assets: suggestSophos(assets, assets), network, findings: rows.map((row) => view(row, settings.vulnerabilities, keys, now.getTime())), coverage: coverage.rows, now,
       withFindings: reports.length ? new Set(rows.filter((row) => row.status !== 'REMEDIATED').map(ownersIn(assets))) : null,
       findingAddresses: new Set(rows.filter((row) => row.status !== 'REMEDIATED').map((row) => row.ip)),
-      sheets: settings.workbook, uploads: Object.values(uploads),
+      sheets: settings.workbook, uploads: Object.values(uploads), notes, policy: settings.notes,
     });
     await audit(this.db, { orgId, actor: session.email, action: 'inventory.export', detail: { devices: assets.length, findings: rows.length }, requestId });
     reply

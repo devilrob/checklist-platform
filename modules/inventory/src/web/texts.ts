@@ -35,6 +35,21 @@ const en = {
   patterns: 'Host name patterns', patternsHelp: 'Used only when neither the type nor the OS says what a device is. One regular expression per line, matched against the upper-case name.',
   patternKinds: { laptop: 'Laptops', workstation: 'Workstations', server: 'Servers', pos: 'Points of sale' },
   save: 'Save', saved: 'Saved.', vulns: vulnerabilitiesEn,
+  notes: {
+    title: 'Notes', help: 'Say why a device is missing from a system. A note belongs to the device and that set of gaps: when they change, a new note is asked for.',
+    write: 'Write the notes', note: 'Note', status: 'State', statuses: { 'Needs Review': 'Needs review', 'Approved Exception': 'Approved exception' },
+    views: { pending: 'Without a note', documented: 'With a note, under review', approved: 'Approved exceptions', all: 'All' }, show: 'Show', none: 'Nothing in this view.',
+    required: 'A note is required.', stale: 'Under review for over 30 days: confirm it again.', claims: 'The note says it is protected, but the data still shows no MDR. Check the note or the source.',
+    by: 'Last changed by {{who}}, {{when}}', history: 'Earlier versions', noHistory: 'This note has not changed.',
+    saved: 'Saved: {{count}}.', awaiting: '{{count}} saved for review: only someone who approves can make an exception.', gone: '{{count}} no longer match a current gap and were not saved.',
+    select: 'Select {{device}}', selectPage: 'Select or clear this page', bulk: 'One note for several devices', bulkNote: 'Note for the selected devices', bulkStatus: 'State for the selected devices', apply: 'Save for {{count}} selected',
+    blocking: '{{count}} required notes are missing, so the report cannot be downloaded yet.', pendingCount: '{{count}} required notes are missing.',
+    resolved: 'Notes without a current gap ({{count}})', archived: 'old',
+    policy: 'Notes and exceptions', requireBeforeReport: 'Do not produce the report while a required note is missing', excludeApproved: 'Approved exceptions no longer count as open',
+    requiredList: 'A note is required for', priorityList: 'Counted in the summary and action lists',
+    issues: { 'Missing Intune': 'Missing from Intune', 'Missing MDR': 'Missing MDR', 'Missing ManageEngine': 'Missing from ManageEngine', 'Missing AD': 'Missing from Active Directory', 'Missing Location Logic': 'Missing from Location Logic', 'No Valid IP': 'No valid address', 'Missing Systems': 'Missing from several systems' },
+    thresholds: { intune: 'Intune coverage target (%)', mdr: 'MDR coverage target (%)', ipReadiness: 'Address coverage target (%)' },
+  },
   errors: {
     failed: 'Something went wrong. Try again.', unknown_source: 'That system is not known.', file_required: 'Choose a file.', file_too_large: 'The file is too large (20 MB at most).',
     unreadable: 'The file could not be read. Use CSV or .xlsx (older .xls files are not supported).', encoding: 'The file text encoding is not supported. Save it as CSV UTF-8.',
@@ -43,7 +58,7 @@ const en = {
     not_a_report: 'This is not a Greenbone report. Export the report as XML.', report_not_finished: 'The scan has not finished: load the report once it is done.', no_task: 'The report does not say which task it belongs to.', no_scan_date: 'The report has no end date.',
     report_already_loading: 'Someone is loading this report right now.', assignee_invalid: 'Choose an active person.', reason_required: 'Write a reason.', assignee_required: 'Assign the finding first.', invalid_transition: 'That action does not fit the state of the finding.',
     risk_expiry_invalid: 'The date must be in the future and inside the longest term.', risk_already_pending: 'A request is already waiting for approval.', risk_request_expired: 'The date of this request has passed: reject it and ask again.', document_not_allowed: 'A record cannot be made for a finding in this state.', evidence_required: 'Record the fix evidence first.', no_pending_risk: 'There is no request to decide.', own_request: 'Someone else must decide on your request.',
-    module_disabled: 'This module is switched off.', too_many_requests: 'Too many requests. Wait a minute.',
+    notes_required: 'Required notes are missing.', key_required: 'Choose a note.', module_disabled: 'This module is switched off.', too_many_requests: 'Too many requests. Wait a minute.',
   },
 };
 
@@ -78,6 +93,21 @@ const es: typeof en = {
   patterns: 'Patrones de nombre', patternsHelp: 'Se usan solo cuando ni el tipo ni el SO dicen qué es un equipo. Una expresión regular por línea, sobre el nombre en mayúsculas.',
   patternKinds: { laptop: 'Portátiles', workstation: 'Puestos de trabajo', server: 'Servidores', pos: 'Puntos de venta' },
   save: 'Guardar', saved: 'Guardado.', vulns: vulnerabilitiesEs,
+  notes: {
+    title: 'Notas', help: 'Explica por qué un equipo falta en un sistema. La nota es del equipo y de ese conjunto de faltas: si cambian, se pide una nueva.',
+    write: 'Escribir las notas', note: 'Nota', status: 'Estado', statuses: { 'Needs Review': 'En revisión', 'Approved Exception': 'Excepción aprobada' },
+    views: { pending: 'Sin nota', documented: 'Con nota, en revisión', approved: 'Excepciones aprobadas', all: 'Todas' }, show: 'Mostrar', none: 'Nada en esta vista.',
+    required: 'La nota es obligatoria.', stale: 'Lleva más de 30 días en revisión: confírmala otra vez.', claims: 'La nota dice que está protegido, pero los datos siguen sin MDR. Revisa la nota o la fuente.',
+    by: 'Último cambio de {{who}}, {{when}}', history: 'Versiones anteriores', noHistory: 'Esta nota no ha cambiado.',
+    saved: 'Guardadas: {{count}}.', awaiting: '{{count}} quedaron en revisión: solo quien aprueba puede crear una excepción.', gone: '{{count}} ya no corresponden a una falta actual y no se guardaron.',
+    select: 'Seleccionar {{device}}', selectPage: 'Seleccionar o limpiar esta página', bulk: 'Una nota para varios equipos', bulkNote: 'Nota para los equipos seleccionados', bulkStatus: 'Estado para los seleccionados', apply: 'Guardar en {{count}} seleccionados',
+    blocking: 'Faltan {{count}} notas obligatorias, así que el reporte no se puede descargar todavía.', pendingCount: 'Faltan {{count}} notas obligatorias.',
+    resolved: 'Notas sin falta actual ({{count}})', archived: 'antigua',
+    policy: 'Notas y excepciones', requireBeforeReport: 'No generar el reporte mientras falte una nota obligatoria', excludeApproved: 'Las excepciones aprobadas dejan de contar como abiertas',
+    requiredList: 'La nota es obligatoria para', priorityList: 'Cuentan en el resumen y las listas de acciones',
+    issues: { 'Missing Intune': 'Falta en Intune', 'Missing MDR': 'Falta MDR', 'Missing ManageEngine': 'Falta en ManageEngine', 'Missing AD': 'Falta en Active Directory', 'Missing Location Logic': 'Falta en Location Logic', 'No Valid IP': 'Sin dirección válida', 'Missing Systems': 'Falta en varios sistemas' },
+    thresholds: { intune: 'Meta de cobertura Intune (%)', mdr: 'Meta de cobertura MDR (%)', ipReadiness: 'Meta de direcciones (%)' },
+  },
   errors: {
     failed: 'Algo salió mal. Inténtalo otra vez.', unknown_source: 'Ese sistema no existe.', file_required: 'Elige un archivo.', file_too_large: 'El archivo es demasiado grande (20 MB como máximo).',
     unreadable: 'No se pudo leer el archivo. Usa CSV o .xlsx (los .xls antiguos no se admiten).', encoding: 'La codificación del texto no se admite. Guárdalo como CSV UTF-8.',
@@ -86,7 +116,7 @@ const es: typeof en = {
     not_a_report: 'Esto no es un informe de Greenbone. Exporta el informe como XML.', report_not_finished: 'El escaneo no ha terminado: carga el informe cuando acabe.', no_task: 'El informe no dice a qué tarea pertenece.', no_scan_date: 'El informe no tiene fecha de fin.',
     report_already_loading: 'Alguien está cargando este informe ahora mismo.', assignee_invalid: 'Elige una persona activa.', reason_required: 'Escribe un motivo.', assignee_required: 'Asigna primero el hallazgo.', invalid_transition: 'Esa acción no encaja con el estado del hallazgo.',
     risk_expiry_invalid: 'La fecha debe ser futura y dentro del plazo máximo.', risk_already_pending: 'Ya hay una solicitud esperando aprobación.', risk_request_expired: 'La fecha de esta solicitud ya pasó: recházala y pídela otra vez.', document_not_allowed: 'No se puede crear la constancia con el hallazgo en este estado.', evidence_required: 'Registra primero la evidencia de la corrección.', no_pending_risk: 'No hay solicitud que decidir.', own_request: 'Otra persona debe decidir sobre tu solicitud.',
-    module_disabled: 'Este módulo está apagado.', too_many_requests: 'Demasiadas solicitudes. Espera un minuto.',
+    notes_required: 'Faltan notas obligatorias.', key_required: 'Elige una nota.', module_disabled: 'Este módulo está apagado.', too_many_requests: 'Demasiadas solicitudes. Espera un minuto.',
   },
 };
 
