@@ -43,25 +43,40 @@ export const settingsSchema = z.object({
   exchangeAppId: z.string().trim().max(100).regex(/^[A-Za-z0-9.-]*$/),
   exchangeOrganization: z.string().trim().max(200).regex(/^[A-Za-z0-9.-]*$/),
   exchangeThumbprint: z.string().trim().regex(/^([A-Fa-f0-9]{40})?$/, 'invalid_thumbprint'),
+  /** Off: Exchange is only read. On: new accounts may be added to distribution lists and shared mailboxes. */
+  exchangeWrites: z.boolean(),
 });
 export type Settings = z.infer<typeof settingsSchema>;
 export const DEFAULT_SETTINGS: Settings = {
-  mode: 'simulated', server: '', baseDn: '', defaultOu: '', upnSuffix: '', company: '', credentialUsername: '', protectedGroups: [], powershellPath: '', retentionMonths: 60, graphTenantId: '', graphClientId: '', exchangeAppId: '', exchangeOrganization: '', exchangeThumbprint: '',
+  mode: 'simulated', server: '', baseDn: '', defaultOu: '', upnSuffix: '', company: '', credentialUsername: '', protectedGroups: [], powershellPath: '', retentionMonths: 60, graphTenantId: '', graphClientId: '', exchangeAppId: '', exchangeOrganization: '', exchangeThumbprint: '', exchangeWrites: false,
 };
 
 /** The most groups one plan holds. What is chosen by itself stops here: the rest is offered, never silently cut or refused. */
 export const MAX_AD_GROUPS = 200;
 export const MAX_CLOUD_ITEMS = 100;
 
-export const CLOUD_KINDS = ['security', 'm365'] as const;
+/** Groups Microsoft Graph adds people to, and what only Exchange can give. */
+export const GRAPH_KINDS = ['security', 'm365'] as const;
+export const EXCHANGE_KINDS = ['distribution', 'mailbox'] as const;
+export const CLOUD_KINDS = [...GRAPH_KINDS, ...EXCHANGE_KINDS] as const;
 export type CloudKind = (typeof CLOUD_KINDS)[number];
+export const MAILBOX_RIGHTS = ['FullAccess', 'SendAs', 'SendOnBehalf'] as const;
+export const isExchangeKind = (kind: CloudKind): boolean => (EXCHANGE_KINDS as readonly string[]).includes(kind);
 export const cloudItemSchema = z.object({
-  /** The group's identifier in Microsoft Graph: items without one are refused, never guessed. */
-  graphId: z.string().trim().regex(/^[0-9a-fA-F-]{36}$/, 'invalid_graph_id'),
+  /** A group's identifier in Microsoft Graph, or a shared mailbox's address: items without one are refused, never guessed. */
+  graphId: z.string().trim().min(1).max(200),
   name: z.string().trim().min(1).max(200),
   kind: z.enum(CLOUD_KINDS),
+  /** Only for a shared mailbox: which permission. */
+  right: z.enum(MAILBOX_RIGHTS).optional(),
+}).superRefine((item, context) => {
+  if (item.kind === 'mailbox') {
+    if (!item.right || !/^[^@\s]+@[^@\s]+$/.test(item.graphId)) context.addIssue({ code: 'custom', path: ['graphId'], message: 'invalid_mailbox' });
+  } else if (item.right || !/^[0-9a-fA-F-]{36}$/.test(item.graphId)) context.addIssue({ code: 'custom', path: ['graphId'], message: 'invalid_graph_id' });
 });
 export type CloudItem = z.infer<typeof cloudItemSchema>;
+/** What tells two entries of a plan apart: one mailbox can be in it once for each permission. */
+export const cloudKey = (item: Pick<CloudItem, 'graphId' | 'right'>): string => `${item.graphId.toLowerCase()}|${item.right ?? ''}`;
 
 export const planSchema = z.object({
   mode: z.enum(['template', 'manual']),
@@ -117,7 +132,7 @@ export function planVersionOf(plan: NormalizedPlan): string {
   const canonical = JSON.stringify([
     plan.sam, plan.upn, plan.displayName, plan.givenName, plan.surname, plan.targetOu, plan.department, plan.office, plan.title, plan.company, plan.description,
     plan.proxyAddresses ?? [],
-    [...plan.adGroups].map((entry) => entry.toLowerCase()).sort(), [...plan.cloudItems].map((entry) => entry.graphId.toLowerCase()).sort(),
+    [...plan.adGroups].map((entry) => entry.toLowerCase()).sort(), [...plan.cloudItems].map(cloudKey).sort(),
   ]);
   let hash = 0x811c9dc5;
   for (let index = 0; index < canonical.length; index += 1) {
@@ -161,6 +176,7 @@ export interface TaskRow {
   id: string;
   name: string;
   kind: CloudKind;
+  right: (typeof MAILBOX_RIGHTS)[number] | null;
   status: TaskStatus;
   attempts: number;
   error: string | null;
@@ -204,7 +220,10 @@ export interface MailboxView {
   syncedAt: string | null;
   /** Mailboxes whose permissions could not be read the last time: what is shown for them is older. */
   unread: number;
-  items: { name: string; smtp: string; rights: ('FullAccess' | 'SendAs' | 'SendOnBehalf')[]; coverage: number }[];
+  /** Whether a new account may be given these: Exchange writes are switched on. */
+  assignable: boolean;
+  /** `auto` are the rights put in a plan by themselves. */
+  items: { name: string; smtp: string; rights: ('FullAccess' | 'SendAs' | 'SendOnBehalf')[]; auto: ('FullAccess' | 'SendAs' | 'SendOnBehalf')[]; coverage: number }[];
 }
 
 /** For the settings screen. */

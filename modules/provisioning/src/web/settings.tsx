@@ -60,6 +60,8 @@ function Form({ initial }: { initial: Loaded }) {
           <Field label={t('provisioning.exchangeOrganization')} placeholder="example.onmicrosoft.com" value={form.exchangeOrganization} onChange={(event) => change({ exchangeOrganization: event.target.value })} />
           <Field label={t('provisioning.exchangeThumbprint')} hint={t('provisioning.exchangeThumbprintHint')} value={form.exchangeThumbprint} onChange={(event) => change({ exchangeThumbprint: event.target.value.replace(/\s/g, '') })} />
         </div>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={form.exchangeWrites} onChange={(event) => change({ exchangeWrites: event.target.checked })} /> {t('provisioning.exchangeWrites')}</label>
+        <p className="text-sm opacity-80">{t('provisioning.exchangeWritesHelp')}</p>
         <MailboxCache />
       </Card>
       <Card title={t('provisioning.keeping')}>

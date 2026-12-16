@@ -4,7 +4,7 @@ import { and, eq, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 import { connections } from './directory.js';
 import { syncMailboxes } from './mailbox-sync.js';
 import { manifest } from './manifest.js';
-import type { NormalizedPlan } from './model.js';
+import { type CloudKind, EXCHANGE_KINDS, GRAPH_KINDS, type NormalizedPlan } from './model.js';
 import { requests, tasks } from './schema.js';
 import { failureCode, textOf } from './service.js';
 import { passwordSecret, readSettings } from './store.js';
@@ -71,43 +71,92 @@ export async function createAccount(context: TaskContext, requestId: string, id:
 
 const backoffMinutes = (attempts: number) => Math.min(5 * 2 ** attempts, 360);
 
+/** Waiting work that is due, of accounts that exist. */
+const dueTasks = (context: TaskContext, kinds: readonly CloudKind[], limit: number) =>
+  context.db.select({ task: tasks, upn: requests.upn, sam: requests.sam, actor: requests.actor })
+    .from(tasks).innerJoin(requests, eq(requests.id, tasks.requestId))
+    .where(and(eq(tasks.orgId, context.orgId), eq(tasks.status, 'waiting'), inArray(tasks.kind, [...kinds]), lte(tasks.nextAt, new Date()), inArray(requests.status, ['created', 'partial'])))
+    .orderBy(tasks.nextAt).limit(limit);
+type Due = Awaited<ReturnType<typeof dueTasks>>[number];
+
+/** Claiming first means a task cancelled in the meantime is never written to the provider. */
+async function claim(context: TaskContext, id: string): Promise<number | null> {
+  const [claimed] = await context.db.update(tasks).set({ status: 'applying', updatedAt: new Date() })
+    .where(and(eq(tasks.id, id), eq(tasks.status, 'waiting'), lte(tasks.nextAt, new Date()))).returning({ attempts: tasks.attempts });
+  return claimed ? claimed.attempts + 1 : null;
+}
+
+/** Keeps what the provider answered: done, given up, or to be tried again later. */
+async function settle(context: TaskContext, { task, sam, actor }: Due, outcome: GraphOutcome, attempts: number, requestId: string): Promise<void> {
+  const { db, orgId } = context;
+  const now = new Date();
+  const mine = and(eq(tasks.id, task.id), eq(tasks.status, 'applying'));
+  const what = { requestId: task.requestId, sam, group: task.name, ...(task.permission ? { permission: task.permission } : {}) };
+  if (outcome.result === 'added' || outcome.result === 'already') {
+    await db.update(tasks).set({ status: 'applied', attempts, error: null, updatedAt: now }).where(mine);
+    await audit(db, { orgId, actor, action: 'provisioning.cloud.applied', detail: what, requestId });
+    return;
+  }
+  const reason = outcome.result === 'refused' || outcome.result === 'wait' ? outcome.reason : '';
+  if (outcome.result === 'refused' || attempts >= MAX_ATTEMPTS) {
+    await db.update(tasks).set({ status: 'failed', attempts, error: reason, updatedAt: now }).where(mine);
+    await audit(db, { orgId, actor, action: 'provisioning.cloud.failed', detail: { ...what, reason }, requestId });
+  } else {
+    await db.update(tasks).set({ status: 'waiting', attempts, error: reason, nextAt: new Date(now.getTime() + backoffMinutes(attempts) * 60_000), updatedAt: now }).where(mine);
+  }
+}
+
 /** One pass over the cloud groups that are waiting: add what can be added, schedule what must wait, stop what cannot work. */
 export async function applyCloudTasks(context: TaskContext, requestId: string): Promise<void> {
   const { db, orgId, secrets } = context;
-  const due = await db.select({ task: tasks, upn: requests.upn, sam: requests.sam, actor: requests.actor, status: requests.status })
-    .from(tasks).innerJoin(requests, eq(requests.id, tasks.requestId))
-    .where(and(eq(tasks.orgId, orgId), eq(tasks.status, 'waiting'), lte(tasks.nextAt, new Date()), inArray(requests.status, ['created', 'partial']))).limit(25);
+  const due = await dueTasks(context, GRAPH_KINDS, 25);
   if (!due.length) return;
   const settings = await readSettings(db, orgId);
   // Choosing the simulation stops every write to a provider, including the ones already queued.
   if (settings.mode !== 'live') return;
   const cloud = await connections().cloud(orgId, settings, secrets);
-  for (const { task, upn, sam, actor } of due) {
-    // Claiming first means a task cancelled in the meantime is never written to the provider.
-    const [claimed] = await db.update(tasks).set({ status: 'applying', updatedAt: new Date() })
-      .where(and(eq(tasks.id, task.id), eq(tasks.status, 'waiting'), lte(tasks.nextAt, new Date()))).returning({ attempts: tasks.attempts });
-    if (!claimed) continue;
+  for (const entry of due) {
+    const attempts = await claim(context, entry.task.id);
+    if (attempts === null) continue;
     let outcome: GraphOutcome;
     try {
-      outcome = cloud ? await cloud.addMember(upn, task.graphId) : { result: 'wait', reason: 'Microsoft 365 is not connected yet: set it under Settings.' };
+      outcome = cloud ? await cloud.addMember(entry.upn, entry.task.graphId) : { result: 'wait', reason: 'Microsoft 365 is not connected yet: set it under Settings.' };
     } catch (error) {
       outcome = { result: 'wait', reason: textOf(error) };
     }
-    const attempts = claimed.attempts + 1;
-    const now = new Date();
-    if (outcome.result === 'added' || outcome.result === 'already') {
-      await db.update(tasks).set({ status: 'applied', attempts, error: null, updatedAt: now }).where(and(eq(tasks.id, task.id), eq(tasks.status, 'applying')));
-      await audit(db, { orgId, actor, action: 'provisioning.cloud.applied', detail: { requestId: task.requestId, sam, group: task.name }, requestId });
-      continue;
+    await settle(context, entry, outcome, attempts, requestId);
+  }
+}
+
+/** Whether there is anything for Exchange to do now. */
+export const exchangeDue = async (context: TaskContext): Promise<boolean> => (await dueTasks(context, EXCHANGE_KINDS, 1)).length > 0;
+
+/** Distribution lists and shared mailboxes: one connection to Exchange for each new account, which takes a while. */
+export async function applyExchangeTasks(context: TaskContext, requestId: string): Promise<void> {
+  const { db, orgId, secrets } = context;
+  const due = await dueTasks(context, EXCHANGE_KINDS, 40);
+  if (!due.length) return;
+  const settings = await readSettings(db, orgId);
+  if (settings.mode !== 'live') return;
+  const exchange = settings.exchangeWrites ? await connections().exchange(orgId, settings, secrets) : null;
+  for (const id of new Set(due.map((entry) => entry.task.requestId))) {
+    const claimed: (Due & { attempts: number })[] = [];
+    for (const entry of due.filter((item) => item.task.requestId === id)) {
+      const attempts = await claim(context, entry.task.id);
+      if (attempts !== null) claimed.push({ ...entry, attempts });
     }
-    const reason = outcome.result === 'refused' || outcome.result === 'wait' ? outcome.reason : '';
-    if (outcome.result === 'refused' || attempts >= MAX_ATTEMPTS) {
-      await db.update(tasks).set({ status: 'failed', attempts, error: reason, updatedAt: now }).where(and(eq(tasks.id, task.id), eq(tasks.status, 'applying')));
-      await audit(db, { orgId, actor, action: 'provisioning.cloud.failed', detail: { requestId: task.requestId, sam, group: task.name, reason: reason }, requestId });
-    } else {
-      await db.update(tasks).set({ status: 'waiting', attempts, error: reason, nextAt: new Date(now.getTime() + backoffMinutes(attempts) * 60_000), updatedAt: now })
-        .where(and(eq(tasks.id, task.id), eq(tasks.status, 'applying')));
+    if (!claimed.length) continue;
+    let outcomes = new Map<string, GraphOutcome>();
+    let failure = 'Exchange gave no answer for this one.';
+    try {
+      if (!exchange) failure = 'Exchange writes are not switched on: see Settings.';
+      else outcomes = await exchange.apply(claimed[0]!.upn, claimed.map(({ task }) => (task.kind === 'mailbox'
+        ? { id: task.id, kind: 'mailbox' as const, target: task.graphId, right: task.permission || undefined }
+        : { id: task.id, kind: 'distribution' as const, target: task.graphId })));
+    } catch (error) {
+      failure = textOf(error);
     }
+    for (const entry of claimed) await settle(context, entry, outcomes.get(entry.task.id) ?? { result: 'wait', reason: failure }, entry.attempts, requestId);
   }
 }
 
@@ -150,6 +199,7 @@ export const job: ModuleJob = {
   async run(context, data, requestId) {
     if (typeof data.requestId === 'string') await createAccount(context, requestId, data.requestId);
     if (data.cloud === true) await applyCloudTasks(context, requestId);
+    if (data.exchange === true) await applyExchangeTasks(context, requestId);
     if (data.mailboxes === true) await syncMailboxes(context, requestId);
   },
 };

@@ -1,4 +1,5 @@
-import type { ExchangeReader, MailboxRead } from './exchange.js';
+import type { Exchange, ExchangeGrant, MailboxRead } from './exchange.js';
+import type { GraphOutcome } from './graph.js';
 import { cnFromDn } from './naming.js';
 import { type AdMemberships, type CreatedUser, type Directory, DirectoryError, type DirectoryGroup, type DirectoryUser, type GroupResult, type NewUser, type OrganizationalUnit, type ProfileScope } from './types.js';
 
@@ -119,7 +120,16 @@ export class FakeDirectory implements Directory {
 }
 
 /** Exchange that answers from memory: what the tests use instead of Exchange Online. */
-export class FakeExchange implements ExchangeReader {
+export class FakeExchange implements Exchange {
+  applied: { user: string; grants: ExchangeGrant[] }[] = [];
+  /** What happens with each grant; everything is added unless a test says otherwise. */
+  outcome: (grant: ExchangeGrant) => GraphOutcome = () => ({ result: 'added' });
+
+  async apply(user: string, grants: ExchangeGrant[]): Promise<Map<string, GraphOutcome>> {
+    if (this.failWith) throw this.failWith;
+    this.applied.push({ user, grants: structuredClone(grants) });
+    return new Map(grants.map((grant) => [grant.id, this.outcome(grant)]));
+  }
   read: MailboxRead = { mailboxes: [], grants: [], failed: [] };
   failWith: DirectoryError | null = null;
   reads = 0;

@@ -40,7 +40,7 @@ export function mailboxesOf(read: Pick<MailboxRead, 'mailboxes' | 'grants'>, per
 }
 
 /** Mailboxes at least half of the people compared may use, with the share who do. */
-export function recommendMailboxes(read: Pick<MailboxRead, 'mailboxes' | 'grants'>, people: Person[]): (PersonMailbox & { coverage: number })[] {
+export function recommendMailboxes(read: Pick<MailboxRead, 'mailboxes' | 'grants'>, people: Person[]): (PersonMailbox & { auto: MailboxRight[]; coverage: number })[] {
   if (!people.length) return [];
   const counted = new Map<string, { box: PersonMailbox; count: number; rights: Map<MailboxRight, number> }>();
   for (const person of people) {
@@ -54,7 +54,11 @@ export function recommendMailboxes(read: Pick<MailboxRead, 'mailboxes' | 'grants
   return [...counted.values()]
     .filter((entry) => entry.count / people.length >= 0.5)
     // A right is named only when half of the people have that right, not just any on the mailbox.
-    .map((entry) => ({ ...entry.box, rights: ORDER.filter((right) => (entry.rights.get(right) ?? 0) / people.length >= 0.5), coverage: entry.count / people.length }))
+    .map((entry) => {
+      const held = (share: number) => ORDER.filter((right) => (entry.rights.get(right) ?? 0) / people.length >= share);
+      // Only what nearly everybody has goes in by itself.
+      return { ...entry.box, rights: held(0.5), auto: held(0.9), coverage: entry.count / people.length };
+    })
     .sort((a, b) => b.coverage - a.coverage || a.name.localeCompare(b.name));
 }
 

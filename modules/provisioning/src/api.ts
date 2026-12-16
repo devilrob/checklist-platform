@@ -15,8 +15,7 @@ import { manifest } from './manifest.js';
 import { MembershipController } from './membership-api.js';
 import {
   type CreateInput, createSchema, type CloudView, type LookedUpUser, type MailboxStatus, type MailboxView, type NormalizedPlan, PAGE_SIZE, type PlanInput, planSchema, planVersionOf, type Recommendations, type RequestDetail, type RequestList, type RequestRow, SETTINGS_KEY, type Settings, settingsSchema,
-  type TaskRow,
-} from './model.js';
+  type TaskRow, isExchangeKind } from './model.js';
 import { recommend, scopeChoices } from './recommend.js';
 import { requests, tasks } from './schema.js';
 import { inspect, normalize } from './service.js';
@@ -35,7 +34,10 @@ const versionOf = (plan: NormalizedPlan, mode: Settings['mode']) => `${planVersi
 const toRow = (row: typeof requests.$inferSelect, open: number): RequestRow => ({
   id: row.id, status: row.status, sam: row.sam, upn: row.upn, displayName: row.displayName, simulated: row.simulated, actor: row.actor, at: row.createdAt.toISOString(), imported: row.imported, open,
 });
-const toTask = (row: typeof tasks.$inferSelect): TaskRow => ({ id: row.id, name: row.name, kind: row.kind, status: row.status, attempts: row.attempts, error: row.error, updatedAt: row.updatedAt.toISOString() });
+const toTask = (row: typeof tasks.$inferSelect): TaskRow => ({ id: row.id, name: row.name, kind: row.kind, right: row.permission || null, status: row.status, attempts: row.attempts, error: row.error, updatedAt: row.updatedAt.toISOString() });
+
+/** Whether a new account may be given what only Exchange can give. */
+const assignable = (settings: Settings): boolean => settings.exchangeWrites && exchangeConfigured(settings);
 
 @Controller('api/provisioning')
 @RequiresModule(manifest.id)
@@ -58,7 +60,7 @@ class ProvisioningController {
     try {
       const found = await cloud.memberships(upn);
       if (!found) return { status: 'not_in_cloud', groups: [] };
-      return { status: 'ok', groups: found.groups.map((group) => viewOf(group)) };
+      return { status: 'ok', groups: found.groups.map((group) => viewOf(group, 1, assignable(settings))) };
     } catch {
       return { status: 'unavailable', groups: [] };
     }
@@ -73,7 +75,8 @@ class ProvisioningController {
 
   private async mailboxesFor(person: Person, orgId: string, settings: Settings): Promise<MailboxView> {
     const { status, syncedAt, unread, data } = await this.mailboxCache(orgId, settings);
-    return { status, syncedAt, unread, items: data ? mailboxesOf(data, person).map((box) => ({ ...box, coverage: 1 })) : [] };
+    // What the person being copied has is what the copy gets.
+    return { status, syncedAt, unread, assignable: assignable(settings), items: data ? mailboxesOf(data, person).map((box) => ({ ...box, auto: box.rights, coverage: 1 })) : [] };
   }
 
   @Get('mailboxes/status')
@@ -111,6 +114,15 @@ class ProvisioningController {
     const found = await (await directory()).findUser(input.templateSam);
     if (!found) throw new UnprocessableEntityException({ error: 'template_not_found' });
     return found;
+  }
+
+  /** What only Exchange can give is taken only when writing is on, and a mailbox only when it is a shared one that was read. */
+  private async checkExchange(plan: NormalizedPlan, orgId: string, settings: Settings): Promise<void> {
+    const wanted = plan.cloudItems.filter((item) => isExchangeKind(item.kind));
+    if (!wanted.length) return;
+    if (!assignable(settings)) throw new UnprocessableEntityException({ error: 'exchange_writes_off' });
+    const known = new Set((await readCache(this.db, orgId, settings))?.data?.mailboxes.map((box) => box.smtp.toLowerCase()));
+    if (wanted.some((item) => item.kind === 'mailbox' && !known.has(item.graphId.toLowerCase()))) throw new UnprocessableEntityException({ error: 'unknown_mailbox' });
   }
 
   // ---- Settings ----
@@ -189,10 +201,11 @@ class ProvisioningController {
   async lookupCloudGroups(@Query('q') q: string | undefined, @Session() session: CurrentSession): Promise<CloudView> {
     const query = (q ?? '').trim();
     if (query.length < 2 || query.length > 100) throw new BadRequestException({ error: 'query_too_short' });
-    const cloud = await this.cloud(session.orgId, await readSettings(this.db, session.orgId));
+    const settings = await readSettings(this.db, session.orgId);
+    const cloud = await this.cloud(session.orgId, settings);
     if (!cloud) return { status: 'off', groups: [] };
     try {
-      return { status: 'ok', groups: (await cloud.searchGroups(query)).map((group) => viewOf(group, 1)) };
+      return { status: 'ok', groups: (await cloud.searchGroups(query)).map((group) => viewOf(group, 1, assignable(settings))) };
     } catch {
       return { status: 'unavailable', groups: [] };
     }
@@ -241,7 +254,7 @@ class ProvisioningController {
     // Not one answer: Microsoft could not be asked, which is not the same as nobody having groups.
     if (answers.every((answer) => answer.status === 'rejected')) return { status: 'unavailable', groups: [] };
     const read = answers.flatMap((answer) => (answer.status === 'fulfilled' && answer.value ? [answer.value.groups] : []));
-    const found = recommendCloud(read);
+    const found = recommendCloud(read, assignable(settings));
     return { status: 'ok', groups: found.groups, sampled: found.sampled };
   }
 
@@ -252,7 +265,7 @@ class ProvisioningController {
     @Query('department') department: string | undefined, @Query('office') office: string | undefined, @Query('title') title: string | undefined, @Session() session: CurrentSession,
   ): Promise<Recommendations> {
     const wanted = { department: (department ?? '').trim().slice(0, 120), office: (office ?? '').trim().slice(0, 120), title: (title ?? '').trim().slice(0, 120) };
-    if (!wanted.department) return { scope: 'none', matched: 0, truncated: false, people: [], groups: [], cloud: { status: 'off', groups: [] }, mailboxes: { status: 'off', syncedAt: null, unread: 0, items: [] } };
+    if (!wanted.department) return { scope: 'none', matched: 0, truncated: false, people: [], groups: [], cloud: { status: 'off', groups: [] }, mailboxes: { status: 'off', syncedAt: null, unread: 0, assignable: false, items: [] } };
     const settings = await readSettings(this.db, session.orgId);
     return this.asking(async () => {
       const directory = await this.directory(session.orgId, settings);
@@ -260,7 +273,7 @@ class ProvisioningController {
       const found = recommend(read.items, wanted);
       const cache = await this.mailboxCache(session.orgId, settings);
       const mailboxes: MailboxView = {
-        status: cache.status, syncedAt: cache.syncedAt, unread: cache.unread,
+        status: cache.status, syncedAt: cache.syncedAt, unread: cache.unread, assignable: assignable(settings),
         items: cache.data ? recommendMailboxes(cache.data, found.rows) : [],
       };
       const cloud = await this.cloudRecommendations(found.people.map((person) => person.upn).filter(Boolean).slice(0, SAMPLE_SIZE), session.orgId, settings);
@@ -288,6 +301,7 @@ class ProvisioningController {
       const connect = async () => (directory ??= await this.directory(session.orgId, settings));
       const made = normalize(input, settings, await this.modelOf(input, connect));
       if ('problem' in made) throw new UnprocessableEntityException({ error: made.problem });
+      await this.checkExchange(made.plan, session.orgId, settings);
       const found = await inspect(await connect(), made.plan, settings);
       return { plan: made.plan, version: versionOf(made.plan, settings.mode), ...found, simulated: settings.mode !== 'live' };
     });
@@ -316,6 +330,7 @@ class ProvisioningController {
     if ('problem' in made) throw new UnprocessableEntityException({ error: made.problem });
     const plan = made.plan;
     if (versionOf(plan, settings.mode) !== planVersion) throw new ConflictException({ error: 'plan_changed' });
+    await this.checkExchange(plan, session.orgId, settings);
     const found = await this.asking(() => inspect(directory, plan, settings));
     // Privileged groups are refused here whoever asks and whatever the screen said.
     if (found.privileged.length) throw new UnprocessableEntityException({ error: 'privileged_groups', groups: found.privileged });
@@ -340,7 +355,7 @@ class ProvisioningController {
         });
         if (plan.cloudItems.length) {
           await tx.insert(tasks).values(plan.cloudItems.map((item) => ({
-            orgId: session.orgId, requestId: id, graphId: item.graphId, name: item.name, kind: item.kind, status: simulated ? ('simulated' as const) : ('waiting' as const),
+            orgId: session.orgId, requestId: id, graphId: item.graphId, name: item.name, kind: item.kind, permission: item.right ?? '' as const, status: simulated ? ('simulated' as const) : ('waiting' as const),
           })));
         }
         await audit(tx, { orgId: session.orgId, actor: session.email, action: 'provisioning.request.created', target: id, detail: { sam: plan.sam, simulated, groups: plan.adGroups.length, cloud: plan.cloudItems.length }, requestId });
@@ -410,10 +425,11 @@ class ProvisioningController {
   @Permission('provisioning.create')
   async retry(@Param('id', ParseUUIDPipe) id: string, @Session() session: CurrentSession, @RequestId() requestId: string) {
     const [task] = await this.db.update(tasks).set({ status: 'waiting', attempts: 0, error: null, nextAt: new Date(), updatedAt: new Date() })
-      .where(and(eq(tasks.id, id), eq(tasks.orgId, session.orgId), eq(tasks.status, 'failed'))).returning({ requestId: tasks.requestId, name: tasks.name });
+      .where(and(eq(tasks.id, id), eq(tasks.orgId, session.orgId), eq(tasks.status, 'failed'))).returning({ requestId: tasks.requestId, name: tasks.name, kind: tasks.kind });
     if (!task) throw new ConflictException({ error: 'not_failed' });
     await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'provisioning.cloud.retry', target: task.requestId, detail: { group: task.name }, requestId });
-    await this.jobs.send(MODULE_JOB, { moduleId: manifest.id, orgId: session.orgId, data: { cloud: true }, requestId }).catch(() => undefined);
+    const job = isExchangeKind(task.kind) ? { queue: LONG_JOB, data: { exchange: true } } as const : { queue: MODULE_JOB, data: { cloud: true } } as const;
+    await this.jobs.send(job.queue, { moduleId: manifest.id, orgId: session.orgId, data: job.data, requestId }).catch(() => undefined);
     return { ok: true };
   }
 

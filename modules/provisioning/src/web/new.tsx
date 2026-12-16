@@ -4,12 +4,15 @@ import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { itemOf } from '../cloud-read.js';
-import { CLOUD_KINDS, type CloudGroupView, type CloudItem, type CloudView, fitText, type LookedUpUser, type MailboxView, MAX_AD_GROUPS, MAX_CLOUD_ITEMS, type NormalizedPlan, type Recommendations } from '../model.js';
+import { type CloudGroupView, type CloudItem, cloudKey, type CloudView, fitText, GRAPH_KINDS, type LookedUpUser, type MailboxView, MAX_AD_GROUPS, MAX_CLOUD_ITEMS, type NormalizedPlan, type Recommendations } from '../model.js';
 import { reconcile } from '../recommend.js';
 import { ModeBanner, Problem, Tabs, useConfig } from './common.js';
 
 interface Reviewed { plan: NormalizedPlan; version: string; privileged: { dn: string; cn: string }[]; unverified: { dn: string; cn: string }[]; taken: boolean; simulated: boolean }
 interface Found { dn: string; cn: string; copy: boolean }
+
+/** One permission on one shared mailbox, as a plan holds it. */
+const boxItem = (box: { smtp: string; name: string }, right: NonNullable<CloudItem['right']>): CloudItem => ({ graphId: box.smtp, name: fitText(box.name, 200) || box.smtp, kind: 'mailbox', right });
 
 /** The value after the person stops typing for a moment: the directory is not asked at every key. */
 function useSettled<T>(value: T, ms = 600): T {
@@ -30,6 +33,7 @@ function Creator({ permissions }: { permissions: string[] }) {
   const [form, setForm] = useState(BLANK);
   const [groups, setGroups] = useState<string[]>([]);
   const [cloud, setCloud] = useState<CloudItem[]>([]);
+  const [boxes, setBoxes] = useState<CloudItem[]>([]);
   const [template, setTemplate] = useState('');
   const [copied, setCopied] = useState<LookedUpUser | null>(null);
   const [query, setQuery] = useState('');
@@ -40,7 +44,7 @@ function Creator({ permissions }: { permissions: string[] }) {
   // One id per creation: a second click or a retry after a lost answer finds the same request.
   const id = useRef(crypto.randomUUID());
   const change = (changes: Partial<typeof form>) => { setReviewed(null); setForm((current) => ({ ...current, ...changes })); };
-  const body = () => ({ mode: copied ? 'template' : 'manual', templateSam: copied?.sam, ...form, adGroups: groups, cloudItems: cloud });
+  const body = () => ({ mode: copied ? 'template' : 'manual', templateSam: copied?.sam, ...form, adGroups: groups, cloudItems: [...cloud, ...boxes] });
 
   const groupsNow = useRef(groups);
   groupsNow.current = groups;
@@ -49,6 +53,9 @@ function Creator({ permissions }: { permissions: string[] }) {
   // The same for Microsoft 365 groups, by their identifier.
   const automaticCloud = useRef(new Set<string>());
   const declinedCloud = useRef(new Set<string>());
+  // And for shared mailboxes, by address and permission.
+  const automaticBoxes = useRef(new Set<string>());
+  const declinedBoxes = useRef(new Set<string>());
   // Some of what was to be chosen by itself did not fit in a plan.
   const [capped, setCapped] = useState(false);
   const [cloudQuery, setCloudQuery] = useState('');
@@ -64,7 +71,12 @@ function Creator({ permissions }: { permissions: string[] }) {
       const wantedCloud = user.cloud.groups.flatMap((group) => (group.auto ? [itemOf(group)] : [])).flatMap((item) => (item ? [item] : []));
       const items = wantedCloud.slice(0, MAX_CLOUD_ITEMS);
       const wantedAd = user.groups.filter((group) => group.copy).map((group) => group.dn);
-      setCapped(items.length < wantedCloud.length || wantedAd.length > MAX_AD_GROUPS);
+      const wantedBoxes = user.mailboxes.assignable ? user.mailboxes.items.flatMap((box) => box.auto.map((right) => boxItem(box, right))) : [];
+      const givenBoxes = wantedBoxes.slice(0, MAX_CLOUD_ITEMS - items.length);
+      automaticBoxes.current = new Set(givenBoxes.map(cloudKey));
+      declinedBoxes.current.clear();
+      setBoxes(givenBoxes);
+      setCapped(items.length < wantedCloud.length || givenBoxes.length < wantedBoxes.length || wantedAd.length > MAX_AD_GROUPS);
       automaticCloud.current = new Set(items.map((item) => item.graphId));
       declinedCloud.current.clear();
       setCloud(items);
@@ -125,6 +137,34 @@ function Creator({ permissions }: { permissions: string[] }) {
     setReviewed(null);
     setCloud(items);
   }, [suggestions, copied, role.department]);
+  const boxesNow = useRef(boxes);
+  boxesNow.current = boxes;
+  useEffect(() => {
+    if (copied || !suggestions) return;
+    // Old or missing data says nothing new about the role: what was chosen for it stays.
+    const view = suggestions.mailboxes;
+    if (view.status !== 'ok' && view.status !== 'stale') return;
+    const wanted = new Map((view.assignable ? view.items : []).flatMap((box) => box.auto.map((right) => boxItem(box, right))).map((item) => [cloudKey(item), item] as const));
+    const current = boxesNow.current;
+    const next = reconcile(current.map(cloudKey), automaticBoxes.current, declinedBoxes.current, [...wanted.keys()]);
+    const fitting = next.groups.slice(0, MAX_CLOUD_ITEMS);
+    automaticBoxes.current = new Set([...next.automatic].filter((key) => fitting.includes(key)));
+    const kept = new Map(current.map((item) => [cloudKey(item), item] as const));
+    const items = fitting.flatMap((key) => { const known = kept.get(key) ?? wanted.get(key); return known ? [known] : []; });
+    if (items.length === current.length && items.every((item, index) => cloudKey(item) === cloudKey(current[index]!))) return;
+    setReviewed(null);
+    setBoxes(items);
+  }, [suggestions, copied, role.department]);
+  const toggleBox = (item: CloudItem) => {
+    const key = cloudKey(item);
+    setReviewed(null);
+    automaticBoxes.current.delete(key);
+    const chosen = boxesNow.current.some((entry) => cloudKey(entry) === key);
+    if (chosen) declinedBoxes.current.add(key.toLowerCase());
+    else declinedBoxes.current.delete(key.toLowerCase());
+    setBoxes((current) => (chosen ? current.filter((entry) => cloudKey(entry) !== key) : [...current, item]));
+  };
+  const tooMany = cloud.length + boxes.length > MAX_CLOUD_ITEMS;
   const addCloud = (view: CloudGroupView) => {
     const item = itemOf(view);
     if (!item || cloud.length >= MAX_CLOUD_ITEMS) return;
@@ -203,6 +243,7 @@ function Creator({ permissions }: { permissions: string[] }) {
           </ul>
         </Card>
       )}
+      {tooMany && <Notice tone="error">{t('provisioning.tooMany', { cloud: MAX_CLOUD_ITEMS })}</Notice>}
       {capped && <Notice tone="info">{t('provisioning.capped', { ad: MAX_AD_GROUPS, cloud: MAX_CLOUD_ITEMS })}</Notice>}
       <Card title={t('provisioning.adGroups')}>
         {groups.length === 0 && <p>{t('provisioning.none')}</p>}
@@ -241,16 +282,16 @@ function Creator({ permissions }: { permissions: string[] }) {
           <Field label={t('provisioning.groupName')} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
           <Field label={t('provisioning.groupId')} value={draft.graphId} onChange={(event) => setDraft({ ...draft, graphId: event.target.value })} />
           <Select label={t('provisioning.kind')} value={draft.kind} onChange={(event) => setDraft({ ...draft, kind: event.target.value as CloudItem['kind'] })}>
-            {CLOUD_KINDS.map((kind) => <option key={kind} value={kind}>{t(`provisioning.kinds.${kind}`)}</option>)}
+            {GRAPH_KINDS.map((kind) => <option key={kind} value={kind}>{t(`provisioning.kinds.${kind}`)}</option>)}
           </Select>
           <Button variant="secondary" disabled={!draft.name.trim() || !draft.graphId.trim()} onClick={() => { setReviewed(null); setCloud([...cloud.filter((entry) => entry.graphId !== draft.graphId.trim()), { ...draft, name: draft.name.trim(), graphId: draft.graphId.trim() }]); setDraft({ graphId: '', name: '', kind: 'security' }); }}>{t('provisioning.add')}</Button>
         </div>
         </details>
       </Card>
-      {copied && copied.mailboxes.status !== 'off' && <Mailboxes title={t('provisioning.mailboxesOfModel', { name: copied.displayName })} view={copied.mailboxes} />}
-      {!copied && suggestions && suggestions.mailboxes.status !== 'off' && <Mailboxes title={t('provisioning.mailboxesOfRole')} view={suggestions.mailboxes} />}
+      {copied && copied.mailboxes.status !== 'off' && <Mailboxes title={t('provisioning.mailboxesOfModel', { name: copied.displayName })} view={copied.mailboxes} chosen={boxes} onToggle={toggleBox} />}
+      {!copied && suggestions && suggestions.mailboxes.status !== 'off' && <Mailboxes title={t('provisioning.mailboxesOfRole')} view={suggestions.mailboxes} chosen={boxes} onToggle={toggleBox} />}
       <Field label={t('provisioning.passwordOptional')} hint={t('provisioning.passwordOptionalHint')} type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} />
-      <Button disabled={review.isPending || !form.firstName.trim() || !form.lastName.trim()} onClick={() => review.mutate()}>{t('provisioning.review')}</Button>
+      <Button disabled={tooMany || review.isPending || !form.firstName.trim() || !form.lastName.trim()} onClick={() => review.mutate()}>{t('provisioning.review')}</Button>
       <Problem error={review.error ?? create.error} />
       {reviewed && (
         <Card title={t('provisioning.willCreate')}>
@@ -261,7 +302,7 @@ function Creator({ permissions }: { permissions: string[] }) {
             <dt>{t('provisioning.ou')}</dt><dd>{reviewed.plan.targetOu}{copied && reviewed.plan.targetOu === copied.ou ? ` (${t('provisioning.ouCopied', { name: copied.displayName })})` : ''}</dd>
             <dt>{t('provisioning.aliases')}</dt><dd>{(reviewed.plan.proxyAddresses ?? []).map((address) => address.replace(/^smtp:/i, '')).join(', ') || '—'}</dd>
             <dt>{t('provisioning.adGroups')}</dt><dd>{reviewed.plan.adGroups.map(cn).join(', ') || t('provisioning.none')}</dd>
-            <dt>{t('provisioning.cloudGroups')}</dt><dd>{reviewed.plan.cloudItems.map((item) => item.name).join(', ') || t('provisioning.none')}</dd>
+            <dt>{t('provisioning.cloudGroups')}</dt><dd>{reviewed.plan.cloudItems.map((item) => (item.right ? `${item.name} (${t(`provisioning.mailboxRights.${item.right}`)})` : item.name)).join(', ') || t('provisioning.none')}</dd>
           </dl>
           {reviewed.taken && <Notice tone="error">{t('provisioning.errors.username_taken')}</Notice>}
           {reviewed.privileged.length > 0 && <Notice tone="error">{t('provisioning.errors.privileged_groups')} {reviewed.privileged.map((group) => group.cn).join(', ')}</Notice>}
@@ -297,8 +338,8 @@ function CloudChoices({ title, view, chosen, onAdd }: { title: string; view: Clo
   );
 }
 
-/** Shared mailboxes of the model or of the role, read from Exchange. Shown only: assigning them is not done here yet. */
-function Mailboxes({ title, view }: { title: string; view: MailboxView }) {
+/** Shared mailboxes of the model or of the role, read from Exchange; chosen permission by permission when writing is on. */
+function Mailboxes({ title, view, chosen, onToggle }: { title: string; view: MailboxView; chosen: CloudItem[]; onToggle: (item: CloudItem) => void }) {
   const { t, i18n } = useTranslation();
   return (
     <Card title={title}>
@@ -308,13 +349,18 @@ function Mailboxes({ title, view }: { title: string; view: MailboxView }) {
           {view.items.map((box) => (
             <li key={box.smtp} className="flex flex-wrap items-center gap-2">
               <span>{box.name}</span>
-              <span className="text-sm opacity-80">{box.smtp} · {box.rights.map((right) => t(`provisioning.mailboxRights.${right}`)).join(', ')}{box.coverage < 1 && ` · ${t('provisioning.coverage', { percent: Math.round(box.coverage * 100) })}`}</span>
+              <span className="text-sm opacity-80">{box.smtp}{!view.assignable && ` · ${box.rights.map((right) => t(`provisioning.mailboxRights.${right}`)).join(', ')}`}{box.coverage < 1 && ` · ${t('provisioning.coverage', { percent: Math.round(box.coverage * 100) })}`}</span>
+              {view.assignable && box.rights.map((right) => (
+                <label key={right} className="flex items-center gap-1 text-sm">
+                  <input type="checkbox" checked={chosen.some((item) => cloudKey(item) === cloudKey(boxItem(box, right)))} onChange={() => onToggle(boxItem(box, right))} /> {t(`provisioning.mailboxRights.${right}`)}
+                </label>
+              ))}
             </li>
           ))}
         </ul>
       )}
       {!view.items.length && view.syncedAt && <p className="text-sm opacity-80">{t('provisioning.mailboxNone')}</p>}
-      <p className="text-sm opacity-80">{view.syncedAt && `${t('provisioning.mailboxAsOf', { when: new Date(view.syncedAt).toLocaleString(i18n.language) })} `}{view.unread > 0 && `${t('provisioning.mailboxUnread', { count: view.unread })} `}{t('provisioning.mailboxNotAssigned')}</p>
+      <p className="text-sm opacity-80">{view.syncedAt && `${t('provisioning.mailboxAsOf', { when: new Date(view.syncedAt).toLocaleString(i18n.language) })} `}{view.unread > 0 && `${t('provisioning.mailboxUnread', { count: view.unread })} `}{!view.assignable && t('provisioning.mailboxNotAssigned')}</p>
     </Card>
   );
 }
