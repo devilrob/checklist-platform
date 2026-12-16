@@ -1,6 +1,6 @@
 /** The rules for turning what was typed into the account that would be created. */
-import { classifyGroups, type Directory, DirectoryError, type DirectoryUser, parentDn, proxyAddressesFor, suggestUsername } from '@platform/directory';
-import { fitText, type NormalizedPlan, type PlanInput, type Settings, cloudKey } from './model.js';
+import { classifyGroups, type Directory, DirectoryError, type DirectoryUser, parentDn, proxyAddressesFor, suggestUsername, type DirectoryGroup } from '@platform/directory';
+import { fitText, type NormalizedPlan, type PlanInput, type Settings, cloudKey, type AllowedGroup } from './model.js';
 
 export type PlanProblem = 'no_username' | 'no_suffix' | 'no_ou';
 
@@ -35,17 +35,35 @@ export function normalize(input: PlanInput, settings: Settings, model: Directory
   };
 }
 
+export interface Privileged { dn: string; cn: string; why: string; allowed: boolean }
+
+/**
+ * Which groups give power. Those on the authorized list may be given with confirmation; a group the company keeps out of
+ * reach never is. A group on the list is treated as privileged even when the directory does not mark it.
+ */
+export function judge(dns: string[], known: DirectoryGroup[], settings: Settings, allowed: AllowedGroup[]): { privileged: Privileged[]; unverified: { dn: string; cn: string }[] } {
+  const found = classifyGroups(dns, known, settings.protectedGroups);
+  const listed = new Set(allowed.map((group) => group.dn.toLowerCase()));
+  const privileged: Privileged[] = found.privileged.map((group) => ({ ...group, allowed: group.why !== 'company_list' && listed.has(group.dn.toLowerCase()) }));
+  const seen = new Set([...found.privileged, ...found.unverified].map((group) => group.dn.toLowerCase()));
+  for (const group of known) {
+    const key = group.dn.toLowerCase();
+    if (listed.has(key) && !seen.has(key) && dns.some((wanted) => wanted.toLowerCase() === key)) privileged.push({ dn: group.dn, cn: group.cn, why: 'listed', allowed: true });
+  }
+  return { privileged, unverified: found.unverified };
+}
+
 export interface Inspection {
-  privileged: { dn: string; cn: string; why: string }[];
+  privileged: Privileged[];
   unverified: { dn: string; cn: string }[];
   /** The username is already used in the directory. */
   taken: boolean;
 }
 
 /** Asks the directory what it needs to know before anything is created. Throws DirectoryError when it cannot be asked. */
-export async function inspect(directory: Directory, plan: NormalizedPlan, settings: Settings): Promise<Inspection> {
+export async function inspect(directory: Directory, plan: NormalizedPlan, settings: Settings, allowed: AllowedGroup[]): Promise<Inspection> {
   const known = await directory.groupsByDn(plan.adGroups);
-  const { privileged, unverified } = classifyGroups(plan.adGroups, known, settings.protectedGroups);
+  const { privileged, unverified } = judge(plan.adGroups, known, settings, allowed);
   const taken = (await directory.findUser(plan.sam)) !== null || (await directory.findUser(plan.upn)) !== null;
   return { privileged, unverified, taken };
 }

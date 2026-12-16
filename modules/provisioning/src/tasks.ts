@@ -14,6 +14,8 @@ export const frequent: ScheduledTask = {
     await startWaiting(context, 'frequent');
     await closeStuck(context);
     await applyCloudTasks(context, 'frequent');
+    // A request that never got to run does not keep somebody's administrator password waiting.
+    await context.db.delete(secretRows).where(and(eq(secretRows.orgId, context.orgId), like(secretRows.key, 'provisioning.operator.%'), lt(secretRows.updatedAt, sql`now() - interval '1 hour'`)));
     if (await exchangeDue(context)) await context.queueLong?.(manifest.id, { exchange: true });
     // Reading Exchange takes minutes: it goes to its own queue, only when what is kept is old or missing.
     const settings = await readSettings(context.db, context.orgId);

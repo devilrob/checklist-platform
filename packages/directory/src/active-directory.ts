@@ -1,5 +1,5 @@
 import type { PowerShellRunner, RunResult } from './powershell.js';
-import { type AdMemberships, type CreatedUser, type Directory, DirectoryError, type DirectoryGroup, type DirectoryUser, type GroupResult, type NewUser, type OrganizationalUnit, type ProfileScope, type SimilarUser } from './types.js';
+import { type AdMemberships, type CreatedUser, type Directory, type DirectoryCredential, DirectoryError, type DirectoryGroup, type DirectoryUser, type GroupResult, type NewUser, type OrganizationalUnit, type ProfileScope, type SimilarUser } from './types.js';
 
 export interface ActiveDirectoryOptions {
   /** A domain controller to talk to; empty lets Windows choose. */
@@ -35,13 +35,17 @@ export class ActiveDirectory implements Directory {
 
   constructor(private readonly runner: PowerShellRunner, private readonly options: ActiveDirectoryOptions = {}) {}
 
-  private async call<T>(name: Parameters<PowerShellRunner['run']>[0], input: Record<string, unknown>, secrets: string[] = []): Promise<T> {
-    const { credential } = this.options;
+  private async call<T>(name: Parameters<PowerShellRunner['run']>[0], input: Record<string, unknown>, secrets: string[] = [], operator?: DirectoryCredential): Promise<T> {
+    const credential = operator ?? this.options.credential;
     const result = await this.runner.run(name, {
       ...input, server: this.options.server ?? '', credentialUsername: credential?.username ?? '', credentialPassword: credential?.password ?? '',
     }, [...secrets, credential?.password ?? '']);
     if (!result.ok) throw new DirectoryError(reason(result), result.timedOut ? 'timeout' : 'unavailable');
     return json<T>(result);
+  }
+
+  async checkCredential(credential: DirectoryCredential): Promise<boolean> {
+    return (await this.call<{ ok: boolean }>('check-credential.ps1', {}, [], credential)).ok === true;
   }
 
   async findUser(identity: string): Promise<DirectoryUser | null> {
@@ -78,8 +82,8 @@ export class ActiveDirectory implements Directory {
     return (await this.call<{ items: ProfileScope[] }>('profile-scopes.ps1', {})).items;
   }
 
-  async createUser(user: NewUser): Promise<CreatedUser> {
-    const { credential } = this.options;
+  async createUser(user: NewUser, operator?: DirectoryCredential): Promise<CreatedUser> {
+    const credential = operator ?? this.options.credential;
     const result = await this.runner.run('create-user.ps1', {
       ...user, server: this.options.server ?? '', credentialUsername: credential?.username ?? '', credentialPassword: credential?.password ?? '',
     }, [user.password, credential?.password ?? '']);
@@ -105,8 +109,8 @@ export class ActiveDirectory implements Directory {
     return this.call<GroupResult>('remove-groups.ps1', { sam, groups: groupDns });
   }
 
-  async addToGroups(sam: string, groupDns: string[]): Promise<GroupResult> {
+  async addToGroups(sam: string, groupDns: string[], operator?: DirectoryCredential): Promise<GroupResult> {
     if (!groupDns.length) return { applied: [], errors: [] };
-    return this.call<GroupResult>('add-groups.ps1', { sam, groups: groupDns });
+    return this.call<GroupResult>('add-groups.ps1', { sam, groups: groupDns }, [], operator);
   }
 }

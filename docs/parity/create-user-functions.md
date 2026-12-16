@@ -76,7 +76,7 @@ Cada tramo "solo firmas" se lee a fondo **justo antes de portarlo** (ver orden a
 
 | Función V7 | Qué hace | V8 |
 |---|---|---|
-| `privilegedGroupService` | Lista blanca de grupos privilegiados, `authorize` con segundo factor, motivo y super-admin deliberado; se audita antes y después | **Distinto** (V8 los rechaza) |
+| `privilegedGroupService` | Lista blanca de grupos privilegiados, `authorize` con segundo factor, motivo y super-admin deliberado; se audita antes y después | **Hecho** (`judge`, `privileged-groups`); segundo factor: contraseña de la plataforma, no código TOTP |
 | `stepUpService` + `middleware/stepUp.js` | Concesiones de un solo uso (credencial AD o Microsoft), con huella de la operación, caducidad, **bloqueos por recurso** y **idempotencia** para escrituras de membresía | **Falta** |
 | `membershipWritePolicy` | Banderas globales y por proveedor para permitir escrituras | Parcial (banderas de V8 apagadas por defecto) |
 | `membershipGuardService` | Revalida el estado antes de quitar, huella esperada, autoridad de la fuente | Parcial |

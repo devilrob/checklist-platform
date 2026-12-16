@@ -1,7 +1,7 @@
 import type { Exchange, ExchangeGrant, MailboxRead } from './exchange.js';
 import type { GraphOutcome } from './graph.js';
 import { cnFromDn } from './naming.js';
-import { type AdMemberships, type CreatedUser, type Directory, DirectoryError, type DirectoryGroup, type DirectoryUser, type GroupResult, type NewUser, type OrganizationalUnit, type ProfileScope } from './types.js';
+import { type AdMemberships, type CreatedUser, type Directory, DirectoryError, type DirectoryGroup, type DirectoryUser, type GroupResult, type NewUser, type OrganizationalUnit, type ProfileScope, type DirectoryCredential } from './types.js';
 
 /** An in-memory directory for tests and demonstrations. It behaves like a real one that is allowed to write. */
 export class FakeDirectory implements Directory {
@@ -95,16 +95,27 @@ export class FakeDirectory implements Directory {
     }
     return result;
   }
-  async createUser(user: NewUser): Promise<CreatedUser> {
+  /** Accounts that may sign in to the directory, by lower-case name; writes made with one are noted. */
+  accounts = new Map<string, string>();
+  writers: string[] = [];
+
+  async checkCredential(credential: DirectoryCredential): Promise<boolean> {
+    this.check('checkCredential');
+    return this.accounts.get(credential.username.toLowerCase()) === credential.password;
+  }
+
+  async createUser(user: NewUser, operator?: DirectoryCredential): Promise<CreatedUser> {
     this.check('createUser');
+    if (operator) this.writers.push(operator.username);
     if (this.users.has(user.sam.toLowerCase())) throw new DirectoryError('The specified account already exists', 'refused');
     this.created.push(user);
     const dn = `CN=${user.displayName},${user.targetOu}`;
     this.addUser({ sam: user.sam, upn: user.upn, dn, displayName: user.displayName, department: user.department, office: user.office, title: user.title, company: user.company });
     return { sam: user.sam, upn: user.upn, dn };
   }
-  async addToGroups(sam: string, groupDns: string[]): Promise<GroupResult> {
+  async addToGroups(sam: string, groupDns: string[], operator?: DirectoryCredential): Promise<GroupResult> {
     this.check('addToGroups');
+    if (operator) this.writers.push(operator.username);
     const result: GroupResult = { applied: [], errors: [] };
     for (const group of groupDns) {
       const why = this.refuse.get(group.toLowerCase());

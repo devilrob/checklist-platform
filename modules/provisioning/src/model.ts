@@ -105,11 +105,26 @@ export const createSchema = planSchema.extend({
   planVersion: z.string().trim().min(1).max(40),
   /** Typed by the person, or empty to have one made. Never stored. */
   password: z.string().max(128).refine((value) => value === '' || value.length >= 12, 'password_too_short').default(''),
+  /** The person's own Active Directory administrator account: real accounts are created with it. */
+  operator: z.object({ username: z.string().trim().min(1).max(200), password: z.string().min(1).max(200) }).optional(),
+  /** Needed when the plan gives a privileged group: why, and the person's password for this application again. */
+  confirmation: z.object({ reason: z.string().trim().min(10).max(500), password: z.string().min(1).max(200) }).optional(),
 });
+
+export interface AllowedGroup { dn: string; cn: string }
+/** Changing which privileged groups may be given is itself confirmed. */
+export const privilegedListSchema = z.object({
+  groups: z.array(dn).max(50),
+  reason: z.string().trim().min(10).max(500),
+  password: z.string().min(1).max(200),
+});
+export type PrivilegedListInput = z.infer<typeof privilegedListSchema>;
 export type CreateInput = z.infer<typeof createSchema>;
 
 /** A plan with everything decided: what would actually be created. */
 export interface NormalizedPlan {
+  /** The privileged groups among `adGroups`, noted when the request is saved. */
+  privileged?: string[];
   sam: string;
   upn: string;
   displayName: string;
@@ -143,7 +158,7 @@ export function planVersionOf(plan: NormalizedPlan): string {
 }
 
 /** Outcomes the application words itself: stored as codes so each screen can show them in its own language. */
-export const MESSAGE_CODES = ['groups_missing', 'mode_changed', 'record_failed', 'groups_unfinished', 'never_started', 'outcome_unknown', 'ad_insufficient_rights', 'ad_already_exists', 'ad_password_policy', 'ad_ou_missing', 'ad_unreachable', 'ad_timeout'] as const;
+export const MESSAGE_CODES = ['groups_missing', 'mode_changed', 'record_failed', 'groups_unfinished', 'never_started', 'outcome_unknown', 'ad_insufficient_rights', 'ad_already_exists', 'ad_password_policy', 'ad_ou_missing', 'ad_unreachable', 'ad_timeout', 'operator_missing'] as const;
 
 export type RequestStatus = 'creating' | 'created' | 'partial' | 'failed' | 'simulated';
 export type TaskStatus = 'waiting' | 'applying' | 'applied' | 'failed' | 'cancelled' | 'simulated';

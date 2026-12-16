@@ -81,6 +81,7 @@ async function sql<T extends object>(text: string, values: unknown[] = []): Prom
 }
 
 beforeAll(async () => {
+  fake.accounts.set('ana-admin@example.test', 'Operator-Secret-1');
   platform = await startPlatform();
   admin = platform.client();
   const code = await platform.setupCode();
@@ -110,6 +111,7 @@ afterEach(() => {
   cloudOff = false;
 });
 
+const OPERATOR = { username: 'ana-admin@example.test', password: 'Operator-Secret-1' };
 const settings = (changes: object = {}) => admin.call('PUT', '/api/provisioning/settings', {
   mode: 'simulated', server: 'dc1.example.test', baseDn: 'DC=example,DC=test', defaultOu: OU, upnSuffix: 'example.test', company: 'Example Co', credentialUsername: '', protectedGroups: [],
   powershellPath: '', retentionMonths: 60, graphTenantId: '', graphClientId: '', exchangeAppId: '', exchangeOrganization: '', exchangeThumbprint: '', exchangeWrites: false, ...changes,
@@ -121,7 +123,7 @@ const preview = async (changes: object = {}) => (await admin.call('POST', '/api/
 async function make(changes: object = {}, extra: object = {}, client: Client = admin) {
   const plan = planOf(changes);
   const shown = (await client.call('POST', '/api/provisioning/plan', plan)).body as { version: string };
-  return client.call('POST', '/api/provisioning/requests', { ...plan, id: crypto.randomUUID(), planVersion: shown.version, password: '', ...extra });
+  return client.call('POST', '/api/provisioning/requests', { ...plan, id: crypto.randomUUID(), planVersion: shown.version, password: '', operator: OPERATOR, ...extra });
 }
 const run = async (id: string) => createAccount(context, 'test', id);
 const detail = async (id: string) => (await admin.call('GET', `/api/provisioning/requests/${id}`)).body;
@@ -403,6 +405,85 @@ describe('adding through Exchange', () => {
     fake.users.delete('exchange');
     fake.created.length = 0;
     fake.added.length = 0;
+    await settings();
+  });
+});
+
+describe('the operator account and privileged groups', () => {
+  const ADMINS = 'CN=Domain Admins,CN=Users,DC=example,DC=test';
+  const confirmation = { reason: 'New domain administrator, ticket 1234', password: PASSWORD };
+  const stored = (id: string) => secrets.get(orgId, `provisioning.operator.${id}`);
+  const audits = (action: string) => sql<{ detail: Record<string, unknown> }>('select detail from audit_events where action = $1 order by id', [action]);
+  const forget = () => {
+    for (const sam of [...fake.users.keys()]) if (sam.startsWith('p')) fake.users.delete(sam);
+    fake.created.length = 0;
+    fake.added.length = 0;
+    fake.writers.length = 0;
+  };
+
+  it('makes a real account only with an administrator account the directory accepts, and does not keep it', async () => {
+    await settings({ mode: 'live' });
+    expect((await make({ firstName: 'Pat', lastName: 'One' }, { operator: undefined })).body).toMatchObject({ error: 'operator_required' });
+    expect((await make({ firstName: 'Pat', lastName: 'One' }, { operator: { ...OPERATOR, password: 'wrong' } })).body).toMatchObject({ error: 'operator_rejected' });
+    const id = (await make({ firstName: 'Pat', lastName: 'One' })).body.id as string;
+    expect(await stored(id)).toContain(OPERATOR.username);
+    fake.writers.length = 0;
+    await run(id);
+    expect(fake.writers).toEqual([OPERATOR.username, OPERATOR.username]);
+    expect(await stored(id)).toBeNull();
+    // Without the account, nothing is made with the service's own.
+    const lost = (await make({ firstName: 'Pat', lastName: 'Two' })).body.id as string;
+    await secrets.remove(orgId, `provisioning.operator.${lost}`);
+    await run(lost);
+    expect(await detail(lost)).toMatchObject({ status: 'failed', message: 'operator_missing' });
+    // One that never got to run is not left waiting.
+    const waiting = (await make({ firstName: 'Pat', lastName: 'Three' })).body.id as string;
+    await sql("update secrets set updated_at = now() - interval '2 hours' where key = $1", [`provisioning.operator.${waiting}`]);
+    await frequent.run(context);
+    expect(await stored(waiting)).toBeNull();
+    forget();
+    await settings();
+  });
+
+  it('gives a privileged group only from the authorized list, with a reason and the password again', async () => {
+    await settings({ mode: 'live' });
+    const list = (body: object) => admin.call('PUT', '/api/provisioning/privileged-groups', { groups: [ADMINS], reason: 'Approved by the security lead', password: PASSWORD, ...body });
+    expect((await make({ firstName: 'Priv', lastName: 'One', adGroups: [ADMINS] }, { confirmation })).body).toMatchObject({ error: 'privileged_groups' });
+    expect((await list({ password: 'wrong' })).status).toBe(401);
+    expect((await list({ reason: 'short' })).status).toBe(400);
+    expect((await list({ groups: ['CN=Nothing,DC=example,DC=test'] })).body).toMatchObject({ error: 'unverified_groups' });
+    expect((await operator.call('PUT', '/api/provisioning/privileged-groups', {})).status).toBe(403);
+    expect((await list({})).body).toEqual([{ dn: ADMINS, cn: 'Domain Admins' }]);
+    expect((await preview({ adGroups: [ADMINS] })).privileged).toMatchObject([{ cn: 'Domain Admins', allowed: true }]);
+    // It is still never copied from a model.
+    const model = (await admin.call('GET', '/api/provisioning/lookup/user?identity=template')).body as { groups: { cn: string; copy: boolean }[] };
+    expect(model.groups.find((group) => group.cn === 'Domain Admins')?.copy).toBe(false);
+    expect((await make({ firstName: 'Priv', lastName: 'One', adGroups: [ADMINS] })).body).toMatchObject({ error: 'privileged_confirmation' });
+    expect((await make({ firstName: 'Priv', lastName: 'One', adGroups: [ADMINS] }, { confirmation: { ...confirmation, password: 'wrong' } })).status).toBe(401);
+    const id = (await make({ firstName: 'Priv', lastName: 'One', adGroups: [ADMINS] }, { confirmation })).body.id as string;
+    await run(id);
+    expect((await detail(id)).status).toBe('created');
+    expect((await audits('provisioning.privileged.assigning')).at(-1)!.detail).toMatchObject({ groups: [ADMINS], reason: confirmation.reason });
+    expect((await audits('provisioning.privileged.assigned')).at(-1)!.detail).toMatchObject({ outcome: 'assigned' });
+    // Listing a group the directory does not mark makes it privileged here too.
+    await list({ groups: [FINANCE] });
+    expect((await preview({ adGroups: [FINANCE] })).privileged).toMatchObject([{ why: 'listed', allowed: true }]);
+    await list({});
+    // A group the company keeps out of reach stays out, listed or not.
+    await settings({ mode: 'live', protectedGroups: [ADMINS] });
+    expect((await make({ firstName: 'Priv', lastName: 'Two', adGroups: [ADMINS] }, { confirmation })).body).toMatchObject({ error: 'privileged_groups' });
+    expect((await list({})).body).toMatchObject({ error: 'group_reserved' });
+    await settings();
+    await list({ groups: [] });
+    forget();
+  });
+
+  it('stops trying an administrator password after a few wrong ones', async () => {
+    await settings({ mode: 'live' });
+    const tries = [];
+    for (let n = 0; n < 6; n += 1) tries.push((await make({ firstName: 'Pat', lastName: 'Four' }, { operator: { ...OPERATOR, password: 'wrong' } })).status);
+    expect(tries).toEqual([422, 422, 422, 422, 422, 429]);
+    await sql("delete from login_attempts where key like 'adcred|%'");
     await settings();
   });
 });

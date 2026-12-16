@@ -145,6 +145,14 @@ describe('Active Directory through the runner', () => {
     expect(input).toMatchObject({ server: 'dc1.example.test', credentialUsername: 'svc', query: 'sales' });
   });
 
+  it('checks and writes with the person\'s own account, never leaking its password', async () => {
+    const sent: Launch[] = [];
+    const operator = { username: 'ana-admin', password: 'Own-Secret-1' };
+    expect(await directory({ stdout: '{"ok":false}' }, sent).checkCredential(operator)).toBe(false);
+    await expect(directory({ code: 1, stderr: 'Refused Own-Secret-1' }, sent).addToGroups('jdoe', ['CN=A,DC=x'], operator)).rejects.toThrow('Refused [REDACTED]');
+    for (const launch of sent) expect(JSON.parse(Buffer.from(launch.stdin, 'base64').toString('utf8'))).toMatchObject({ credentialUsername: 'ana-admin', credentialPassword: 'Own-Secret-1' });
+  });
+
   it('says it timed out instead of showing a script error', async () => {
     const error = await directory({ timedOut: true, code: null }).listOus().catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(DirectoryError);

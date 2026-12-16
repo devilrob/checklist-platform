@@ -11,6 +11,11 @@ export class DryRunDirectory implements Directory {
     return this.reader;
   }
 
+  /** Nothing is written, so no account is needed and none is tried. */
+  async checkCredential(): Promise<boolean> {
+    return true;
+  }
+
   async findUser(identity: string): Promise<DirectoryUser | null> {
     return this.need().findUser(identity);
   }
