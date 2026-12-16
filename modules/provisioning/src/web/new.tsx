@@ -140,11 +140,11 @@ function Creator({ permissions }: { permissions: string[] }) {
   const boxesNow = useRef(boxes);
   boxesNow.current = boxes;
   useEffect(() => {
-    if (copied || !suggestions) return;
-    // Old or missing data says nothing new about the role: what was chosen for it stays.
-    const view = suggestions.mailboxes;
-    if (view.status !== 'ok' && view.status !== 'stale') return;
-    const wanted = new Map((view.assignable ? view.items : []).flatMap((box) => box.auto.map((right) => boxItem(box, right))).map((item) => [cloudKey(item), item] as const));
+    if (copied) return;
+    // Data that could not be had says nothing about the role: what was chosen stays. No role at all asks for none.
+    const view = suggestions?.mailboxes;
+    if (view && view.status !== 'ok' && view.status !== 'stale') return;
+    const wanted = new Map((view?.assignable ? view.items : []).flatMap((box) => box.auto.map((right) => boxItem(box, right))).map((item) => [cloudKey(item), item] as const));
     const current = boxesNow.current;
     const next = reconcile(current.map(cloudKey), automaticBoxes.current, declinedBoxes.current, [...wanted.keys()]);
     const fitting = next.groups.slice(0, MAX_CLOUD_ITEMS);
@@ -268,6 +268,7 @@ function Creator({ permissions }: { permissions: string[] }) {
         <p className="text-sm opacity-80">{t('provisioning.cloudHelp')}</p>
         <ul className="space-y-1">
           {cloud.map((item) => <li key={item.graphId} className="flex items-center gap-2"><span>{item.name}</span><Button variant="secondary" onClick={() => removeCloud(item.graphId)}>{t('provisioning.remove')}</Button></li>)}
+          {boxes.map((item) => <li key={cloudKey(item)} className="flex items-center gap-2"><span>{item.name} ({t(`provisioning.mailboxRights.${item.right}`)})</span><Button variant="secondary" onClick={() => toggleBox(item)}>{t('provisioning.remove')}</Button></li>)}
         </ul>
         {copied && <CloudChoices title={t('provisioning.cloudOfModel', { name: copied.displayName })} view={copied.cloud} chosen={cloud} onAdd={addCloud} />}
         {!copied && suggestions && suggestions.cloud.status !== 'off' && <CloudChoices title={t('provisioning.cloudOfRole', { count: suggestions.cloud.sampled ?? 0 })} view={suggestions.cloud} chosen={cloud} onAdd={addCloud} />}
