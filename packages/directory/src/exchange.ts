@@ -1,7 +1,8 @@
 /**
- * Shared mailboxes and who may use them, read from Exchange Online with an application certificate. Only reads: nothing
- * here grants or removes a permission.
+ * Exchange Online with an application certificate: reading shared mailboxes and who may use them, and adding one person
+ * to distribution lists and shared mailbox permissions. Nothing here removes anything.
  */
+import type { GraphOutcome } from './graph.js';
 import type { PowerShellRunner } from './powershell.js';
 import { DirectoryError } from './types.js';
 
@@ -15,8 +16,13 @@ export interface MailboxRead {
   failed: { mailbox: string; right: MailboxRight }[];
 }
 
-export interface ExchangeReader {
+/** One thing to give: a distribution list by its identifier, or a permission on a shared mailbox by its address. */
+export interface ExchangeGrant { id: string; kind: 'distribution' | 'mailbox'; target: string; right?: MailboxRight }
+
+export interface Exchange {
   sharedMailboxes(): Promise<MailboxRead>;
+  /** What happened with each grant, by its id. Throws when Exchange cannot be asked at all. */
+  apply(user: string, grants: ExchangeGrant[]): Promise<Map<string, GraphOutcome>>;
 }
 
 export interface ExchangeOptions {
@@ -27,22 +33,35 @@ export interface ExchangeOptions {
   thumbprint: string;
 }
 
-export class ExchangeOnline implements ExchangeReader {
-  constructor(private readonly runner: PowerShellRunner, private readonly options: ExchangeOptions) {}
+export class ExchangeOnline implements Exchange {
+  /** Writing gets its own runner: it must give up much sooner than a full read. */
+  constructor(private readonly runner: PowerShellRunner, private readonly options: ExchangeOptions, private readonly writer: PowerShellRunner = runner) {}
 
-  async sharedMailboxes(): Promise<MailboxRead> {
-    const result = await this.runner.run('shared-mailboxes.ps1', { ...this.options });
+  private async ask<T>(runner: PowerShellRunner, script: 'shared-mailboxes.ps1' | 'apply-exchange.ps1', input: Record<string, unknown>): Promise<Partial<T>> {
+    const result = await runner.run(script, { ...this.options, ...input });
     if (!result.ok) {
       const line = (result.stderr || result.stdout).split(/\r?\n/).map((entry) => entry.trim()).find(Boolean);
       throw new DirectoryError(result.timedOut ? 'Exchange did not answer in time.' : (line ?? `The script ended with code ${result.exitCode}.`).slice(0, 300), result.timedOut ? 'timeout' : 'unavailable');
     }
     const last = result.stdout.split(/\r?\n/).map((entry) => entry.trim()).filter(Boolean).at(-1) ?? '';
     try {
-      const read = JSON.parse(last) as Partial<MailboxRead>;
-      if (!Array.isArray(read.mailboxes) || !Array.isArray(read.grants)) throw new Error('shape');
-      return { mailboxes: read.mailboxes, grants: read.grants, failed: read.failed ?? [] };
+      return JSON.parse(last) as Partial<T>;
     } catch {
       throw new DirectoryError('Exchange answered with something that could not be read.');
     }
+  }
+
+  async sharedMailboxes(): Promise<MailboxRead> {
+    const read = await this.ask<MailboxRead>(this.runner, 'shared-mailboxes.ps1', {});
+    if (!Array.isArray(read.mailboxes) || !Array.isArray(read.grants)) throw new DirectoryError('Exchange answered with something that could not be read.');
+    return { mailboxes: read.mailboxes, grants: read.grants, failed: read.failed ?? [] };
+  }
+
+  async apply(user: string, grants: ExchangeGrant[]): Promise<Map<string, GraphOutcome>> {
+    const answer = await this.ask<{ results: { id: string; result: string; reason?: string }[] }>(this.writer, 'apply-exchange.ps1', { user, items: grants });
+    if (!Array.isArray(answer.results)) throw new DirectoryError('Exchange answered with something that could not be read.');
+    return new Map(answer.results.map((entry): [string, GraphOutcome] => [entry.id, entry.result === 'added' || entry.result === 'already'
+      ? { result: entry.result }
+      : { result: entry.result === 'refused' ? 'refused' : 'wait', reason: (entry.reason ?? '').slice(0, 300) }]));
   }
 }

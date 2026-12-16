@@ -14,6 +14,8 @@ for the create flow. Membership Review (reading and changing existing membership
   scripts, sends data as base64 JSON on standard input (never arguments) and masks secrets in output.
 - Shared mailboxes are read only and from the cache (`mailbox-sync.ts`); never call Exchange from a request.
   The read runs in the long queue (`LONG_JOB`); a failed or empty read keeps what was known.
+- Exchange writes (`applyExchangeTasks`) need `exchangeWrites` on and mode `live`; they only add, run in the long
+  queue, and give a new account shared mailboxes only, never a person's own.
 - Privileged groups are refused by the server (`create`), whatever the screen said: built-in names,
   `adminCount = 1`, and the company list in settings. Groups the directory cannot confirm are refused too.
 - A request has a client id (idempotent), a plan version (the plan that was reviewed) and a hash. The

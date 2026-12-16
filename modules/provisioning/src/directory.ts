@@ -1,5 +1,5 @@
 import type { SecretStore } from '@platform/core';
-import { ActiveDirectory, type Directory, DryRunDirectory, ExchangeOnline, type ExchangeReader, GraphClient, PowerShellRunner } from '@platform/directory';
+import { ActiveDirectory, type Directory, DryRunDirectory, type Exchange, ExchangeOnline, GraphClient, PowerShellRunner } from '@platform/directory';
 import { join } from 'node:path';
 import type { Settings } from './model.js';
 import { CREDENTIAL_SECRET, GRAPH_SECRET } from './store.js';
@@ -11,7 +11,7 @@ export type Cloud = Pick<GraphClient, 'addMember' | 'removeMember' | 'membership
 export interface Connections {
   directory(orgId: string, settings: Settings, secrets: SecretStore): Promise<Directory>;
   cloud(orgId: string, settings: Settings, secrets: SecretStore): Promise<Cloud | null>;
-  exchange(orgId: string, settings: Settings, secrets: SecretStore): Promise<ExchangeReader | null>;
+  exchange(orgId: string, settings: Settings, secrets: SecretStore): Promise<Exchange | null>;
 }
 
 const scriptsDir = () => join(process.env.DATA_DIR || './data', 'provisioning-scripts');
@@ -35,7 +35,9 @@ export const realConnections: Connections = {
     if (!settings.exchangeAppId || !settings.exchangeOrganization || !settings.exchangeThumbprint) return null;
     // A company with many shared mailboxes takes many minutes to read: two calls to Exchange for each.
     const runner = new PowerShellRunner({ scriptsDir: scriptsDir(), executable: settings.powershellPath || undefined, timeoutMs: 30 * 60_000 });
-    return new ExchangeOnline(runner, { appId: settings.exchangeAppId, organization: settings.exchangeOrganization, thumbprint: settings.exchangeThumbprint });
+    // Adding is given ten minutes: less than what the quarter-hour task waits before it takes a write for lost.
+    const writer = new PowerShellRunner({ scriptsDir: scriptsDir(), executable: settings.powershellPath || undefined, timeoutMs: 10 * 60_000 });
+    return new ExchangeOnline(runner, { appId: settings.exchangeAppId, organization: settings.exchangeOrganization, thumbprint: settings.exchangeThumbprint }, writer);
   },
   async cloud(orgId, settings, secrets) {
     const secret = await secrets.get(orgId, GRAPH_SECRET);

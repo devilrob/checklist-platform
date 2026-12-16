@@ -1,5 +1,5 @@
 import { organizations } from '@platform/db';
-import type { MailboxRead } from '@platform/directory';
+import type { MailboxRead, MailboxRight } from '@platform/directory';
 import { sql } from 'drizzle-orm';
 import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type { Source } from './membership.js';
@@ -43,6 +43,8 @@ export const tasks = pgTable('provisioning_tasks', {
   graphId: text('graph_id').notNull(),
   name: text('name').notNull(),
   kind: text('kind').$type<CloudKind>().notNull(),
+  /** The permission, for a shared mailbox; empty for a group. */
+  permission: text('permission').$type<MailboxRight | ''>().notNull().default(''),
   status: text('status').$type<TaskStatus>().notNull(),
   attempts: integer('attempts').notNull().default(0),
   error: text('error'),
@@ -51,7 +53,7 @@ export const tasks = pgTable('provisioning_tasks', {
   createdAt: at('created_at').notNull().defaultNow(),
   updatedAt: at('updated_at').notNull().defaultNow(),
 }, (table) => [
-  uniqueIndex('provisioning_tasks_once').on(table.requestId, table.graphId),
+  uniqueIndex('provisioning_tasks_once').on(table.requestId, table.graphId, table.permission),
   index('provisioning_tasks_due').on(table.orgId, table.status, table.nextAt),
 ]);
 

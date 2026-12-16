@@ -1,12 +1,13 @@
 import { type Connections, realConnections, useConnections } from '@modules/provisioning/directory';
 import { v7Import } from '@modules/provisioning/import';
-import { applyCloudTasks, closeStuck, createAccount, startWaiting } from '@modules/provisioning/job';
+import { applyCloudTasks, applyExchangeTasks, closeStuck, createAccount, startWaiting } from '@modules/provisioning/job';
 import { recommend, reconcile, scopeChoices } from '@modules/provisioning/recommend';
 import { classifyCloud, itemOf, recommendCloud, viewOf } from '@modules/provisioning/cloud-read';
 import { isHolder, mailboxesOf, mergeRead, recommendMailboxes } from '@modules/provisioning/mailbox';
 import { statusOf, syncMailboxes, wantsSync } from '@modules/provisioning/mailbox-sync';
 import { failureCode } from '@modules/provisioning/service';
-import { mailboxCache } from '@modules/provisioning/schema';
+import { eq } from 'drizzle-orm';
+import { mailboxCache, tasks } from '@modules/provisioning/schema';
 import { daily, frequent } from '@modules/provisioning/tasks';
 import { SecretStore, type TaskContext } from '@platform/core';
 import { connect, organizations } from '@platform/db';
@@ -111,7 +112,7 @@ afterEach(() => {
 
 const settings = (changes: object = {}) => admin.call('PUT', '/api/provisioning/settings', {
   mode: 'simulated', server: 'dc1.example.test', baseDn: 'DC=example,DC=test', defaultOu: OU, upnSuffix: 'example.test', company: 'Example Co', credentialUsername: '', protectedGroups: [],
-  powershellPath: '', retentionMonths: 60, graphTenantId: '', graphClientId: '', exchangeAppId: '', exchangeOrganization: '', exchangeThumbprint: '', ...changes,
+  powershellPath: '', retentionMonths: 60, graphTenantId: '', graphClientId: '', exchangeAppId: '', exchangeOrganization: '', exchangeThumbprint: '', exchangeWrites: false, ...changes,
 });
 const planOf = (changes: object = {}) => ({
   mode: 'manual', firstName: 'José', lastName: 'Muñoz', sam: '', admin: false, targetOu: '', department: 'Sales', office: 'HQ', title: 'Rep', company: '', description: '', adGroups: [SALES], cloudItems: [], ...changes,
@@ -278,7 +279,8 @@ describe('shared mailboxes', () => {
   it('counts which mailboxes people in a role use, right by right', () => {
     const people = ['a', 'b', 'c', 'd'].map((sam) => ({ sam, upn: `${sam}@example.test`, addresses: [] }));
     const grants = [...['a', 'b', 'c'].map((sam) => ({ mailbox: 'box-sales', trustee: sam, right: 'FullAccess' as const })), { mailbox: 'box-sales', trustee: 'a', right: 'SendAs' as const }, { mailbox: 'box-hr', trustee: 'd', right: 'FullAccess' as const }];
-    expect(recommendMailboxes({ mailboxes: read.mailboxes, grants }, people)).toEqual([{ name: 'Sales', smtp: 'sales@corp.example', rights: ['FullAccess'], coverage: 0.75 }]);
+    // Three in four have it: offered, not chosen by itself.
+    expect(recommendMailboxes({ mailboxes: read.mailboxes, grants }, people)).toEqual([{ name: 'Sales', smtp: 'sales@corp.example', rights: ['FullAccess'], auto: [], coverage: 0.75 }]);
     expect(recommendMailboxes(read, [])).toEqual([]);
   });
 
@@ -341,6 +343,66 @@ describe('shared mailboxes', () => {
     await scheduled();
     expect(queued).toEqual([['provisioning', { mailboxes: true }]]);
     fake.users.delete('ana');
+    await settings();
+  });
+});
+
+describe('adding through Exchange', () => {
+  const WRITES = { mode: 'live', exchangeAppId: 'app', exchangeOrganization: 'example.onmicrosoft.com', exchangeThumbprint: 'A'.repeat(40), exchangeWrites: true };
+  const LIST = '99999999-0000-0000-0000-000000000001';
+  const box = (graphId: string, right: string) => ({ graphId, name: 'Sales', kind: 'mailbox', right });
+  const items = [{ graphId: LIST, name: 'News', kind: 'distribution' }, box('sales@corp.example', 'FullAccess'), box('sales@corp.example', 'SendAs')];
+  const due = () => database.db.update(tasks).set({ nextAt: new Date(Date.now() - 1000) }).where(eq(tasks.status, 'waiting'));
+  const tasksOf = async (id: string) => ((await admin.call('GET', `/api/provisioning/requests/${id}`)).body as { tasks: { name: string; right: string | null; status: string; error: string | null }[] }).tasks;
+
+  it('offers lists only when writing is on, and checks what a mailbox entry holds', () => {
+    const list: CloudGroup = { id: LIST, name: 'News', type: 'DistributionList', dynamic: false, syncedFromAd: false };
+    expect(classifyCloud(list, true)).toMatchObject({ kind: 'distribution', addable: true, auto: true });
+    expect(classifyCloud({ ...list, type: 'MailEnabledSecurityGroup' }, true)).toMatchObject({ kind: 'distribution', addable: true, auto: false });
+    expect(classifyCloud({ ...list, syncedFromAd: true }, true)).toMatchObject({ addable: false, why: 'synced' });
+  });
+
+  it('refuses what only Exchange can give while writing is off, and mailboxes it never read', async () => {
+    await settings({ ...WRITES, exchangeWrites: false });
+    expect((await admin.call('POST', '/api/provisioning/plan', planOf({ cloudItems: items }))).body).toMatchObject({ error: 'exchange_writes_off' });
+    await settings(WRITES);
+    exchange.read = { mailboxes: [{ identity: 'box-sales', name: 'Sales', smtp: 'sales@corp.example' }], grants: [], failed: [] };
+    await syncMailboxes(context, 'test');
+    expect((await admin.call('POST', '/api/provisioning/plan', planOf({ cloudItems: [box('ceo@corp.example', 'FullAccess')] }))).body).toMatchObject({ error: 'unknown_mailbox' });
+    expect((await admin.call('POST', '/api/provisioning/plan', planOf({ cloudItems: [{ graphId: 'sales@corp.example', name: 'x', kind: 'mailbox' }] }))).status).toBe(400);
+    expect((await admin.call('POST', '/api/provisioning/plan', planOf({ cloudItems: items }))).status).toBe(200);
+  });
+
+  it('adds them with one connection, keeps what has to wait and gives up on what cannot work', async () => {
+    const made = await make({ firstName: 'Ex', lastName: 'Change', cloudItems: items });
+    const id = made.body.id as string;
+    await run(id);
+    await due();
+    const queued: unknown[] = [];
+    await frequent.run({ ...context, queueLong: async (moduleId, data) => { queued.push([moduleId, data]); } });
+    expect(queued).toContainEqual(['provisioning', { exchange: true }]);
+    exchange.applied = [];
+    exchange.outcome = (grant) => (grant.kind === 'distribution' ? { result: 'added' } : grant.right === 'SendAs' ? { result: 'refused', reason: 'Not allowed.' } : { result: 'wait', reason: 'Not there yet.' });
+    await applyExchangeTasks(context, 'test');
+    expect(exchange.applied).toHaveLength(1);
+    expect(exchange.applied[0]!.grants.map((grant) => [grant.kind, grant.target, grant.right]).sort()).toEqual([['distribution', LIST, undefined], ['mailbox', 'sales@corp.example', 'FullAccess'], ['mailbox', 'sales@corp.example', 'SendAs']]);
+    expect((await tasksOf(id)).map((task) => [task.right, task.status]).sort()).toEqual([[null, 'applied'], ['FullAccess', 'waiting'], ['SendAs', 'failed']]);
+    // Exchange that cannot be asked only makes it wait.
+    await due();
+    exchange.failWith = new DirectoryError('Exchange is down');
+    await applyExchangeTasks(context, 'test');
+    exchange.failWith = null;
+    expect((await tasksOf(id)).find((task) => task.right === 'FullAccess')).toMatchObject({ status: 'waiting', error: 'Exchange is down' });
+    // Switching writing off stops what was already queued.
+    await settings({ ...WRITES, exchangeWrites: false });
+    await due();
+    exchange.applied = [];
+    await applyExchangeTasks(context, 'test');
+    expect(exchange.applied).toEqual([]);
+    exchange.outcome = () => ({ result: 'added' });
+    fake.users.delete('exchange');
+    fake.created.length = 0;
+    fake.added.length = 0;
     await settings();
   });
 });

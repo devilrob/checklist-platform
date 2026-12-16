@@ -21,14 +21,14 @@ function Out-Json($o) { $o | ConvertTo-Json -Depth 6 -Compress }
 `;
 
 /** Exchange Online is reached with its own module and certificate: nothing of Active Directory is loaded for it. */
-const EXCHANGE_PRELUDE = String.raw`$ErrorActionPreference = 'Stop'
+const exchangePrelude = (commands: string[]) => `${String.raw`$ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 $raw = [Console]::In.ReadToEnd().Trim()
 $in = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($raw)) | ConvertFrom-Json
 Import-Module ExchangeOnlineManagement -MinimumVersion 3.1.0 -ErrorAction Stop
 function Out-Json($o) { $o | ConvertTo-Json -Depth 6 -Compress }
-Connect-ExchangeOnline -AppId ([string]$in.appId) -Organization ([string]$in.organization) -CertificateThumbprint ([string]$in.thumbprint) -ShowBanner:$false -ShowProgress $false -CommandName @('Get-Mailbox','Get-Recipient','Get-MailboxPermission','Get-RecipientPermission','Get-EXORecipientPermission') -ErrorAction Stop
-`;
+Connect-ExchangeOnline -AppId ([string]$in.appId) -Organization ([string]$in.organization) -CertificateThumbprint ([string]$in.thumbprint) -ShowBanner:$false -ShowProgress $false -CommandName @(`}${commands.map((name) => `'${name}'`).join(',')}${String.raw`) -ErrorAction Stop
+`}`;
 
 const body = (text: string) => `${PRELUDE}${text}`;
 
@@ -118,7 +118,7 @@ foreach ($u in @(Get-ADUser @p)) {
 }
 Out-Json @{ items = @($seen.Values) }
 `),
-  'shared-mailboxes.ps1': `${EXCHANGE_PRELUDE}${String.raw`
+  'shared-mailboxes.ps1': `${exchangePrelude(['Get-Mailbox', 'Get-Recipient', 'Get-MailboxPermission', 'Get-RecipientPermission', 'Get-EXORecipientPermission'])}${String.raw`
 try {
   $all = @(Get-Mailbox -RecipientTypeDetails SharedMailbox -ResultSize Unlimited)
   $boxes = [System.Collections.Generic.List[object]]::new()
@@ -132,7 +132,7 @@ try {
     $id = [string]$m.Identity
     $boxes.Add(@{ identity = $id; name = [string]$m.DisplayName; smtp = [string]$m.PrimarySmtpAddress })
     try {
-      Get-MailboxPermission -Identity $id | Where-Object { -not $_.IsInherited -and -not $_.Deny -and ($_.AccessRights -contains 'FullAccess') -and ([string]$_.User -notmatch '^NT AUTHORITY') } |
+      Get-MailboxPermission -Identity $id | Where-Object { [string]$_.IsInherited -ne 'True' -and [string]$_.Deny -ne 'True' -and ($_.AccessRights -contains 'FullAccess') -and ([string]$_.User -notmatch '^NT AUTHORITY') } |
         ForEach-Object { $grants.Add(@{ mailbox = $id; trustee = [string]$_.User; right = 'FullAccess' }) }
     } catch { $fullFailures += 1; $lastError = [string]$_.Exception.Message; $failed.Add(@{ mailbox = $id; right = 'FullAccess' }) }
     # Delegates come as directory names, which match nobody: each is turned into its address.
@@ -150,12 +150,81 @@ try {
     }
     try {
       $sendAs = if ($useExo) { Get-EXORecipientPermission -Identity $id } else { Get-RecipientPermission -Identity $id }
-      @($sendAs) | Where-Object { (@($_.AccessRights) -join ',') -match 'SendAs' -and -not $_.IsInherited -and [string]$_.AccessControlType -ne 'Deny' -and ([string]$_.Trustee -notmatch '^NT AUTHORITY') } |
+      @($sendAs) | Where-Object { (@($_.AccessRights) -join ',') -match 'SendAs' -and [string]$_.IsInherited -ne 'True' -and [string]$_.AccessControlType -ne 'Deny' -and ([string]$_.Trustee -notmatch '^NT AUTHORITY') } |
         ForEach-Object { $grants.Add(@{ mailbox = $id; trustee = [string]$_.Trustee; right = 'SendAs' }) }
     } catch { $failed.Add(@{ mailbox = $id; right = 'SendAs' }) }
   }
   if ($all.Count -gt 0 -and $fullFailures -eq $all.Count) { throw "No mailbox permission could be read: $lastError" }
   Out-Json @{ mailboxes = @($boxes); grants = @($grants); failed = @($failed) }
+} finally {
+  Disconnect-ExchangeOnline -Confirm:$false -ErrorAction SilentlyContinue | Out-Null
+}
+`}`,
+  'apply-exchange.ps1': `${exchangePrelude(['Get-Recipient', 'Get-Mailbox', 'Set-Mailbox', 'Get-DistributionGroup', 'Add-DistributionGroupMember', 'Get-MailboxPermission', 'Add-MailboxPermission', 'Get-RecipientPermission', 'Add-RecipientPermission'])}${String.raw`
+$user = [string]$in.user
+$results = [System.Collections.Generic.List[object]]::new()
+function Add-Result($id, $result, $reason) { $results.Add(@{ id = [string]$id; result = $result; reason = [string]$reason }) }
+# Whether the person already has a permission on a mailbox, is denied it, or gets it some other way.
+function Get-Held($mailbox, $right, $target) {
+  if ($right -eq 'SendOnBehalf') {
+    # Exchange names delegates in several ways; any of the account's own identifiers counts.
+    $names = @($user, [string]$target.Name, [string]$target.Alias, [string]$target.PrimarySmtpAddress, [string]$target.Identity, [string]$target.ExternalDirectoryObjectId, [string]$target.Guid, [string]$target.DistinguishedName) | Where-Object { $_ }
+    $box = Get-Mailbox -Identity $mailbox -ErrorAction Stop
+    if (@($box.GrantSendOnBehalfTo | ForEach-Object { [string]$_ } | Where-Object { $names -contains $_ }).Count) { return 'has' }
+    return 'none'
+  }
+  if ($right -eq 'FullAccess') { $rows = @(Get-MailboxPermission -Identity $mailbox -User $user -ErrorAction Stop | Where-Object { $_.AccessRights -contains 'FullAccess' }) }
+  else { $rows = @(Get-RecipientPermission -Identity $mailbox -Trustee $user -ErrorAction Stop | Where-Object { $_.AccessRights -contains 'SendAs' }) }
+  if (@($rows | Where-Object { [string]$_.Deny -eq 'True' -or [string]$_.AccessControlType -eq 'Deny' }).Count) { return 'denied' }
+  if (@($rows | Where-Object { [string]$_.IsInherited -ne 'True' }).Count) { return 'has' }
+  if ($rows.Count) { return 'inherited' }
+  return 'none'
+}
+# Permission problems do not fix themselves; anything else is worth trying again.
+function Add-Failure($id, $message) {
+  if ($message -match "isn't within|don't have|not allowed|is not recognized|Access Denied|RBAC") { Add-Result $id 'refused' "The application is not allowed to do this in Exchange: $message" }
+  else { Add-Result $id 'wait' $message }
+}
+try {
+  $target = $null
+  try { $target = Get-Recipient -Identity $user -ErrorAction Stop } catch {
+    foreach ($i in @($in.items)) { Add-Result $i.id 'wait' 'The account is not in Exchange Online yet.' }
+  }
+  if ($target) {
+    foreach ($i in @($in.items)) {
+      $where = [string]$i.target
+      try {
+        if ($i.kind -eq 'distribution') { $resource = Get-DistributionGroup -Identity $where -ErrorAction Stop }
+        else { $resource = Get-Mailbox -Identity $where -ErrorAction Stop }
+      } catch {
+        $message = [string]$_.Exception.Message
+        if ($message -match "couldn't be found|could not be found|wasn't found") { Add-Result $i.id 'refused' 'It no longer exists in Exchange.' } else { Add-Failure $i.id $message }
+        continue
+      }
+      try {
+        if ($i.kind -eq 'distribution') {
+          if ([string]$resource.IsDirSynced -eq 'True') { Add-Result $i.id 'refused' 'The list is managed in Active Directory: add the person there.'; continue }
+          try { Add-DistributionGroupMember -Identity $where -Member $user -BypassSecurityGroupManagerCheck -ErrorAction Stop; Add-Result $i.id 'added' '' }
+          catch { if ([string]$_.Exception.Message -match 'already a member') { Add-Result $i.id 'already' '' } else { throw } }
+          continue
+        }
+        # A new account is never given access to somebody's own mailbox.
+        if ([string]$resource.RecipientTypeDetails -ne 'SharedMailbox') { Add-Result $i.id 'refused' 'It is not a shared mailbox.'; continue }
+        $right = [string]$i.right
+        $held = Get-Held $where $right $target
+        if ($held -eq 'has') { Add-Result $i.id 'already' ''; continue }
+        if ($held -eq 'denied') { Add-Result $i.id 'refused' 'There is a rule that denies this permission: review it in Exchange.'; continue }
+        if ($held -eq 'inherited') { Add-Result $i.id 'refused' 'The person already gets this permission some other way.'; continue }
+        if ($right -eq 'FullAccess') { Add-MailboxPermission -Identity $where -User $user -AccessRights FullAccess -InheritanceType All -ErrorAction Stop | Out-Null }
+        elseif ($right -eq 'SendAs') { Add-RecipientPermission -Identity $where -Trustee $user -AccessRights SendAs -Confirm:$false -ErrorAction Stop | Out-Null }
+        elseif ($right -eq 'SendOnBehalf') { Set-Mailbox -Identity $where -GrantSendOnBehalfTo @{ Add = $user } -ErrorAction Stop }
+        else { Add-Result $i.id 'refused' 'Unknown permission.'; continue }
+        # Read back: a write that does not show yet is looked at again later, never assumed.
+        if ((Get-Held $where $right $target) -eq 'has') { Add-Result $i.id 'added' '' } else { Add-Result $i.id 'wait' 'Written, but Exchange does not show it yet.' }
+      } catch { Add-Failure $i.id ([string]$_.Exception.Message) }
+    }
+  }
+  Out-Json @{ results = @($results) }
 } finally {
   Disconnect-ExchangeOnline -Confirm:$false -ErrorAction SilentlyContinue | Out-Null
 }

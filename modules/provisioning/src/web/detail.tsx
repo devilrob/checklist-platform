@@ -69,7 +69,7 @@ export function DetailPage({ permissions }: { permissions: string[] }) {
               <Table headings={[t('provisioning.group'), t('provisioning.status'), t('provisioning.tries'), t('provisioning.note'), '']}>
                 {row.tasks.map((task) => (
                   <tr key={task.id}>
-                    <td>{task.name}</td>
+                    <td>{task.name}{task.right && ` (${t(`provisioning.mailboxRights.${task.right}`)})`}</td>
                     <td><Badge state={task.status} label={t(`provisioning.taskStatuses.${task.status}`)} /></td>
                     <td>{task.attempts}</td>
                     <td>{task.error ?? '—'}</td>
