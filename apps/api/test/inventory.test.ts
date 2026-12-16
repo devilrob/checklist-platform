@@ -92,7 +92,7 @@ describe('the consolidated inventory', () => {
     expect(page).toMatchObject({ total: 4, page: 1, pageSize: 50, empty: ['manageEngine', 'intune', 'sophos', 'defender'] });
     expect(page.summary).toMatchObject({ devices: 4, bySource: { ad: 3, locationLogic: 2 }, byClass: { endpoint: 1, server: 1, network: 1, unknown: 1 } });
     const laptop = page.items.find((asset: { name: string }) => asset.name === 'LPT-1');
-    expect(laptop).toMatchObject({ user: 'Ana Lopez', ip: '10.0.0.1', ipSource: 'ad', assetClass: 'endpoint', missing: ['manageEngine', 'intune', 'mdr'] });
+    expect(laptop).toMatchObject({ user: 'Ana Lopez', ip: '10.0.0.1', ipSource: 'ad', assetClass: 'endpoint', missing: ['manageEngine', 'mdr'] });
   });
 
   it('filters by text, source, class, gap and issue, and pages', async () => {

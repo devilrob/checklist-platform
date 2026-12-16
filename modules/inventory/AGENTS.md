@@ -31,6 +31,9 @@ the systems' APIs come in a later part.
   `lifecycle.ts` holds the pure rules (scanner and person transitions, SLA). Findings, events and reports are rows;
   coverage and SLA are computed on read. This module imports its own files only: it needs the inventory assets, so
   findings live here and not in a separate module.
+- `location-logic.ts` splits a Location Logic report as V7 does: in a mixed one only computers are devices, network
+  equipment goes to its own sheet (and stays listed with nothing expected). `report.ts` says what the Excel report
+  says (devices, network, summary, action lists); `export.ts` only draws it.
 - Tests use the compiled `dist` of this module: run `pnpm exec tsc -b` here before the API tests.
 - The daily task also reopens findings whose accepted risk has ended (`expireRisks`).
 - `insights-api.ts`: analysis (`analytics.ts`, pure), Excel (`export.ts`; every cell goes through `safe`), and finding records

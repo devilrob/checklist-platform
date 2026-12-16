@@ -55,6 +55,8 @@ function Form({ initial }: { initial: Settings }) {
         </div>
         <label className="flex items-center gap-2"><input type="checkbox" checked={form.includeIntuneOnly} onChange={(event) => change({ includeIntuneOnly: event.target.checked })} />{t('inventory.includeIntuneOnly')}</label>
         <label className="flex items-center gap-2"><input type="checkbox" checked={form.includeDefenderOnly} onChange={(event) => change({ includeDefenderOnly: event.target.checked })} />{t('inventory.includeDefenderOnly')}</label>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={form.workbook.actionSheets} onChange={(event) => change({ workbook: { ...form.workbook, actionSheets: event.target.checked } })} />{t('inventory.workbookActions')}</label>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={form.workbook.debug} onChange={(event) => change({ workbook: { ...form.workbook, debug: event.target.checked } })} />{t('inventory.workbookDebug')}</label>
       </Card>
       <Card title={t('inventory.vulns.settings')}>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

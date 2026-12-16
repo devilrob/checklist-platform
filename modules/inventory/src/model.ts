@@ -21,9 +21,11 @@ export interface SourceRecord {
   manufacturer: string;
   serial: string;
   assetTag: string;
+  /** Location Logic only: the other rows the file had under this name. */
+  also?: { type: string; ip: string }[];
 }
 
-export type Field = keyof Omit<SourceRecord, 'name' | 'display' | 'ips'> | 'host' | 'ip';
+export type Field = keyof Omit<SourceRecord, 'name' | 'display' | 'ips' | 'also'> | 'host' | 'ip';
 
 /**
  * Column headers each source's exports use (lower case). `host` is required. The first alias found wins,
@@ -89,6 +91,8 @@ export const settingsSchema = z.object({
   includeDefenderOnly: z.boolean(),
   /** Uploads older than this are removed, always keeping the newest of each source. */
   retentionDays: z.number().int().min(7).max(3650),
+  /** Optional sheets of the Excel report. */
+  workbook: z.object({ actionSheets: z.boolean(), debug: z.boolean() }).default({ actionSheets: true, debug: false }),
   vulnerabilities: z.object({
     /** A scanner result below this quality of detection is not recorded as a finding. */
     minQod: z.number().int().min(0).max(100),
@@ -111,6 +115,7 @@ export const DEFAULT_SETTINGS: Settings = {
   includeIntuneOnly: true,
   includeDefenderOnly: true,
   retentionDays: 180,
+  workbook: { actionSheets: true, debug: false },
   vulnerabilities: { minQod: 70, confirmations: 2, slaDays: { critical: 7, high: 30, medium: 90, low: 180 }, warnPercent: 80, riskMaxDays: 365 },
 };
 
@@ -174,6 +179,8 @@ export interface Asset {
   user: string;
   model: string;
   serial: string;
+  /** Known only as network equipment of Location Logic: listed on the network sheet, with nothing expected of it. */
+  network: boolean;
 }
 
 export type Issue = 'missing' | 'stale' | 'osConflict' | 'noIp' | 'unknownClass';
