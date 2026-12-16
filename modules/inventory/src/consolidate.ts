@@ -1,4 +1,5 @@
 import { adRowOf, classify, isWindowsClient } from './classify.js';
+import { splitLocationLogic } from './location-logic.js';
 import {
   type Asset, type AssetClass, type ExpectedColumn, EXPECTED_COLUMNS, type Issue, ISSUES, type Settings, type SourceKey, type SourceRecord, SOURCES,
 } from './model.js';
@@ -45,14 +46,25 @@ function chooseIp(records: Partial<Record<SourceKey, SourceRecord>>): Pick<Asset
  */
 export function consolidate(inputs: SourceInput[], settings: Settings, now = Date.now()): Asset[] {
   const byName = new Map<string, Partial<Record<SourceKey, SourceRecord>>>();
+  const join = (source: SourceKey, record: SourceRecord) => {
+    const device = byName.get(record.name) ?? {};
+    device[source] = record;
+    byName.set(record.name, device);
+  };
+  const locationLogic = splitLocationLogic(inputs.find((input) => input.source === 'locationLogic')?.records ?? []);
   for (const { source, records } of inputs) {
-    for (const record of records) {
-      const device = byName.get(record.name) ?? {};
-      device[source] = record;
-      byName.set(record.name, device);
-    }
+    for (const record of source === 'locationLogic' ? locationLogic.devices : records) join(source, record);
+  }
+  // Network equipment no other system knows is still a thing to scan and to look at, but nothing is expected of it.
+  const networkOnly = new Set<string>();
+  const inReport = new Map(inputs.find((input) => input.source === 'locationLogic')?.records.map((record) => [record.name, record]));
+  for (const row of locationLogic.network) {
+    if (!row.key || byName.has(row.key)) continue;
+    join('locationLogic', inReport.get(row.key)!);
+    networkOnly.add(row.key);
   }
 
+  const intuneLoaded = inputs.some((input) => input.source === 'intune');
   const assets: Asset[] = [];
   for (const [key, records] of byName) {
     const sources = SOURCES.filter((source) => records[source]);
@@ -76,17 +88,19 @@ export function consolidate(inputs: SourceInput[], settings: Settings, now = Dat
 
     const row = settings.expectations[kind.matrixKey];
     const adRow = settings.expectations[adRowOf(kind.matrixKey, { type, os: os.os, name: key })];
+    const network = networkOnly.has(key);
     const expected = EXPECTED_COLUMNS.filter((column) => {
+      if (network) return false;
       if (!(column === 'ad' ? adRow : row)[column]) return false;
       // Intune is expected only of a device confirmed to run a Windows client: without an OS, it is not.
-      return !(column === 'intune' && !isWindowsClient(os.os));
+      return !(column === 'intune' && !(intuneLoaded && isWindowsClient(os.os)));
     });
     const present = (column: ExpectedColumn) => (column === 'mdr' ? Boolean(records.sophos || records.defender) : Boolean(records[column]));
     assets.push({
       key, name, presence, mdr, possibleSophos: '', ...os, ...chooseIp(records),
       assetClass: kind.assetClass, subClass: kind.subClass, matrixKey: kind.matrixKey, isServer: kind.isServer, evidence: kind.evidence, confidence: kind.confidence,
       expected, missing: expected.filter((column) => !present(column)), staleIn,
-      user: first('user'), model: first('model'), serial: first('serial'),
+      user: first('user'), model: first('model'), serial: first('serial'), network,
     });
   }
   // The most complete devices first, then by name: a stable order, so a page does not shuffle between reads.

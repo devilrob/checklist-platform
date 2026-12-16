@@ -12,7 +12,7 @@ import { workbook } from './export.js';
 import { sha256 as hash } from './hash.js';
 import { manifest } from './manifest.js';
 import { documents, findingEvents, findings, scanReports } from './schema.js';
-import { loadAssets, readSettings } from './store.js';
+import { currentSnapshots, loadReport, readSettings } from './store.js';
 import { view } from './vulnerabilities-api.js';
 
 interface Reply {
@@ -59,10 +59,17 @@ export class InsightsController {
   @Permission('inventory.vulns.read')
   async exportExcel(@Session() session: CurrentSession, @RequestId() requestId: string, @Res() reply: Reply) {
     const orgId = session.orgId;
-    const [settings, assets, rows, coverage] = await Promise.all([readSettings(this.db, orgId), loadAssets(this.db, orgId), this.db.select().from(findings).where(eq(findings.orgId, orgId)), coverageOf(this.db, orgId)]);
+    const [{ settings, assets, network }, rows, coverage, uploads, reports] = await Promise.all([
+      loadReport(this.db, orgId), this.db.select().from(findings).where(eq(findings.orgId, orgId)), coverageOf(this.db, orgId), currentSnapshots(this.db, orgId),
+      this.db.select({ id: scanReports.id }).from(scanReports).where(eq(scanReports.orgId, orgId)).limit(1),
+    ]);
     const keys = new Set(assets.map((asset) => asset.key));
     const now = new Date();
-    const content = await workbook({ assets: suggestSophos(assets, assets), findings: rows.map((row) => view(row, settings.vulnerabilities, keys, now.getTime())), coverage: coverage.rows, now });
+    const content = await workbook({
+      assets: suggestSophos(assets, assets), network, findings: rows.map((row) => view(row, settings.vulnerabilities, keys, now.getTime())), coverage: coverage.rows, now,
+      withFindings: reports.length ? new Set(rows.filter((row) => row.status !== 'REMEDIATED').map((row) => row.assetKey)) : null,
+      sheets: settings.workbook, uploads: Object.values(uploads),
+    });
     await audit(this.db, { orgId, actor: session.email, action: 'inventory.export', detail: { devices: assets.length, findings: rows.length }, requestId });
     reply
       .header('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')

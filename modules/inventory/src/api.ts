@@ -69,10 +69,10 @@ class InventoryController {
       throw error;
     }
     const [row] = await this.db.insert(snapshots).values({
-      orgId: session.orgId, source, fileName, uploadedBy: session.email, rowsRead: parsed.rowsRead, kept: parsed.records.length, dropped: parsed.dropped, repeated: parsed.repeated,
+      orgId: session.orgId, source, fileName, uploadedBy: session.email, rowsRead: parsed.rowsRead, kept: parsed.named, dropped: parsed.dropped, repeated: parsed.repeated,
       warnings: parsed.warnings, records: parsed.records,
     }).returning(withoutRecords);
-    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'inventory.upload', target: row!.id, detail: { source, fileName, kept: parsed.records.length, dropped: parsed.dropped }, requestId });
+    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'inventory.upload', target: row!.id, detail: { source, fileName, kept: parsed.named, dropped: parsed.dropped }, requestId });
     return infoOf(row!);
   }
 

@@ -26,7 +26,7 @@ const en = {
   addressFrom: 'Address from {{source}} ({{state}})', osFrom: 'OS from {{source}}', ipStates: { OK: 'agent reported', 'From AD': 'directory', 'From Location Logic': 'asset record', Missing: 'none' },
   evidence: { none: 'No type, OS or host name says what this is.', type: 'Location Logic type "{{value}}"', os: 'The operating system ({{value}})', hostname: 'The host name matches {{value}}' },
   settingsTitle: 'Inventory settings', staleDays: 'Days before a system counts as not seeing a device', retentionDays: 'Days to keep old uploads', retentionHelp: 'The newest upload of each system is always kept.',
-  includeIntuneOnly: 'List devices only Intune knows', includeDefenderOnly: 'List devices only Defender knows',
+  includeIntuneOnly: 'List devices only Intune knows', includeDefenderOnly: 'List devices only Defender knows', workbookActions: 'Put the action lists in the Excel report', workbookDebug: 'Add the Debug sheet to the Excel report', report: 'Download the Excel report',
   expectations: 'What each kind of device must be present in', expectationsHelp: 'A device of a kind is reported as missing from every system ticked on its row. Intune is only expected for Windows 10 and 11.',
   kinds: {
     laptop: 'Laptop', workstation: 'Workstation', pos: 'Point of sale', physical_server: 'Physical or Windows server', virtual_server: 'Virtual server', network: 'Network device', peripheral: 'Printer or scanner',
@@ -69,7 +69,7 @@ const es: typeof en = {
   addressFrom: 'Dirección de {{source}} ({{state}})', osFrom: 'SO de {{source}}', ipStates: { OK: 'la reportó el agente', 'From AD': 'directorio', 'From Location Logic': 'ficha del activo', Missing: 'ninguna' },
   evidence: { none: 'Ni el tipo, ni el SO, ni el nombre dicen qué es.', type: 'Tipo de Location Logic "{{value}}"', os: 'El sistema operativo ({{value}})', hostname: 'El nombre coincide con {{value}}' },
   settingsTitle: 'Ajustes del inventario', staleDays: 'Días para considerar que un sistema ya no ve un equipo', retentionDays: 'Días para conservar cargas viejas', retentionHelp: 'La carga más reciente de cada sistema siempre se conserva.',
-  includeIntuneOnly: 'Listar equipos que solo Intune conoce', includeDefenderOnly: 'Listar equipos que solo Defender conoce',
+  includeIntuneOnly: 'Listar equipos que solo Intune conoce', includeDefenderOnly: 'Listar equipos que solo Defender conoce', workbookActions: 'Incluir las listas de acciones en el Excel', workbookDebug: 'Añadir la hoja Debug al Excel', report: 'Descargar el reporte Excel',
   expectations: 'En qué sistemas debe estar cada tipo de equipo', expectationsHelp: 'Un equipo de un tipo figura como faltante en cada sistema marcado en su fila. Intune solo se espera en Windows 10 y 11.',
   kinds: {
     laptop: 'Portátil', workstation: 'Puesto de trabajo', pos: 'Punto de venta', physical_server: 'Servidor físico o Windows', virtual_server: 'Servidor virtual', network: 'Equipo de red', peripheral: 'Impresora o escáner',

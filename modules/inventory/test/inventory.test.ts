@@ -1,3 +1,4 @@
+import { splitLocationLogic } from '../src/location-logic.js';
 import { describe, expect, it } from 'vitest';
 import { classify, hasWord } from '../src/classify.js';
 import { consolidate, issuesOf, summarize, suggestSophos } from '../src/consolidate.js';
@@ -144,7 +145,8 @@ describe('consolidation', () => {
     const [asset] = run([
       { source: 'locationLogic', records: [record('LPT-1', laptop)] },
       { source: 'ad', records: [record('LPT-1')] },
-    ]);
+      { source: 'intune', records: [record('OTHER')] },
+    ]).filter((found) => found.name === 'LPT-1');
     expect(asset!.expected).toEqual(['locationLogic', 'ad', 'manageEngine', 'intune', 'mdr']);
     expect(asset!.missing).toEqual(['manageEngine', 'intune', 'mdr']);
     expect(issuesOf(asset!)).toContain('missing');
@@ -164,6 +166,41 @@ describe('consolidation', () => {
     expect(mac!.expected).not.toContain('intune');
     const [server] = run([{ source: 'ad', records: [record('SRV-1', { os: 'Windows Server 2022' })] }]);
     expect(server).toMatchObject({ isServer: true, expected: ['locationLogic', 'ad'], missing: ['locationLogic'] });
+  });
+
+  it('does not expect Intune of anyone while no Intune export is loaded', () => {
+    const [asset] = run([{ source: 'locationLogic', records: [record('LPT-1', laptop)] }]);
+    expect(asset!.expected).not.toContain('intune');
+  });
+
+  it('takes from a mixed Location Logic report only the computers, and lists the network equipment apart', () => {
+    const records = [record('LPT-1', laptop), record('SW-1', { type: 'Ethernet Switch', ips: ['10.1.0.1'] }), record('PRN-1', { type: 'Printer' })];
+    const assets = run([{ source: 'locationLogic', records }]);
+    expect(assets.map((asset) => [asset.name, asset.network, asset.expected.length > 0])).toEqual([['LPT-1', false, true], ['SW-1', true, false]]);
+    expect(splitLocationLogic(records).network).toEqual([{ key: 'SW-1', name: 'SW-1', type: 'Ethernet Switch', ip: '10.1.0.1' }]);
+    // Known to another system it is a device like any other, without the Location Logic record the report does not give it.
+    const [printer] = run([{ source: 'ad', records: [record('PRN-1')] }, { source: 'locationLogic', records }]).filter((asset) => asset.name === 'PRN-1');
+    expect(printer).toMatchObject({ network: false, presence: { ad: {} } });
+    expect(printer!.presence.locationLogic).toBeUndefined();
+  });
+
+  it('keeps every unit of a report about one kind only', () => {
+    const computers = [record('LPT-1', laptop), record('PRN-1', { type: 'Printer' })];
+    expect(run([{ source: 'locationLogic', records: computers }]).map((asset) => asset.name)).toEqual(['LPT-1', 'PRN-1']);
+    const network = splitLocationLogic([record('SW-1', { type: 'Switch', also: [{ type: 'Switch', ip: '10.1.0.2' }] }), record('BOX-1', { type: 'Printer' })]);
+    expect(network.devices).toEqual([]);
+    expect(network.network.map((row) => [row.name, row.ip])).toEqual([['SW-1', ''], ['SW-1', '10.1.0.2'], ['BOX-1', '']]);
+  });
+
+  it('keeps the other rows of a repeated Location Logic name, and the ones with only an address', () => {
+    const parsed = parseRows('locationLogic', [
+      { 'Asset / Device Name': 'SW-1', Type: 'Switch', 'IP Address 1': '10.1.0.1' },
+      { 'Asset / Device Name': 'SW-1', Type: 'Switch', 'IP Address 1': '10.1.0.2' },
+      { 'Asset / Device Name': '', Type: 'Switch', 'IP Address 1': '10.1.0.3' },
+    ]);
+    expect(parsed).toMatchObject({ named: 1, repeated: 1, dropped: 1 });
+    expect(splitLocationLogic(parsed.records).network.map((row) => row.ip)).toEqual(['10.1.0.2', '10.1.0.1', '10.1.0.3']);
+    expect(run([{ source: 'locationLogic', records: parsed.records }]).map((asset) => asset.name)).toEqual(['SW-1']);
   });
 
   it('does not expect Intune of a device whose OS nothing reports', () => {

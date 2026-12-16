@@ -2,6 +2,7 @@ import { readSetting } from '@platform/core';
 import type { Db } from '@platform/db';
 import { and, desc, eq } from 'drizzle-orm';
 import { consolidate } from './consolidate.js';
+import { splitLocationLogic } from './location-logic.js';
 import { type Asset, DEFAULT_SETTINGS, SETTINGS_KEY, type Settings, SOURCES, type SnapshotInfo, type SourceKey, type SourceRecord } from './model.js';
 import { snapshots } from './schema.js';
 
@@ -40,6 +41,13 @@ export async function currentRecords(db: Pick<Db, 'select'>, orgId: string): Pro
 }
 
 export { withoutRecords };
+
+/** The inventory and the list of network equipment, for the report. */
+export async function loadReport(db: Pick<Db, 'select'>, orgId: string) {
+  const [settings, records] = await Promise.all([readSettings(db, orgId), currentRecords(db, orgId)]);
+  const { network } = splitLocationLogic(records.find((input) => input.source === 'locationLogic')?.records ?? []);
+  return { settings, assets: consolidate(records, settings), network };
+}
 
 /** The devices of the inventory as the newest uploads describe them. */
 export async function loadAssets(db: Pick<Db, 'select'>, orgId: string): Promise<Asset[]> {

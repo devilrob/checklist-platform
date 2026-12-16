@@ -29,8 +29,8 @@ Cada tramo "solo nombres" se lee a fondo **justo antes de portarlo**.
 |---|---|---|
 | `normalizeHostname` | Mayúsculas, sin dominio ni `$`; **los espacios desaparecen** (`DESK 01` = `DESK01`); `_` pasa a `-`; una IP se conserva entera | Hecho (paso 1) |
 | `supersedes`, `countRepeat` | Fila repetida: gana la activa más reciente; avisa si los dominios difieren | Hecho |
-| Variante de Location Logic en `consolidate` | En un reporte mixto solo los de cómputo son equipos; impresoras y demás quedan fuera; uno solo de red no crea equipos | **Falta** (paso 2): V8 los lista como red/periférico sin nada esperado |
-| `buildNetworkSheet` | Hoja "Network Infrastructure" con todas las filas de red, sin quitar repetidas | **Falta** (paso 2) |
+| Variante de Location Logic en `consolidate` | En un reporte mixto solo los de cómputo son equipos; impresoras y demás quedan fuera; uno solo de red no crea equipos | Hecho (paso 2). Lo que es solo de red se sigue viendo en pantalla y en cobertura, sin nada esperado, y sale en su hoja |
+| `buildNetworkSheet` | Hoja "Network Infrastructure" con todas las filas de red, sin quitar repetidas | Hecho (paso 2) |
 | `scoreHostnameCandidates`, `ratio` | Registro de Sophos con nombre parecido (≥ 92 %, mismos números, misma clase): se **sugiere**, no se une | Hecho (paso 1) |
 | `bestDisplayName` | AD > ManageEngine > Sophos > LL > Intune > Defender | Hecho |
 | `bestOS` | ManageEngine > Sophos > AD > LL > Intune > Defender; marca conflicto | Hecho (V8 compara familia y versión, no el texto exacto) |
@@ -51,13 +51,25 @@ Cada tramo "solo nombres" se lee a fondo **justo antes de portarlo**.
 | `intuneEligibility` | Solo cliente Windows 10/11 **confirmado**: sin SO no se espera | Hecho (paso 1) |
 | `sophosEligibility`, `manageEngineEligibility`, `locationLogicEligibility` | La matriz de expectativas manda | Hecho |
 | `validateClassificationRules` y edición de palabras clave | El administrador puede editar las listas de palabras | **Falta** (V8: patrones y matriz) |
-| Columnas de diagnóstico (hoja Debug), `deviceTypeLabel` | Explica por qué cada equipo quedó así | **Falta** (paso 2) |
+| Columnas de diagnóstico (hoja Debug), `deviceTypeLabel` | Explica por qué cada equipo quedó así | Hecho (paso 2), con menos columnas |
+
+## El Excel (paso 2)
+
+Leídos completos `excel-exporter.js` y `summary-builder.js`. V8 genera las hojas de V7: equipos (mismas columnas y colores), red, resumen, listas de acciones, Debug (opcional) y metadatos. Las hojas de cobertura y hallazgos son las de V8.
+
+Diferencias a propósito:
+
+- "Installed" de la cobertura accionable cuenta solo equipos elegibles (V7 podía pasar de 100 %).
+- En "IP Validation", una fila de red con dirección cuenta como "From LL" (V7 la contaba como "Missing").
+- Columna "Device Type" siempre presente (en V7 es opcional y empieza apagada).
+- Sin reporte de Intune cargado no se espera Intune de nadie (igual que V7).
+
+Pendiente, con su paso: notas y excepciones aprobadas (3); ajustar qué categorías y métricas salen y sus umbrales (3); secciones de salud y excepciones de vulnerabilidades (7); nombre del archivo e historial (4).
 
 ## 4. Lo que falta leer a fondo
 
 | V7 | Por sus nombres y rutas, hace | Paso |
 |---|---|---|
-| `pipeline.js` (segunda mitad), `summary-builder`, `excel-exporter` | Arma el Excel: hojas, columnas, resumen, colores | 2 |
 | `endpoint-notes`, `note-store`, rutas `endpoint-notes`, `device-trace`, `note-trace`, `required-notes-reconcile` | Notas obligatorias por equipo, historial, excepciones resueltas | 3 |
 | `source-adapters/*`, `*-client`, `*-secret`, `source-settings`, `settings-validators`, rutas `admin/<fuente>` y `source-run` | Traer los datos directamente de AD, ManageEngine, Sophos, Location Logic, Intune y Defender | 4 |
 | `history-store`, `report-naming`, rutas `history`, `jobs`, `download` | Historial de ejecuciones y descargas | 4 |
@@ -68,7 +80,7 @@ Cada tramo "solo nombres" se lee a fondo **justo antes de portarlo**.
 ## Orden de porte
 
 1. **Juntar y clasificar igual que V7** (hecho en el primer PR).
-2. Redes de Location Logic y **Excel como el de V7**.
+2. Redes de Location Logic y **Excel como el de V7** (hecho).
 3. Notas por equipo.
 4. Conectores de solo lectura, uno por uno, con respuestas falsas; contra el real solo con permiso por cada uno.
 5. Inventario en vivo y CSV.

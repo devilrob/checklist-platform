@@ -9,6 +9,8 @@ export const requiredColumns = (source: SourceKey): string[] => SOURCE_COLUMNS[s
 
 export interface Parsed {
   records: SourceRecord[];
+  /** Devices with a name: what the upload is said to hold. */
+  named: number;
   rowsRead: number;
   dropped: number;
   repeated: number;
@@ -32,6 +34,8 @@ export function parseRows(source: SourceKey, rows: Row[]): Parsed {
   const warnings = new Set<string>();
   // Every domain seen for a name, whichever row ends up kept.
   const domains = new Map<string, Set<string>>();
+  // Location Logic rows with an address and no name still belong to the list of network equipment.
+  const nameless: SourceRecord[] = [];
   let dropped = 0;
   let repeated = 0;
   for (const row of rows) {
@@ -47,6 +51,8 @@ export function parseRows(source: SourceKey, rows: Row[]): Parsed {
     const name = normalizeName(host);
     if (!name) {
       if ([...cells.values()].some((value) => value.trim())) dropped += 1;
+      const ips = extractIps(pick('ip'));
+      if (source === 'locationLogic' && ips.length) nameless.push({ name: '', display: '', fqdn: '', os: '', osVersion: '', ips, lastSeen: '', user: '', type: pick('type'), model: '', manufacturer: '', serial: '', assetTag: '' });
       continue;
     }
     const record: SourceRecord = {
@@ -58,18 +64,22 @@ export function parseRows(source: SourceKey, rows: Row[]): Parsed {
     const current = records.get(name);
     if (current) {
       repeated += 1;
+      // Location Logic rows of one name can be different units: what is left out is kept beside the winner.
+      const row = (item: SourceRecord) => ({ type: item.type, ip: item.ips[0] ?? '' });
       // The row that says it was active later wins; without dates the later row in the file does.
       const later = timeOf(record.lastSeen);
       const earlier = timeOf(current.lastSeen);
       if (Number.isFinite(later) && Number.isFinite(earlier) && later < earlier) {
         warnings.add('older_row_kept_out');
+        if (source === 'locationLogic') current.also = [...(current.also ?? []), row(record)];
         continue;
       }
+      if (source === 'locationLogic') record.also = [...(current.also ?? []), row(current)];
     }
     records.set(name, record);
   }
   if (!records.size) throw new Refused('no_devices');
   if (dropped) warnings.add('rows_without_name');
   if (repeated) warnings.add('repeated_devices');
-  return { records: [...records.values()], rowsRead: rows.length, dropped, repeated, warnings: [...warnings] };
+  return { records: [...records.values(), ...nameless], named: records.size, rowsRead: rows.length, dropped, repeated, warnings: [...warnings] };
 }
