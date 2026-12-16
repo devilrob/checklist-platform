@@ -18,6 +18,8 @@ export interface DirectoryUser {
 }
 
 export interface DirectoryGroup {
+  /** The groups this one belongs to, when the read asks for them. */
+  memberOf?: string[];
   dn: string;
   cn: string;
   /** 1 for groups Active Directory itself protects (administrators and the like); null when unknown. */
@@ -33,7 +35,7 @@ export interface DirectoryGroup {
 
 /** One person's group memberships as the directory reports them. */
 export interface AdMemberships {
-  user: { sam: string; upn: string; dn: string; primaryGroupId: number | null };
+  user: { sam: string; upn: string; dn: string; primaryGroupId: number | null; enabled?: boolean };
   /** Distinguished names of the groups the user belongs to directly. */
   direct: string[];
   /** Every group the user belongs to, directly or through other groups, and the primary group. */
@@ -93,7 +95,19 @@ export interface GroupResult {
   errors: { group: string; error: string }[];
 }
 
+/** One person as a search by name shows them. */
+export interface UserMatch {
+  sam: string;
+  upn: string;
+  displayName: string;
+  department: string;
+  title: string;
+  enabled: boolean;
+}
+
 export interface Directory {
+  /** People whose name, username or address contains the text. */
+  searchUsers(query: string): Promise<{ items: UserMatch[]; truncated: boolean }>;
   /** True when writes are only pretended: nothing in the directory changes. */
   readonly simulated: boolean;
   /** The user with exactly this sAMAccountName or UPN, or null. Never a near match. */
@@ -112,7 +126,7 @@ export interface Directory {
   addToGroups(sam: string, groupDns: string[], operator?: DirectoryCredential): Promise<GroupResult>;
   /** Null when there is no user with exactly this username or address. */
   memberships(identity: string): Promise<AdMemberships | null>;
-  removeFromGroups(sam: string, groupDns: string[]): Promise<GroupResult>;
+  removeFromGroups(sam: string, groupDns: string[], operator?: DirectoryCredential): Promise<GroupResult>;
 }
 
 export class DirectoryError extends Error {

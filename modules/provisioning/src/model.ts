@@ -45,10 +45,13 @@ export const settingsSchema = z.object({
   exchangeThumbprint: z.string().trim().regex(/^([A-Fa-f0-9]{40})?$/, 'invalid_thumbprint'),
   /** Off: Exchange is only read. On: new accounts may be added to distribution lists and shared mailboxes. */
   exchangeWrites: z.boolean(),
+  /** Changes to memberships made by hand on the review screen; each directory is switched on apart. */
+  adMembershipWrites: z.boolean(),
+  cloudMembershipWrites: z.boolean(),
 });
 export type Settings = z.infer<typeof settingsSchema>;
 export const DEFAULT_SETTINGS: Settings = {
-  mode: 'simulated', server: '', baseDn: '', defaultOu: '', upnSuffix: '', company: '', credentialUsername: '', protectedGroups: [], powershellPath: '', retentionMonths: 60, graphTenantId: '', graphClientId: '', exchangeAppId: '', exchangeOrganization: '', exchangeThumbprint: '', exchangeWrites: false,
+  mode: 'simulated', server: '', baseDn: '', defaultOu: '', upnSuffix: '', company: '', credentialUsername: '', protectedGroups: [], powershellPath: '', retentionMonths: 60, graphTenantId: '', graphClientId: '', exchangeAppId: '', exchangeOrganization: '', exchangeThumbprint: '', exchangeWrites: false, adMembershipWrites: false, cloudMembershipWrites: false,
 };
 
 /** The most groups one plan holds. What is chosen by itself stops here: the rest is offered, never silently cut or refused. */
@@ -301,11 +304,16 @@ export interface ReviewSnapshot {
   cloud: import('./membership.js').Membership[] | null;
   /** Why the cloud part is missing, as a code the screen can word. */
   cloudNote: 'not_connected' | 'not_in_cloud' | 'unavailable' | null;
+  /** Whether the account may sign in, in each place, and whether it holds a licence; null when not known. */
+  account: { enabled: boolean | null; cloudEnabled: boolean | null; licenses: number | null };
+  /** Shared mailboxes from what was last read from Exchange. Only an `ok` read proves that there are none. */
+  mailboxes: { status: MailboxView['status']; syncedAt: string | null; items: import('./mailbox.js').PersonMailbox[]; unread: number };
 }
 export interface ReviewAnswer extends ReviewSnapshot {
   readAt: string;
   cached: boolean;
   mode: Mode;
+  writes: { ad: boolean; cloud: boolean };
 }
 
 export const reviewSchema = z.object({
@@ -328,6 +336,8 @@ export const changeSchema = z.object({
   mode: z.enum(['simulated', 'live']),
   /** The person's own password, asked again for every change. Never stored. */
   password: z.string().min(1).max(200),
+  /** The person's Active Directory administrator account: real changes there are made with it. Never stored. */
+  operator: z.object({ username: z.string().trim().min(1).max(200), password: z.string().min(1).max(200) }).optional(),
 });
 export type ChangeInput = z.infer<typeof changeSchema>;
 

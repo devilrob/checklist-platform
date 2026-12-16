@@ -153,6 +153,28 @@ describe('Active Directory through the runner', () => {
     for (const launch of sent) expect(JSON.parse(Buffer.from(launch.stdin, 'base64').toString('utf8'))).toMatchObject({ credentialUsername: 'ana-admin', credentialPassword: 'Own-Secret-1' });
   });
 
+  it('explains through which direct groups an inherited cloud group comes, and reads one group by its id', async () => {
+    const id = (n: number) => `00000000-0000-0000-0000-00000000000${n}`;
+    const answers: Record<string, unknown> = {
+      '/users/': { id: 'u1', accountEnabled: false, assignedLicenses: [{}] },
+      '/users/u1/memberOf': { value: [{ id: id(1), displayName: 'Team', securityEnabled: true }] },
+      '/users/u1/transitiveMemberOf': { value: [{ id: id(1), displayName: 'Team', securityEnabled: true }, { id: id(2), displayName: 'All', securityEnabled: true }] },
+      [`/groups/${id(1)}/transitiveMemberOf`]: { value: [{ id: id(2) }] },
+      [`/groups/${id(3)}`]: { id: id(3), displayName: 'Room', groupTypes: ['Unified'] },
+    };
+    const fetch = (async (url: string) => {
+      const path = new URL(url).pathname.replace('/v1.0', '');
+      if (path.includes('/oauth2/')) return new Response(JSON.stringify({ access_token: 't', expires_in: 3600 }));
+      const key = Object.keys(answers).filter((entry) => path.startsWith(entry)).sort((a, b) => b.length - a.length)[0];
+      return key ? new Response(JSON.stringify(answers[key])) : new Response('{}', { status: 404 });
+    }) as typeof globalThis.fetch;
+    const graph = new GraphClient({ tenantId: 't', clientId: 'c', clientSecret: 's', fetch });
+    expect((await graph.memberships('a@example.com'))!.through).toEqual({});
+    expect(await graph.memberships('a@example.com', { explain: true })).toMatchObject({ enabled: false, licenses: 1, direct: [id(1)], through: { [id(2)]: [id(1)] } });
+    expect(await graph.group(id(3))).toMatchObject({ name: 'Room', type: 'M365Group' });
+    expect(await graph.group(id(4))).toBeNull();
+  });
+
   it('says it timed out instead of showing a script error', async () => {
     const error = await directory({ timedOut: true, code: null }).listOus().catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(DirectoryError);

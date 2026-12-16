@@ -73,15 +73,23 @@ export class FakeDirectory implements Directory {
     }
     return [...seen.values()];
   }
+  async searchUsers(query: string) {
+    this.check('searchUsers');
+    const wanted = query.toLowerCase();
+    const all = [...this.users.values()].filter((user) => [user.sam, user.upn, user.displayName].some((value) => value.toLowerCase().includes(wanted)));
+    return { items: all.slice(0, 25).map(({ sam, upn, displayName, department, title }) => ({ sam, upn, displayName, department, title, enabled: !this.disabled.has(sam.toLowerCase()) })), truncated: all.length > 25 };
+  }
+
   async memberships(identity: string): Promise<AdMemberships | null> {
     this.check('memberships');
     const user = await this.findUser(identity);
     if (!user) return null;
     const dns = [...new Set([...user.memberOf, ...(this.inherited.get(user.sam.toLowerCase()) ?? []), ...(this.primaryGroup.has(user.sam.toLowerCase()) ? [this.primaryGroup.get(user.sam.toLowerCase())!] : [])])];
-    return { user: { sam: user.sam, upn: user.upn, dn: user.dn, primaryGroupId: this.primaryGroup.has(user.sam.toLowerCase()) ? 513 : null }, direct: [...user.memberOf], groups: dns.flatMap((dn) => this.groups.get(dn.toLowerCase()) ?? []) };
+    return { user: { sam: user.sam, upn: user.upn, dn: user.dn, primaryGroupId: this.primaryGroup.has(user.sam.toLowerCase()) ? 513 : null, enabled: !this.disabled.has(user.sam.toLowerCase()) }, direct: [...user.memberOf], groups: dns.flatMap((dn) => this.groups.get(dn.toLowerCase()) ?? []) };
   }
-  async removeFromGroups(sam: string, groupDns: string[]): Promise<GroupResult> {
+  async removeFromGroups(sam: string, groupDns: string[], operator?: DirectoryCredential): Promise<GroupResult> {
     this.check('removeFromGroups');
+    if (operator) this.writers.push(operator.username);
     const result: GroupResult = { applied: [], errors: [] };
     const user = this.users.get(sam.toLowerCase());
     for (const group of groupDns) {

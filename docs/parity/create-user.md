@@ -51,9 +51,9 @@ V8 crea la cuenta con lo que se escribe en el formulario. V7 construye la cuenta
 
 | # | Función en V7 | V8 | Estado | Decisión |
 |---|---|---|---|---|
-| D1 | Buscar usuario y recurso, ver membresías directas, heredadas, grupo primario | `review` | Hecho (AD + Graph) | |
-| D2 | Escrituras de membresía con política, vista previa y guardas | `changes` | Parcial | |
-| D3 | Lectura de destinatarios de Exchange para preparar cambios (`exchangeMembershipAdapter`, 557 líneas, `probe-exchange-readiness`) | No existe | **Falta** | |
+| D1 | Buscar usuario y recurso, ver membresías directas, heredadas, grupo primario | Búsqueda por nombre, directas y heredadas con el grupo por el que llegan, estado de la cuenta y licencias, filtro y resumen, buzones compartidos (solo lectura, desde la caché) | **Hecho** (paso 7). No se consulta a Exchange si el destinatario ya existe | |
+| D2 | Escrituras de membresía con política, vista previa y guardas | Quitar y agregar en AD y Microsoft 365, con interruptor por directorio (apagado), motivo, contraseña y, en AD, la cuenta de administrador del operador | **Hecho** (paso 7). Sin bloqueos por recurso como el step-up de V7 | |
+| D3 | Lectura de destinatarios de Exchange para preparar cambios (`exchangeMembershipAdapter`, 557 líneas, `probe-exchange-readiness`) | No existe; en V7 los cambios manuales de Exchange también están prohibidos | **Falta** la comprobación de preparación (paso 7b) | |
 
 ## E. Acceso, auditoría y operación
 

@@ -16,6 +16,9 @@ export class DryRunDirectory implements Directory {
     return true;
   }
 
+  async searchUsers(query: string) {
+    return this.need().searchUsers(query);
+  }
   async findUser(identity: string): Promise<DirectoryUser | null> {
     return this.need().findUser(identity);
   }

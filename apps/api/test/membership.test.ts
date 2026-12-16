@@ -35,15 +35,24 @@ const directory = {
   groupsByDn: (dns: string[]) => fake.groupsByDn(dns),
   listOus: (query?: string) => fake.listOus(query),
   createUser: (user: Parameters<FakeDirectory['createUser']>[0]) => fake.createUser(user),
+  searchUsers: (query: string) => fake.searchUsers(query),
+  checkCredential: (credential: Parameters<FakeDirectory['checkCredential']>[0]) => fake.checkCredential(credential),
   async memberships(identity: string) { reads += 1; return fake.memberships(identity); },
-  async addToGroups(sam: string, dns: string[]) { const result = await fake.addToGroups(sam, dns); afterWrite?.(); return result; },
-  async removeFromGroups(sam: string, dns: string[]) { const result = await fake.removeFromGroups(sam, dns); afterWrite?.(); return result; },
+  async addToGroups(sam: string, dns: string[], who?: typeof OPERATOR) { const result = await fake.addToGroups(sam, dns, who); afterWrite?.(); return result; },
+  async removeFromGroups(sam: string, dns: string[], who?: typeof OPERATOR) { const result = await fake.removeFromGroups(sam, dns, who); afterWrite?.(); return result; },
 };
+
+const OPERATOR = { username: 'ana-admin@example.test', password: 'Operator-Secret-1' };
 
 let cloudOff = false;
 let cloudBroken = false;
 let cloudAnswer: GraphOutcome = { result: 'added' };
 const cloudRemoved: string[] = [];
+const cloudAdded: string[] = [];
+const catalog: Record<string, CloudMemberships['groups'][number]> = {
+  '12121212-3434-5656-7878-909090909090': { id: '12121212-3434-5656-7878-909090909090', name: 'Project room', type: 'M365Group', dynamic: false, syncedFromAd: false },
+  '13131313-3434-5656-7878-909090909090': { id: '13131313-3434-5656-7878-909090909090', name: 'By rule', type: 'M365Group', dynamic: true, syncedFromAd: false },
+};
 let cloudGroups: CloudMemberships | null = null;
 const connections: Connections = {
   async directory(_org, settings) {
@@ -52,7 +61,9 @@ const connections: Connections = {
   async cloud() {
     if (cloudOff) return null;
     return {
-      addMember: async () => ({ result: 'added' }) as GraphOutcome,
+      addMember: async (_upn: string, id: string) => { cloudAdded.push(id); cloudGroups!.direct.push(id); if (!cloudGroups!.groups.some((entry) => entry.id === id)) cloudGroups!.groups.push(catalog[id]!); return { result: 'added' } as GraphOutcome; },
+      group: async (id: string) => catalog[id] ?? null,
+      searchGroups: async () => Object.values(catalog),
       removeMember: async (_upn: string, id: string) => { cloudRemoved.push(id); afterWrite?.(); if (cloudAnswer.result === 'added') cloudGroups!.direct = cloudGroups!.direct.filter((entry) => entry !== id); return cloudAnswer; },
       memberships: async () => { if (cloudBroken) throw new Error('Microsoft is down'); return cloudGroups; },
     };
@@ -106,6 +117,7 @@ beforeAll(async () => {
   viewer = await platform.account(admin, 'viewer', 'viewer@example.com');
   database = connect(platform.config.DATABASE_URL);
   useConnections(connections);
+  fake.accounts.set(OPERATOR.username, OPERATOR.password);
   resetDirectory();
   resetCloud();
 });
@@ -126,9 +138,9 @@ afterEach(() => {
 });
 
 let currentMode: 'simulated' | 'live' = 'simulated';
-const mode = (value: 'simulated' | 'live') => (currentMode = value, admin.call('PUT', '/api/provisioning/settings', {
+const mode = (value: 'simulated' | 'live', changes: object = {}) => (currentMode = value, admin.call('PUT', '/api/provisioning/settings', {
   mode: value, server: 'dc1.example.test', baseDn: 'DC=example,DC=test', defaultOu: 'OU=Staff,DC=example,DC=test', upnSuffix: 'example.test', company: '', credentialUsername: '',
-  protectedGroups: [dn('Marketing')], powershellPath: '', retentionMonths: 60, graphTenantId: '', graphClientId: '', exchangeAppId: '', exchangeOrganization: '', exchangeThumbprint: '', exchangeWrites: false,
+  protectedGroups: [dn('Marketing')], powershellPath: '', retentionMonths: 60, graphTenantId: '', graphClientId: '', exchangeAppId: '', exchangeOrganization: '', exchangeThumbprint: '', exchangeWrites: false, adMembershipWrites: true, cloudMembershipWrites: true, ...changes,
 }));
 const review = (identity = 'ana', refresh = true, client: Client = admin) => client.call('POST', '/api/provisioning/membership/review', { identity, refresh });
 const find = (answer: { body: { ad: { name: string }[]; cloud: { name: string }[] | null } }, name: string, side: 'ad' | 'cloud' = 'ad') =>
@@ -139,7 +151,7 @@ async function change(overrides: object = {}, client: Client = admin) {
   const side = (overrides as { source?: string }).source === 'graph' ? 'cloud' : 'ad';
   const entry = find(shown, name, side);
   return client.call('POST', '/api/provisioning/membership/changes', {
-    id: crypto.randomUUID(), identity: 'ana', source: 'ad', action: 'remove', resourceId: entry?.resourceId ?? dn(name), fingerprint: entry?.fingerprint ?? '', reason: 'No longer in the sales team', password: PASSWORD, mode: currentMode, ...overrides,
+    id: crypto.randomUUID(), identity: 'ana', source: 'ad', action: 'remove', resourceId: entry?.resourceId ?? dn(name), fingerprint: entry?.fingerprint ?? '', reason: 'No longer in the sales team', password: PASSWORD, mode: currentMode, operator: OPERATOR, ...overrides,
   });
 }
 
@@ -310,7 +322,7 @@ describe('changing memberships', () => {
     resetDirectory();
     await review();
     const entry = find(await review(), 'Sales');
-    const body = { id: crypto.randomUUID(), identity: 'ana', source: 'ad', action: 'remove', resourceId: entry.resourceId, fingerprint: entry.fingerprint, reason: 'Moved to another team', password: PASSWORD, mode: currentMode };
+    const body = { id: crypto.randomUUID(), identity: 'ana', source: 'ad', action: 'remove', resourceId: entry.resourceId, fingerprint: entry.fingerprint, reason: 'Moved to another team', password: PASSWORD, mode: currentMode, operator: OPERATOR };
     expect((await admin.call('POST', '/api/provisioning/membership/changes', body)).body.status).toBe('applied');
     expect((await admin.call('POST', '/api/provisioning/membership/changes', body)).body.status).toBe('applied');
     expect(fake.removed).toHaveLength(1);
@@ -335,7 +347,7 @@ describe('changing memberships', () => {
     expect(done.body).toMatchObject({ status: 'applied', source: 'graph' });
     expect(cloudRemoved).toContain(GUID_A);
     cloudOff = true;
-    const body = { id: crypto.randomUUID(), identity: 'ana', source: 'graph', action: 'remove', resourceId: GUID_A, fingerprint: '', reason: 'No longer needed here', password: PASSWORD, mode: currentMode };
+    const body = { id: crypto.randomUUID(), identity: 'ana', source: 'graph', action: 'remove', resourceId: GUID_A, fingerprint: '', reason: 'No longer needed here', password: PASSWORD, mode: currentMode, operator: OPERATOR };
     expect((await admin.call('POST', '/api/provisioning/membership/changes', body)).body).toMatchObject({ error: 'cloud_not_connected' });
   });
 
@@ -349,7 +361,58 @@ describe('changing memberships', () => {
     expect((await change({ action: 'add', resourceId: dn('Support') })).body).toMatchObject({ error: 'stale_review' });
     expect((await change({ action: 'add', resourceId: dn('Finance') })).body).toMatchObject({ error: 'not_addable' });
     expect((await change({ action: 'add', resourceId: dn('Nowhere') })).body).toMatchObject({ error: 'unverified_groups' });
-    expect((await change({ action: 'add', source: 'graph', resourceId: GUID_A })).status).toBe(400);
     expect(fake.added).toHaveLength(1);
+  });
+
+  it('does not call a change failed when it was accepted but cannot be seen yet', async () => {
+    resetDirectory();
+    resetCloud();
+    await mode('live');
+    // Accepted, then the next read still shows the person in the group.
+    afterWrite = () => { fake.users.get('ana')!.memberOf.push(dn('Sales')); };
+    expect((await change()).body).toMatchObject({ status: 'uncertain', message: 'not_verified' });
+  });
+
+  it('needs the switch for that directory, and the person\'s own administrator account for Active Directory', async () => {
+    resetDirectory();
+    resetCloud();
+    fake.writers.length = 0;
+    await mode('live', { adMembershipWrites: false, cloudMembershipWrites: false });
+    expect((await review()).body).toMatchObject({ writes: { ad: false, cloud: false } });
+    expect((await change()).body).toMatchObject({ error: 'membership_writes_off' });
+    expect((await change({ source: 'graph', name: 'All staff' })).body).toMatchObject({ error: 'membership_writes_off' });
+    await mode('live');
+    expect((await change({ operator: undefined })).body).toMatchObject({ error: 'operator_required' });
+    expect((await change({ operator: { ...OPERATOR, password: 'wrong' } })).body).toMatchObject({ error: 'operator_rejected' });
+    expect(fake.removed).toHaveLength(0);
+    expect((await change()).body).toMatchObject({ status: 'applied' });
+    expect(fake.writers).toEqual([OPERATOR.username]);
+    await sql("delete from login_attempts where key like 'adcred|%'");
+  });
+
+  it('adds to a cloud group only when it takes one person at a time', async () => {
+    resetDirectory();
+    resetCloud();
+    await mode('live');
+    const [room, byRule] = Object.keys(catalog);
+    expect((await change({ action: 'add', source: 'graph', resourceId: byRule })).body).toMatchObject({ error: 'not_addable', reason: 'dynamic' });
+    expect((await change({ action: 'add', source: 'graph', resourceId: GUID_B })).body).toMatchObject({ error: 'unverified_groups' });
+    expect((await change({ action: 'add', source: 'graph', resourceId: room })).body).toMatchObject({ status: 'applied', resourceName: 'Project room' });
+    expect(cloudAdded).toEqual([room]);
+  });
+
+  it('finds people by part of their name, and shows the account and where an inherited group comes from', async () => {
+    resetDirectory();
+    resetCloud();
+    await mode('simulated');
+    const found = await admin.call('GET', '/api/provisioning/membership/people?q=lop');
+    expect(found.body).toMatchObject({ truncated: false, items: [{ sam: 'ana', displayName: 'Ana Lopez', enabled: true }] });
+    expect((await viewer.call('GET', '/api/provisioning/membership/people?q=lop')).status).toBe(403);
+    expect((await admin.call('GET', '/api/provisioning/membership/people?q=l')).status).toBe(400);
+    fake.addGroup(dn('Sales'), group('Sales', { memberOf: [dn('Parent')] }));
+    const shown = (await review()).body as { account: object; mailboxes: object; ad: { name: string; via: string[] }[] };
+    expect(shown.ad.find((entry) => entry.name === 'Parent')!.via).toEqual(['Sales']);
+    expect(shown.account).toMatchObject({ enabled: true });
+    expect(shown.mailboxes).toEqual({ status: 'off', syncedAt: null, items: [], unread: 0 });
   });
 });
