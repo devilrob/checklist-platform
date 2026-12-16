@@ -3,6 +3,16 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.13
+
+Inventory can read Active Directory by itself. It is **off** until you switch it on.
+
+- Under *Inventory settings*, "Read Active Directory automatically": the enabled computers are read every day at 6:00 and when you press "Read now". It only reads.
+- Server, search base and account are optional; leaving them empty uses the account the service runs as. The server needs the ActiveDirectory PowerShell module.
+- If a read fails or finds nothing, the earlier data stays in use and the reason is shown. Uploading a file still works.
+
+The other systems are still uploaded as files.
+
 ## 8.0.0-rc.12
 
 Inventory: notes about what a device is missing, and approved exceptions.
