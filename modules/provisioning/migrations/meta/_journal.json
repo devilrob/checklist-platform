@@ -15,6 +15,13 @@
       "when": 1796921990721,
       "tag": "0001_membership",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797379849739,
+      "tag": "0002_amused_slayback",
+      "breakpoints": true
     }
   ]
 }

@@ -39,10 +39,14 @@ export const settingsSchema = z.object({
   retentionMonths: z.number().int().min(12).max(240),
   graphTenantId: z.string().trim().max(100).regex(/^[A-Za-z0-9.-]*$/),
   graphClientId: z.string().trim().max(100).regex(/^[A-Za-z0-9.-]*$/),
+  /** Exchange Online, for reading shared mailboxes: an application registration and a certificate on this server. */
+  exchangeAppId: z.string().trim().max(100).regex(/^[A-Za-z0-9.-]*$/),
+  exchangeOrganization: z.string().trim().max(200).regex(/^[A-Za-z0-9.-]*$/),
+  exchangeThumbprint: z.string().trim().regex(/^([A-Fa-f0-9]{40})?$/, 'invalid_thumbprint'),
 });
 export type Settings = z.infer<typeof settingsSchema>;
 export const DEFAULT_SETTINGS: Settings = {
-  mode: 'simulated', server: '', baseDn: '', defaultOu: '', upnSuffix: '', company: '', credentialUsername: '', protectedGroups: [], powershellPath: '', retentionMonths: 60, graphTenantId: '', graphClientId: '',
+  mode: 'simulated', server: '', baseDn: '', defaultOu: '', upnSuffix: '', company: '', credentialUsername: '', protectedGroups: [], powershellPath: '', retentionMonths: 60, graphTenantId: '', graphClientId: '', exchangeAppId: '', exchangeOrganization: '', exchangeThumbprint: '',
 };
 
 /** The most groups one plan holds. What is chosen by itself stops here: the rest is offered, never silently cut or refused. */
@@ -189,6 +193,30 @@ export interface LookedUpUser {
   groups: { dn: string; cn: string; copy: boolean; why: string | null }[];
   /** The groups the user has in Microsoft 365, read only. */
   cloud: CloudView;
+  /** The shared mailboxes this person may use, from the last read of Exchange. */
+  mailboxes: MailboxView;
+}
+
+/** What the last read of Exchange says about shared mailboxes. Nothing here is assigned: it is shown. */
+export interface MailboxView {
+  /** Not connected, never read, read and fresh, read a while ago (or the last read failed), first read running, first read failed. */
+  status: 'off' | 'never' | 'ok' | 'stale' | 'syncing' | 'failed';
+  syncedAt: string | null;
+  /** Mailboxes whose permissions could not be read the last time: what is shown for them is older. */
+  unread: number;
+  items: { name: string; smtp: string; rights: ('FullAccess' | 'SendAs' | 'SendOnBehalf')[]; coverage: number }[];
+}
+
+/** For the settings screen. */
+export interface MailboxStatus {
+  configured: boolean;
+  /** A read is under way, whether or not there is older data to show meanwhile. */
+  running: boolean;
+  status: MailboxView['status'];
+  syncedAt: string | null;
+  mailboxes: number;
+  unread: number;
+  error: string | null;
 }
 
 /** A group in Microsoft 365 as the screen shows it: what it is, and whether a plan may contain it. */
@@ -225,6 +253,7 @@ export interface Recommendations {
   people: { sam: string; displayName: string }[];
   groups: { dn: string; cn: string; coverage: number; decision: 'required' | 'suggested'; sample: string[]; copy: boolean; why: 'privileged' | 'unverified' | null }[];
   cloud: CloudView;
+  mailboxes: MailboxView;
 }
 
 // ---- Membership review ----

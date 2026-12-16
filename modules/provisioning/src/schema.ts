@@ -1,4 +1,5 @@
 import { organizations } from '@platform/db';
+import type { MailboxRead } from '@platform/directory';
 import { sql } from 'drizzle-orm';
 import { boolean, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type { Source } from './membership.js';
@@ -82,3 +83,16 @@ export const changes = pgTable('provisioning_changes', {
   createdAt: at('created_at').notNull().defaultNow(),
   updatedAt: at('updated_at').notNull().defaultNow(),
 }, (table) => [index('provisioning_changes_recent').on(table.orgId, table.createdAt)]);
+
+/** The shared mailboxes and who may use them, as last read from Exchange: reading them live would take minutes. */
+export const mailboxCache = pgTable('provisioning_mailbox_cache', {
+  orgId: orgId().primaryKey(),
+  /** The Exchange organization the data belongs to: another one's is never shown. */
+  source: text('source').notNull(),
+  status: text('status').$type<'syncing' | 'ready' | 'failed'>().notNull(),
+  startedAt: at('started_at').notNull().defaultNow(),
+  /** When the data below was read; null until a read has worked once. */
+  syncedAt: at('synced_at'),
+  error: text('error'),
+  data: jsonb('data').$type<MailboxRead>(),
+});

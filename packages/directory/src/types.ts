@@ -46,6 +46,8 @@ export interface SimilarUser {
   department: string;
   office: string;
   title: string;
+  /** Their mail addresses, as the directory holds them. */
+  addresses: string[];
   memberOf: string[];
 }
 

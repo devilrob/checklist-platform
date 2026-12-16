@@ -40,6 +40,8 @@ export interface TaskContext {
   secrets: SecretStore;
   /** False when the company has no mail settings; otherwise what the server did with each address (true where only a yes was needed). */
   sendMail(message: MailMessage): Promise<boolean | MailResult>;
+  /** Hands work that takes minutes to its own queue, so scheduled tasks behind it are not held up. */
+  queueLong?(moduleId: string, data: Record<string, unknown>): Promise<void>;
 }
 
 /** What a source found, written for a report: never "ok" without data behind it. */

@@ -27,6 +27,8 @@ export interface Similar {
   /** How many people were compared. */
   matched: number;
   people: { sam: string; upn: string; displayName: string }[];
+  /** Everyone compared, for what is worked out from their addresses. */
+  rows: SimilarUser[];
   groups: Candidate[];
 }
 
@@ -37,7 +39,7 @@ const EVERYONE = /^CN=Domain Users,/i;
 export function recommend(users: SimilarUser[], wanted: { department: string; office: string; title: string }): Similar {
   const department = norm(wanted.department);
   // Without a department there is no role to compare with: people who have none are not "similar" to each other.
-  if (!department) return { scope: 'none', matched: 0, people: [], groups: [] };
+  if (!department) return { scope: 'none', matched: 0, people: [], rows: [], groups: [] };
   const office = norm(wanted.office);
   const title = norm(wanted.title);
   const sameDepartment = users.filter((user) => norm(user.department) === department);
@@ -48,7 +50,7 @@ export function recommend(users: SimilarUser[], wanted: { department: string; of
     { scope: 'department', rows: sameDepartment },
   ];
   const tier = tiers.find((entry) => entry.rows.length > 0);
-  if (!tier) return { scope: 'none', matched: 0, people: [], groups: [] };
+  if (!tier) return { scope: 'none', matched: 0, people: [], rows: [], groups: [] };
   const counts = new Map<string, { dn: string; users: string[] }>();
   for (const user of tier.rows) {
     for (const dn of new Set(user.memberOf)) {
@@ -66,7 +68,7 @@ export function recommend(users: SimilarUser[], wanted: { department: string; of
     })
     .filter((entry): entry is Candidate => entry !== null)
     .sort((a, b) => b.coverage - a.coverage || a.cn.localeCompare(b.cn));
-  return { scope: tier.scope, matched: tier.rows.length, people: tier.rows.slice(0, 25).map((user) => ({ sam: user.sam, upn: user.upn, displayName: user.displayName })), groups };
+  return { scope: tier.scope, matched: tier.rows.length, people: tier.rows.slice(0, 25).map((user) => ({ sam: user.sam, upn: user.upn, displayName: user.displayName })), rows: tier.rows, groups };
 }
 
 /** The values the screen offers while typing: each list narrowed by what was already chosen, like the directory's own hierarchy. */

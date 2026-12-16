@@ -3,11 +3,14 @@ import { v7Import } from '@modules/provisioning/import';
 import { applyCloudTasks, closeStuck, createAccount, startWaiting } from '@modules/provisioning/job';
 import { recommend, reconcile, scopeChoices } from '@modules/provisioning/recommend';
 import { classifyCloud, itemOf, recommendCloud, viewOf } from '@modules/provisioning/cloud-read';
+import { isHolder, mailboxesOf, mergeRead, recommendMailboxes } from '@modules/provisioning/mailbox';
+import { statusOf, syncMailboxes, wantsSync } from '@modules/provisioning/mailbox-sync';
 import { failureCode } from '@modules/provisioning/service';
-import { daily } from '@modules/provisioning/tasks';
+import { mailboxCache } from '@modules/provisioning/schema';
+import { daily, frequent } from '@modules/provisioning/tasks';
 import { SecretStore, type TaskContext } from '@platform/core';
 import { connect, organizations } from '@platform/db';
-import { type CloudGroup, DirectoryError, DryRunDirectory, FakeDirectory, type GraphOutcome } from '@platform/directory';
+import { type CloudGroup, DirectoryError, DryRunDirectory, FakeDirectory, FakeExchange, type GraphOutcome, type MailboxRead } from '@platform/directory';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -42,10 +45,14 @@ let cloudOff = false;
 const cloudOf = new Map<string, CloudGroup[]>();
 let cloudBroken = false;
 let cloudCatalog: CloudGroup[] = [];
+const exchange = new FakeExchange();
 
 const connections: Connections = {
   async directory(_org, settings) {
     return settings.mode === 'live' ? fake : new DryRunDirectory(fake);
+  },
+  async exchange(_org, settings) {
+    return settings.exchangeAppId ? exchange : null;
   },
   async cloud() {
     if (cloudOff) return null;
@@ -104,7 +111,7 @@ afterEach(() => {
 
 const settings = (changes: object = {}) => admin.call('PUT', '/api/provisioning/settings', {
   mode: 'simulated', server: 'dc1.example.test', baseDn: 'DC=example,DC=test', defaultOu: OU, upnSuffix: 'example.test', company: 'Example Co', credentialUsername: '', protectedGroups: [],
-  powershellPath: '', retentionMonths: 60, graphTenantId: '', graphClientId: '', ...changes,
+  powershellPath: '', retentionMonths: 60, graphTenantId: '', graphClientId: '', exchangeAppId: '', exchangeOrganization: '', exchangeThumbprint: '', ...changes,
 });
 const planOf = (changes: object = {}) => ({
   mode: 'manual', firstName: 'José', lastName: 'Muñoz', sam: '', admin: false, targetOu: '', department: 'Sales', office: 'HQ', title: 'Rep', company: '', description: '', adGroups: [SALES], cloudItems: [], ...changes,
@@ -249,6 +256,94 @@ describe('copying from a person', () => {
 });
 
 const g = (id: string, name: string, extra: Partial<CloudGroup> = {}): CloudGroup => ({ id, name, type: 'M365Group', dynamic: false, syncedFromAd: false, ...extra });
+
+describe('shared mailboxes', () => {
+  const EXCHANGE = { exchangeAppId: 'app', exchangeOrganization: 'example.onmicrosoft.com', exchangeThumbprint: 'A'.repeat(40) };
+  const read: MailboxRead = {
+    mailboxes: [{ identity: 'box-sales', name: 'Sales', smtp: 'sales@corp.example' }, { identity: 'box-hr', name: 'HR', smtp: 'hr@corp.example' }],
+    grants: [
+      { mailbox: 'box-sales', trustee: 'Ana@Example.test', right: 'FullAccess' }, { mailbox: 'box-sales', trustee: 'DOMAIN\\ana', right: 'SendAs' },
+      { mailbox: 'box-hr', trustee: 'ana@other.example', right: 'FullAccess' },
+    ],
+    failed: [],
+  };
+  const ana = { sam: 'ana', upn: 'ana@example.test', addresses: ['smtp:ana@alias.example'] };
+
+  it('matches a holder by whole address, domain name or bare name, never by the same name at another domain', () => {
+    for (const trustee of ['ana@example.test', 'ANA@alias.example', 'CORP\\Ana', 'ana']) expect(isHolder(trustee, ana)).toBe(true);
+    for (const trustee of ['ana@other.example', 'CORP\\anabel', 'anab', '']) expect(isHolder(trustee, ana)).toBe(false);
+    expect(mailboxesOf(read, ana)).toEqual([{ name: 'Sales', smtp: 'sales@corp.example', rights: ['FullAccess', 'SendAs'] }]);
+  });
+
+  it('counts which mailboxes people in a role use, right by right', () => {
+    const people = ['a', 'b', 'c', 'd'].map((sam) => ({ sam, upn: `${sam}@example.test`, addresses: [] }));
+    const grants = [...['a', 'b', 'c'].map((sam) => ({ mailbox: 'box-sales', trustee: sam, right: 'FullAccess' as const })), { mailbox: 'box-sales', trustee: 'a', right: 'SendAs' as const }, { mailbox: 'box-hr', trustee: 'd', right: 'FullAccess' as const }];
+    expect(recommendMailboxes({ mailboxes: read.mailboxes, grants }, people)).toEqual([{ name: 'Sales', smtp: 'sales@corp.example', rights: ['FullAccess'], coverage: 0.75 }]);
+    expect(recommendMailboxes(read, [])).toEqual([]);
+  });
+
+  it('keeps what a failed read could not see, and never lets an empty answer wipe everything', () => {
+    const fresh: MailboxRead = { mailboxes: read.mailboxes, grants: [], failed: [{ mailbox: 'box-sales', right: 'FullAccess' }] };
+    expect(mergeRead(read, fresh).grants).toEqual([read.grants[0]]);
+    const partly: MailboxRead = { ...fresh, grants: [{ mailbox: 'box-hr', trustee: 'new@example.test', right: 'SendOnBehalf' }], failed: [{ mailbox: 'box-hr', right: 'SendOnBehalf' }] };
+    expect(mergeRead(read, partly).grants).toEqual(partly.grants);
+    expect(() => mergeRead(read, { mailboxes: [], grants: [], failed: [] })).toThrow(/kept/);
+    expect(mergeRead(null, { mailboxes: [], grants: [], failed: [] }).mailboxes).toEqual([]);
+  });
+
+  it('says how old the data is', () => {
+    const now = Date.now();
+    const row = (status: 'ready' | 'failed' | 'syncing', age: number, synced: number | null) => ({ orgId: 'o', status, startedAt: new Date(now - age), syncedAt: synced === null ? null : new Date(now - synced), error: null, data: null });
+    expect(statusOf(null, false)).toBe('off');
+    expect(statusOf(null, true)).toBe('never');
+    expect(statusOf(row('ready', 0, 0), true, now)).toBe('ok');
+    expect(statusOf(row('ready', 0, 13 * 3_600_000), true, now)).toBe('stale');
+    expect(statusOf(row('syncing', 60_000, null), true, now)).toBe('syncing');
+    expect(statusOf(row('syncing', 60 * 60_000, null), true, now)).toBe('failed');
+    expect(wantsSync(row('failed', 60_000, null), true, now)).toBe(false);
+    expect(wantsSync(row('failed', 2 * 3_600_000, null), true, now)).toBe(true);
+  });
+
+  it('reads Exchange in the background, keeps the last good data and shows it for the person copied', async () => {
+    await settings();
+    fake.addUser({ sam: 'ana', upn: 'ana@example.test', displayName: 'Ana', dn: 'CN=Ana,OU=Staff,DC=example,DC=test' });
+    const lookup = async () => ((await admin.call('GET', '/api/provisioning/lookup/user?identity=ana')).body as { mailboxes: { status: string; items: { name: string }[] } }).mailboxes;
+    expect(await lookup()).toMatchObject({ status: 'off', items: [] });
+    expect((await admin.call('POST', '/api/provisioning/mailboxes/sync')).status).toBe(422);
+    await settings(EXCHANGE);
+    expect((await viewer.call('POST', '/api/provisioning/mailboxes/sync')).status).toBe(403);
+    expect((await admin.call('POST', '/api/provisioning/mailboxes/sync')).status).toBe(202);
+    exchange.read = read;
+    await syncMailboxes(context, 'test');
+    expect(await lookup()).toMatchObject({ status: 'ok', items: [{ name: 'Sales' }] });
+    exchange.failWith = new DirectoryError('Exchange is down');
+    await syncMailboxes(context, 'test');
+    expect(await lookup()).toMatchObject({ status: 'stale', items: [{ name: 'Sales' }] });
+    const status = (await admin.call('GET', '/api/provisioning/mailboxes/status')).body as { status: string; mailboxes: number; error: string };
+    expect(status).toMatchObject({ status: 'stale', mailboxes: 2, error: 'Exchange is down' });
+    // Another organization never sees what was read from the first one.
+    await settings({ ...EXCHANGE, exchangeOrganization: 'other.example.com' });
+    expect(await lookup()).toMatchObject({ status: 'never', items: [] });
+    await syncMailboxes(context, 'test');
+    expect(await lookup()).toMatchObject({ status: 'failed', items: [] });
+    await settings(EXCHANGE);
+    exchange.failWith = null;
+    await syncMailboxes(context, 'test');
+    exchange.failWith = new DirectoryError('Exchange is down');
+    await syncMailboxes(context, 'test');
+    exchange.failWith = null;
+    const queued: unknown[] = [];
+    const scheduled = () => frequent.run({ ...context, queueLong: async (moduleId, data) => { queued.push([moduleId, data]); } });
+    await scheduled();
+    // The last try was a moment ago: it is not repeated yet.
+    expect(queued).toEqual([]);
+    await database.db.update(mailboxCache).set({ startedAt: new Date(Date.now() - 2 * 3_600_000) });
+    await scheduled();
+    expect(queued).toEqual([['provisioning', { mailboxes: true }]]);
+    fake.users.delete('ana');
+    await settings();
+  });
+});
 
 describe('reading Microsoft 365 groups', () => {
   const ID = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;

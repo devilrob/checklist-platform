@@ -1,3 +1,4 @@
+import type { ExchangeReader, MailboxRead } from './exchange.js';
 import { cnFromDn } from './naming.js';
 import { type AdMemberships, type CreatedUser, type Directory, DirectoryError, type DirectoryGroup, type DirectoryUser, type GroupResult, type NewUser, type OrganizationalUnit, type ProfileScope } from './types.js';
 
@@ -59,7 +60,7 @@ export class FakeDirectory implements Directory {
     const all = [...this.users.values()].filter((user) => user.department.toLowerCase().includes(wanted) && !this.disabled.has(user.sam.toLowerCase()));
     return {
       truncated: all.length > limit,
-      items: all.slice(0, limit).map((user) => ({ sam: user.sam, upn: user.upn, displayName: user.displayName, department: user.department, office: user.office, title: user.title, memberOf: [...user.memberOf] })),
+      items: all.slice(0, limit).map((user) => ({ sam: user.sam, upn: user.upn, displayName: user.displayName, department: user.department, office: user.office, title: user.title, addresses: [...user.proxyAddresses], memberOf: [...user.memberOf] })),
     };
   }
   async profileScopes(): Promise<ProfileScope[]> {
@@ -114,5 +115,18 @@ export class FakeDirectory implements Directory {
       }
     }
     return result;
+  }
+}
+
+/** Exchange that answers from memory: what the tests use instead of Exchange Online. */
+export class FakeExchange implements ExchangeReader {
+  read: MailboxRead = { mailboxes: [], grants: [], failed: [] };
+  failWith: DirectoryError | null = null;
+  reads = 0;
+
+  async sharedMailboxes(): Promise<MailboxRead> {
+    this.reads += 1;
+    if (this.failWith) throw this.failWith;
+    return structuredClone(this.read);
   }
 }

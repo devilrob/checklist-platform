@@ -2,6 +2,7 @@ import { audit, type ModuleJob, type TaskContext } from '@platform/core';
 import type { GraphOutcome } from '@platform/directory';
 import { and, eq, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 import { connections } from './directory.js';
+import { syncMailboxes } from './mailbox-sync.js';
 import { manifest } from './manifest.js';
 import type { NormalizedPlan } from './model.js';
 import { requests, tasks } from './schema.js';
@@ -149,5 +150,6 @@ export const job: ModuleJob = {
   async run(context, data, requestId) {
     if (typeof data.requestId === 'string') await createAccount(context, requestId, data.requestId);
     if (data.cloud === true) await applyCloudTasks(context, requestId);
+    if (data.mailboxes === true) await syncMailboxes(context, requestId);
   },
 };

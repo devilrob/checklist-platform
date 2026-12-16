@@ -12,6 +12,8 @@ for the create flow. Membership Review (reading and changing existing membership
 - The directory comes from `connections()` (`directory.ts`); production builds `ActiveDirectory` over
   `PowerShellRunner` from `@platform/directory`. That package runs only its embedded, allow-listed
   scripts, sends data as base64 JSON on standard input (never arguments) and masks secrets in output.
+- Shared mailboxes are read only and from the cache (`mailbox-sync.ts`); never call Exchange from a request.
+  The read runs in the long queue (`LONG_JOB`); a failed or empty read keeps what was known.
 - Privileged groups are refused by the server (`create`), whatever the screen said: built-in names,
   `adminCount = 1`, and the company list in settings. Groups the directory cannot confirm are refused too.
 - A request has a client id (idempotent), a plan version (the plan that was reviewed) and a hash. The

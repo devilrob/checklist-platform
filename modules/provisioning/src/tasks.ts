@@ -2,6 +2,7 @@ import { audit, type ScheduledTask } from '@platform/core';
 import { secrets as secretRows } from '@platform/db';
 import { and, eq, like, lt, sql } from 'drizzle-orm';
 import { applyCloudTasks, closeStuck, startWaiting } from './job.js';
+import { exchangeConfigured, readCache, wantsSync } from './mailbox-sync.js';
 import { manifest } from './manifest.js';
 import { changes, requests, reviews } from './schema.js';
 import { readSettings } from './store.js';
@@ -13,6 +14,10 @@ export const frequent: ScheduledTask = {
     await startWaiting(context, 'frequent');
     await closeStuck(context);
     await applyCloudTasks(context, 'frequent');
+    // Reading Exchange takes minutes: it goes to its own queue, only when what is kept is old or missing.
+    const settings = await readSettings(context.db, context.orgId);
+    const configured = exchangeConfigured(settings);
+    if (configured && wantsSync(await readCache(context.db, context.orgId, settings), configured)) await context.queueLong?.(manifest.id, { mailboxes: true });
   },
 };
 

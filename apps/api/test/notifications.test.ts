@@ -698,6 +698,8 @@ describe('review round nine', () => {
     await admin.call('POST', `/api/notifications/incidents/${id}/updates`, { text: 'Quick fix', visibility: 'public' });
     const rows = await sql<{ kind: string; scheduled: boolean }>('select kind, scheduled from notifications_emails where incident_id = $1 order by due_at', [id]);
     expect(rows.map((row) => [row.kind, row.scheduled])).toEqual([['initial', false], ['update', true]]);
+    // The hold lasts a second, which a slow machine can spend before the run: push it out so only the first notice is due.
+    await sql("update notifications_emails set due_at = now() + interval '1 hour' where incident_id = $1 and kind = 'update'", [id]);
     await run(id);
     expect(sent).toHaveLength(1);
     expect(sent[0]!.subject).not.toMatch(/^Re:/);

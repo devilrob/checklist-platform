@@ -128,7 +128,7 @@ afterEach(() => {
 let currentMode: 'simulated' | 'live' = 'simulated';
 const mode = (value: 'simulated' | 'live') => (currentMode = value, admin.call('PUT', '/api/provisioning/settings', {
   mode: value, server: 'dc1.example.test', baseDn: 'DC=example,DC=test', defaultOu: 'OU=Staff,DC=example,DC=test', upnSuffix: 'example.test', company: '', credentialUsername: '',
-  protectedGroups: [dn('Marketing')], powershellPath: '', retentionMonths: 60, graphTenantId: '', graphClientId: '',
+  protectedGroups: [dn('Marketing')], powershellPath: '', retentionMonths: 60, graphTenantId: '', graphClientId: '', exchangeAppId: '', exchangeOrganization: '', exchangeThumbprint: '',
 }));
 const review = (identity = 'ana', refresh = true, client: Client = admin) => client.call('POST', '/api/provisioning/membership/review', { identity, refresh });
 const find = (answer: { body: { ad: { name: string }[]; cloud: { name: string }[] | null } }, name: string, side: 'ad' | 'cloud' = 'ad') =>
