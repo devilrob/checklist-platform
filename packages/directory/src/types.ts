@@ -62,6 +62,16 @@ export interface ProfileScope {
   title: string;
 }
 
+/** An enabled computer account. Dates are ISO text, empty when the directory has none. */
+export interface DirectoryComputer {
+  name: string;
+  dnsHostName: string;
+  operatingSystem: string;
+  lastLogon: string;
+  whenChanged: string;
+  description: string;
+}
+
 export interface OrganizationalUnit {
   dn: string;
   name: string;

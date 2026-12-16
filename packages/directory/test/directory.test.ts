@@ -205,6 +205,33 @@ describe('Active Directory through the runner', () => {
     }
   }, 60_000);
 
+  it.skipIf(process.platform !== 'win32')('lists computers with their dates as text, asking only for enabled ones', async () => {
+    // The real script against a stand-in: no module is loaded. The server name does not exist, so even without it nothing would answer.
+    const stand = [
+      'function Import-Module { }',
+      'function Get-ADComputer {',
+      '  param($LDAPFilter, $Properties, $ResultPageSize, $ResultSetSize, $SearchBase, $Server, $Credential)',
+      "  if ($LDAPFilter -notmatch 'userAccountControl:1.2.840.113556.1.4.803:=2' -or $SearchBase -ne 'OU=PCs,DC=example,DC=test') { throw 'wrong question' }",
+      "  [pscustomobject]@{ Name = 'LPT-1'; DNSHostName = 'lpt-1.example.test'; OperatingSystem = 'Windows 11 Pro'; lastLogonTimestamp = [DateTime]::new(2026, 12, 1, 10, 0, 0, [DateTimeKind]::Utc).ToFileTimeUtc(); whenChanged = [DateTime]::new(2026, 12, 2, 0, 0, 0, [DateTimeKind]::Utc); Description = 'Recepci\u00f3n' }",
+      "  [pscustomobject]@{ Name = 'NEW-1'; DNSHostName = $null; OperatingSystem = $null; lastLogonTimestamp = 0; whenChanged = $null; Description = $null }",
+      '}',
+    ].join('\n');
+    const folder = await mkdtemp(join(tmpdir(), 'computers-'));
+    try {
+      const file = join(folder, 'computers.ps1');
+      await writeFile(file, `\uFEFF${stand}\n${SCRIPTS['list-computers.ps1']}`);
+      const input = Buffer.from(JSON.stringify({ baseDn: 'OU=PCs,DC=example,DC=test', server: 'nowhere.invalid', credentialUsername: '', credentialPassword: '' })).toString('base64');
+      const run = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', file], { input, encoding: 'utf8' });
+      expect(run.stderr).toBe('');
+      expect(JSON.parse(run.stdout).items).toEqual([
+        { name: 'LPT-1', dnsHostName: 'lpt-1.example.test', operatingSystem: 'Windows 11 Pro', lastLogon: '2026-12-01T10:00:00Z', whenChanged: '2026-12-02T00:00:00Z', description: 'Recepci\u00f3n' },
+        { name: 'NEW-1', dnsHostName: '', operatingSystem: '', lastLogon: '', whenChanged: '', description: '' },
+      ]);
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
+  }, 60_000);
+
   it('says it timed out instead of showing a script error', async () => {
     const error = await directory({ timedOut: true, code: null }).listOus().catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(DirectoryError);

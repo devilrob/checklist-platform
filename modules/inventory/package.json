@@ -19,6 +19,14 @@
     "./tasks": {
       "types": "./dist/tasks.d.ts",
       "default": "./dist/tasks.js"
+    },
+    "./job": {
+      "types": "./dist/job.d.ts",
+      "default": "./dist/job.js"
+    },
+    "./connections": {
+      "types": "./dist/connections.d.ts",
+      "default": "./dist/connections.js"
     }
   },
   "dependencies": {
@@ -26,6 +34,7 @@
     "@platform/contracts": "workspace:*",
     "@platform/core": "workspace:*",
     "@platform/db": "workspace:*",
+    "@platform/directory": "workspace:*",
     "@platform/jobs": "workspace:*",
     "@platform/ui": "workspace:*",
     "@tanstack/react-query": "^5.108.0",

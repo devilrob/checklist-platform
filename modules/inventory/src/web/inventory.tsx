@@ -24,13 +24,15 @@ function Source({ status, canUpload }: { status: SourceStatus; canUpload: boolea
       {current ? (
         <>
           <p>{t('inventory.fileInfo', { name: current.fileName, kept: current.kept, rows: current.rowsRead })}</p>
-          <p className="text-sm opacity-80">{t('inventory.uploadedAt', { when: when(current.at, i18n.language), who: current.uploadedBy })}</p>
+          <p className="text-sm opacity-80">{t('inventory.uploadedAt', { when: when(current.at, i18n.language), who: current.uploadedBy === 'automatic' ? t('inventory.connector.automatic') : current.uploadedBy })}</p>
           {status.stale && <p className="text-sm font-medium">{t('inventory.stale', { days: status.staleDays })}</p>}
           {current.warnings.map((warning) => (
             <p key={warning} className="text-sm">{t(`inventory.warnings.${warning}`, { count: warning === 'rows_without_name' ? current.dropped : current.repeated })}</p>
           ))}
         </>
       ) : <p>{t('inventory.neverUploaded')}</p>}
+      {status.automatic?.state === 'failed' && <Notice tone="error">{t('inventory.connector.failed', { when: when(status.automatic.at, i18n.language), reason: t(`inventory.errors.${status.automatic.error}`, { defaultValue: status.automatic.error }) })}</Notice>}
+      {status.automatic !== undefined && <p className="text-sm font-medium">{t('inventory.connector.on')}</p>}
       <p className="text-sm opacity-80">{t('inventory.needs', { columns: status.required.join(', ') })}</p>
       {canUpload && (
         <div className="flex flex-wrap items-center gap-2">

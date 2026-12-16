@@ -1,6 +1,9 @@
+import { useConnections } from '@modules/inventory/connections';
+import { job } from '@modules/inventory/job';
 import { daily } from '@modules/inventory/tasks';
 import { SecretStore } from '@platform/core';
 import { connect, organizations } from '@platform/db';
+import { type DirectoryComputer, DirectoryError } from '@platform/directory';
 import ExcelJS from 'exceljs';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -197,5 +200,74 @@ describe('settings and retention', () => {
     await daily.run({ db: database.db, orgId: org!.id, secrets: new SecretStore(database.db, platform.config.APP_MASTER_KEY), sendMail: async () => true });
     const left = await sql<{ file_name: string }>('select file_name from inventory_snapshots order by file_name');
     expect(left.map((row) => row.file_name)).toEqual(['ad-3.csv', 'll.csv']);
+  });
+});
+
+describe('reading Active Directory automatically', () => {
+  const base = '/api/inventory/connectors/ad';
+  const off = { enabled: false, server: '', baseDn: '', credentialUsername: '' };
+  const asked: { server: string; password: string | null }[] = [];
+  let answer: () => Promise<DirectoryComputer[]>;
+  const computer = (name: string): DirectoryComputer => ({ name, dnsHostName: `${name}.example.test`, operatingSystem: 'Windows 11 Pro', lastLogon: '2026-12-01T10:00:00Z', whenChanged: '', description: '' });
+  const read = async () => {
+    const [org] = await database.db.select().from(organizations);
+    await job.run({ db: database.db, orgId: org!.id, secrets: new SecretStore(database.db, platform.config.APP_MASTER_KEY), sendMail: async () => true }, { connector: 'ad' }, 'test');
+  };
+  const current = async () => ((await admin.call('GET', '/api/inventory/sources')).body as { source: string; current: { fileName: string; kept: number; uploadedBy: string }; automatic?: { state: string; error: string } | null }[])[0]!;
+
+  beforeAll(() => {
+    useConnections({ activeDirectory: (settings, password) => ({ computers: () => { asked.push({ server: settings.server, password }); return answer(); } }) });
+  });
+  afterAll(async () => {
+    useConnections();
+    await admin.call('PUT', base, off);
+  });
+
+  it('is off until an administrator switches it on, and only an administrator can', async () => {
+    expect((await admin.call('GET', base)).body).toEqual({ settings: off, status: null, hasPassword: false });
+    expect((await admin.call('POST', `${base}/run`, {})).body).toMatchObject({ error: 'connector_off' });
+    await read();
+    expect(asked).toEqual([]);
+    expect((await operator.call('GET', base)).status).toBe(403);
+    expect((await operator.call('PUT', base, { ...off, enabled: true })).status).toBe(403);
+    expect((await operator.call('POST', `${base}/run`, {})).status).toBe(403);
+  });
+
+  it('asks the worker to read, and keeps what it answers as the newest Active Directory data', async () => {
+    const on = { ...off, enabled: true, server: 'dc1.example.test', credentialUsername: 'EXAMPLE\\reader' };
+    expect((await admin.call('PUT', base, on)).status).toBe(200);
+    expect((await admin.call('PUT', `${base}/password`, { value: 'not-a-real-password' })).status).toBe(200);
+    const shown = (await admin.call('GET', base)).body;
+    expect(shown.hasPassword).toBe(true);
+    expect(JSON.stringify(shown)).not.toContain('not-a-real-password');
+    expect((await admin.call('POST', `${base}/run`, {})).status).toBe(200);
+    expect((await admin.call('GET', base)).body.status.state).toBe('queued');
+
+    answer = async () => [computer('AUTO-1'), computer('AUTO-2')];
+    await read();
+    expect(asked.at(-1)).toEqual({ server: 'dc1.example.test', password: 'not-a-real-password' });
+    expect(await current()).toMatchObject({ current: { fileName: 'Active Directory', kept: 2, uploadedBy: 'automatic' }, automatic: { state: 'ok', count: 2 } });
+    expect((await admin.call('GET', '/api/inventory/assets?q=auto-1')).body.total).toBe(1);
+  });
+
+  it('keeps the last good data when a read fails or finds nothing, and says why', async () => {
+    answer = async () => { throw new DirectoryError('The server has rejected the client credentials.'); };
+    await read();
+    expect(await current()).toMatchObject({ current: { kept: 2 }, automatic: { state: 'failed', error: 'The server has rejected the client credentials.' } });
+    answer = async () => [];
+    await read();
+    expect(await current()).toMatchObject({ current: { kept: 2 }, automatic: { state: 'failed', error: 'no_devices' } });
+    expect(JSON.stringify(await sql('select * from audit_events'))).not.toContain('not-a-real-password');
+  });
+
+  it('forgets the password when the account or server changes', async () => {
+    const settings = (await admin.call('GET', base)).body.settings;
+    await admin.call('PUT', base, { ...settings, server: 'dc2.example.test' });
+    expect((await admin.call('GET', base)).body.hasPassword).toBe(false);
+    const before = asked.length;
+    await read();
+    expect(asked).toHaveLength(before);
+    expect((await current()).automatic).toMatchObject({ state: 'failed', error: 'The password of the account is missing.' });
+    expect((await admin.call('PUT', base, { ...settings, baseDn: 'not a place' })).status).toBe(400);
   });
 });

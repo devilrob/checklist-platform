@@ -35,6 +35,13 @@ const en = {
   patterns: 'Host name patterns', patternsHelp: 'Used only when neither the type nor the OS says what a device is. One regular expression per line, matched against the upper-case name.',
   patternKinds: { laptop: 'Laptops', workstation: 'Workstations', server: 'Servers', pos: 'Points of sale' },
   save: 'Save', saved: 'Saved.', vulns: vulnerabilitiesEn,
+  connector: {
+    title: 'Read Active Directory automatically', help: 'Reads the enabled computers every day at 6:00 and when you ask. It only reads: nothing changes in the directory. Uploading a file still works; the newest wins.',
+    enabled: 'Read it automatically', server: 'Domain controller', serverHint: 'Empty lets Windows choose.', baseDn: 'Where to look', baseDnHint: 'For example OU=Computers,DC=example,DC=com. Empty means the whole domain.',
+    username: 'Account', usernameHint: 'Empty uses the account the service runs as.', password: 'Password', passwordKept: 'One is saved. Type to replace it.', passwordNone: 'None saved.',
+    save: 'Save the connection', run: 'Read now', queued: 'Reading has been asked for.', ok: 'Last read: {{count}} computers, {{when}}.', failed: 'The last automatic read failed ({{when}}): {{reason}} The inventory still uses the earlier data.',
+    on: 'Read automatically.', automatic: 'the automatic read',
+  },
   notes: {
     title: 'Notes', help: 'Say why a device is missing from a system. A note belongs to the device and that set of gaps: when they change, a new note is asked for.',
     write: 'Write the notes', note: 'Note', status: 'State', statuses: { 'Needs Review': 'Needs review', 'Approved Exception': 'Approved exception' },
@@ -58,7 +65,7 @@ const en = {
     not_a_report: 'This is not a Greenbone report. Export the report as XML.', report_not_finished: 'The scan has not finished: load the report once it is done.', no_task: 'The report does not say which task it belongs to.', no_scan_date: 'The report has no end date.',
     report_already_loading: 'Someone is loading this report right now.', assignee_invalid: 'Choose an active person.', reason_required: 'Write a reason.', assignee_required: 'Assign the finding first.', invalid_transition: 'That action does not fit the state of the finding.',
     risk_expiry_invalid: 'The date must be in the future and inside the longest term.', risk_already_pending: 'A request is already waiting for approval.', risk_request_expired: 'The date of this request has passed: reject it and ask again.', document_not_allowed: 'A record cannot be made for a finding in this state.', evidence_required: 'Record the fix evidence first.', no_pending_risk: 'There is no request to decide.', own_request: 'Someone else must decide on your request.',
-    notes_required: 'Required notes are missing.', key_required: 'Choose a note.', module_disabled: 'This module is switched off.', too_many_requests: 'Too many requests. Wait a minute.',
+    connector_off: 'Switch the automatic read on and save first.', notes_required: 'Required notes are missing.', key_required: 'Choose a note.', module_disabled: 'This module is switched off.', too_many_requests: 'Too many requests. Wait a minute.',
   },
 };
 
@@ -93,6 +100,13 @@ const es: typeof en = {
   patterns: 'Patrones de nombre', patternsHelp: 'Se usan solo cuando ni el tipo ni el SO dicen qué es un equipo. Una expresión regular por línea, sobre el nombre en mayúsculas.',
   patternKinds: { laptop: 'Portátiles', workstation: 'Puestos de trabajo', server: 'Servidores', pos: 'Puntos de venta' },
   save: 'Guardar', saved: 'Guardado.', vulns: vulnerabilitiesEs,
+  connector: {
+    title: 'Leer Active Directory automáticamente', help: 'Lee los equipos habilitados cada día a las 6:00 y cuando lo pidas. Solo lee: nada cambia en el directorio. Subir un archivo sigue funcionando; gana el más reciente.',
+    enabled: 'Leerlo automáticamente', server: 'Controlador de dominio', serverHint: 'Vacío deja que Windows elija.', baseDn: 'Dónde buscar', baseDnHint: 'Por ejemplo OU=Equipos,DC=ejemplo,DC=com. Vacío es todo el dominio.',
+    username: 'Cuenta', usernameHint: 'Vacío usa la cuenta con la que corre el servicio.', password: 'Contraseña', passwordKept: 'Hay una guardada. Escribe para cambiarla.', passwordNone: 'No hay ninguna guardada.',
+    save: 'Guardar la conexión', run: 'Leer ahora', queued: 'La lectura está pedida.', ok: 'Última lectura: {{count}} equipos, {{when}}.', failed: 'La última lectura automática falló ({{when}}): {{reason}} El inventario sigue con los datos anteriores.',
+    on: 'Se lee automáticamente.', automatic: 'la lectura automática',
+  },
   notes: {
     title: 'Notas', help: 'Explica por qué un equipo falta en un sistema. La nota es del equipo y de ese conjunto de faltas: si cambian, se pide una nueva.',
     write: 'Escribir las notas', note: 'Nota', status: 'Estado', statuses: { 'Needs Review': 'En revisión', 'Approved Exception': 'Excepción aprobada' },
@@ -116,7 +130,7 @@ const es: typeof en = {
     not_a_report: 'Esto no es un informe de Greenbone. Exporta el informe como XML.', report_not_finished: 'El escaneo no ha terminado: carga el informe cuando acabe.', no_task: 'El informe no dice a qué tarea pertenece.', no_scan_date: 'El informe no tiene fecha de fin.',
     report_already_loading: 'Alguien está cargando este informe ahora mismo.', assignee_invalid: 'Elige una persona activa.', reason_required: 'Escribe un motivo.', assignee_required: 'Asigna primero el hallazgo.', invalid_transition: 'Esa acción no encaja con el estado del hallazgo.',
     risk_expiry_invalid: 'La fecha debe ser futura y dentro del plazo máximo.', risk_already_pending: 'Ya hay una solicitud esperando aprobación.', risk_request_expired: 'La fecha de esta solicitud ya pasó: recházala y pídela otra vez.', document_not_allowed: 'No se puede crear la constancia con el hallazgo en este estado.', evidence_required: 'Registra primero la evidencia de la corrección.', no_pending_risk: 'No hay solicitud que decidir.', own_request: 'Otra persona debe decidir sobre tu solicitud.',
-    notes_required: 'Faltan notas obligatorias.', key_required: 'Elige una nota.', module_disabled: 'Este módulo está apagado.', too_many_requests: 'Demasiadas solicitudes. Espera un minuto.',
+    connector_off: 'Activa la lectura automática y guarda primero.', notes_required: 'Faltan notas obligatorias.', key_required: 'Elige una nota.', module_disabled: 'Este módulo está apagado.', too_many_requests: 'Demasiadas solicitudes. Espera un minuto.',
   },
 };
 

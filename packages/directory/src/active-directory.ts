@@ -1,5 +1,5 @@
 import type { PowerShellRunner, RunResult } from './powershell.js';
-import { type AdMemberships, type CreatedUser, type Directory, type DirectoryCredential, DirectoryError, type DirectoryGroup, type DirectoryUser, type GroupResult, type NewUser, type OrganizationalUnit, type ProfileScope, type SimilarUser, type UserMatch } from './types.js';
+import { type AdMemberships, type CreatedUser, type Directory, type DirectoryComputer, type DirectoryCredential, DirectoryError, type DirectoryGroup, type DirectoryUser, type GroupResult, type NewUser, type OrganizationalUnit, type ProfileScope, type SimilarUser, type UserMatch } from './types.js';
 
 export interface ActiveDirectoryOptions {
   /** A domain controller to talk to; empty lets Windows choose. */
@@ -42,6 +42,11 @@ export class ActiveDirectory implements Directory {
     }, [...secrets, credential?.password ?? '']);
     if (!result.ok) throw new DirectoryError(reason(result), result.timedOut ? 'timeout' : 'unavailable');
     return json<T>(result);
+  }
+
+  /** Every enabled computer under the search base. Only the inventory uses it. */
+  async computers(): Promise<DirectoryComputer[]> {
+    return (await this.call<{ items: DirectoryComputer[] }>('list-computers.ps1', { baseDn: this.options.baseDn ?? '' })).items;
   }
 
   async checkCredential(credential: DirectoryCredential): Promise<boolean> {

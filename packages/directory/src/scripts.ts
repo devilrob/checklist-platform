@@ -97,6 +97,26 @@ $q = ([string]$in.query).ToLowerInvariant()
 $all = @(Get-ADOrganizationalUnit @p | Where-Object { -not $q -or $_.Name.ToLowerInvariant().Contains($q) -or $_.DistinguishedName.ToLowerInvariant().Contains($q) } | Select-Object -First 100)
 Out-Json @{ items = @($all | ForEach-Object { @{ dn = [string]$_.DistinguishedName; name = [string]$_.Name } }) }
 `),
+  'list-computers.ps1': body(String.raw`
+$p = @{
+  LDAPFilter = '(&(objectCategory=computer)(!(userAccountControl:1.2.840.113556.1.4.803:=2)))'
+  Properties = @('Name','DNSHostName','OperatingSystem','lastLogonTimestamp','whenChanged','Description')
+  ResultPageSize = 500
+  ResultSetSize = $null
+}
+if ($in.baseDn) { $p.SearchBase = [string]$in.baseDn }
+Add-Common $p
+$format = 'yyyy-MM-ddTHH:mm:ssZ'
+$items = @(Get-ADComputer @p | ForEach-Object {
+  # 0 and the largest number mean "never".
+  $logon = ''
+  if ($_.lastLogonTimestamp -gt 0 -and $_.lastLogonTimestamp -lt [int64]::MaxValue) { $logon = [DateTime]::FromFileTimeUtc([int64]$_.lastLogonTimestamp).ToString($format) }
+  $changed = ''
+  if ($_.whenChanged) { $changed = $_.whenChanged.ToUniversalTime().ToString($format) }
+  @{ name = [string]$_.Name; dnsHostName = [string]$_.DNSHostName; operatingSystem = [string]$_.OperatingSystem; lastLogon = $logon; whenChanged = $changed; description = [string]$_.Description }
+})
+Out-Json @{ items = $items }
+`),
   'similar-users.ps1': body(String.raw`
 $safe = Escape-Ldap ([string]$in.department)
 $limit = [int]$in.limit

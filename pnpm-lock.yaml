@@ -441,6 +441,9 @@ importers:
       '@platform/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@platform/directory':
+        specifier: workspace:*
+        version: link:../../packages/directory
       '@platform/jobs':
         specifier: workspace:*
         version: link:../../packages/jobs

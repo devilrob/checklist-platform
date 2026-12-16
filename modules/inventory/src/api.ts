@@ -14,10 +14,11 @@ import {
 import { MAX_FILE_BYTES, readTable, Refused } from './readers.js';
 import { parseRows, requiredColumns } from './records.js';
 import { snapshots } from './schema.js';
-import { currentRecords, currentSnapshots, infoOf, readSettings, withoutRecords } from './store.js';
+import { currentRecords, currentSnapshots, infoOf, readAdConnector, readAdStatus, readSettings, withoutRecords } from './store.js';
 
 import { InsightsController } from './insights-api.js';
 import { NotesController } from './notes-api.js';
+import { ConnectorsController } from './connectors-api.js';
 import { VulnerabilitiesController } from './vulnerabilities-api.js';
 
 export { manifest } from './manifest.js';
@@ -39,8 +40,11 @@ class InventoryController {
   @Get('sources')
   @Permission('inventory.read')
   async sources(@Session() session: CurrentSession): Promise<SourceStatus[]> {
-    const [current, settings] = await Promise.all([currentSnapshots(this.db, session.orgId), readSettings(this.db, session.orgId)]);
+    const [current, settings, connector, status] = await Promise.all([
+      currentSnapshots(this.db, session.orgId), readSettings(this.db, session.orgId), readAdConnector(this.db, session.orgId), readAdStatus(this.db, session.orgId),
+    ]);
     return SOURCES.map((source) => ({
+      ...(source === 'ad' && connector.enabled ? { automatic: status } : {}),
       source, required: requiredColumns(source), current: current[source] ?? null,
       staleDays: settings.staleDays,
       stale: current[source] ? Date.now() - Date.parse(current[source]!.at) > settings.staleDays * DAY : false,
@@ -154,5 +158,5 @@ class InventoryController {
   }
 }
 
-@Module({ controllers: [InventoryController, VulnerabilitiesController, InsightsController, NotesController] })
+@Module({ controllers: [InventoryController, VulnerabilitiesController, InsightsController, NotesController, ConnectorsController] })
 export class InventoryModule {}

@@ -3,7 +3,7 @@ import type { Db } from '@platform/db';
 import { and, desc, eq } from 'drizzle-orm';
 import { consolidate } from './consolidate.js';
 import { splitLocationLogic } from './location-logic.js';
-import { type Asset, DEFAULT_SETTINGS, SETTINGS_KEY, type Settings, SOURCES, type SnapshotInfo, type SourceKey, type SourceRecord } from './model.js';
+import { AD_CONNECTOR_KEY, AD_STATUS_KEY, type AdConnector, adConnectorSchema, type ConnectorStatus, DEFAULT_AD_CONNECTOR, type Asset, DEFAULT_SETTINGS, SETTINGS_KEY, type Settings, SOURCES, type SnapshotInfo, type SourceKey, type SourceRecord } from './model.js';
 import type { SavedNote } from './notes.js';
 import { notes, snapshots } from './schema.js';
 
@@ -42,6 +42,15 @@ export async function currentRecords(db: Pick<Db, 'select'>, orgId: string): Pro
 }
 
 export { withoutRecords };
+
+export const AD_PASSWORD_SECRET = 'inventory.ad.password';
+
+export async function readAdConnector(db: Db, orgId: string): Promise<AdConnector> {
+  const stored = adConnectorSchema.safeParse(await readSetting(db, orgId, AD_CONNECTOR_KEY));
+  return stored.success ? stored.data : DEFAULT_AD_CONNECTOR;
+}
+
+export const readAdStatus = async (db: Db, orgId: string): Promise<ConnectorStatus | null> => (await readSetting<ConnectorStatus>(db, orgId, AD_STATUS_KEY)) ?? null;
 
 /** Every note kept, by the key of its device and gaps. */
 export async function loadNotes(db: Pick<Db, 'select'>, orgId: string): Promise<Map<string, SavedNote>> {
