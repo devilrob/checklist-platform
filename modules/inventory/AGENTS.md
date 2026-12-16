@@ -3,12 +3,12 @@
 Joins the exports of the company's systems (Active Directory, Location Logic, ManageEngine, Intune, Sophos,
 Microsoft Defender) into one list of devices, and says what each device is missing. Replaces the sources,
 consolidation and Live Inventory parts of V7 Inventory Master, plus Greenbone findings, coverage, lifecycle, SLA
-and risk acceptance (ADR 0013). Also the Excel export, DOCX finding records and the analysis charts (ADR 0014). Connectors that fetch from
-the systems' APIs come in a later part.
+and risk acceptance (ADR 0013). Also the Excel export, DOCX finding records and the analysis charts (ADR 0014). Active Directory can be read automatically; the other
+systems are still uploaded.
 
 - Permissions: `inventory.notes.write` (admin, operator), `inventory.notes.approve` (admin), `inventory.read` (admin, operator), `inventory.upload` (admin, operator), `inventory.manage` (admin);
   `inventory.vulns.read|upload|work` (admin, operator) and `inventory.vulns.approve` (admin).
-- Nothing here contacts a system. An upload (`POST snapshots?source=`) is parsed by `readers.ts` and
+- An upload (`POST snapshots?source=`) is parsed by `readers.ts` and
   `records.ts` and stored whole as a row of `inventory_snapshots`; the newest of each source is the one in
   use. Reading (`assets`) joins them on the fly in `consolidate.ts`: a GET never writes.
 - Files are refused, never guessed: unknown encoding, wrong columns for the source, no rows or no device
@@ -37,6 +37,10 @@ the systems' APIs come in a later part.
 - Notes (`notes.ts` pure, `notes-api.ts`): keyed by device and its set of gaps; without the approve permission an
   approval is saved as "Needs Review"; each change keeps the earlier version. The report answers 400 `notes_required`
   while the policy (`settings.notes`) asks for a missing note.
+- Automatic reading (`connections.ts`, `sync.ts`, `job.ts`, `connectors-api.ts`): off by default, read only. Active
+  Directory goes through `@platform/directory` (`list-computers.ps1`) in the worker, daily and on request, and the
+  result is stored as an upload of that source. A failed or empty read keeps the last good one. Tests replace the
+  connections; never point a development run at a real directory.
 - Tests use the compiled `dist` of this module: run `pnpm exec tsc -b` here before the API tests.
 - The daily task also reopens findings whose accepted risk has ended (`expireRisks`).
 - `insights-api.ts`: analysis (`analytics.ts`, pure), Excel (`export.ts`; every cell goes through `safe`), and finding records

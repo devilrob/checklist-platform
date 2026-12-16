@@ -81,6 +81,10 @@ Distinto a propósito:
 
 Sin portar: `device-trace`, `note-trace`, `required-notes-reconcile` (diagnóstico de administrador) y visibilidad de secciones del resumen.
 
+## Lectura automática (paso 4)
+
+Active Directory: leídos `source-adapters/ad-live.js` y `core/adDirectoryProvider.js`. V8 usa el módulo de PowerShell (como el alta de usuarios) en vez de LDAP: equipos habilitados, cada día a las 6:00 y al pedirlo, apagado por defecto; si falla o no trae nada se conserva la última lectura. Igual que V7, sin dirección IPv4 (LDAP no la da). Distinto: V7 lee al generar el reporte si está activado; V8 lee a diario. Faltan: ManageEngine, Sophos, Intune, Defender, Location Logic.
+
 ## 4. Lo que falta leer a fondo
 
 | V7 | Por sus nombres y rutas, hace | Paso |

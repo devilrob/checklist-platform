@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BUCKETS, EXPECTED_COLUMNS, type ExpectedColumn, MATRIX_KEYS, NOTE_ISSUES, type Settings } from '../model.js';
 import { Problem, Tabs } from './common.js';
+import { ActiveDirectoryConnector } from './connectors.js';
 
 const PATTERN_KINDS = ['laptop', 'workstation', 'server', 'pos'] as const;
 
@@ -106,6 +107,7 @@ export function SettingsPage({ permissions }: { permissions: string[] }) {
       <Tabs permissions={permissions} current="/inventory/settings" />
       <Problem error={settings.error} />
       {settings.data && <Form initial={settings.data} />}
+      <ActiveDirectoryConnector />
     </Page>
   );
 }

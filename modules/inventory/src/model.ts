@@ -131,6 +131,33 @@ export interface NotesAnswer {
   blocksReport: boolean;
 }
 
+/** Reading Active Directory by itself. Off until an administrator switches it on. */
+export const AD_CONNECTOR_KEY = 'inventory.connector.ad';
+export const AD_STATUS_KEY = 'inventory.connector.ad.status';
+export const adConnectorSchema = z.object({
+  enabled: z.boolean(),
+  /** A domain controller; empty lets Windows choose. */
+  server: z.string().trim().max(200).regex(/^[A-Za-z0-9.-]*$/, 'invalid_server'),
+  /** Where to look; empty means the whole domain. */
+  baseDn: z.string().trim().max(500).regex(/^$|^(OU|CN|DC)=[^\0\r\n]+$/i, 'invalid_dn'),
+  /** Only when the service's own account may not read. */
+  credentialUsername: z.string().trim().max(200).regex(/^[^\0\r\n]*$/),
+});
+export type AdConnector = z.infer<typeof adConnectorSchema>;
+export const DEFAULT_AD_CONNECTOR: AdConnector = { enabled: false, server: '', baseDn: '', credentialUsername: '' };
+export interface ConnectorStatus {
+  state: 'queued' | 'ok' | 'failed';
+  at: string;
+  count: number;
+  /** Why it failed; empty otherwise. */
+  error: string;
+}
+export interface AdConnectorAnswer {
+  settings: AdConnector;
+  status: ConnectorStatus | null;
+  hasPassword: boolean;
+}
+
 export const settingsSchema = z.object({
   /** A device not seen by a source for this long still counts as present there, but is flagged. */
   staleDays: z.number().int().min(1).max(3650),
@@ -208,6 +235,8 @@ export interface SourceStatus {
   stale: boolean;
   /** The limit that "stale" was judged against. */
   staleDays: number;
+  /** Set when the source is read by itself. */
+  automatic?: ConnectorStatus | null;
 }
 
 export type AssetClass = 'endpoint' | 'server' | 'network' | 'peripheral' | 'unknown';

@@ -3,6 +3,7 @@ import { and, desc, eq, lt, notInArray, sql } from 'drizzle-orm';
 import { pausedMs } from './lifecycle.js';
 import { manifest } from './manifest.js';
 import { SOURCES } from './model.js';
+import { syncActiveDirectory } from './sync.js';
 import { findingEvents, findings, snapshots } from './schema.js';
 import { readSettings } from './store.js';
 
@@ -28,10 +29,12 @@ export async function expireRisks(db: Parameters<ScheduledTask['run']>[0]['db'],
   return ended;
 }
 
-/** Daily: remove uploads past retention, always keeping the newest of each source, which is the one in use. */
+/** Daily: read what is read by itself, then remove uploads past retention, always keeping the newest of each source, which is the one in use. */
 export const daily: ScheduledTask = {
   moduleId: manifest.id,
-  async run({ db, orgId }) {
+  async run(context) {
+    const { db, orgId } = context;
+    await syncActiveDirectory(context, 'daily');
     const expired = await expireRisks(db, orgId);
     if (expired) await audit(db, { orgId, actor: 'system', action: 'inventory.risk.expired', detail: { findings: expired }, requestId: 'daily' });
     const settings = await readSettings(db, orgId);
