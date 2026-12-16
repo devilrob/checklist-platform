@@ -1,7 +1,7 @@
 import { organizations } from '@platform/db';
 import { boolean, customType, index, integer, jsonb, pgTable, real, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type { Bucket, Status } from './lifecycle.js';
-import type { SnapshotInfo, SourceKey, SourceRecord } from './model.js';
+import type { NoteStatus, SnapshotInfo, SourceKey, SourceRecord } from './model.js';
 
 /** One upload of one system's export. The newest of each source is what the inventory uses. */
 export const snapshots = pgTable('inventory_snapshots', {
@@ -114,3 +114,30 @@ export const documents = pgTable('inventory_documents', {
   createdBy: text('created_by').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 }, (table) => [uniqueIndex('inventory_documents_version').on(table.findingId, table.kind, table.version)]);
+
+/** Why a device is missing something. The key is the device and that set of gaps. */
+export const notes = pgTable('inventory_notes', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  noteKey: text('note_key').notNull(),
+  assetKey: text('asset_key').notNull(),
+  device: text('device').notNull(),
+  problem: text('problem').notNull(),
+  status: text('status').$type<NoteStatus>().notNull(),
+  note: text('note').notNull(),
+  updatedBy: text('updated_by').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull(),
+}, (table) => [uniqueIndex('inventory_notes_key').on(table.orgId, table.noteKey)]);
+
+/** What a note said before each change. */
+export const noteRevisions = pgTable('inventory_note_revisions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  noteKey: text('note_key').notNull(),
+  revision: integer('revision').notNull(),
+  status: text('status').$type<NoteStatus>().notNull(),
+  note: text('note').notNull(),
+  updatedBy: text('updated_by').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull(),
+  supersededAt: timestamp('superseded_at', { withTimezone: true, mode: 'date' }).notNull(),
+}, (table) => [uniqueIndex('inventory_note_revisions_key').on(table.orgId, table.noteKey, table.revision)]);

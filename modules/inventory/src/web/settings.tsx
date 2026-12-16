@@ -2,7 +2,7 @@ import { api, Button, Card, Field, Notice, Page, TextArea } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BUCKETS, EXPECTED_COLUMNS, type ExpectedColumn, MATRIX_KEYS, type Settings } from '../model.js';
+import { BUCKETS, EXPECTED_COLUMNS, type ExpectedColumn, MATRIX_KEYS, NOTE_ISSUES, type Settings } from '../model.js';
 import { Problem, Tabs } from './common.js';
 
 const PATTERN_KINDS = ['laptop', 'workstation', 'server', 'pos'] as const;
@@ -20,6 +20,7 @@ function Form({ initial }: { initial: Settings }) {
     }),
     onSuccess: () => { setSaved(true); void queries.invalidateQueries({ queryKey: ['inventory'] }); },
   });
+  const policy = (changes: Partial<Settings['notes']>) => change({ notes: { ...form.notes, ...changes } });
   const rules = (changes: Partial<Settings['vulnerabilities']>) => change({ vulnerabilities: { ...form.vulnerabilities, ...changes } });
   const toggle = (key: (typeof MATRIX_KEYS)[number], column: ExpectedColumn, value: boolean) => change({ expectations: { ...form.expectations, [key]: { ...form.expectations[key], [column]: value } } });
   return (
@@ -57,6 +58,26 @@ function Form({ initial }: { initial: Settings }) {
         <label className="flex items-center gap-2"><input type="checkbox" checked={form.includeDefenderOnly} onChange={(event) => change({ includeDefenderOnly: event.target.checked })} />{t('inventory.includeDefenderOnly')}</label>
         <label className="flex items-center gap-2"><input type="checkbox" checked={form.workbook.actionSheets} onChange={(event) => change({ workbook: { ...form.workbook, actionSheets: event.target.checked } })} />{t('inventory.workbookActions')}</label>
         <label className="flex items-center gap-2"><input type="checkbox" checked={form.workbook.debug} onChange={(event) => change({ workbook: { ...form.workbook, debug: event.target.checked } })} />{t('inventory.workbookDebug')}</label>
+      </Card>
+      <Card title={t('inventory.notes.policy')}>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={form.notes.requireBeforeReport} onChange={(event) => policy({ requireBeforeReport: event.target.checked })} />{t('inventory.notes.requireBeforeReport')}</label>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={form.notes.excludeApproved} onChange={(event) => policy({ excludeApproved: event.target.checked })} />{t('inventory.notes.excludeApproved')}</label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {(['required', 'priority'] as const).map((list) => (
+            <fieldset key={list}>
+              <legend className="text-sm font-medium">{t(`inventory.notes.${list}List`)}</legend>
+              {NOTE_ISSUES.map((issue) => (
+                <label key={issue} className="flex items-center gap-2">
+                  <input type="checkbox" aria-label={`${t(`inventory.notes.${list}List`)}: ${t(`inventory.notes.issues.${issue}`)}`} checked={form.notes[list].includes(issue)} onChange={(event) => policy({ [list]: event.target.checked ? [...form.notes[list], issue] : form.notes[list].filter((entry) => entry !== issue) })} />
+                  {t(`inventory.notes.issues.${issue}`)}
+                </label>
+              ))}
+            </fieldset>
+          ))}
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {(['intune', 'mdr', 'ipReadiness'] as const).map((key) => <Field key={key} label={t(`inventory.notes.thresholds.${key}`)} type="number" min={0} max={100} value={form.notes.thresholds[key]} onChange={(event) => policy({ thresholds: { ...form.notes.thresholds, [key]: Number(event.target.value) } })} />)}
+        </div>
       </Card>
       <Card title={t('inventory.vulns.settings')}>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

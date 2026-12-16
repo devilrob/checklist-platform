@@ -4,7 +4,8 @@ import { and, desc, eq } from 'drizzle-orm';
 import { consolidate } from './consolidate.js';
 import { splitLocationLogic } from './location-logic.js';
 import { type Asset, DEFAULT_SETTINGS, SETTINGS_KEY, type Settings, SOURCES, type SnapshotInfo, type SourceKey, type SourceRecord } from './model.js';
-import { snapshots } from './schema.js';
+import type { SavedNote } from './notes.js';
+import { notes, snapshots } from './schema.js';
 
 export async function readSettings(db: Pick<Db, 'select'>, orgId: string): Promise<Settings> {
   return { ...DEFAULT_SETTINGS, ...(await readSetting<Partial<Settings>>(db, orgId, SETTINGS_KEY)) };
@@ -41,6 +42,12 @@ export async function currentRecords(db: Pick<Db, 'select'>, orgId: string): Pro
 }
 
 export { withoutRecords };
+
+/** Every note kept, by the key of its device and gaps. */
+export async function loadNotes(db: Pick<Db, 'select'>, orgId: string): Promise<Map<string, SavedNote>> {
+  const rows = await db.select().from(notes).where(eq(notes.orgId, orgId));
+  return new Map(rows.map((row) => [row.noteKey, { noteKey: row.noteKey, assetKey: row.assetKey, device: row.device, problem: row.problem, status: row.status, note: row.note, updatedBy: row.updatedBy, updatedAt: row.updatedAt.toISOString() }]));
+}
 
 /** The inventory and the list of network equipment, for the report. */
 export async function loadReport(db: Pick<Db, 'select'>, orgId: string) {

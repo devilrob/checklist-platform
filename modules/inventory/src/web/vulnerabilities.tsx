@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { BUCKETS, type CoveragePage, type CoverageState, COVERAGE_STATES, type FindingDetail, type FindingPage, type FindingView, type ReportInfo } from '../model.js';
 import type { Analytics } from '../analytics.js';
 import { Bars, Trend } from './charts.js';
-import { Problem, Tabs, when } from './common.js';
+import { Problem, ReportLink, Tabs, when } from './common.js';
 
 const KEY = ['inventory', 'vulns'];
 type Assignee = { id: string; name: string };
@@ -356,7 +356,7 @@ export function VulnerabilitiesPage({ permissions }: { permissions: string[] }) 
     <Page title={t('inventory.title')}>
       <Tabs permissions={permissions} current="/inventory/vulnerabilities" />
       <h2 className="text-lg font-semibold">{t('inventory.vulns.title')}</h2>
-      <p><a className="underline" href="/api/inventory/export.xlsx">{t('inventory.vulns.download')}</a></p>
+      <ReportLink label={t('inventory.vulns.download')} />
       <div role="group" aria-label={t('inventory.vulns.title')} className="flex gap-3">
         {(['findings', 'coverage', 'analytics', 'reports'] as const).map((name) => <button key={name} type="button" className={`underline ${view === name ? 'font-semibold' : ''}`} aria-pressed={view === name} onClick={() => setView(name)}>{t(`inventory.vulns.${name}`)}</button>)}
       </div>

@@ -1,6 +1,7 @@
 import { daily } from '@modules/inventory/tasks';
 import { SecretStore } from '@platform/core';
 import { connect, organizations } from '@platform/db';
+import ExcelJS from 'exceljs';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PASSWORD, startPlatform } from './harness.js';
@@ -120,6 +121,54 @@ describe('the consolidated inventory', () => {
     await admin.call('GET', '/api/inventory/assets/LPT-1');
     expect(JSON.stringify(await sql('select id from inventory_snapshots order by id'))).toBe(before);
     expect((await sql('select 1 from audit_events')).length).toBe(events);
+  });
+});
+
+describe('notes and approved exceptions', () => {
+  interface Item { key: string; device: string; status: string; note: string; required: boolean }
+  const read = async (client: Client = operator) => (await client.call('GET', '/api/inventory/notes')).body as { items: Item[]; resolved: unknown[]; missingRequired: number; blocksReport: boolean };
+  const write = (client: Client, entries: { key: string; status: string; note: string }[]) => client.call('POST', '/api/inventory/notes', { entries });
+  const itemOf = async (device: string) => (await read()).items.find((item) => item.device === device)!;
+
+  it('holds the report back while a required note is missing', async () => {
+    expect(await read()).toMatchObject({ blocksReport: true });
+    expect((await admin.download('/api/inventory/export.xlsx')).status).toBe(400);
+    expect((await viewer.call('GET', '/api/inventory/notes')).status).toBe(403);
+  });
+
+  it('lets an operator write a note but not approve an exception', async () => {
+    const laptop = await itemOf('LPT-1');
+    const done = await write(operator, [{ key: laptop.key, status: 'Approved Exception', note: 'No licence until May' }]);
+    expect(done.body).toMatchObject({ changed: 1, awaitingApproval: [laptop.key] });
+    expect(await itemOf('LPT-1')).toMatchObject({ status: 'Needs Review', note: 'No licence until May' });
+
+    expect((await write(admin, [{ key: laptop.key, status: 'Approved Exception', note: 'No licence until May' }])).body).toMatchObject({ changed: 1, awaitingApproval: [] });
+    // Sending the same approval back keeps it; changing its text sends it back to review.
+    expect((await write(operator, [{ key: laptop.key, status: 'Approved Exception', note: 'No licence until May' }])).body).toMatchObject({ changed: 0, awaitingApproval: [] });
+    expect((await itemOf('LPT-1')).status).toBe('Approved Exception');
+    await write(operator, [{ key: laptop.key, status: 'Approved Exception', note: 'No licence until June' }]);
+    expect(await itemOf('LPT-1')).toMatchObject({ status: 'Needs Review', note: 'No licence until June' });
+
+    const history = (await operator.call('GET', `/api/inventory/notes/history?key=${encodeURIComponent(laptop.key)}`)).body as { revision: number; status: string }[];
+    expect(history.map((entry) => [entry.revision, entry.status])).toEqual([[2, 'Approved Exception'], [1, 'Needs Review']]);
+  });
+
+  it('refuses an empty note and a gap that does not exist', async () => {
+    const laptop = await itemOf('LPT-1');
+    expect((await write(operator, [{ key: laptop.key, status: 'Needs Review', note: '  ' }])).status).toBe(400);
+    expect((await write(operator, [{ key: 'NOPE|GROUP|MDR', status: 'Needs Review', note: 'x' }])).body).toMatchObject({ changed: 0, unknown: ['NOPE|GROUP|MDR'] });
+    expect((await viewer.call('POST', '/api/inventory/notes', { entries: [] })).status).toBe(403);
+  });
+
+  it('gives the report once every required note is written, with the notes in it', async () => {
+    const pending = (await read()).items.filter((item) => item.required && !item.note);
+    if (pending.length) await write(admin, pending.map((item) => ({ key: item.key, status: 'Needs Review', note: 'Being fixed' })));
+    expect(await read()).toMatchObject({ missingRequired: 0, blocksReport: false });
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load((await admin.download('/api/inventory/export.xlsx')).content as unknown as ArrayBuffer);
+    const cells: string[] = [];
+    book.getWorksheet('WS VM SRV LPT POS Devices')!.eachRow((row) => row.eachCell((cell) => cells.push(String(cell.value))));
+    expect(cells).toContain('No licence until June');
   });
 });
 

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Asset, type AssetPage, EXPECTED_COLUMNS, ISSUES, type Issue, SOURCES, type SnapshotInfo, type SourceKey, type SourceRecord, type SourceStatus } from '../model.js';
-import { Problem, Tabs, when } from './common.js';
+import { Problem, ReportLink, Tabs, when } from './common.js';
 
 const SOURCE_FIELDS = ['fqdn', 'os', 'osVersion', 'ips', 'lastSeen', 'user', 'type', 'model', 'manufacturer', 'serial', 'assetTag'] as const;
 
@@ -114,7 +114,7 @@ export function InventoryPage({ permissions }: { permissions: string[] }) {
       </section>
       <section aria-labelledby="inventory-devices" className="space-y-3">
         <h2 id="inventory-devices" className="text-lg font-semibold">{t('inventory.devices')}</h2>
-        {permissions.includes('inventory.vulns.read') && <p><a className="underline" href="/api/inventory/export.xlsx">{t('inventory.report')}</a></p>}
+        {permissions.includes('inventory.vulns.read') && <ReportLink label={t('inventory.report')} />}
         {data && data.empty.length > 0 && data.empty.length < SOURCES.length && <Notice tone="info">{t('inventory.emptySources', { names: data.empty.map((source) => t(`inventory.sources.${source}`)).join(', ') })}</Notice>}
         {data && (
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">

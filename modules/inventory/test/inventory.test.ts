@@ -1,9 +1,10 @@
-import { networkRows } from '../src/report.js';
+import { actionSheets, networkRows, type ReportInput, summary } from '../src/report.js';
+import { missingRequired, noteItems, resolvedNotes, type SavedNote } from '../src/notes.js';
 import { splitLocationLogic } from '../src/location-logic.js';
 import { describe, expect, it } from 'vitest';
 import { classify, hasWord } from '../src/classify.js';
 import { consolidate, issuesOf, summarize, suggestSophos } from '../src/consolidate.js';
-import { DEFAULT_SETTINGS, type SourceKey, type SourceRecord } from '../src/model.js';
+import { DEFAULT_NOTE_POLICY, DEFAULT_SETTINGS, type SourceKey, type SourceRecord } from '../src/model.js';
 import { normalizeName, osFamily, timeOf } from '../src/normalize.js';
 import { readTable, Refused } from '../src/readers.js';
 import { parseRows } from '../src/records.js';
@@ -281,5 +282,46 @@ describe('consolidation', () => {
   it('summarizes the whole picture, and lists sources nobody uploaded', () => {
     const assets = run([{ source: 'ad', records: [record('SRV-1', { os: 'Windows Server 2019' }), record('MYSTERY')] }]);
     expect(summarize(assets)).toMatchObject({ devices: 2, bySource: { ad: 2, sophos: 0 }, byClass: { server: 1, unknown: 1 }, byIssue: { unknownClass: 1, missing: 1 }, missingBy: { locationLogic: 1 } });
+  });
+});
+
+describe('notes about what a device is missing', () => {
+  const assets = run([{ source: 'ad', records: [record('LPT-1', { os: 'Windows 11 Pro', ips: ['10.0.0.1'] })] }, { source: 'locationLogic', records: [record('SW-1', { type: 'Switch' })] }]);
+  const [gap] = noteItems(assets, new Map(), DEFAULT_NOTE_POLICY, NOW);
+  const kept = (extra: Partial<SavedNote> = {}): SavedNote => ({ noteKey: gap!.key, assetKey: 'LPT-1', device: 'LPT-1', problem: gap!.problem, status: 'Needs Review', note: 'Waiting for the agent', updatedBy: 'a@example.com', updatedAt: '2026-12-09T00:00:00Z', ...extra });
+  const items = (saved: SavedNote[] = [], policy = DEFAULT_NOTE_POLICY, list = assets) => noteItems(list, new Map(saved.map((note) => [note.noteKey, note])), policy, NOW);
+
+  it('keys a note by the device and its set of gaps, and asks again when they change', () => {
+    expect(gap).toMatchObject({ key: 'LPT-1|GROUP|LL|MANAGEENGINE|MDR', problem: 'LL, ManageEngine, MDR', status: 'Needs Review', required: true, satisfied: false, inSummary: true });
+    // Network equipment has nothing expected of it, so it never asks for a note.
+    expect(items()).toHaveLength(1);
+    expect(items([kept()])[0]).toMatchObject({ satisfied: true, note: 'Waiting for the agent', stale: false });
+    const other = run([{ source: 'ad', records: [record('LPT-1', { os: 'Windows 11 Pro' })] }]);
+    expect(items([kept()], DEFAULT_NOTE_POLICY, other)[0]).toMatchObject({ satisfied: false, note: '' });
+  });
+
+  it('closes approved exceptions when the policy says so, and flags old and doubtful notes', () => {
+    const approved = kept({ status: 'Approved Exception' });
+    expect(items([approved])[0]).toMatchObject({ closed: true, inSummary: false });
+    expect(items([approved], { ...DEFAULT_NOTE_POLICY, excludeApproved: false })[0]).toMatchObject({ closed: false, inSummary: true });
+    expect(items([kept({ updatedAt: '2026-10-01T00:00:00Z' })])[0]!.stale).toBe(true);
+    expect(items([kept({ note: 'Sophos already installed' })])[0]!.claimsCoverage).toBe(true);
+    expect(missingRequired(items())).toHaveLength(1);
+    expect(missingRequired(items([kept()]))).toHaveLength(0);
+    expect(missingRequired(items([], { ...DEFAULT_NOTE_POLICY, required: ['Missing Systems'] }))).toHaveLength(1);
+    expect(missingRequired(items([], { ...DEFAULT_NOTE_POLICY, required: [] }))).toHaveLength(0);
+    expect(resolvedNotes([kept({ assetKey: 'GONE', updatedAt: '2026-01-01T00:00:00Z' }), kept()], items())).toMatchObject([{ assetKey: 'GONE', archived: true }]);
+  });
+
+  it('moves an approved exception out of the open lists and counts it as handled in the report', () => {
+    const input = (saved: SavedNote[]): ReportInput => ({ assets, network: [], withFindings: null, findingAddresses: new Set(), notes: items(saved), policy: DEFAULT_NOTE_POLICY });
+    const names = (saved: SavedNote[]) => actionSheets(input(saved)).map((sheet) => sheet.name);
+    expect(names([])).toEqual(['Action - Missing ManageEngine', 'Action - Missing MDR', 'Action - Missing Location Logic', 'Action - Missing Systems'].sort((a, b) => names([]).indexOf(a) - names([]).indexOf(b)));
+    expect(names([kept({ status: 'Approved Exception' })])).toEqual(['Action - Approved Exceptions']);
+    const read = (saved: SavedNote[], title: string) => summary(input(saved), actionSheets(input(saved)), { findings: [], findingRows: 0, coverageRows: 0 }).find((section) => section.title === title)!.rows;
+    const coverage = (saved: SavedNote[]) => read(saved, 'Actionable Platform Coverage').find((row) => row[0] === 'MDR')!.slice(1, 6);
+    expect(coverage([])).toEqual([1, 0, 1, 0, '0.0%']);
+    expect(coverage([kept({ status: 'Approved Exception' })])).toEqual([1, 0, 0, 1, '100.0%']);
+    expect(read([kept({ status: 'Approved Exception' })], 'Approved Exceptions Summary')[0]!.slice(0, 2)).toEqual(['Approved Endpoint Exceptions (unique devices)', 1]);
   });
 });

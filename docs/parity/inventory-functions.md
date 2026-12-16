@@ -37,7 +37,7 @@ Cada tramo "solo nombres" se lee a fondo **justo antes de portarlo**.
 | `decideIP` | Entre Sophos y ManageEngine, el visto más recientemente; si no, Location Logic | Hecho (V8 además usa la de AD antes que LL) |
 | `resolveIPv4` con `dnsLookup` | Comprobación opcional contra DNS: "DNS OK" / "DNS Only" | **Falta** (con los conectores) |
 | Intune/Defender sin pareja | Con archivos subidos siempre entran; por API, solo si se activa | Hecho (ajustes `includeIntuneOnly`, `includeDefenderOnly`) |
-| `recommendedNote`, `assetNotes` | Nota propuesta según lo que falta; nota guardada por equipo | **Falta** (paso 3) |
+| `recommendedNote`, `assetNotes` | Nota propuesta según lo que falta; nota guardada por equipo | Hecho (paso 3): nota por equipo y conjunto de faltas. V8 no escribe la nota propuesta en la celda (V7 tampoco en el libro final) |
 | Orden | Por cantidad de sistemas (Sophos+Defender cuenta una vez) y nombre | Parcial (V8 cuenta las fuentes) |
 
 ## 3. Clasificar (`classifier`)
@@ -65,13 +65,27 @@ Diferencias a propósito:
 - Columna "Device Type" siempre presente (en V7 es opcional y empieza apagada).
 - Sin reporte de Intune cargado no se espera Intune de nadie (igual que V7).
 
-Pendiente, con su paso: notas y excepciones aprobadas (3); ajustar qué categorías y métricas salen y sus umbrales (3); secciones de salud y excepciones de vulnerabilidades (7); nombre del archivo e historial (4).
+Pendiente, con su paso: secciones de salud y excepciones de vulnerabilidades (7); nombre del archivo e historial (4).
+
+## Notas y excepciones (paso 3)
+
+Leídos `note-store.js`, `endpoint-notes.js` (claves, estados, política, obligatorias, antigüedad) y las rutas `endpoint-notes`. V8: `notes.ts`, `notes-api.ts`, pantalla "Notas".
+
+Igual que V7: la nota es del equipo y de su conjunto de faltas; dos estados; cualquiera que lleve el inventario escribe y solo un administrador aprueba; historial de versiones; aviso de nota antigua (30 días) o que dice estar protegido sin estarlo; el reporte no sale si falta una nota obligatoria (ajustable); categorías y umbrales en ajustes.
+
+Distinto a propósito:
+
+- "Missing Systems" es un equipo con varias faltas de sistemas.
+- Una falta que no existe y no tiene nota guardada se rechaza (V7 guardaba cualquier clave).
+- No hay aviso de texto de relleno ni política de excepciones de vulnerabilidades (paso 7).
+
+Sin portar: `device-trace`, `note-trace`, `required-notes-reconcile` (diagnóstico de administrador) y visibilidad de secciones del resumen.
 
 ## 4. Lo que falta leer a fondo
 
 | V7 | Por sus nombres y rutas, hace | Paso |
 |---|---|---|
-| `endpoint-notes`, `note-store`, rutas `endpoint-notes`, `device-trace`, `note-trace`, `required-notes-reconcile` | Notas obligatorias por equipo, historial, excepciones resueltas | 3 |
+| rutas `device-trace`, `note-trace`, `required-notes-reconcile` | Diagnóstico de notas para el administrador | sin paso |
 | `source-adapters/*`, `*-client`, `*-secret`, `source-settings`, `settings-validators`, rutas `admin/<fuente>` y `source-run` | Traer los datos directamente de AD, ManageEngine, Sophos, Location Logic, Intune y Defender | 4 |
 | `history-store`, `report-naming`, rutas `history`, `jobs`, `download` | Historial de ejecuciones y descargas | 4 |
 | `live-inventory`, rutas `inventory/live` | Vista en vivo, filtros, detalle, CSV | 5 |
@@ -82,7 +96,7 @@ Pendiente, con su paso: notas y excepciones aprobadas (3); ajustar qué categor�
 
 1. **Juntar y clasificar igual que V7** (hecho en el primer PR).
 2. Redes de Location Logic y **Excel como el de V7** (hecho).
-3. Notas por equipo.
+3. Notas por equipo y excepciones aprobadas (hecho).
 4. Conectores de solo lectura, uno por uno, con respuestas falsas; contra el real solo con permiso por cada uno.
 5. Inventario en vivo y CSV.
 6. Correo del reporte.

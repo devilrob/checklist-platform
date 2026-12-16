@@ -9,6 +9,10 @@ export const manifest: ModuleManifest = {
     'inventory.upload': ['admin', 'operator'],
     /** What each kind of device must be present in, host name patterns, staleness and retention. */
     'inventory.manage': ['admin'],
+    /** Writes why a device is missing something. */
+    'inventory.notes.write': ['admin', 'operator'],
+    /** Turns such a note into an approved exception. */
+    'inventory.notes.approve': ['admin'],
     /** Sees findings, coverage and the reports they came from. */
     'inventory.vulns.read': ['admin', 'operator'],
     /** Loads Greenbone reports. */
