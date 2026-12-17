@@ -48,8 +48,10 @@ export interface TaskContext {
 export interface Evidence {
   status: 'ok' | 'attention' | 'unverified';
   summary: string;
-  /** One line per device or finding. */
+  /** One line per device or finding that needs attention. */
   lines: string[];
+  /** Totals the report shows beside the summary (watched, online, down...), so a short list still says how many were read. */
+  figures?: { label: string; value: number }[];
   at: string;
 }
 

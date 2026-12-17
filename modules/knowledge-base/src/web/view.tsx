@@ -1,10 +1,27 @@
 import { api, Button, Card, Confirm, Notice, Page } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Article, fileUrl, isImage, type VersionRow } from '../article.js';
 import { Badge, Problem, Rendered, type Rights, termLabel, useTerms } from './common.js';
+
+/** An image shown large in the browser's own dialog: Escape and the Close button shut it, and focus returns to the picture. */
+function Zoomable({ file }: { file: { fileId: string; name: string } }) {
+  const { t } = useTranslation();
+  const dialog = useRef<HTMLDialogElement>(null);
+  return (
+    <>
+      <button type="button" aria-label={`${t('kb.enlarge')}: ${file.name}`} className="block w-full" onClick={() => dialog.current?.showModal()}>
+        <img src={fileUrl(file.fileId)} alt={file.name} className="h-32 w-full rounded-md object-cover" />
+      </button>
+      <dialog ref={dialog} aria-label={file.name} className="m-auto max-h-[90vh] max-w-[90vw] rounded-md p-2" onClick={(event) => { if (event.target === dialog.current) dialog.current.close(); }}>
+        <img src={fileUrl(file.fileId)} alt={file.name} className="max-h-[80vh] max-w-full object-contain" />
+        <div className="mt-2 text-right"><Button variant="secondary" onClick={() => dialog.current?.close()}>{t('kb.closeImage')}</Button></div>
+      </dialog>
+    </>
+  );
+}
 
 function History({ id }: { id: string }) {
   const { t, i18n } = useTranslation();
@@ -77,7 +94,7 @@ export function ViewPage({ rights }: { rights: Rights }) {
 
       <div className="flex flex-wrap gap-2">
         {value.status !== 'published' && <Badge>{t(`kb.statuses.${value.status}`)}</Badge>}
-        {value.severity && <Badge>{t(`kb.severities.${value.severity}`)}</Badge>}
+        {value.severity && <Badge alert={value.severity === 'Critical' || value.severity === 'High'}>{t(`kb.severities.${value.severity}`)}</Badge>}
         {value.categoryId && <Badge>{termLabel(terms, value.categoryId)}</Badge>}
         {value.systemId && <Badge>{termLabel(terms, value.systemId)}</Badge>}
         {value.needsReview && <Badge>{t('kb.needsReview')}</Badge>}
@@ -98,9 +115,7 @@ export function ViewPage({ rights }: { rights: Rights }) {
           <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {images.map((file) => (
               <li key={file.fileId}>
-                <a href={fileUrl(file.fileId)} target="_blank" rel="noreferrer">
-                  <img src={fileUrl(file.fileId)} alt={file.name} className="h-32 w-full rounded-md object-cover" />
-                </a>
+                <Zoomable file={file} />
               </li>
             ))}
           </ul>

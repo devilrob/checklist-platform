@@ -56,6 +56,10 @@ export const evidence: EvidenceSource[] = [
       if (network.status === 'unavailable') return unverified(network.reason, check.at);
       return {
         status: network.status === 'healthy' ? 'ok' : 'attention',
+        figures: [
+          { label: 'Watched', value: network.assessed }, { label: 'Online', value: Math.max(0, network.assessed - network.down - network.stale) },
+          { label: 'Down', value: network.down }, { label: 'No recent data', value: network.stale },
+        ],
         summary: `${network.assessed} switches and firewalls watched: ${network.down} down, ${network.stale} without recent data, ${network.lowAvailability} below the availability limit.`,
         lines: network.findings.map(finding),
         at: check.at,
@@ -76,7 +80,14 @@ export const evidence: EvidenceSource[] = [
       return {
         status,
         summary: `${power.devices.length} PDU and UPS devices read: ${word}.`,
-        lines: power.devices.map(powerLine),
+        // Only what needs a look is listed; the totals say how many were read.
+        figures: [
+          { label: 'Devices', value: power.devices.length },
+          ...(['ok', 'warning', 'critical', 'unverified'] as const).map((state) => ({
+            label: { ok: 'OK', warning: 'Warning', critical: 'Critical', unverified: 'Not verified' }[state], value: power.devices.filter((device) => device.status === state).length,
+          })),
+        ],
+        lines: power.devices.filter((device) => device.status !== 'ok').map(powerLine),
         at: check.at,
       };
     },

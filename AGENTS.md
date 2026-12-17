@@ -33,6 +33,13 @@ tools/     development scripts
 - Releasing: version in `package.json`, a `## <version>` section in `CHANGELOG.md`, then `pnpm publish-release` (docs/operations.md).
 - Production changes, releases and writes to external providers need the owner's explicit approval.
 
+## Porting a V7 module
+
+Follow `docs/process/PORTING.md` step by step, without skipping any. Every V7 function gets a row in the module's ledger
+(`docs/parity/<module>-ledger.md`) before code is written; the owner approves each decision; `node tools/ledger.mjs check`
+proves nothing was skipped. A module is done only when `check --done` passes and the owner says yes, not when tests pass.
+After a lost context, run `node tools/ledger.mjs check <ledger>` and follow its `NEXT:` line.
+
 ## Adding a module
 
 Copy the shape of `modules/knowledge-base`: manifest (id, permissions, navigation), schema and

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { Evidence } from '@platform/core';
 import type { AnswerInput, Draft, Row, Status, Template, UploadedFile } from '../model.js';
 import { Problem, Tabs } from './common.js';
 
@@ -19,6 +20,28 @@ function submissionId(templateId: string): string {
   const created = crypto.randomUUID();
   sessionStorage.setItem(key, created);
   return created;
+}
+
+/** What a send would record for this source, read now, with a button to read it again. */
+function SourceReading({ source }: { source: string }) {
+  const { t, i18n } = useTranslation();
+  const reading = useQuery({ queryKey: ['checklist', 'evidence', source], queryFn: () => api<Evidence>('POST', `/api/checklist/evidence/${source}`), staleTime: 60_000, retry: false });
+  const found = reading.data;
+  const tone = found?.status === 'ok' ? 'text-green-700 dark:text-green-400' : found?.status === 'attention' ? 'text-red-700 dark:text-red-400' : 'text-amber-700 dark:text-amber-400';
+  return (
+    <div className="space-y-1 rounded-md bg-slate-50 p-2 text-sm dark:bg-slate-900" aria-live="polite">
+      {reading.isPending || reading.isFetching ? <p>{t('checklist.reading')}</p> : found ? (
+        <>
+          <p className={`font-medium ${tone}`}>{t(`checklist.reading_${found.status}`)}</p>
+          <p>{found.summary}</p>
+          {found.figures && found.figures.length > 0 && <p className="font-medium">{found.figures.map((figure) => `${figure.label}: ${figure.value}`).join(' · ')}</p>}
+          {found.lines.length > 0 && <ul className="list-disc pl-5">{found.lines.map((line) => <li key={line}>{line}</li>)}</ul>}
+          <p className="opacity-70">{t('checklist.readAt', { at: new Date(found.at).toLocaleString(i18n.language) })}</p>
+        </>
+      ) : <p>{t('checklist.readFailed')}</p>}
+      <Button variant="secondary" disabled={reading.isFetching} onClick={() => void reading.refetch()}>{t('checklist.readAgain')}</Button>
+    </div>
+  );
 }
 
 function RowCard({ row, value, onChange, invalid }: { row: Row; value: Answers[string]; onChange: (next: Answers[string]) => void; invalid: boolean }) {
@@ -52,7 +75,10 @@ function RowCard({ row, value, onChange, invalid }: { row: Row; value: Answers[s
           ))}
         </div>
       ) : (
-        <p className="text-sm opacity-80">{t(`checklist.source.${row.source}`, { defaultValue: row.source ?? '' })}. {t('checklist.automatic')}</p>
+        <>
+          <p className="text-sm opacity-80">{t(`checklist.source.${row.source}`, { defaultValue: row.source ?? '' })}. {t('checklist.automatic')}</p>
+          {row.source && <SourceReading source={row.source} />}
+        </>
       )}
       {(row.kind === 'source' || value.status || value.note) && (
         <TextArea

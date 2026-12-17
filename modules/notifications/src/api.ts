@@ -1,9 +1,9 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, Get, Inject, Module, NotFoundException, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
 import { audit, writeSetting } from '@platform/core';
 import { type CurrentSession, DB, JOBS, Permission, RequestId, RequiresModule, Session, Validate } from '@platform/core/nest';
-import { type Db, users } from '@platform/db';
+import { auditEvents, type Db, users } from '@platform/db';
 import { type Jobs, MODULE_JOB } from '@platform/jobs';
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, not, or, type SQL, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, like, not, or, type SQL, sql } from 'drizzle-orm';
 import { createHash, randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { DEFAULT_TEMPLATES } from './defaults.js';
@@ -458,7 +458,8 @@ class NotificationsController {
   ) {
     const rows = await this.db.update(incidents).set({ archivedAt: new Date(), archivedBy: session.email, archiveReason: body.reason })
       .where(and(eq(incidents.orgId, session.orgId), inArray(incidents.id, body.ids), isNull(incidents.archivedAt))).returning({ id: incidents.id });
-    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'notifications.archived', detail: { count: rows.length, reason: body.reason }, requestId });
+    // One entry per notification, so that each one's own history shows who archived it and why.
+    for (const row of rows) await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'notifications.archived', target: row.id, detail: { reason: body.reason }, requestId });
     return { archived: rows.length };
   }
 
@@ -467,7 +468,7 @@ class NotificationsController {
   async restore(@Body(new Validate(z.object({ ids: z.array(z.uuid()).min(1).max(100) }))) body: { ids: string[] }, @Session() session: CurrentSession, @RequestId() requestId: string) {
     const rows = await this.db.update(incidents).set({ archivedAt: null, archivedBy: null, archiveReason: null })
       .where(and(eq(incidents.orgId, session.orgId), inArray(incidents.id, body.ids), isNotNull(incidents.archivedAt))).returning({ id: incidents.id });
-    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'notifications.restored', detail: { count: rows.length }, requestId });
+    for (const row of rows) await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'notifications.restored', target: row.id, requestId });
     return { restored: rows.length };
   }
 
@@ -523,6 +524,8 @@ class NotificationsController {
     const timeline = await this.db.select().from(updates).where(eq(updates.incidentId, id)).orderBy(asc(updates.createdAt));
     const sent = await this.db.select().from(emails).where(eq(emails.incidentId, id)).orderBy(desc(emails.createdAt));
     const mail = sent[0];
+    const history = await this.db.select({ action: auditEvents.action, actor: auditEvents.actor, at: auditEvents.at, detail: auditEvents.detail }).from(auditEvents)
+      .where(and(eq(auditEvents.orgId, session.orgId), eq(auditEvents.target, id), like(auditEvents.action, 'notifications.%'))).orderBy(desc(auditEvents.id)).limit(100);
     return {
       id: row.id, number: row.number, type: row.type, status: row.status, title: titleOf(row.fields), at: row.createdAt.toISOString(), createdByName: row.createdByName,
       archived: Boolean(row.archivedAt), imported: row.imported, email: mail?.status ?? null, scheduledFor: mail?.status === 'pending' && mail.scheduled ? mail.dueAt.toISOString() : null,
@@ -534,6 +537,7 @@ class NotificationsController {
       })),
       link: isLive(row.type) ? statusLink(settings.publicBaseUrl, row.publicToken, Boolean(row.linkRevokedAt)) || null : null,
       linkRevoked: Boolean(row.linkRevokedAt), archiveReason: row.archiveReason,
+      audit: history.map((entry) => ({ action: entry.action, actor: entry.actor, at: entry.at.toISOString(), detail: entry.detail })),
     };
   }
 }

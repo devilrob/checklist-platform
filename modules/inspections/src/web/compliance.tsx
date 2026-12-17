@@ -1,9 +1,9 @@
-import { api, Card, Notice, Page, Table } from '@platform/ui';
+import { api, Card, Field, Notice, Page, Select, Table } from '@platform/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Compliance, DayState } from '../model.js';
+import type { Compliance, DayState, Range } from '../model.js';
 import { Problem, Tabs } from './common.js';
 
 const CELL: Record<DayState, string> = {
@@ -18,6 +18,50 @@ const MARK: Record<DayState, string> = { complete: '✓', partial: '½', missed:
 function shift(month: string, amount: number): string {
   const [year = 0, number = 1] = month.split('-').map(Number);
   return new Date(Date.UTC(year, number - 1 + amount, 1)).toISOString().slice(0, 7);
+}
+
+const percentOf = (entry: { planned: number; done: number }) => (entry.planned ? `${Math.round((entry.done / entry.planned) * 100)} %` : '—');
+
+/** Planned against done over any period, with its trend; the spreadsheet is the same numbers. */
+function Period() {
+  const { t } = useTranslation();
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [bucket, setBucket] = useState('week');
+  const query = new URLSearchParams({ ...(from && { from }), ...(to && { to }), bucket }).toString();
+  const data = useQuery({ queryKey: ['inspections', 'range', query], queryFn: () => api<Range>('GET', `/api/inspections/compliance/range?${query}`), placeholderData: keepPreviousData });
+  return (
+    <Card title={t('inspections.period')}>
+      <div className="grid gap-2 sm:grid-cols-4">
+        <Field label={t('inspections.from')} type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
+        <Field label={t('inspections.to')} type="date" value={to} onChange={(event) => setTo(event.target.value)} />
+        <Select label={t('inspections.groupBy')} value={bucket} onChange={(event) => setBucket(event.target.value)}>
+          {['day', 'week', 'month'].map((entry) => <option key={entry} value={entry}>{t(`inspections.bucket.${entry}`)}</option>)}
+        </Select>
+        <a className="self-end pb-2 text-sm underline" href={`/api/inspections/compliance/range?${query}&format=csv`}>{t('inspections.export')}</a>
+      </div>
+      <Problem error={data.error} />
+      {data.data && (
+        <>
+          <p className="text-lg font-semibold">{percentOf(data.data)} <span className="text-sm font-normal">{t('inspections.last30', { done: data.data.done, expected: data.data.planned })}</span></p>
+          <div className="space-y-1" role="list" aria-label={t('inspections.trend')}>
+            {data.data.trend.map((entry) => (
+              <div key={entry.period} role="listitem" className="flex items-center gap-2 text-sm">
+                <span className="w-24">{entry.period}</span>
+                <span className="h-3 rounded bg-brand" style={{ width: `${entry.planned ? Math.max(2, Math.round((entry.done / entry.planned) * 60)) : 2}%` }} />
+                <span>{percentOf(entry)} ({entry.done}/{entry.planned})</span>
+              </div>
+            ))}
+          </div>
+          {data.data.closets.length > 0 && (
+            <Table headings={[t('inspections.closet'), t('inspections.planned'), t('inspections.doneCol'), '%']}>
+              {data.data.closets.map((closet) => <tr key={closet.id}><td>{closet.code}</td><td>{closet.planned}</td><td>{closet.done}</td><td>{percentOf(closet)}</td></tr>)}
+            </Table>
+          )}
+        </>
+      )}
+    </Card>
+  );
 }
 
 export function CompliancePage({ permissions }: { permissions: string[] }) {
@@ -54,13 +98,16 @@ export function CompliancePage({ permissions }: { permissions: string[] }) {
               {Array.from({ length: new Date(`${shown}-01T12:00:00Z`).getUTCDay() }, (_, blank) => <li key={`blank-${blank}`} aria-hidden />)}
               {Object.entries(data.data.days).map(([day, state]) => (
                 <li key={day} className={`rounded p-1 ${CELL[state]} ${day === data.data.today ? 'outline-2 outline-brand' : ''}`} title={`${day}: ${t(`inspections.dayState.${state}`)}`}>
-                  <span>{Number(day.slice(8))}</span>
+                  {state === 'none' || state === 'pending' ? <span>{Number(day.slice(8))}</span> : (
+                    <Link to="/inspections/history" search={{ from: day, to: day } as never} className="underline">{Number(day.slice(8))}</Link>
+                  )}
                   <span className="block" aria-label={t(`inspections.dayState.${state}`)}>{MARK[state] || ' '}</span>
                 </li>
               ))}
             </ol>
             <p className="text-xs opacity-80">{(['complete', 'partial', 'missed', 'pending'] as const).map((state) => `${MARK[state]} ${t(`inspections.dayState.${state}`)}`).join('   ')}</p>
           </Card>
+          <Period />
           {data.data.closets.length > 0 && (
             <Table headings={[t('inspections.closet'), t('inspections.lastInspected'), t('inspections.daysSince'), t('inspections.count30')]}>
               {data.data.closets.map((closet) => (

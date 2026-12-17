@@ -106,6 +106,26 @@ export interface Batch {
   skipped: number;
   problems: { userId: string; name: string; error: string }[];
 }
+export interface ActivityRow {
+  at: string;
+  actor: string;
+  kind: 'email' | 'export';
+  count: number;
+  people: string[];
+}
+export interface PreviewRow {
+  id: string;
+  name: string;
+  email: string;
+  subject: string;
+  body: string;
+}
+export interface ImportResult {
+  kind: 'csv' | 'json';
+  rows: number;
+  created: number;
+  refused: { row: number; username?: string; reason: string }[];
+}
 export interface TrashRow {
   id: string;
   name: string;

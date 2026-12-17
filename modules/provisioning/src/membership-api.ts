@@ -3,7 +3,7 @@ import { audit, type SecretStore } from '@platform/core';
 import { type CurrentSession, DB, Permission, RequestId, RequiresModule, SECRETS, Session, Validate } from '@platform/core/nest';
 import { type Db } from '@platform/db';
 import { type Directory, DirectoryError } from '@platform/directory';
-import { and, count, desc, eq, gt, inArray } from 'drizzle-orm';
+import { and, count, desc, eq, gt, inArray, sql } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import { type Cloud, connections } from './directory.js';
 import { manifest } from './manifest.js';
@@ -13,11 +13,16 @@ import { classifyAd, classifyGraph, cloudBlocked, type Membership, reached, same
 import { type ChangeInput, changeSchema, type ChangeRow, PAGE_SIZE, type ReviewAnswer, type ReviewInput, reviewSchema, type ReviewSnapshot, type Settings } from './model.js';
 import { changes, reviews } from './schema.js';
 import { limited, reauthenticate } from './reauth.js';
-import { judge, textOf } from './service.js';
+import { judge, operatorAllowed, textOf } from './service.js';
 import { readPrivileged, readSettings } from './store.js';
 
 /** A read this recent is shown as it is, with the time it was read. */
 const FRESH_MS = 5 * 60_000;
+/** Microsoft takes a moment to show a change: it is looked at again after these waits (the first read is at once). */
+const SETTLE_MS = [0, 250, 750, 1500, 2500, 4000];
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+/** A change that is still being applied this long ago is taken as lost, and no longer blocks the same change. */
+const APPLYING_STALE_MINUTES = 5;
 const isUnique = (error: unknown) => (error as { code?: string })?.code === '23505' || (error as { cause?: { code?: string } })?.cause?.code === '23505';
 
 const toChange = (row: typeof changes.$inferSelect): ChangeRow => ({
@@ -56,6 +61,19 @@ class MembershipController {
       // Permissions the last read could not get: what is shown may be old, and "none" proves nothing.
       unread: exchangeConfigured(settings) ? (kept?.data?.failed.length ?? 0) : 0,
     };
+    // Read only, and only when the person is looked at on purpose: it is one more question to Exchange.
+    let exchangeState: ReviewSnapshot['exchange'] = { status: 'off', mailbox: false };
+    if (explain && exchangeConfigured(settings)) {
+      try {
+        const exchange = await connections().exchange(orgId, settings, this.secrets);
+        if (exchange) {
+          const recipient = await exchange.recipient(ad.user.upn);
+          exchangeState = { status: recipient.found ? 'ready' : 'not_provisioned', mailbox: recipient.mailbox };
+        }
+      } catch {
+        exchangeState = { status: 'unavailable', mailbox: false };
+      }
+    }
     let cloudList: Membership[] | null = null;
     let cloudNote: ReviewSnapshot['cloudNote'] = null;
     if (!cloud) cloudNote = 'not_connected';
@@ -72,7 +90,7 @@ class MembershipController {
     }
     return {
       directory, cloud,
-      snapshot: { user: { sam: ad.user.sam, upn: ad.user.upn, displayName: found?.displayName ?? ad.user.sam }, ad: classifyAd(ad, settings.protectedGroups), cloud: cloudList, cloudNote, account, mailboxes },
+      snapshot: { user: { sam: ad.user.sam, upn: ad.user.upn, displayName: found?.displayName ?? ad.user.sam }, ad: classifyAd(ad, settings.protectedGroups), cloud: cloudList, cloudNote, account, mailboxes, exchange: exchangeState },
     };
   }
 
@@ -96,7 +114,7 @@ class MembershipController {
     if (!input.refresh) {
       const [cached] = await this.db.select().from(reviews).where(and(eq(reviews.orgId, session.orgId), eq(reviews.key, key), gt(reviews.readAt, new Date(Date.now() - FRESH_MS))));
       // One kept by an earlier version lacks what is shown now: it is read again.
-      if (cached?.snapshot.mailboxes) return { ...cached.snapshot, readAt: cached.readAt.toISOString(), cached: true, mode: settings.mode, writes: writesOf(settings) };
+      if (cached?.snapshot.mailboxes && cached.snapshot.exchange) return { ...cached.snapshot, readAt: cached.readAt.toISOString(), cached: true, mode: settings.mode, writes: writesOf(settings) };
     }
     const { snapshot } = await this.asking(() => this.read(session.orgId, input.identity, settings, true));
     const readAt = new Date();
@@ -157,6 +175,7 @@ class MembershipController {
     const signed = settings.mode === 'live' && rest.source === 'ad';
     if (signed) {
       if (!operator) throw new UnprocessableEntityException({ error: 'operator_required' });
+      if (!operatorAllowed(settings, operator.username)) throw new UnprocessableEntityException({ error: 'operator_not_allowed' });
       const accepted = await this.asking(() => limited(this.db, `adcred|${session.userId}`, () => directory.checkCredential(operator)));
       if (!accepted) {
         await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'provisioning.operator.rejected', detail: { account: operator.username }, requestId });
@@ -166,8 +185,18 @@ class MembershipController {
     const writer = signed ? operator : undefined;
 
     // From here the outcome of a write may be unknown, so the attempt is recorded first and never repeated by itself.
+    // One change at a time for each membership: a second one, even with another id, waits for the first to be settled.
     try {
-      await this.db.insert(changes).values({ id, orgId: session.orgId, requestHash: hash, actor: session.email, identity: rest.identity, source: rest.source, action: rest.action, resourceId: rest.resourceId, resourceName: name, reason: rest.reason, status: 'applying' });
+      await this.db.transaction(async (tx) => {
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`provisioning.membership.${session.orgId}.${snapshot.user.sam.toLowerCase()}.${rest.source}.${rest.resourceId.toLowerCase()}`}))`);
+        const [busy] = await tx.select({ id: changes.id }).from(changes).where(and(
+          eq(changes.orgId, session.orgId), eq(changes.source, rest.source), eq(changes.status, 'applying'), sql`lower(${changes.resourceId}) = ${rest.resourceId.toLowerCase()}`,
+          inArray(sql`lower(${changes.identity})`, [rest.identity, snapshot.user.sam, snapshot.user.upn].map((key) => key.toLowerCase())),
+          gt(changes.createdAt, sql`now() - make_interval(mins => ${APPLYING_STALE_MINUTES})`),
+        )).limit(1);
+        if (busy) throw new ConflictException({ error: 'change_in_progress' });
+        await tx.insert(changes).values({ id, orgId: session.orgId, requestHash: hash, actor: session.email, identity: rest.identity, source: rest.source, action: rest.action, resourceId: rest.resourceId, resourceName: name, reason: rest.reason, status: 'applying' });
+      });
     } catch (error) {
       if (isUnique(error)) throw new ConflictException({ error: 'id_reused' });
       throw error;
@@ -199,14 +228,21 @@ class MembershipController {
     // A failure or a lost answer is settled by looking, not by the message.
     let confirmed = false;
     let verifyError: string | null = null;
-    try {
-      const after = (await this.read(session.orgId, rest.identity, settings)).snapshot;
-      const seen = rest.source === 'ad' ? after.ad : after.cloud;
-      // A read that could not be made is not proof that the person is gone.
-      if (!seen) verifyError = 'cloud_unavailable';
-      else confirmed = reached(seen, rest.resourceId, rest.action);
-    } catch (error) {
-      verifyError = textOf(error);
+    // Microsoft shows a change a little late, so it is looked at several times; Active Directory answers once.
+    for (const wait of rest.source === 'graph' ? SETTLE_MS : [0]) {
+      if (wait) await sleep(wait);
+      verifyError = null;
+      try {
+        const after = (await this.read(session.orgId, rest.identity, settings)).snapshot;
+        const seen = rest.source === 'ad' ? after.ad : after.cloud;
+        // A read that could not be made is not proof that the person is gone.
+        if (!seen) verifyError = 'cloud_unavailable';
+        else confirmed = reached(seen, rest.resourceId, rest.action);
+      } catch (error) {
+        verifyError = textOf(error);
+      }
+      // A read that failed is not lag: waiting longer would not change what it can tell.
+      if (confirmed || verifyError) break;
     }
     if (confirmed) return finish('applied', providerError ? 'already_in_state' : null);
     // Accepted but not yet seen is most often replication lag: that is not a failure.

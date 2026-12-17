@@ -236,9 +236,12 @@ export function RunPage({ permissions }: { permissions: string[] }) {
     enabled: Boolean(today),
   });
   const [chosen, setChosen] = useState('');
-  const active = (closets.data ?? []).filter((closet) => closet.active);
+  const [floor, setFloor] = useState('');
+  const everyActive = (closets.data ?? []).filter((closet) => closet.active);
+  const floors = [...new Set(everyActive.map((entry) => entry.floor).filter(Boolean))].sort();
+  const active = floor ? everyActive.filter((entry) => entry.floor === floor) : everyActive;
   const planned = plan.data?.[0];
-  const proposed = planned?.proposals[0]?.id;
+  const proposed = planned?.proposals.find((entry) => !floor || entry.floor === floor)?.id;
   const closet = active.find((entry) => entry.id === (chosen || proposed)) ?? active[0];
 
   return (
@@ -254,6 +257,12 @@ export function RunPage({ permissions }: { permissions: string[] }) {
               {planned.done.length > 0 ? t('inspections.doneToday', { codes: planned.done.map((entry) => entry.code).join(', ') }) : t('inspections.nothingToday')}
               {planned.proposals.length > 0 && ` · ${t('inspections.nextUp', { codes: planned.proposals.map((entry) => entry.code).join(', ') })}`}
             </p>
+          )}
+          {floors.length > 1 && (
+            <Select label={t('inspections.floor')} value={floor} onChange={(event) => { setFloor(event.target.value); setChosen(''); }}>
+              <option value="">{t('inspections.any')}</option>
+              {floors.map((entry) => <option key={entry} value={entry}>{entry}</option>)}
+            </Select>
           )}
           <Select label={t('inspections.closet')} value={closet.id} onChange={(event) => setChosen(event.target.value)}>
             {active.map((entry) => <option key={entry.id} value={entry.id}>{entry.code}{entry.location ? ` · ${entry.location}` : ''}</option>)}

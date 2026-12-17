@@ -172,6 +172,18 @@ try {
   Disconnect-ExchangeOnline -Confirm:$false -ErrorAction SilentlyContinue | Out-Null
 }
 `}`,
+  'read-recipient.ps1': `${exchangePrelude(['Get-Recipient', 'Get-Mailbox'])}${String.raw`
+# Reads one recipient and nothing else: whether Exchange knows the person yet, and whether the mailbox exists.
+try {
+  $address = [string]$in.user
+  $found = Get-Recipient -Identity $address -ErrorAction SilentlyContinue -WarningAction SilentlyContinue | Select-Object -First 1
+  if (-not $found) { Out-Json @{ found = $false; mailbox = $false; type = ''; hidden = $false }; exit 0 }
+  $box = Get-Mailbox -Identity $address -ErrorAction SilentlyContinue -WarningAction SilentlyContinue | Select-Object -First 1
+  Out-Json @{ found = $true; mailbox = [bool]$box; type = [string]$found.RecipientTypeDetails; hidden = [bool]$found.HiddenFromAddressListsEnabled }
+} finally {
+  Disconnect-ExchangeOnline -Confirm:$false -ErrorAction SilentlyContinue | Out-Null
+}
+`}`,
   'shared-mailboxes.ps1': `${exchangePrelude(['Get-Mailbox', 'Get-Recipient', 'Get-MailboxPermission', 'Get-RecipientPermission', 'Get-EXORecipientPermission'])}${String.raw`
 try {
   $all = @(Get-Mailbox -RecipientTypeDetails SharedMailbox -ResultSize Unlimited)

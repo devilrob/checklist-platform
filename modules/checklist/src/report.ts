@@ -4,6 +4,8 @@ import { ZipFile } from 'yazl';
 import type { Answer, Evidence } from './model.js';
 
 export interface ReportInput {
+  /** The send's number, printed in the footer so a paper copy can be traced. */
+  id: string;
   organization: string;
   title: string;
   templateName: string;
@@ -61,6 +63,10 @@ export function renderPdf(input: ReportInput): Promise<Buffer> {
       const found = input.evidence[answer.source ?? ''];
       if (found) {
         doc.fillColor('#334155').text(`${found.summary} (read ${new Date(found.at).toLocaleString('en-US')})`, doc.page.margins.left + 10, doc.y, { width: width - 10 });
+        if (found.figures?.length) {
+          doc.font('Helvetica-Bold').fillColor('#0f172a').text(found.figures.map((figure) => `${figure.label}: ${figure.value}`).join('   '), doc.page.margins.left + 10, doc.y, { width: width - 10 });
+          doc.font('Helvetica').fillColor('#334155');
+        }
         for (const line of found.lines) doc.text(`• ${line}`, doc.page.margins.left + 20, doc.y, { width: width - 20 });
       }
     }
@@ -80,7 +86,7 @@ export function renderPdf(input: ReportInput): Promise<Buffer> {
   for (let index = 0; index < range.count; index += 1) {
     doc.switchToPage(range.start + index);
     doc.font('Helvetica').fontSize(8).fillColor('#64748b')
-      .text(`Page ${index + 1} of ${range.count}`, doc.page.margins.left, doc.page.height - 36, { width, align: 'center', lineBreak: false });
+      .text(`${input.title} · ${input.id.slice(0, 8)} · Page ${index + 1} of ${range.count}`, doc.page.margins.left, doc.page.height - 36, { width, align: 'center', lineBreak: false });
   }
   doc.end();
   return done;
@@ -109,6 +115,20 @@ export function renderZip(report: { name: string; content: Buffer }, evidence: {
     used.add(name.toLowerCase());
     zip.addBuffer(file.content, `evidence/${name}`);
   }
+  zip.end();
+  return done;
+}
+
+/** A ZIP of what is about to be deleted: an index of every send and each report that was made. */
+export function renderArchive(entries: { name: string; content: Buffer }[]): Promise<Buffer> {
+  const zip = new ZipFile();
+  const chunks: Buffer[] = [];
+  const done = new Promise<Buffer>((resolve, reject) => {
+    zip.outputStream.on('data', (chunk: Buffer) => chunks.push(chunk));
+    zip.outputStream.on('end', () => resolve(Buffer.concat(chunks)));
+    zip.outputStream.on('error', reject);
+  });
+  for (const entry of entries) zip.addBuffer(entry.content, safe(entry.name));
   zip.end();
   return done;
 }

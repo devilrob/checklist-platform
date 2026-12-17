@@ -76,6 +76,14 @@ export interface Answer {
   note: string;
 }
 
+/** Archive-and-delete of the history up to a day, optionally of one checklist; `confirm` must be given on purpose. */
+export const archiveSchema = z.object({
+  before: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  templateId: z.uuid().optional(),
+  confirm: z.literal(true),
+});
+export type ArchiveInput = z.infer<typeof archiveSchema>;
+
 export const draftSchema = z.object({
   version: z.number().int().min(1),
   answers: z.array(answerSchema).max(80),
@@ -111,7 +119,7 @@ export function refusal(answers: Answer[], evidence: Record<string, Evidence>): 
     if (answer.kind === 'manual') {
       if (answer.required && !answer.status) return { code: 'row_unanswered', rowId: answer.rowId };
       if (answer.status === 'fail' && !answer.note.trim()) return { code: 'note_required', rowId: answer.rowId };
-    } else if (evidence[answer.source ?? '']?.status === 'unverified' && !answer.note.trim()) {
+    } else if (answer.required && evidence[answer.source ?? '']?.status === 'unverified' && !answer.note.trim()) {
       return { code: 'source_note_required', rowId: answer.rowId };
     }
   }

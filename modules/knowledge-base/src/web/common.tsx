@@ -64,6 +64,8 @@ export function Problem({ error }: { error: unknown }) {
   return <Notice tone="error">{t(`kb.errors.${code}`, { defaultValue: t('kb.errors.failed') })}</Notice>;
 }
 
-export function Badge({ children }: { children: string }) {
-  return <span className="rounded-full border border-slate-300 px-2 py-0.5 text-xs dark:border-slate-700">{children}</span>;
+/** A label that never cuts its text (it wraps, and the full value is the tooltip); `alert` marks critical, high or overdue. */
+export function Badge({ children, alert = false }: { children: string; alert?: boolean }) {
+  const tone = alert ? 'border-red-600 font-semibold text-red-700 dark:border-red-400 dark:text-red-300' : 'border-slate-300 dark:border-slate-700';
+  return <span title={children} className={`max-w-full break-words rounded-full border px-2 py-0.5 text-xs ${tone}`}>{children}</span>;
 }

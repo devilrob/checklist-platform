@@ -20,7 +20,7 @@ function Pin({ user }: { user: PrinterUser }) {
       const { pin: value } = await api<{ pin: string }>('POST', `/api/printers/users/${user.id}/pin`, { purpose });
       if (purpose === 'show') setPin(value);
       else {
-        await navigator.clipboard.writeText(purpose === 'copy' ? value : `${user.domain}\\${user.username}\nPIN: ${value}`);
+        await navigator.clipboard.writeText(purpose === 'copy' ? value : `${user.firstName} ${user.lastName}`.trim() + `\n${user.domain}\\${user.username}\nPIN: ${value}\n${user.email}`);
         setCopied(true);
       }
     },

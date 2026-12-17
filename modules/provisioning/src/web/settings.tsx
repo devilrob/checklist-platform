@@ -60,6 +60,8 @@ function Form({ initial }: { initial: Loaded }) {
           <Field label={t('provisioning.exchangeOrganization')} placeholder="example.onmicrosoft.com" value={form.exchangeOrganization} onChange={(event) => change({ exchangeOrganization: event.target.value })} />
           <Field label={t('provisioning.exchangeThumbprint')} hint={t('provisioning.exchangeThumbprintHint')} value={form.exchangeThumbprint} onChange={(event) => change({ exchangeThumbprint: event.target.value.replace(/\s/g, '') })} />
         </div>
+        <Field label={t('provisioning.operatorPattern')} hint={t('provisioning.operatorPatternHint')} placeholder="*admin" value={form.operatorPattern} onChange={(event) => change({ operatorPattern: event.target.value })} />
+        <label className="flex items-center gap-2"><input type="checkbox" checked={form.waitForLicense} onChange={(event) => change({ waitForLicense: event.target.checked })} /> {t('provisioning.waitForLicense')}</label>
         <label className="flex items-center gap-2"><input type="checkbox" checked={form.exchangeWrites} onChange={(event) => change({ exchangeWrites: event.target.checked })} /> {t('provisioning.exchangeWrites')}</label>
         <p className="text-sm opacity-80">{t('provisioning.exchangeWritesHelp')}</p>
         <label className="flex items-center gap-2"><input type="checkbox" checked={form.adMembershipWrites} onChange={(event) => change({ adMembershipWrites: event.target.checked })} /> {t('provisioning.adMembershipWrites')}</label>

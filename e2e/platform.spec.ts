@@ -31,7 +31,7 @@ test('first setup, sign in and the knowledge base', async ({ page }) => {
   await page.getByRole('link', { name: 'Knowledge Base' }).click();
   // The first article of an empty library.
   await expect(page.getByText('No articles.')).toBeVisible();
-  await page.getByRole('link', { name: 'New article' }).click();
+  await page.getByRole('link', { name: 'New article' }).first().click();
   await page.getByLabel('Title').fill('Reset a printer');
   await page.getByLabel('Problem', { exact: true }).fill('<b>Stuck</b> queue.');
   await page.getByLabel('Solution', { exact: true }).fill('Hold the **power** button.');
@@ -101,6 +101,8 @@ test('a printer PIN from creation to the HP file', async ({ page }) => {
   await page.getByLabel('Select Alex Example').check();
   const saved = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export for HP' }).click();
+  // The file is not encrypted, so the screen asks first.
+  await page.getByRole('dialog').getByRole('button', { name: 'Export for HP' }).click();
   expect((await saved).suggestedFilename()).toMatch(/^Export_.*[.]zip$/);
   await expect(page.getByText('File downloaded.')).toBeVisible();
   expect(errors).toEqual([]);

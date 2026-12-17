@@ -133,12 +133,19 @@ export async function applyCloudTasks(context: TaskContext, requestId: string): 
   // Choosing the simulation stops every write to a provider, including the ones already queued.
   if (settings.mode !== 'live') return;
   const cloud = await connections().cloud(orgId, settings, secrets);
+  // One question about the license for each account, however many groups it waits for.
+  const licensed = new Map<string, Promise<boolean>>();
+  const hasLicense = (upn: string): Promise<boolean> => {
+    if (!licensed.has(upn)) licensed.set(upn, cloud!.memberships(upn).then((found) => found?.licenses !== 0).catch(() => true));
+    return licensed.get(upn)!;
+  };
   for (const entry of due) {
     const attempts = await claim(context, entry.task.id);
     if (attempts === null) continue;
     let outcome: GraphOutcome;
     try {
-      outcome = cloud ? await cloud.addMember(entry.upn, entry.task.graphId) : { result: 'wait', reason: 'Microsoft 365 is not connected yet: set it under Settings.' };
+      if (cloud && settings.waitForLicense && !(await hasLicense(entry.upn))) outcome = { result: 'wait', reason: 'Waiting for the Microsoft 365 license.' };
+      else outcome = cloud ? await cloud.addMember(entry.upn, entry.task.graphId) : { result: 'wait', reason: 'Microsoft 365 is not connected yet: set it under Settings.' };
     } catch (error) {
       outcome = { result: 'wait', reason: textOf(error) };
     }

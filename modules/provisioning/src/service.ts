@@ -91,3 +91,11 @@ export function failureCode(error: unknown): string {
 }
 
 export const textOf = (error: unknown): string => (error instanceof Error ? error.message : String(error)).slice(0, 500);
+
+/** Whether an administrator account may be used, by the pattern the company set (`*` stands for any letters). */
+export function operatorAllowed(settings: Pick<Settings, 'operatorPattern'>, username: string): boolean {
+  const pattern = settings.operatorPattern.trim();
+  if (!pattern) return true;
+  const expression = new RegExp(`^${pattern.split('*').map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`, 'i');
+  return expression.test(username.trim());
+}

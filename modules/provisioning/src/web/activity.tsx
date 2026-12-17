@@ -1,4 +1,4 @@
-import { api, Button, Card, Page, Table } from '@platform/ui';
+import { api, Button, Card, Field, Page, Select, Table } from '@platform/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,7 +17,9 @@ export function ActivityPage({ permissions }: { permissions: string[] }) {
   const { t, i18n } = useTranslation();
   const [view, setView] = useState<ActivityView>('people');
   const [page, setPage] = useState(1);
-  const list = useQuery({ queryKey: ['provisioning', 'activity', view, page], queryFn: () => api<ActivityList>('GET', `/api/provisioning/activity?view=${view}&page=${page}`) });
+  const [text, setText] = useState('');
+  const [result, setResult] = useState('');
+  const list = useQuery({ queryKey: ['provisioning', 'activity', view, page, text, result], queryFn: () => api<ActivityList>('GET', `/api/provisioning/activity?view=${view}&q=${encodeURIComponent(text)}&result=${result}&page=${page}`) });
   const last = Math.max(1, Math.ceil((list.data?.total ?? 0) / (list.data?.pageSize ?? 1)));
   const counts = (values: Record<string, number>, prefix: string) => Object.entries(values).map(([status, total]) => `${t(`provisioning.${prefix}.${status}`, { defaultValue: status })}: ${total}`).join(' · ') || t('provisioning.none');
   return (
@@ -35,6 +37,12 @@ export function ActivityPage({ permissions }: { permissions: string[] }) {
         {(['people', 'automatic', 'all'] as const).map((entry) => (
           <Button key={entry} variant={entry === view ? 'primary' : 'secondary'} aria-pressed={entry === view} onClick={() => { setView(entry); setPage(1); }}>{t(`provisioning.activityViews.${entry}`)}</Button>
         ))}
+      </div>
+      <div className="grid gap-2 sm:grid-cols-3">
+        <div className="sm:col-span-2"><Field label={t('provisioning.activitySearch')} type="search" value={text} onChange={(event) => { setText(event.target.value); setPage(1); }} /></div>
+        <Select label={t('provisioning.activityResult')} value={result} onChange={(event) => { setResult(event.target.value); setPage(1); }}>
+          {['', 'ok', 'failed'].map((entry) => <option key={entry} value={entry}>{t(`provisioning.activityResults.${entry || 'any'}`)}</option>)}
+        </Select>
       </div>
       <Card title={t('provisioning.activity')}>
         {list.data && list.data.items.length === 0 && <p>{t('provisioning.none')}</p>}

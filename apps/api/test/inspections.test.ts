@@ -1,3 +1,4 @@
+import ExcelJS from 'exceljs';
 import { v7Import } from '@modules/inspections/import';
 import { deliver } from '@modules/inspections/job';
 import { daily, frequent } from '@modules/inspections/tasks';
@@ -98,8 +99,15 @@ const fieldBody = (name: string, changes: object = {}) => ({ name, reading: null
 const makeCloset = async (code: string, changes: object = {}) => (await admin.call('POST', '/api/inspections/closets', closetBody(code, changes))).body;
 const makeField = async (name: string, changes: object = {}) => (await admin.call('POST', '/api/inspections/fields', fieldBody(name, changes))).body;
 const pick = (field: { id: string; values: { id: string; label: string }[] }, label: string) => ({ fieldId: field.id, valueId: field.values.find((entry) => entry.label === label)!.id });
-const send = (client: Client, closet: { id: string }, answers: object[], extra: object = {}) =>
+const sendRaw = (client: Client, closet: { id: string }, answers: object[], extra: object = {}) =>
   client.call('POST', '/api/inspections/inspections', { id: crypto.randomUUID(), closetId: closet.id, answers, notes: '', fileIds: [], ...extra });
+/** An empty list stands for "nothing in particular": one value of a shared field is chosen, because an inspection must say something. */
+let shared: { id: string; values: { id: string; label: string }[] } | undefined;
+const send = async (client: Client, closet: { id: string }, answers: object[], extra: object = {}) => {
+  if (answers.length) return sendRaw(client, closet, answers, extra);
+  shared ??= await makeField('Shared default');
+  return sendRaw(client, closet, [pick(shared, 'Good')], extra);
+};
 const detail = async (id: string) => (await admin.call('GET', `/api/inspections/inspections/${id}`)).body;
 const clear = () => sql('delete from inspections_inspections');
 const settings = (changes: object = {}) => admin.call('PUT', '/api/inspections/settings', {
@@ -309,6 +317,11 @@ describe('sending', () => {
     expect((await send(operator, off, [])).body.error).toBe('closet_inactive');
   });
 
+  it('refuses a send that chooses nothing', async () => {
+    const closet = await makeCloset('S2-EMPTY');
+    expect((await sendRaw(operator, closet, [])).body.error).toBe('no_fields');
+  });
+
   it('asks before a second inspection of the same closet on the same day', async () => {
     const closet = await makeCloset('S3');
     const first = await send(operator, closet, []);
@@ -474,6 +487,32 @@ describe('history', () => {
     expect(text).toContain(`"'=HYPERLINK(""http://example.com"",""x"")"`);
     expect(text).not.toMatch(/,=HYPERLINK/);
   });
+
+  it('filters by the value of a field and by weekday, summarises, and exports Excel with the colours', async () => {
+    await clear();
+    const closet = await makeCloset('H3');
+    const second = await makeCloset('H4');
+    const field = await makeField('Colourful', { values: [{ label: 'Good', color: '#00B050', min: null, max: null, active: true }, { label: 'Bad', color: '#C00000', min: null, max: null, active: true }] });
+    await send(operator, closet, [pick(field, 'Good')]);
+    await send(operator, second, [pick(field, 'Bad')]);
+    const find = async (query: string) => (await viewer.call('GET', `/api/inspections/inspections?${query}`)).body;
+    expect((await find(`field=${field.id}&value=Bad`)).total).toBe(1);
+    expect((await find(`field=${field.id}&value=Nothing`)).total).toBe(0);
+    const weekday = new Date().getDay();
+    expect((await find(`weekdays=${weekday}`)).total).toBe(2);
+    expect((await find(`weekdays=${(weekday + 1) % 7}`)).total).toBe(0);
+    const summary = (await viewer.call('GET', `/api/inspections/inspections/summary?by=${field.id}`)).body;
+    expect(summary).toMatchObject({ total: 2, groups: expect.arrayContaining([{ label: 'Bad', color: '#C00000', count: 1 }, { label: 'Good', color: '#00B050', count: 1 }]) });
+    expect((await viewer.call('GET', '/api/inspections/inspections/summary?by=closet')).body.groups.map((group: { label: string }) => group.label).sort()).toEqual(['H3', 'H4']);
+    const excel = await viewer.download('/api/inspections/inspections/export?format=xlsx');
+    expect(excel.headers['content-type']).toContain('spreadsheetml');
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(excel.content as never);
+    const sheet = book.getWorksheet('Inspections')!;
+    const column = (sheet.getRow(1).values as string[]).indexOf('Colourful');
+    const colours = [2, 3].map((row) => (sheet.getRow(row).getCell(column).fill as { fgColor?: { argb?: string } }).fgColor?.argb).sort();
+    expect(colours).toEqual(['FF00B050', 'FFC00000']);
+  });
 });
 
 describe('compliance and notices', () => {
@@ -553,6 +592,25 @@ describe('compliance and notices', () => {
     expect(await sql('select 1 from inspections_files where id = $1', [recent])).toHaveLength(1);
     expect(await sql('select 1 from inspections_drafts where closet_id = $1', [closet.id])).toHaveLength(0);
     expect(await sql('select 1 from audit_events where action = $1', ['inspections.retention'])).toHaveLength(1);
+  });
+});
+
+describe('compliance over a period', () => {
+  it('counts planned against done by closet and by period, and hands it over as CSV', async () => {
+    await clear();
+    await sql('update inspections_closets set active = false');
+    const closet = await makeCloset('R1');
+    await sql("update inspections_closets set created_at = now() - interval '10 days' where id = $1", [closet.id]);
+    await send(operator, closet, []);
+    const range = (query: string) => viewer.call('GET', `/api/inspections/compliance/range?${query}`);
+    const week = (await range(`from=${daysAgo(6)}&to=${today()}&bucket=week`)).body;
+    expect(week.done).toBe(1);
+    expect(week.planned).toBeGreaterThanOrEqual(1);
+    expect(week.closets).toMatchObject([{ code: 'R1', done: 1 }]);
+    expect((await range(`from=${daysAgo(6)}&to=${today()}`)).body.trend.length).toBeGreaterThanOrEqual(1);
+    expect((await range(`from=${today()}&to=${daysAgo(3)}`)).status).toBe(400);
+    const csv = await viewer.download(`/api/inspections/compliance/range?from=${daysAgo(6)}&to=${today()}&format=csv`);
+    expect(csv.content.toString()).toContain('R1,');
   });
 });
 

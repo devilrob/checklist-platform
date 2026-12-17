@@ -62,6 +62,8 @@ function isChecklist(entry: V7Entry): boolean {
   return !source && !kind && Boolean(entry.timestamp && entry.responsible && Array.isArray(entry.fieldsSummary) && (entry.pdfFile || entry.zipFile));
 }
 
+const NETWORK_ROW = /^\s*check all switches and firewalls? are online\s*$/i;
+
 async function readJson(path: string): Promise<unknown> {
   const content = await readFile(path, 'utf8');
   return JSON.parse(content.charCodeAt(0) === 0xfeff ? content.slice(1) : content);
@@ -134,7 +136,8 @@ export const v7Import: ModuleImport = {
 
     const templateId = idFor(orgId, 'template', 'v7');
     const rows: Row[] = form.map((row) => {
-      const source = SOURCE_OF[String(row.inputType ?? '')];
+      // V7 turned this one row into the network reading when it had no type.
+      const source = SOURCE_OF[String(row.inputType ?? '')] ?? (!row.inputType && NETWORK_ROW.test(String(row.label ?? '')) ? 'network' : undefined);
       return {
         id: idFor(orgId, 'row', text(row.label, 200)), label: text(row.label, 200), minutes: Math.max(0, Math.min(600, Math.round(Number(row.estimado) || 0))),
         link: /^https?:\/\//i.test(row.link ?? '') ? text(row.link, 500) : '', kind: source ? 'source' : 'manual', ...(source && { source }), required: row.required === true,

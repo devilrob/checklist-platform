@@ -9,9 +9,10 @@ import { type Jobs, MODULE_JOB } from '@platform/jobs';
 import { and, asc, desc, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { workbook } from './workbook.js';
 import { manifest } from './manifest.js';
 import {
-  type Answer, type Closet, type ClosetInput, closetSchema, type Compliance, csvCell, type DayState, type Draft, type DraftInput, draftSchema,
+  type Answer, type Closet, type ClosetInput, closetSchema, type Compliance, csvCell, type Range, type Summary, type DayState, type Draft, type DraftInput, draftSchema,
   type Field, type FieldInput, fieldSchema, type InspectionDetail, type InspectionInput, type InspectionList, type InspectionRow, inspectionSchema,
   MAX_UPLOAD_BYTES_PER_PERSON, MAX_UPLOADS_PER_PERSON, PAGE_SIZE, type PlanDay, refusal, type Settings, settingsSchema, SETTINGS_KEY, type UploadedFile, valueFor,
 } from './model.js';
@@ -44,6 +45,9 @@ const rangeRefusal = (error: unknown): never => {
   throw error;
 };
 const MAX_EXPORT = 5000;
+interface Query_ { from?: string; to?: string; closet?: string; q?: string; field?: string; value?: string; weekdays?: string }
+const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const BUCKETS = ['day', 'week', 'month'] as const;
 
 const uploaded = (row: Pick<typeof files.$inferSelect, 'id' | 'name' | 'size' | 'mime'>): UploadedFile => ({ id: row.id, name: row.name, size: row.size, mime: row.mime });
 const toCloset = (row: typeof closets.$inferSelect): Closet => ({ id: row.id, code: row.code, location: row.location, floor: row.floor, days: row.days, priority: row.priority, active: row.active });
@@ -294,6 +298,8 @@ class InspectionsController {
     });
     const early = refusal(known, chosen.map(({ field }) => ({ fieldId: field.id, name: field.name, label: '', color: '' })));
     if (early) throw new BadRequestException({ error: early.code, fieldId: early.fieldId });
+    // A record with no answer at all says nothing; V7 refused it too. A missing required field is named first.
+    if (!chosen.length) throw new BadRequestException({ error: 'no_fields' });
     const ids = [...new Set(input.fileIds)];
     if (ids.length > settings.maxPhotos) throw new BadRequestException({ error: 'too_many_photos' });
     const attached = ids.length
@@ -378,7 +384,7 @@ class InspectionsController {
 
   @Get('inspections')
   @Permission('inspections.read')
-  async list(@Session() session: CurrentSession, @Query() query: { from?: string; to?: string; closet?: string; q?: string; page?: string }): Promise<InspectionList> {
+  async list(@Session() session: CurrentSession, @Query() query: Query_ & { page?: string }): Promise<InspectionList> {
     const page = Math.max(1, Number.parseInt(query.page ?? '1', 10) || 1);
     const rows = await this.db.select({ row: inspections, total: sql<number>`count(*) over ()::int`, photos: this.photoCount }).from(inspections)
       .where(and(...this.filters(session, query))).orderBy(desc(inspections.at)).limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE);
@@ -388,14 +394,37 @@ class InspectionsController {
   /** The filtered history as a spreadsheet file. Cells that would run as formulas are written as text. */
   @Get('inspections/export')
   @Permission('inspections.read')
-  async exportCsv(@Session() session: CurrentSession, @Query() query: { from?: string; to?: string; closet?: string; q?: string }, @Res() reply: Reply) {
+  async exportCsv(@Session() session: CurrentSession, @Query() query: Query_ & { format?: string }, @Res() reply: Reply) {
     const rows = await this.db.select().from(inspections).where(and(...this.filters(session, query))).orderBy(desc(inspections.at)).limit(MAX_EXPORT);
     const names = [...new Set(rows.flatMap((row) => row.answers.map((answer) => answer.name)))].sort();
+    if (query.format === 'xlsx') {
+      reply.header('content-type', XLSX).header('content-disposition', 'attachment; filename="inspections.xlsx"').send(await workbook(rows, names));
+      return;
+    }
     const lines = [['Date', 'Closet', 'Location', 'Floor', 'Inspector', ...names, 'Notes'].map(csvCell).join(',')];
     for (const row of rows) {
       lines.push([row.localDate, row.closetCode, row.closetLocation, row.closetFloor, row.inspector, ...names.map((name) => row.answers.find((answer) => answer.name === name)?.label ?? ''), row.notes].map(csvCell).join(','));
     }
     reply.header('content-type', 'text/csv; charset=utf-8').header('content-disposition', 'attachment; filename="inspections.csv"').send(`\uFEFF${lines.join('\r\n')}\r\n`);
+  }
+
+  /** How many inspections chose each value, for one field, by closet or by day: what the history screen draws. */
+  @Get('inspections/summary')
+  @Permission('inspections.read')
+  async summary_(@Session() session: CurrentSession, @Query() query: Query_ & { by?: string }): Promise<Summary> {
+    const rows = await this.db.select({ answers: inspections.answers, closet: inspections.closetCode, day: inspections.localDate }).from(inspections)
+      .where(and(...this.filters(session, query))).limit(MAX_EXPORT);
+    const counts = new Map<string, { label: string; color: string; count: number }>();
+    for (const row of rows) {
+      const keys = query.by === 'closet' ? [{ label: row.closet, color: '' }] : query.by === 'day' ? [{ label: row.day, color: '' }]
+        : row.answers.filter((answer) => answer.fieldId === query.by).map((answer) => ({ label: answer.label, color: answer.color }));
+      for (const key of keys) {
+        const found = counts.get(key.label) ?? { ...key, count: 0 };
+        found.count += 1;
+        counts.set(key.label, found);
+      }
+    }
+    return { total: rows.length, groups: [...counts.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)) };
   }
 
   @Get('inspections/:id')
@@ -464,6 +493,52 @@ class InspectionsController {
     };
   }
 
+  /** Planned against done over any period, closet by closet and as a trend; `format=csv` hands it over as a spreadsheet. */
+  @Get('compliance/range')
+  @Permission('inspections.read')
+  async range(@Session() session: CurrentSession, @Query() query: { from?: string; to?: string; bucket?: string; format?: string }, @Res() reply: Reply) {
+    const zone = await zoneOf(this.db, session.orgId);
+    const settings = await readSettings(this.db, session.orgId);
+    const today = dayOf(new Date(), zone);
+    const to = query.to && DAY.test(query.to) ? query.to : today;
+    const from = query.from && DAY.test(query.from) ? query.from : addDays(to, -(RECENT_DAYS - 1));
+    const bucket = BUCKETS.find((entry) => entry === query.bucket) ?? 'day';
+    if (to < from) throw new BadRequestException({ error: 'invalid_range' });
+    const { days, done } = await loadPlan(this.db, session.orgId, zone, from, to, settings.perDay).catch(rangeRefusal);
+    const upTo = days.filter((day) => day.date <= today);
+    const trend = new Map<string, { planned: number; done: number }>();
+    const perCloset = new Map<string, { code: string; planned: number; done: number }>();
+    for (const day of upTo) {
+      const made = done.get(day.date) ?? [];
+      const expected = Math.min(settings.perDay, day.eligible);
+      const key = bucket === 'day' ? day.date : bucket === 'month' ? day.date.slice(0, 7) : addDays(day.date, -((new Date(`${day.date}T12:00:00Z`).getUTCDay() + 6) % 7));
+      const entry = trend.get(key) ?? { planned: 0, done: 0 };
+      entry.planned += expected;
+      entry.done += Math.min(expected, made.length);
+      trend.set(key, entry);
+      // A day's plan is what was done and what the rotation still asks for.
+      for (const closet of [...made, ...day.proposals.map((proposal) => ({ id: proposal.id, code: proposal.code }))].filter((item, at, list) => list.findIndex((other) => other.id === item.id) === at)) {
+        const counted = perCloset.get(closet.id) ?? { code: closet.code, planned: 0, done: 0 };
+        counted.planned += 1;
+        if (made.some((item) => item.id === closet.id)) counted.done += 1;
+        perCloset.set(closet.id, counted);
+      }
+    }
+    const result: Range = {
+      from, to, bucket,
+      planned: [...trend.values()].reduce((total, entry) => total + entry.planned, 0), done: [...trend.values()].reduce((total, entry) => total + entry.done, 0),
+      trend: [...trend.entries()].map(([period, entry]) => ({ period, ...entry })),
+      closets: [...perCloset.entries()].map(([id, entry]) => ({ id, ...entry })).sort((a, b) => a.code.localeCompare(b.code)),
+    };
+    if (query.format !== 'csv') return reply.header('content-type', 'application/json').send(JSON.stringify(result));
+    const percent = (entry: { planned: number; done: number }) => (entry.planned ? `${Math.round((entry.done / entry.planned) * 100)} %` : '');
+    const lines = [
+      ['Closet', 'Planned', 'Done', 'Percent'], ...result.closets.map((entry) => [entry.code, String(entry.planned), String(entry.done), percent(entry)]),
+      [], ['Period', 'Planned', 'Done', 'Percent'], ...result.trend.map((entry) => [entry.period, String(entry.planned), String(entry.done), percent(entry)]),
+    ].map((line) => line.map(csvCell).join(','));
+    return reply.header('content-type', 'text/csv; charset=utf-8').header('content-disposition', `attachment; filename="compliance-${from}-${to}.csv"`).send(`\uFEFF${lines.join('\r\n')}\r\n`);
+  }
+
   // ---- Settings ----
 
   @Get('settings')
@@ -486,9 +561,13 @@ class InspectionsController {
     return sql<number>`(select count(*)::int from ${files} where ${files.inspectionId} = ${inspections.id} and ${files.kind} = 'photo')`;
   }
 
-  private filters(session: CurrentSession, query: { from?: string; to?: string; closet?: string; q?: string }): (SQL | undefined)[] {
+  private filters(session: CurrentSession, query: Query_): (SQL | undefined)[] {
     const search = (query.q ?? '').trim().toLowerCase().slice(0, 100);
+    const weekdays = (query.weekdays ?? '').split(',').filter((day) => /^[0-6]$/.test(day)).map(Number);
     return [
+      // One field and one value, as they were recorded; a past inspection keeps the label it was answered with.
+      query.field && UUID.test(query.field) && query.value ? sql`${inspections.answers} @> ${JSON.stringify([{ fieldId: query.field, label: query.value.slice(0, 80) }])}::jsonb` : undefined,
+      weekdays.length ? sql`extract(dow from ${inspections.localDate})::int in (${sql.join(weekdays.map((day) => sql`${day}`), sql`, `)})` : undefined,
       eq(inspections.orgId, session.orgId),
       query.from && DAY.test(query.from) ? sql`${inspections.localDate} >= ${query.from}` : undefined,
       query.to && DAY.test(query.to) ? sql`${inspections.localDate} <= ${query.to}` : undefined,
