@@ -25,6 +25,7 @@ import { InsightsController } from './insights-api.js';
 import { NotesController } from './notes-api.js';
 import { ConnectorsController } from './connectors-api.js';
 import { VulnerabilitiesController } from './vulnerabilities-api.js';
+import { ReportRunsController } from './report-runs-api.js';
 
 export { manifest } from './manifest.js';
 export { migrations } from './migrations.js';
@@ -239,5 +240,5 @@ class InventoryController {
   }
 }
 
-@Module({ controllers: [InventoryController, VulnerabilitiesController, InsightsController, NotesController, ConnectorsController] })
+@Module({ controllers: [InventoryController, VulnerabilitiesController, InsightsController, NotesController, ConnectorsController, ReportRunsController] })
 export class InventoryModule {}

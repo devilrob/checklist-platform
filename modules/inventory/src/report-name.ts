@@ -1,4 +1,4 @@
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 /** The month the report is for, from a date; today's when the date is not a date. */
 export function reportMonth(date: Date | string | number | undefined, now = new Date()): { month: string; year: number } {

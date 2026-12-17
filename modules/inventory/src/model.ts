@@ -134,6 +134,14 @@ export interface NotesAnswer {
   blocksReport: boolean;
 }
 
+export const REPORT_SECTIONS = ['summary', 'actions', 'coverage', 'exceptions', 'health', 'topOpen'] as const;
+export type ReportSection = (typeof REPORT_SECTIONS)[number];
+export const DEFAULT_REPORT = {
+  recipients: [] as string[], attach: true, maxAttachmentMb: 10, autoSend: false, dayOfMonth: 1,
+  sections: { summary: true, actions: true, coverage: true, exceptions: true, health: true, topOpen: true },
+};
+const email = z.string().trim().max(254).regex(/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/, 'invalid_email');
+
 const days = () => z.number().int().min(1).max(3650);
 export const DEFAULT_EVIDENCE_DAYS = { workstation: 14, server: 14, network: 30, pos: 14, other: 30 };
 export const DEFAULT_SCANNER_HEALTH = { dropPercent: 50, dropHosts: 25, history: 5 };
@@ -157,6 +165,16 @@ export const settingsSchema = z.object({
   /** Optional sheets of the Excel report. */
   workbook: z.object({ actionSheets: z.boolean(), debug: z.boolean() }).default({ actionSheets: true, debug: false }),
   notes: notePolicySchema.default(DEFAULT_NOTE_POLICY),
+  /** The monthly report by email: who gets it, which parts the message tells, and whether the workbook goes with it. */
+  report: z.object({
+    recipients: z.array(email).max(20),
+    attach: z.boolean(),
+    maxAttachmentMb: z.number().int().min(1).max(25),
+    /** Build and send it by itself, once a month, from this day on. */
+    autoSend: z.boolean(),
+    dayOfMonth: z.number().int().min(1).max(28),
+    sections: z.object({ summary: z.boolean(), actions: z.boolean(), coverage: z.boolean(), exceptions: z.boolean(), health: z.boolean(), topOpen: z.boolean() }),
+  }).default(DEFAULT_REPORT),
   vulnerabilities: z.object({
     /** A scanner result below this quality of detection is not recorded as a finding. */
     minQod: z.number().int().min(0).max(100),
@@ -185,6 +203,7 @@ export const DEFAULT_SETTINGS: Settings = {
   retentionDays: 180,
   workbook: { actionSheets: true, debug: false },
   notes: DEFAULT_NOTE_POLICY,
+  report: DEFAULT_REPORT,
   vulnerabilities: { minQod: 70, confirmations: 2, slaDays: { critical: 7, high: 30, medium: 90, low: 180 }, warnPercent: 80, riskMaxDays: 365, evidenceDays: DEFAULT_EVIDENCE_DAYS, scannerHealth: DEFAULT_SCANNER_HEALTH },
 };
 

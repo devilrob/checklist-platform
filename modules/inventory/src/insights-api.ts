@@ -1,4 +1,3 @@
-import { suggestSophos } from './consolidate.js';
 import { BadRequestException, Controller, ConflictException, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Body, Query, Res } from '@nestjs/common';
 import { audit } from '@platform/core';
 import { type CurrentSession, DB, Permission, RequestId, RequiresModule, Session, Validate } from '@platform/core/nest';
@@ -6,19 +5,14 @@ import type { Db } from '@platform/db';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { monthlyName } from './report-name.js';
-import { type Analytics, analyse } from './analytics.js';
-import { coverageOf, ownersIn } from './coverage.js';
+import type { Analytics } from './analytics.js';
 import { DOCX_MIME, type DocumentKind, type FindingFacts, hashOf, remediationContent, renderDocx, riskContent } from './documents.js';
-import { workbook } from './export.js';
+import { compute, overview } from './overview.js';
+import { buildWorkbook, ReportBlocked } from './report-build.js';
 import { sha256 as hash } from './hash.js';
 import { manifest } from './manifest.js';
-import { missingRequired, noteItems } from './notes.js';
 import { documents, findingEvents, findings, scanReports } from './schema.js';
-import { analysisCsv, classHealth, executiveSummary, observations, type OpenFinding } from './insights.js';
-import { coverageTrend } from './coverage-trend.js';
-import { scopeOf } from './scanner-health.js';
-import { currentSnapshots, loadAssets, loadNotes, loadReport, readSettings } from './store.js';
-import { view } from './vulnerabilities-api.js';
+import { analysisCsv } from './insights.js';
 
 interface Reply {
   header(name: string, value: string): Reply;
@@ -44,21 +38,21 @@ export class InsightsController {
   @Get('vulnerabilities/analytics')
   @Permission('inventory.vulns.read')
   async analytics(@Session() session: CurrentSession): Promise<Analytics> {
-    return (await this.compute(session.orgId)).analytics;
+    return (await compute(this.db, session.orgId)).analytics;
   }
 
   /** Where each kind of device stands, what is worth saying first, and the few numbers an executive reads. */
   @Get('vulnerabilities/summary')
   @Permission('inventory.vulns.read')
   async summary(@Session() session: CurrentSession, @Query('days') days?: string) {
-    const { analytics, classes, executive, notes, trend } = await this.overview(session.orgId, Number(days));
+    const { analytics, classes, executive, notes, trend } = await overview(this.db, session.orgId, Number(days));
     return { classes, observations: notes, summary: executive, trend: { days: trend.days, change: trend.change, warning: trend.warning }, analytics: { reopen: analytics.reopen } };
   }
 
   @Get('vulnerabilities/analysis.csv')
   @Permission('inventory.vulns.read')
   async analysisCsv(@Session() session: CurrentSession, @RequestId() requestId: string, @Res() reply: Reply, @Query('days') days?: string) {
-    const { analytics, classes, executive, trend } = await this.overview(session.orgId, Number(days));
+    const { analytics, classes, executive, trend } = await overview(this.db, session.orgId, Number(days));
     await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'inventory.export.analysis', requestId });
     reply
       .header('content-type', 'text/csv; charset=utf-8')
@@ -67,60 +61,17 @@ export class InsightsController {
       .send(Buffer.from(analysisCsv(executive, classes, analytics, trend), 'utf8'));
   }
 
-  private async overview(orgId: string, days: number) {
-    const [{ analytics, rows, views, settings }, coverage, trend] = await Promise.all([this.compute(orgId), coverageOf(this.db, orgId), coverageTrend(this.db, orgId, days)]);
-    const assets = await loadAssets(this.db, orgId);
-    const scopeOfAsset = new Map(assets.map((asset) => [asset.key, scopeOf(asset.matrixKey)]));
-    const ownerOf = ownersIn(assets);
-    const open: OpenFinding[] = rows.filter((row) => row.status !== 'REMEDIATED').map((row) => ({
-      scope: scopeOfAsset.get(ownerOf(row)) ?? 'other', bucket: row.bucket, overdue: views.get(row.id)!.sla.state === 'overdue',
-    }));
-    const classes = classHealth(coverage.rows, coverage.scanners, open);
-    const criticalHigh = open.filter((finding) => finding.bucket === 'critical' || finding.bucket === 'high').length;
-    const overdue = open.filter((finding) => finding.overdue).length;
-    return { analytics, classes, trend, notes: observations(analytics, trend, classes, criticalHigh, overdue), executive: executiveSummary(coverage.rows, analytics, criticalHigh, overdue), settings };
-  }
-
-  private async compute(orgId: string) {
-    const [settings, rows, events, reports] = await Promise.all([
-      readSettings(this.db, orgId),
-      this.db.select().from(findings).where(eq(findings.orgId, orgId)),
-      this.db.select({ findingId: findingEvents.findingId, fromStatus: findingEvents.fromStatus, toStatus: findingEvents.toStatus, rule: findingEvents.rule, detail: findingEvents.detail, at: findingEvents.at, reportId: findingEvents.reportId }).from(findingEvents).where(eq(findingEvents.orgId, orgId)),
-      this.db.select({ id: scanReports.id, scanEnd: scanReports.scanEnd }).from(scanReports).where(eq(scanReports.orgId, orgId)),
-    ]);
-    const now = Date.now();
-    const views = new Map(rows.map((row) => [row.id, view(row, settings.vulnerabilities, new Set(), now)]));
-    const analytics = analyse(
-      rows.map((row) => ({ id: row.id, bucket: row.bucket, firstSeen: row.firstSeen, status: row.status, slaState: views.get(row.id)!.sla.state, hostname: row.hostname, oid: row.oid, risk: row.risk ? { status: row.risk.status, expiresAt: row.risk.expiresAt } : null })),
-      events, new Map(reports.map((report) => [report.id, report.scanEnd])), reports.map((report) => report.scanEnd), settings.vulnerabilities.slaDays, new Date(now),
-    );
-    return { analytics, rows, views, settings };
-  }
-
   /** Reading: nothing here changes a finding. The file lists the devices, the findings and the coverage as of now. */
   @Get('export.xlsx')
   @Permission('inventory.vulns.read')
   async exportExcel(@Session() session: CurrentSession, @RequestId() requestId: string, @Res() reply: Reply) {
     const orgId = session.orgId;
-    const [{ settings, assets, network }, rows, coverage, uploads, reports, saved] = await Promise.all([
-      loadReport(this.db, orgId), this.db.select().from(findings).where(eq(findings.orgId, orgId)), coverageOf(this.db, orgId), currentSnapshots(this.db, orgId),
-      this.db.select({ id: scanReports.id }).from(scanReports).where(eq(scanReports.orgId, orgId)).limit(1),
-      loadNotes(this.db, orgId),
-    ]);
-    const notes = noteItems(assets, saved, settings.notes);
-    const unwritten = missingRequired(notes);
-    if (settings.notes.requireBeforeReport && unwritten.length) {
-      throw new BadRequestException({ error: 'notes_required', count: unwritten.length, devices: unwritten.slice(0, 25).map((item) => ({ device: item.asset.name, problem: item.problem })) });
-    }
-    const keys = new Set(assets.map((asset) => asset.key));
-    const now = new Date();
-    const content = await workbook({
-      assets: suggestSophos(assets, assets), network, findings: rows.map((row) => view(row, settings.vulnerabilities, keys, now.getTime())), coverage: coverage.rows, scanners: coverage.scanners, now,
-      withFindings: reports.length ? new Set(rows.filter((row) => row.status !== 'REMEDIATED').map(ownersIn(assets))) : null,
-      findingAddresses: new Set(rows.filter((row) => row.status !== 'REMEDIATED').map((row) => row.ip)),
-      sheets: settings.workbook, uploads: Object.values(uploads), notes, policy: settings.notes,
+    const built = await buildWorkbook(this.db, orgId).catch((error: unknown) => {
+      if (error instanceof ReportBlocked) throw new BadRequestException({ error: 'notes_required', count: error.count, devices: error.devices });
+      throw error;
     });
-    await audit(this.db, { orgId, actor: session.email, action: 'inventory.export', detail: { devices: assets.length, findings: rows.length }, requestId });
+    const { content, now, devices, findings: found } = built;
+    await audit(this.db, { orgId, actor: session.email, action: 'inventory.export', detail: { devices, findings: found }, requestId });
     reply
       .header('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
       .header('content-disposition', `attachment; filename="${monthlyName(now)}"`)

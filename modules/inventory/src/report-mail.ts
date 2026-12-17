@@ -1,0 +1,46 @@
+import type { ClassHealth, ExecutiveSummary, Observation } from './insights.js';
+import type { ReportSection, Settings } from './model.js';
+import { MONTHS } from './report-name.js';
+
+export const reportSubject = (month: string, year: number) => `Monthly Inventory - ${month} ${year}`;
+
+export interface MailFacts {
+  month: string;
+  year: number;
+  summary: ExecutiveSummary;
+  observations: Observation[];
+  classes: ClassHealth[];
+  /** Devices with something missing, by what is missing. */
+  actions: { problem: string; devices: number }[];
+  approvedExceptions: number;
+  topOpen: { device: string; title: string; bucket: string; overdue: boolean }[];
+}
+
+const SCOPE = { workstation: 'Workstations', server: 'Servers', network: 'Network', pos: 'Point of sale', other: 'Other' } as const;
+const STATE = { healthy: 'healthy', attention: 'needs attention', critical: 'critical' } as const;
+const OBSERVATION: Record<Observation['code'], (value: number) => string> = {
+  coverage_up: (v) => `Scan coverage rose ${v} points.`, coverage_down: (v) => `Scan coverage fell ${v} points.`, critical_open: (v) => `${v} critical or high findings are open.`,
+  overdue: (v) => `${v} findings are past their term.`, risks_ending: (v) => `${v} accepted risks have ended or end within 30 days.`, reopened: (v) => `${v} fixed findings came back.`,
+  scanner_trouble: (v) => `${v} scan tasks gave a report smaller than usual or incomplete.`, classes_critical: (v) => `${v} kinds of device are in a critical state.`,
+};
+
+/** The message: only the parts chosen, each from numbers the report carries. */
+export function renderBody(facts: MailFacts, sections: Settings['report']['sections'], attached: boolean, attachNote: string): string {
+  const parts: string[] = [`${reportSubject(facts.month, facts.year)}`, attached ? 'The workbook is attached.' : attachNote].filter(Boolean);
+  const want = (section: ReportSection) => sections[section];
+  if (want('summary')) {
+    const s = facts.summary;
+    parts.push([
+      'Summary', `- Scan coverage: ${s.coverage ?? 'n/a'}${s.coverage === null ? '' : '%'}`, `- Open critical and high findings: ${s.openCriticalHigh}`, `- Past their term: ${s.overdue}`,
+      `- Accepted risks ending within 30 days: ${s.risksEndingIn30}`, ...facts.observations.map((entry) => `- ${OBSERVATION[entry.code](entry.value)}`),
+    ].join('\n'));
+  }
+  if (want('actions')) parts.push(['Devices with something missing', ...(facts.actions.length ? facts.actions.slice(0, 10).map((row) => `- ${row.problem}: ${row.devices}`) : ['- None'])].join('\n'));
+  if (want('coverage')) parts.push(['Scan coverage by kind of device', ...facts.classes.map((row) => `- ${SCOPE[row.scope]}: ${row.coverage ?? 'n/a'}% of ${row.devices}`)].join('\n'));
+  if (want('exceptions')) parts.push(`Approved exceptions: ${facts.approvedExceptions}`);
+  if (want('health')) parts.push(['Health by kind of device', ...facts.classes.map((row) => `- ${SCOPE[row.scope]}: ${STATE[row.state]}`)].join('\n'));
+  if (want('topOpen')) parts.push(['Main open findings', ...(facts.topOpen.length ? facts.topOpen.map((row) => `- ${row.bucket}${row.overdue ? ' (past term)' : ''}: ${row.title} on ${row.device}`) : ['- None'])].join('\n'));
+  return parts.join('\n\n');
+}
+
+export { MONTHS };

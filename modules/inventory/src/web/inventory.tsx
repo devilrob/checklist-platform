@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Asset, type AssetPage, EXPECTED_COLUMNS, type ExpectedColumn, ISSUES, type Issue, SOURCES, type SnapshotInfo, type SourceKey, type SourceRecord, type SourceStatus } from '../model.js';
+import { ReportRuns } from './reports.js';
 import { Problem, ReportLink, Tabs, when } from './common.js';
 
 const SOURCE_FIELDS = ['fqdn', 'os', 'osVersion', 'ips', 'lastSeen', 'user', 'type', 'model', 'manufacturer', 'serial', 'assetTag'] as const;
@@ -166,6 +167,7 @@ export function InventoryPage({ permissions }: { permissions: string[] }) {
           {sources.data?.map((status) => <Source key={status.source} status={status} canUpload={permissions.includes('inventory.upload')} />)}
         </div>
       </section>
+      {permissions.includes('inventory.vulns.read') && <ReportRuns canManage={permissions.includes('inventory.manage')} />}
       <section aria-labelledby="inventory-devices" className="space-y-3">
         <h2 id="inventory-devices" className="text-lg font-semibold">{t('inventory.devices')}</h2>
         {permissions.includes('inventory.vulns.read') && <ReportLink label={t('inventory.report')} />}

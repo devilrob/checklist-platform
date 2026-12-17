@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SCOPES } from '../scanner-health.js';
+import { REPORT_SECTIONS } from '../model.js';
 import { BUCKETS, EXPECTED_COLUMNS, type ExpectedColumn, MATRIX_KEYS, NOTE_ISSUES, type Settings } from '../model.js';
 import { Problem, Tabs } from './common.js';
 import { Connectors } from './connectors.js';
@@ -15,13 +16,15 @@ function Form({ initial }: { initial: Settings }) {
   const [form, setForm] = useState(initial);
   const [patterns, setPatterns] = useState(() => Object.fromEntries(PATTERN_KINDS.map((kind) => [kind, initial.hostnamePatterns[kind].join('\n')])) as Record<(typeof PATTERN_KINDS)[number], string>);
   const [saved, setSaved] = useState(false);
+  const [recipients, setRecipients] = useState(initial.report.recipients.join('\n'));
   const change = (changes: Partial<Settings>) => { setSaved(false); setForm((current) => ({ ...current, ...changes })); };
   const save = useMutation({
     mutationFn: () => api('PUT', '/api/inventory/settings', {
-      ...form, hostnamePatterns: Object.fromEntries(PATTERN_KINDS.map((kind) => [kind, patterns[kind].split('\n').map((line) => line.trim()).filter(Boolean)])),
+      ...form, report: { ...form.report, recipients: recipients.split(/[\s,;]+/).filter(Boolean) }, hostnamePatterns: Object.fromEntries(PATTERN_KINDS.map((kind) => [kind, patterns[kind].split('\n').map((line) => line.trim()).filter(Boolean)])),
     }),
     onSuccess: () => { setSaved(true); void queries.invalidateQueries({ queryKey: ['inventory'] }); },
   });
+  const report = (changes: Partial<Settings['report']>) => change({ report: { ...form.report, ...changes } });
   const policy = (changes: Partial<Settings['notes']>) => change({ notes: { ...form.notes, ...changes } });
   const rules = (changes: Partial<Settings['vulnerabilities']>) => change({ vulnerabilities: { ...form.vulnerabilities, ...changes } });
   const toggle = (key: (typeof MATRIX_KEYS)[number], column: ExpectedColumn, value: boolean) => change({ expectations: { ...form.expectations, [key]: { ...form.expectations[key], [column]: value } } });
@@ -81,6 +84,25 @@ function Form({ initial }: { initial: Settings }) {
           {(['intune', 'mdr', 'ipReadiness'] as const).map((key) => <Field key={key} label={t(`inventory.notes.thresholds.${key}`)} type="number" min={0} max={100} value={form.notes.thresholds[key]} onChange={(event) => policy({ thresholds: { ...form.notes.thresholds, [key]: Number(event.target.value) } })} />)}
         </div>
       </Card>
+      <Card title={t('inventory.runs.settingsTitle')}>
+        <p className="text-sm opacity-80">{t('inventory.runs.settingsHelp')}</p>
+        <TextArea label={t('inventory.runs.recipients')} rows={2} value={recipients} onChange={(event) => { setSaved(false); setRecipients(event.target.value); }} />
+        <div className="flex flex-wrap gap-4">
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.report.attach} onChange={(event) => report({ attach: event.target.checked })} />{t('inventory.runs.attach')}</label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.report.autoSend} onChange={(event) => report({ autoSend: event.target.checked })} />{t('inventory.runs.autoSend')}</label>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label={t('inventory.runs.maxMb')} type="number" min={1} max={25} value={form.report.maxAttachmentMb} onChange={(event) => report({ maxAttachmentMb: Number(event.target.value) })} />
+          <Field label={t('inventory.runs.dayOfMonth')} type="number" min={1} max={28} value={form.report.dayOfMonth} onChange={(event) => report({ dayOfMonth: Number(event.target.value) })} />
+        </div>
+        <p className="text-sm font-medium">{t('inventory.runs.sections')}</p>
+        <div className="flex flex-wrap gap-4">
+          {REPORT_SECTIONS.map((section) => (
+            <label key={section} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.report.sections[section]} onChange={(event) => report({ sections: { ...form.report.sections, [section]: event.target.checked } })} />{t(`inventory.runs.sectionNames.${section}`)}</label>
+          ))}
+        </div>
+        <MailTools />
+      </Card>
       <Card title={t('inventory.vulns.settings')}>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <Field label={t('inventory.vulns.minQod')} type="number" min={0} max={100} value={form.vulnerabilities.minQod} onChange={(event) => rules({ minQod: Number(event.target.value) })} />
@@ -107,6 +129,26 @@ function Form({ initial }: { initial: Settings }) {
       {saved && <Notice tone="success">{t('inventory.saved')}</Notice>}
       <Button type="submit" disabled={save.isPending}>{t('inventory.save')}</Button>
     </form>
+  );
+}
+
+/** The message as it would go, and one short message to one address to try the mail settings. */
+function MailTools() {
+  const { t } = useTranslation();
+  const [to, setTo] = useState('');
+  const preview = useMutation({ mutationFn: () => api<{ subject: string; to: string[]; body: string }>('POST', '/api/inventory/report-runs/email-preview') });
+  const test = useMutation({ mutationFn: () => api('POST', '/api/inventory/report-runs/test-email', { to }) });
+  return (
+    <div className="space-y-2">
+      <Button variant="secondary" onClick={() => preview.mutate()} disabled={preview.isPending}>{t('inventory.runs.preview')}</Button>
+      {preview.data && <div><p className="text-sm font-medium">{preview.data.subject} → {preview.data.to.join(', ') || '—'}</p><pre className="whitespace-pre-wrap text-sm">{preview.data.body}</pre></div>}
+      <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
+        <Field label={t('inventory.runs.testTo')} type="email" value={to} onChange={(event) => setTo(event.target.value)} />
+        <Button variant="secondary" onClick={() => test.mutate()} disabled={!to || test.isPending}>{t('inventory.runs.test')}</Button>
+      </div>
+      <Problem error={preview.error ?? test.error} />
+      {test.isSuccess && <Notice tone="success">{t('inventory.runs.testAsked')}</Notice>}
+    </div>
   );
 }
 

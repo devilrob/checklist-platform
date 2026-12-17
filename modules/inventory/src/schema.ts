@@ -154,3 +154,23 @@ export const coverageSnapshots = pgTable('inventory_coverage_snapshots', {
   covered: integer('covered').notNull(),
   byScope: jsonb('by_scope').$type<Record<string, { total: number; covered: number }>>().notNull(),
 }, (table) => [uniqueIndex('inventory_coverage_snapshots_report').on(table.orgId, table.reportId), index('inventory_coverage_snapshots_at').on(table.orgId, table.at)]);
+
+/** One report asked for: who, when, from which uploads, the workbook as it was, and what happened to the email. */
+export const reportRuns = pgTable('inventory_report_runs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  requestedBy: text('requested_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  finishedAt: timestamp('finished_at', { withTimezone: true, mode: 'date' }),
+  status: text('status').$type<'queued' | 'ok' | 'failed'>().notNull(),
+  fileName: text('file_name').notNull().default(''),
+  /** The workbook exactly as it was generated, so it can be downloaded again. */
+  content: bytes('content'),
+  devices: integer('devices').notNull().default(0),
+  findings: integer('findings').notNull().default(0),
+  uploads: jsonb('uploads').$type<{ source: string; fileName: string; at: string; uploadedBy: string }[]>().notNull().default([]),
+  error: text('error').notNull().default(''),
+  durationMs: integer('duration_ms').notNull().default(0),
+  /** none: not asked to send; sent, failed, or skipped (with the reason). */
+  mail: jsonb('mail').$type<{ state: 'none' | 'sent' | 'failed' | 'skipped'; at: string; to: string[]; reason: string }>().notNull().default({ state: 'none', at: '', to: [], reason: '' }),
+}, (table) => [index('inventory_report_runs_org').on(table.orgId, table.createdAt)]);

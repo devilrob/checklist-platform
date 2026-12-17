@@ -1,10 +1,10 @@
-import { audit, type ScheduledTask } from '@platform/core';
-import { and, desc, eq, lt, notInArray, sql } from 'drizzle-orm';
+import { audit, type ScheduledTask, type TaskContext } from '@platform/core';
+import { and, desc, eq, inArray, lt, notInArray, sql } from 'drizzle-orm';
 import { pausedMs } from './lifecycle.js';
 import { manifest } from './manifest.js';
-import { SOURCES } from './model.js';
+import { type Settings, SOURCES } from './model.js';
 import { syncAll } from './sync.js';
-import { findingEvents, findings, snapshots } from './schema.js';
+import { findingEvents, findings, reportRuns, snapshots } from './schema.js';
 import { readSettings } from './store.js';
 
 const DAY = 86_400_000;
@@ -47,5 +47,22 @@ export const daily: ScheduledTask = {
       eq(snapshots.orgId, orgId), lt(snapshots.createdAt, new Date(Date.now() - settings.retentionDays * DAY)), keep.length ? notInArray(snapshots.id, keep) : undefined,
     )).returning({ id: snapshots.id });
     if (old.length) await audit(db, { orgId, actor: 'system', action: 'inventory.retention', detail: { uploads: old.length }, requestId: 'daily' });
+    await keepReports(context, settings);
   },
 };
+
+const KEEP_RUNS = 12;
+
+/** Old reports go after the retention days, never the newest twelve; and once a month, when asked, a new one is built and sent by itself. */
+async function keepReports(context: TaskContext, settings: Settings): Promise<void> {
+  const { db, orgId } = context;
+  const runs = await db.select({ id: reportRuns.id, createdAt: reportRuns.createdAt }).from(reportRuns).where(eq(reportRuns.orgId, orgId)).orderBy(desc(reportRuns.createdAt));
+  const stale = runs.slice(KEEP_RUNS).filter((run) => run.createdAt.getTime() < Date.now() - settings.retentionDays * DAY).map((run) => run.id);
+  if (stale.length) await db.delete(reportRuns).where(and(eq(reportRuns.orgId, orgId), inArray(reportRuns.id, stale)));
+  const { report } = settings;
+  const now = new Date();
+  const thisMonth = runs.some((run) => run.createdAt.getUTCFullYear() === now.getUTCFullYear() && run.createdAt.getUTCMonth() === now.getUTCMonth());
+  if (!report.autoSend || !report.recipients.length || thisMonth || now.getUTCDate() < report.dayOfMonth || !context.queueLong) return;
+  const [run] = await db.insert(reportRuns).values({ orgId, requestedBy: 'automatic', status: 'queued' }).returning({ id: reportRuns.id });
+  await context.queueLong(manifest.id, { report: run!.id, send: true });
+}
