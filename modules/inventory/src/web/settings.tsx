@@ -2,6 +2,7 @@ import { api, Button, Card, Field, Notice, Page, TextArea } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { SCOPES } from '../scanner-health.js';
 import { BUCKETS, EXPECTED_COLUMNS, type ExpectedColumn, MATRIX_KEYS, NOTE_ISSUES, type Settings } from '../model.js';
 import { Problem, Tabs } from './common.js';
 import { Connectors } from './connectors.js';
@@ -86,6 +87,16 @@ function Form({ initial }: { initial: Settings }) {
           <Field label={t('inventory.vulns.confirmations')} type="number" min={1} max={10} value={form.vulnerabilities.confirmations} onChange={(event) => rules({ confirmations: Number(event.target.value) })} />
           <Field label={t('inventory.vulns.warnPercent')} type="number" min={1} max={99} value={form.vulnerabilities.warnPercent} onChange={(event) => rules({ warnPercent: Number(event.target.value) })} />
           <Field label={t('inventory.vulns.riskMaxDays')} type="number" min={1} max={3650} value={form.vulnerabilities.riskMaxDays} onChange={(event) => rules({ riskMaxDays: Number(event.target.value) })} />
+        </div>
+        <p className="text-sm font-medium">{t('inventory.vulns.evidenceDays')}</p>
+        <div className="grid gap-3 sm:grid-cols-5">
+          {SCOPES.map((scope) => <Field key={scope} label={t(`inventory.vulns.scopes.${scope}`)} type="number" min={1} max={3650} value={form.vulnerabilities.evidenceDays[scope]} onChange={(event) => rules({ evidenceDays: { ...form.vulnerabilities.evidenceDays, [scope]: Number(event.target.value) } })} />)}
+        </div>
+        <p className="text-sm font-medium">{t('inventory.vulns.scannerHealth')}</p>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label={t('inventory.vulns.dropPercent')} type="number" min={1} max={99} value={form.vulnerabilities.scannerHealth.dropPercent} onChange={(event) => rules({ scannerHealth: { ...form.vulnerabilities.scannerHealth, dropPercent: Number(event.target.value) } })} />
+          <Field label={t('inventory.vulns.dropHosts')} type="number" min={1} max={100000} value={form.vulnerabilities.scannerHealth.dropHosts} onChange={(event) => rules({ scannerHealth: { ...form.vulnerabilities.scannerHealth, dropHosts: Number(event.target.value) } })} />
+          <Field label={t('inventory.vulns.healthHistory')} type="number" min={1} max={20} value={form.vulnerabilities.scannerHealth.history} onChange={(event) => rules({ scannerHealth: { ...form.vulnerabilities.scannerHealth, history: Number(event.target.value) } })} />
         </div>
         <p className="text-sm font-medium">{t('inventory.vulns.slaDays')}</p>
         <div className="grid gap-3 sm:grid-cols-4">

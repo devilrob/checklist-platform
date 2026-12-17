@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Asset } from '../src/model.js';
 import { placeholderReason } from '../src/note-quality.js';
+import { actionFor, healthOf, median, scopeOf } from '../src/scanner-health.js';
 import { monthlyName } from '../src/report-name.js';
 import { detectSource } from '../src/source-detector.js';
 import { suggestNote } from '../src/suggest-note.js';
@@ -61,5 +62,38 @@ describe('names and notes that say something', () => {
     expect(placeholderReason('!!! ???')).toBe('symbols');
     expect(placeholderReason('printer')).toBe('too_short');
     expect(placeholderReason('Device is a kiosk managed by the vendor')).toBeNull();
+  });
+});
+
+describe('scanner health', () => {
+  const policy = { dropPercent: 50, dropHosts: 25, history: 5 };
+  it('trusts a report of the usual size, doubts a smaller one and rejects one far smaller', () => {
+    expect(healthOf(100, true, [100, 110, 90], policy).state).toBe('healthy');
+    expect(healthOf(70, true, [100, 100, 100], policy)).toMatchObject({ state: 'degraded', usual: 100 });
+    expect(healthOf(40, true, [100, 100, 100], policy).state).toBe('incomplete');
+    // Few hosts to begin with: losing half of ten is not a failure of the scanner.
+    expect(healthOf(5, true, [10, 10], policy).state).toBe('degraded');
+  });
+
+  it('never calls a report healthy without something to compare with, and a report that did not list all its hosts is incomplete', () => {
+    expect(healthOf(100, true, [], policy).state).toBe('unknown');
+    expect(healthOf(100, false, [100, 100], policy).state).toBe('incomplete');
+  });
+
+  it('uses the middle of the last reports, not the oldest', () => {
+    expect(median([1, 100, 3])).toBe(3);
+    expect(median([2, 4])).toBe(3);
+    expect(median([])).toBeNull();
+    expect(healthOf(50, true, [100, 100, 100, 10, 10, 10, 10], { ...policy, history: 3 }).state).toBe('incomplete');
+  });
+
+  it('tells each kind of device and what to do about it', () => {
+    expect(scopeOf('virtual_server')).toBe('server');
+    expect(scopeOf('laptop')).toBe('workstation');
+    expect(scopeOf('ups_pdu')).toBe('network');
+    expect(actionFor('not_scanned', true)).toBe('add_to_scan');
+    expect(actionFor('not_scanned', false)).toBe('fix_address');
+    expect(actionFor('unknown', true)).toBe('check_scanner');
+    expect(actionFor('clean', true)).toBe('none');
   });
 });

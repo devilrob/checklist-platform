@@ -240,6 +240,14 @@ function Coverage() {
           {COVERAGE_STATES.map((state: CoverageState) => <div key={state}><dt className="text-sm opacity-80">{t(`inventory.vulns.states.${state}`)}</dt><dd className="text-2xl font-semibold">{data.summary[state]}</dd></div>)}
         </dl>
       )}
+      {data && data.scanners.length > 0 && (
+        <div>
+          <h3 className="font-semibold">{t('inventory.vulns.scanners.title')}</h3>
+          <Table headings={[t('inventory.vulns.scanners.task'), t('inventory.vulns.scanners.hosts'), t('inventory.vulns.scanners.usual'), t('inventory.vulns.state')]}>
+            {data.scanners.map((scanner) => <tr key={scanner.taskId}><td>{scanner.taskName}</td><td>{scanner.hosts}</td><td>{scanner.usual ?? '—'}</td><td>{t(`inventory.vulns.scanners.states.${scanner.state}`)}</td></tr>)}
+          </Table>
+        </div>
+      )}
       {data && data.summary.unknown > 0 && <p className="text-sm">{t('inventory.vulns.unknownHelp')}</p>}
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={t('inventory.vulns.search')} value={filters.q} onChange={(event) => change({ q: event.target.value })} />
@@ -250,11 +258,11 @@ function Coverage() {
       </div>
       {data && data.items.length > 0 && (
         <>
-          <Table headings={[t('inventory.vulns.device'), t('inventory.kind'), t('inventory.address'), t('inventory.vulns.state'), t('inventory.vulns.lastScan'), t('inventory.vulns.open')]}>
+          <Table headings={[t('inventory.vulns.device'), t('inventory.kind'), t('inventory.address'), t('inventory.vulns.state'), t('inventory.vulns.lastScan'), t('inventory.vulns.open'), t('inventory.vulns.action')]}>
             {data.items.map((row) => (
               <tr key={row.key}>
                 <td>{row.name}</td><td>{t(`inventory.classes.${row.assetClass}`)}</td><td>{row.ip || '—'}</td><td>{t(`inventory.vulns.states.${row.state}`)}</td>
-                <td>{when(row.scannedAt, i18n.language)}</td><td>{row.activeFindings}</td>
+                <td>{when(row.scannedAt, i18n.language)}</td><td>{row.activeFindings}</td><td>{t(`inventory.vulns.coverageActions.${row.action}`)}</td>
               </tr>
             ))}
           </Table>
