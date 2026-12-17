@@ -347,6 +347,38 @@ function Executive() {
   );
 }
 
+interface RecurringRow { key: string; name: string; category: string; count: number; firstAt: string; latestAt: string; stillUncovered: boolean }
+interface ScannerHistory { days: number; scopes: { scope: string; snapshots: number; healthy: number; degraded: number; incomplete: number; unknown: number }[] }
+
+/** Devices that keep coming back without a valid scan, and how often each kind of device could be trusted. */
+function RecurringCard() {
+  const { t, i18n } = useTranslation();
+  const rows = useQuery({ queryKey: [...KEY, 'recurring'], queryFn: () => api<RecurringRow[]>('GET', `${base}/recurring-exceptions?days=90`) });
+  const history = useQuery({ queryKey: [...KEY, 'scanner-history'], queryFn: () => api<ScannerHistory>('GET', `${base}/scanner-history?days=90`) });
+  return (
+    <div className="space-y-2">
+      <h3 className="font-semibold">{t('inventory.vulns.recurring.title')}</h3>
+      <p className="text-sm opacity-80">{t('inventory.vulns.recurring.help')}</p>
+      <Problem error={rows.error ?? history.error} />
+      {rows.data && rows.data.length === 0 && <p>{t('inventory.vulns.recurring.none')}</p>}
+      {rows.data && rows.data.length > 0 && (
+        <Table headings={[t('inventory.vulns.device'), t('inventory.exceptions.category'), t('inventory.vulns.recurring.times'), t('inventory.vulns.recurring.first'), t('inventory.vulns.recurring.now')]}>
+          {rows.data.map((row) => (
+            <tr key={`${row.key}|${row.category}`}><td>{row.name}</td><td>{t(`inventory.exceptions.categories.${row.category}`)}</td><td>{row.count}</td><td>{when(row.firstAt, i18n.language)}</td><td>{row.stillUncovered ? t('inventory.vulns.recurring.yes') : t('inventory.vulns.recurring.no')}</td></tr>
+          ))}
+        </Table>
+      )}
+      {history.data && history.data.scopes.length > 0 && (
+        <Table headings={[t('inventory.vulns.kind'), t('inventory.vulns.recurring.reports'), t('inventory.vulns.scanners.states.healthy'), t('inventory.vulns.scanners.states.degraded'), t('inventory.vulns.scanners.states.incomplete'), t('inventory.vulns.scanners.states.unknown')]}>
+          {history.data.scopes.map((row) => (
+            <tr key={row.scope}><td>{t(`inventory.vulns.scopes.${row.scope}`)}</td><td>{row.snapshots}</td><td>{row.healthy}</td><td>{row.degraded}</td><td>{row.incomplete}</td><td>{row.unknown}</td></tr>
+          ))}
+        </Table>
+      )}
+    </div>
+  );
+}
+
 function Analysis() {
   const { t } = useTranslation();
   const data = useQuery({ queryKey: [...KEY, 'analytics'], queryFn: () => api<Analytics>('GET', `${base}/analytics`) });
@@ -359,6 +391,7 @@ function Analysis() {
         <>
           <Executive />
           <CoverageTrendCard />
+          <RecurringCard />
           <h3 className="font-semibold">{t('inventory.vulns.trend')}</h3>
           {analytics.trend.length === 0 ? <p>{t('inventory.vulns.noReports')}</p> : <Trend points={analytics.trend} />}
           <Bars title={t('inventory.vulns.aging')} items={[
@@ -420,12 +453,13 @@ function Reports({ canUpload }: { canUpload: boolean }) {
       )}
       {reports.data && reports.data.length === 0 && <p>{t('inventory.vulns.noReports')}</p>}
       {reports.data && reports.data.length > 0 && (
-        <Table headings={[t('inventory.vulns.task'), t('inventory.vulns.scanned'), t('inventory.vulns.hosts'), t('inventory.vulns.results'), t('inventory.vulns.file'), t('inventory.vulns.by')]}>
+        <Table headings={[t('inventory.vulns.task'), t('inventory.vulns.scanned'), t('inventory.vulns.hosts'), t('inventory.vulns.results'), t('inventory.vulns.duration'), t('inventory.vulns.file'), t('inventory.vulns.by')]}>
           {reports.data.map((report) => (
             <tr key={report.id}>
               <td>{report.taskName || report.taskId}</td><td>{when(report.scanEnd, i18n.language)}</td>
               <td>{report.hosts}{!report.hostsComplete && <span title={t('inventory.vulns.hostsIncomplete')}> ⚠</span>}</td>
-              <td>{report.resultCount}</td><td>{report.fileName}</td><td>{report.uploadedBy}</td>
+              <td>{report.resultCount}{report.severity.critical !== undefined && <span className="block text-xs opacity-70">{(['critical', 'high', 'medium', 'low', 'log'] as const).map((key) => `${t(`inventory.vulns.severityShort.${key}`)} ${report.severity[key] ?? 0}`).join(' · ')}</span>}</td>
+              <td>{report.durationSeconds === null ? '—' : t('inventory.vulns.minutes', { count: Math.max(1, Math.round(report.durationSeconds / 60)) })}</td><td>{report.fileName}</td><td>{report.uploadedBy}</td>
             </tr>
           ))}
         </Table>

@@ -312,6 +312,9 @@ export interface ReportInfo {
   hostsComplete: boolean;
   resultCount: number;
   outcome: Record<string, number>;
+  /** From the scan start to its end, when the report says both. */
+  durationSeconds: number | null;
+  severity: Record<string, number>;
 }
 
 export interface FindingView {

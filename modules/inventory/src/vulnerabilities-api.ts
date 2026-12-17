@@ -16,7 +16,7 @@ import { MAX_FILE_BYTES, Refused } from './readers.js';
 import { loadReport } from './load-report.js';
 import { findingEvents, findings, scanReports } from './schema.js';
 import { coverageOf } from './coverage.js';
-import { coverageTrend } from './coverage-trend.js';
+import { coverageTrend, recurringExceptions, scannerHistory } from './coverage-trend.js';
 import { loadAssets, readSettings } from './store.js';
 
 interface UploadRequest {
@@ -30,6 +30,7 @@ const one = (value: string | undefined) => (value ?? '').trim();
 const reportInfo = (row: typeof scanReports.$inferSelect): ReportInfo => ({
   id: row.id, taskId: row.taskId, taskName: row.taskName, scanEnd: row.scanEnd.toISOString(), fileName: row.fileName, uploadedBy: row.uploadedBy, at: row.createdAt.toISOString(),
   hosts: row.hosts.length, hostsComplete: row.hostsComplete, resultCount: row.resultCount, outcome: row.outcome,
+  durationSeconds: row.scanStart && row.scanStart <= row.scanEnd ? Math.round((row.scanEnd.getTime() - row.scanStart.getTime()) / 1000) : null, severity: row.severity,
 });
 
 export const view = (row: typeof findings.$inferSelect, rules: Settings['vulnerabilities'], inventory: Set<string>, now: number): FindingView => {
@@ -254,6 +255,19 @@ export class VulnerabilitiesController {
   }
 
   /** How much of the inventory had a valid scan over time, read from what was written when each report was loaded. */
+  /** Devices that keep coming back without a valid scan, the same way, in three or more reports. */
+  @Get('recurring-exceptions')
+  @Permission('inventory.vulns.read')
+  recurring(@Session() session: CurrentSession, @Query('days') days?: string) {
+    return recurringExceptions(this.db, session.orgId, Number(days));
+  }
+
+  @Get('scanner-history')
+  @Permission('inventory.vulns.read')
+  scanners(@Session() session: CurrentSession, @Query('days') days?: string) {
+    return scannerHistory(this.db, session.orgId, Number(days));
+  }
+
   @Get('coverage-trend')
   @Permission('inventory.vulns.read')
   coverageTrend(@Session() session: CurrentSession, @Query('days') days?: string) {
