@@ -121,6 +121,18 @@ export function DetailPage({ permissions }: { permissions: string[] }) {
               </div>
             )}
           </Card>
+          <Card title={t('notifications.auditTitle')}>
+            {item.audit.length === 0 ? <p className="text-sm opacity-80">{t('notifications.auditEmpty')}</p> : (
+              <ol className="space-y-1 text-sm">
+                {item.audit.map((entry, at) => (
+                  <li key={`${entry.at}-${at}`}>
+                    <span className="opacity-70">{when(entry.at, i18n.language)}</span> · {entry.actor} · {t(`notifications.auditAction.${entry.action.replace('notifications.', '')}`, { defaultValue: entry.action })}
+                    {typeof entry.detail.reason === 'string' && <span className="opacity-80"> — {entry.detail.reason}</span>}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Card>
           {canSend && (
             <Card title={t('notifications.archiveTitle')}>
               {item.archived ? <Button variant="secondary" onClick={() => restore.mutate()}>{t('notifications.restore')}</Button> : (

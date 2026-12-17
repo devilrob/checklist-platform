@@ -1,6 +1,7 @@
-import { api, Button, Field, Page, Select, Table } from '@platform/ui';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { api, Button, Confirm, Field, Notice, Page, Select, Table } from '@platform/ui';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type IncidentList, TYPES } from '../model.js';
 import { Badge, Problem, Tabs, when } from './common.js';
@@ -23,6 +24,16 @@ export function ListPage({ permissions }: { permissions: string[] }) {
     placeholderData: keepPreviousData,
     refetchInterval: 15_000,
   });
+  const queries = useQueryClient();
+  const canSend = permissions.includes('notifications.send');
+  const [picked, setPicked] = useState<string[]>([]);
+  const [reason, setReason] = useState('');
+  const archive = useMutation({
+    mutationFn: () => api<{ archived: number }>('POST', '/api/notifications/incidents/archive', { ids: picked, reason }),
+    onSuccess: () => { setPicked([]); setReason(''); void queries.invalidateQueries({ queryKey: ['notifications'] }); },
+  });
+  const shown = list.data?.items.filter((item) => !item.archived) ?? [];
+  const toggle = (id: string) => setPicked((current) => (current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id]));
   const page = Number(filters.page ?? 1) || 1;
   const last = Math.max(1, Math.ceil((list.data?.total ?? 0) / (list.data?.pageSize ?? 1)));
   const filtered = Object.keys(filters).some((key) => key !== 'page');
@@ -47,9 +58,25 @@ export function ListPage({ permissions }: { permissions: string[] }) {
       {list.data && list.data.items.length > 0 && (
         <>
           <p className="text-sm opacity-80">{t('notifications.results', { count: list.data.total })}</p>
-          <Table headings={[t('notifications.number'), t('notifications.kind'), t('notifications.about'), t('notifications.status'), t('notifications.date'), t('notifications.email')]}>
+          {canSend && shown.length > 0 && (
+            <div className="flex flex-wrap items-end gap-2">
+              <Button variant="secondary" onClick={() => setPicked(picked.length === shown.length ? [] : shown.map((item) => item.id))}>{picked.length === shown.length ? t('notifications.selectNone') : t('notifications.selectAll', { count: shown.length })}</Button>
+              {picked.length > 0 && (
+                <>
+                  <Field label={t('notifications.reason')} maxLength={300} value={reason} onChange={(event) => setReason(event.target.value)} />
+                  {reason.trim() ? (
+                    <Confirm trigger={t('notifications.archiveSelected', { count: picked.length })} title={t('notifications.confirmArchiveMany', { count: picked.length })} confirm={t('notifications.archive')} cancel={t('notifications.cancel')} onConfirm={() => archive.mutate()} />
+                  ) : <Button variant="secondary" disabled>{t('notifications.archiveSelected', { count: picked.length })}</Button>}
+                </>
+              )}
+            </div>
+          )}
+          <Problem error={archive.error} />
+          {archive.isSuccess && <Notice tone="success">{t('notifications.archivedMany', { count: archive.data.archived })}</Notice>}
+          <Table headings={[...(canSend ? [''] : []), t('notifications.number'), t('notifications.kind'), t('notifications.about'), t('notifications.status'), t('notifications.date'), t('notifications.email')]}>
             {list.data.items.map((item) => (
               <tr key={item.id}>
+                {canSend && <td>{!item.archived && <input type="checkbox" aria-label={t('notifications.select', { number: item.number })} checked={picked.includes(item.id)} onChange={() => toggle(item.id)} />}</td>}
                 <td><Link to="/notifications/$id" params={{ id: item.id }} className="underline">{item.number}</Link></td>
                 <td>{t(`notifications.types.${item.type}`)}</td>
                 <td>{item.title}{item.archived && <span className="opacity-70"> · {t('notifications.archived')}</span>}</td>
