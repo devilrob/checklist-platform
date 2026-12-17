@@ -25,7 +25,8 @@ ${ROW_HEAD}
 |---|---|---|---|---|---|---|---|
 `;
 
-const cells = (line) => line.trim().replace(/^\||\|$/g, '').split('|').map((cell) => cell.trim());
+// A pipe written \| belongs to the text of the cell.
+const cells = (line) => line.trim().replace(/^\||(?<!\\)\|$/g, '').split(/(?<!\\)\|/).map((cell) => cell.replace(/\\\|/g, '|').trim());
 const isRow = (line) => line.trim().startsWith('|') && !/^\|[\s|:-]+\|?$/.test(line.trim());
 
 function parse(path) {
@@ -85,14 +86,19 @@ function scan(ledger, prefix, root, targets) {
     if (!files.some((file) => file.file === target)) newFiles.push(`| ${target} | ${text.split('\n').length} | | unread |`);
     for (const { name, line } of functionsOf(text)) {
       const where = `${target}:${line}`;
-      if (rows.some((row) => row.v7.startsWith(`${target}:${line}`) || row.does.startsWith(`\`${name}\``) && row.v7.startsWith(`${target}:`))) continue;
+      // The same place (the start line, with or without a range) or the same name in the same file is already a row.
+      if (rows.some((row) => { const [file, place = ''] = row.v7.split(':'); return file === target && (place.split('-')[0] === String(line) || row.does.startsWith(`\`${name}\``)); })) continue;
       newRows.push(`| ${prefix}-${String(next).padStart(3, '0')} | ${where} | \`${name}\` | | | | | unread |`);
       next += 1;
     }
   }
   const filesEnd = files.length ? Math.max(...files.map((file) => file.at)) : lines.findIndex((line) => line.startsWith(FILE_HEAD)) + 1;
   const body = [...lines.slice(0, filesEnd + 1), ...newFiles, ...lines.slice(filesEnd + 1)];
-  const text = body.join('\n').replace(/\n+$/, '\n') + newRows.join('\n') + (newRows.length ? '\n' : '');
+  // New rows go right after the last row of the Functions table, so a section written after it stays after it.
+  const header = body.findIndex((line) => line.startsWith(ROW_HEAD));
+  let rowsEnd = header + 1;
+  while (rowsEnd + 1 < body.length && body[rowsEnd + 1].trim().startsWith('|')) rowsEnd += 1;
+  const text = [...body.slice(0, rowsEnd + 1), ...newRows, ...body.slice(rowsEnd + 1)].join('\n').replace(/\n+$/, '\n');
   writeFileSync(ledger, text);
   console.log(`scan: ${newFiles.length} new files, ${newRows.length} new rows (the scan is a lower bound: reading adds rows).`);
 }
