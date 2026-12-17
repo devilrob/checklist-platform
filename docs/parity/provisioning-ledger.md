@@ -109,111 +109,109 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | test/create-user-hybrid/worker-auth-classification.test.js | 184 | | unread |
 | test/create-user-hybrid/worker-exchange-authority-regression.test.js | 179 | | unread |
 | test/create-user-hybrid/worker-recommendations-scopes.test.js | 1112 | | unread |
-| test/v7-lot10.test.js | 443 | | unread |
-| test/v7-lot7.test.js | 397 | | unread |
 | public/create-user-hybrid/dashboard.html | 545 | | unread |
 
 ## Functions
 
 | ID | V7 (file:line) | What it does | Decision | Approved | V8 | Test | Status |
 |---|---|---|---|---|---|---|---|
-| CU-001 | create-user-hybrid/backend/db.js:9 | `resolveDbPath` | | | | | unread |
-| CU-002 | create-user-hybrid/backend/db.js:16 | `init` | | | | | unread |
-| CU-003 | create-user-hybrid/backend/db.js:128 | `resetForTests` | | | | | unread |
-| CU-004 | create-user-hybrid/backend/middleware/stepUp.js:18 | `actorOf` | | | | | unread |
-| CU-005 | create-user-hybrid/backend/middleware/stepUp.js:26 | `deny` | | | | | unread |
-| CU-006 | create-user-hybrid/backend/middleware/stepUp.js:44 | `requireChecklistRole` | | | | | unread |
-| CU-007 | create-user-hybrid/backend/middleware/stepUp.js:61 | `requireStepUp` | | | | | unread |
-| CU-008 | create-user-hybrid/backend/middleware/stepUp.js:106 | `requireResourceLock` | | | | | unread |
-| CU-009 | create-user-hybrid/backend/middleware/stepUp.js:128 | `release` | | | | | unread |
-| CU-010 | create-user-hybrid/backend/middleware/stepUp.js:141 | `requireIdempotency` | | | | | unread |
-| CU-011 | create-user-hybrid/backend/module.js:29 | `isAuthenticated` | | | | | unread |
-| CU-012 | create-user-hybrid/backend/module.js:30 | `isAdmin` | | | | | unread |
-| CU-013 | create-user-hybrid/backend/module.js:33 | `recordDenied` | | | | | unread |
-| CU-014 | create-user-hybrid/backend/module.js:42 | `requireAuth` | | | | | unread |
-| CU-015 | create-user-hybrid/backend/module.js:49 | `requireAdmin` | | | | | unread |
-| CU-016 | create-user-hybrid/backend/module.js:59 | `requireMicrosoft` | | | | | unread |
-| CU-017 | create-user-hybrid/backend/module.js:65 | `asyncRoute` | | | | | unread |
-| CU-018 | create-user-hybrid/backend/module.js:67 | `createApiRouter` | | | | | unread |
-| CU-019 | create-user-hybrid/backend/module.js:143 | `createCreateUserHybridModule` | | | | | unread |
-| CU-020 | create-user-hybrid/backend/module.js:148 | `GET /` | | | | | unread |
-| CU-021 | create-user-hybrid/backend/module.js:153 | `GET /dashboard` | | | | | unread |
-| CU-022 | create-user-hybrid/backend/module.js:157 | `GET /dashboard.html` | | | | | unread |
-| CU-023 | create-user-hybrid/backend/module.js:162 | `attachTo` | | | | | unread |
-| CU-024 | create-user-hybrid/backend/module.js:164 | `start` | | | | | unread |
-| CU-025 | create-user-hybrid/backend/module.js:169 | `stop` | | | | | unread |
-| CU-026 | create-user-hybrid/backend/module.js:174 | `health` | | | | | unread |
-| CU-027 | create-user-hybrid/backend/routes/ad.js:8 | `GET /ad/status` | | | | | unread |
-| CU-028 | create-user-hybrid/backend/routes/ad.js:9 | `GET /ad/users/search` | | | | | unread |
-| CU-029 | create-user-hybrid/backend/routes/ad.js:10 | `GET /ad/users/:sam` | | | | | unread |
-| CU-030 | create-user-hybrid/backend/routes/ad.js:11 | `GET /ad/scopes` | | | | | unread |
-| CU-031 | create-user-hybrid/backend/routes/ad.js:12 | `GET /ad/groups/search` | | | | | unread |
-| CU-032 | create-user-hybrid/backend/routes/ad.js:13 | `GET /ad/ous` | | | | | unread |
-| CU-033 | create-user-hybrid/backend/routes/audit.js:10 | `GET /audit/summary` | | | | | unread |
-| CU-034 | create-user-hybrid/backend/routes/audit.js:14 | `GET /audit` | | | | | unread |
-| CU-035 | create-user-hybrid/backend/routes/audit.js:20 | `GET /audit/operator` | | | | | unread |
-| CU-036 | create-user-hybrid/backend/routes/audit.js:24 | `GET /audit/cloud` | | | | | unread |
-| CU-037 | create-user-hybrid/backend/routes/audit.js:28 | `GET /audit/sessions` | | | | | unread |
-| CU-038 | create-user-hybrid/backend/routes/auth.js:12 | `esc` | | | | | unread |
-| CU-039 | create-user-hybrid/backend/routes/auth.js:16 | `sendPopupHtml` | | | | | unread |
-| CU-040 | create-user-hybrid/backend/routes/auth.js:36 | `notify` | | | | | unread |
-| CU-041 | create-user-hybrid/backend/routes/auth.js:37 | `closeNow` | | | | | unread |
-| CU-042 | create-user-hybrid/backend/routes/auth.js:41 | `setTimeout` | | | | | unread |
-| CU-043 | create-user-hybrid/backend/routes/auth.js:54 | `microsoftCallback` | | | | | unread |
-| CU-044 | create-user-hybrid/backend/routes/auth.js:81 | `GET /auth/status` | | | | | unread |
-| CU-045 | create-user-hybrid/backend/routes/auth.js:82 | `POST /auth/microsoft/start` | | | | | unread |
-| CU-046 | create-user-hybrid/backend/routes/auth.js:83 | `GET /auth/microsoft/callback` | | | | | unread |
-| CU-047 | create-user-hybrid/backend/routes/auth.js:84 | `GET /cloud/oauth/callback` | | | | | unread |
-| CU-048 | create-user-hybrid/backend/routes/auth.js:85 | `POST /auth/logout` | | | | | unread |
-| CU-049 | create-user-hybrid/backend/routes/auth.js:90 | `POST /auth/ad/login` | | | | | unread |
-| CU-050 | create-user-hybrid/backend/routes/auth.js:106 | `POST /auth/ad/logout` | | | | | unread |
-| CU-051 | create-user-hybrid/backend/routes/cloud.js:11 | `GET /cloud/status` | | | | | unread |
-| CU-052 | create-user-hybrid/backend/routes/cloud.js:12 | `GET /cloud/session` | | | | | unread |
-| CU-053 | create-user-hybrid/backend/routes/cloud.js:21 | `GET /cloud/me` | | | | | unread |
-| CU-054 | create-user-hybrid/backend/routes/cloud.js:22 | `GET /cloud/users` | | | | | unread |
-| CU-055 | create-user-hybrid/backend/routes/cloud.js:23 | `GET /cloud/groups` | | | | | unread |
-| CU-056 | create-user-hybrid/backend/routes/cloud.js:24 | `GET /cloud/groups/search` | | | | | unread |
-| CU-057 | create-user-hybrid/backend/routes/cloud.js:26 | `GET /cloud/unified-search` | | | | | unread |
-| CU-058 | create-user-hybrid/backend/routes/cloud.js:39 | `POST /cloud/shared-mailboxes/sync` | | | | | unread |
-| CU-059 | create-user-hybrid/backend/routes/cloud.js:40 | `GET /cloud/graph-test` | | | | | unread |
-| CU-060 | create-user-hybrid/backend/routes/cloud.js:48 | `GET /user/:sam/cloud-groups` | | | | | unread |
-| CU-061 | create-user-hybrid/backend/routes/health.js:16 | `GET /health/details` | | | | | unread |
-| CU-062 | create-user-hybrid/backend/routes/health.js:56 | `POST /health/exchange-check` | | | | | unread |
-| CU-063 | create-user-hybrid/backend/routes/membership-review.js:36 | `assertSafeIdentity` | | | | | unread |
-| CU-064 | create-user-hybrid/backend/routes/membership-review.js:47 | `sourceResult` | | | | | unread |
-| CU-065 | create-user-hybrid/backend/routes/membership-review.js:70 | `GET /membership-review/search` | | | | | unread |
-| CU-066 | create-user-hybrid/backend/routes/membership-review.js:94 | `GET /membership-review/resources/search` | | | | | unread |
-| CU-067 | create-user-hybrid/backend/routes/membership-review.js:147 | `GET /membership-review/user/:identity` | | | | | unread |
-| CU-068 | create-user-hybrid/backend/routes/membership-writes.js:22 | `assertIdentifiers` | | | | | unread |
-| CU-069 | create-user-hybrid/backend/routes/membership-writes.js:27 | `parseBody` | | | | | unread |
-| CU-070 | create-user-hybrid/backend/routes/membership-writes.js:53 | `GET /membership-review/:source/operation-preview` | | | | | unread |
-| CU-071 | create-user-hybrid/backend/routes/membership-writes.js:68 | `POST /membership-review/${spec.source}/memberships/${spec.action}` | | | | | unread |
-| CU-072 | create-user-hybrid/backend/routes/pending-cloud.js:10 | `GET /pending-cloud` | | | | | unread |
-| CU-073 | create-user-hybrid/backend/routes/pending-cloud.js:11 | `GET /pending-cloud/:id` | | | | | unread |
-| CU-074 | create-user-hybrid/backend/routes/pending-cloud.js:12 | `POST /pending-cloud/:id/retry` | | | | | unread |
-| CU-075 | create-user-hybrid/backend/routes/pending-cloud.js:17 | `POST /pending-cloud/:id/run` | | | | | unread |
-| CU-076 | create-user-hybrid/backend/routes/pending-cloud.js:22 | `POST /pending-cloud/:id/cancel` | | | | | unread |
-| CU-077 | create-user-hybrid/backend/routes/pending-cloud.js:27 | `DELETE /pending-cloud/:id` | | | | | unread |
-| CU-078 | create-user-hybrid/backend/routes/stepup.js:33 | `requiredAuthSource` | | | | | unread |
-| CU-079 | create-user-hybrid/backend/routes/stepup.js:47 | `parseRequest` | | | | | unread |
-| CU-080 | create-user-hybrid/backend/routes/stepup.js:63 | `recordIssued` | | | | | unread |
-| CU-081 | create-user-hybrid/backend/routes/stepup.js:85 | `POST /stepup/ad` | | | | | unread |
-| CU-082 | create-user-hybrid/backend/routes/stepup.js:126 | `POST /stepup/microsoft` | | | | | unread |
-| CU-083 | create-user-hybrid/backend/routes/stepup.js:173 | `GET /stepup/:grantId` | | | | | unread |
-| CU-084 | create-user-hybrid/backend/routes/stepup.js:181 | `DELETE /stepup/:grantId` | | | | | unread |
-| CU-085 | create-user-hybrid/backend/routes/users.js:9 | `logPreviewDuration` | | | | | unread |
-| CU-086 | create-user-hybrid/backend/routes/users.js:19 | `phaseSummary` | | | | | unread |
-| CU-087 | create-user-hybrid/backend/routes/users.js:33 | `sendMainPreview` | | | | | unread |
-| CU-088 | create-user-hybrid/backend/routes/users.js:95 | `POST /users/preview` | | | | | unread |
-| CU-089 | create-user-hybrid/backend/routes/users.js:96 | `POST /users/preview/shared-mailbox` | | | | | unread |
-| CU-090 | create-user-hybrid/backend/routes/users.js:159 | `GET /debug/cloud-template-user` | | | | | unread |
-| CU-091 | create-user-hybrid/backend/routes/users.js:167 | `sendCreate` | | | | | unread |
-| CU-092 | create-user-hybrid/backend/routes/users.js:172 | `POST /users/create` | | | | | unread |
-| CU-093 | create-user-hybrid/backend/routes/users.js:173 | `POST /preview` | | | | | unread |
-| CU-094 | create-user-hybrid/backend/routes/users.js:174 | `POST /create` | | | | | unread |
-| CU-095 | create-user-hybrid/backend/routes/users.js:175 | `GET /privileged-groups` | | | | | unread |
-| CU-096 | create-user-hybrid/backend/routes/users.js:176 | `POST /privileged-groups/check` | | | | | unread |
-| CU-097 | create-user-hybrid/backend/routes/users.js:180 | `PUT /privileged-groups` | | | | | unread |
+| CU-001 | create-user-hybrid/backend/db.js:9 | `resolveDbPath`: ruta del archivo de base propio; V8 usa PostgreSQL de la plataforma | drop | eng |  |  | dropped |
+| CU-002 | create-user-hybrid/backend/db.js:16 | `init`: crea y repara las tablas al arrancar y las limpia en pruebas; V8 usa migraciones versionadas | improve | eng | modules/provisioning/src/migrations.ts:5 |  | implemented |
+| CU-003 | create-user-hybrid/backend/db.js:128 | `resetForTests`: crea y repara las tablas al arrancar y las limpia en pruebas; V8 usa migraciones versionadas | improve | eng | modules/provisioning/src/migrations.ts:5 |  | implemented |
+| CU-004 | create-user-hybrid/backend/middleware/stepUp.js:18 | `actorOf`: quién hizo la acción sale de la sesión de la plataforma; V8 lo toma de la sesión | improve | eng | modules/provisioning/src/api.ts:341 |  | implemented |
+| CU-005 | create-user-hybrid/backend/middleware/stepUp.js:26 | `deny`: niega con mensaje genérico y registra el motivo real; V8 devuelve códigos y audita | improve | eng | modules/provisioning/src/reauth.ts:24 |  | implemented |
+| CU-006 | create-user-hybrid/backend/middleware/stepUp.js:44 | `requireChecklistRole`: exige rol de administrador; V8 usa permisos por acción asignables a grupos | improve | eng | modules/provisioning/src/manifest.ts:5 |  | implemented |
+| CU-007 | create-user-hybrid/backend/middleware/stepUp.js:61 | `requireStepUp`: concesión de un solo uso, bloqueo por recurso e idempotencia por llave para escrituras de membresía; V8 pide la contraseña de la persona de nuevo, cuenta los intentos fallidos, registra el cambio antes de escribir y repite el mismo cambio sin duplicar (ADR 0011) | improve | eng | modules/provisioning/src/membership-api.ts:107 |  | implemented |
+| CU-008 | create-user-hybrid/backend/middleware/stepUp.js:106 | `requireResourceLock`: concesión de un solo uso, bloqueo por recurso e idempotencia por llave para escrituras de membresía; V8 pide la contraseña de la persona de nuevo, cuenta los intentos fallidos, registra el cambio antes de escribir y repite el mismo cambio sin duplicar (ADR 0011) | improve | eng | modules/provisioning/src/membership-api.ts:107 |  | implemented |
+| CU-009 | create-user-hybrid/backend/middleware/stepUp.js:128 | `release`: concesión de un solo uso, bloqueo por recurso e idempotencia por llave para escrituras de membresía; V8 pide la contraseña de la persona de nuevo, cuenta los intentos fallidos, registra el cambio antes de escribir y repite el mismo cambio sin duplicar (ADR 0011) | improve | eng | modules/provisioning/src/membership-api.ts:107 |  | implemented |
+| CU-010 | create-user-hybrid/backend/middleware/stepUp.js:141 | `requireIdempotency`: concesión de un solo uso, bloqueo por recurso e idempotencia por llave para escrituras de membresía; V8 pide la contraseña de la persona de nuevo, cuenta los intentos fallidos, registra el cambio antes de escribir y repite el mismo cambio sin duplicar (ADR 0011) | improve | eng | modules/provisioning/src/membership-api.ts:107 |  | implemented |
+| CU-011 | create-user-hybrid/backend/module.js:29 | `isAuthenticated`: autenticación y rol de administrador; V8 usa sesión y permisos de la plataforma | improve | eng | modules/provisioning/src/manifest.ts:5 |  | implemented |
+| CU-012 | create-user-hybrid/backend/module.js:30 | `isAdmin`: autenticación y rol de administrador; V8 usa sesión y permisos de la plataforma | improve | eng | modules/provisioning/src/manifest.ts:5 |  | implemented |
+| CU-013 | create-user-hybrid/backend/module.js:33 | `recordDenied`: autenticación y rol de administrador; V8 usa sesión y permisos de la plataforma | improve | eng | modules/provisioning/src/manifest.ts:5 |  | implemented |
+| CU-014 | create-user-hybrid/backend/module.js:42 | `requireAuth`: autenticación y rol de administrador; V8 usa sesión y permisos de la plataforma | improve | eng | modules/provisioning/src/manifest.ts:5 |  | implemented |
+| CU-015 | create-user-hybrid/backend/module.js:49 | `requireAdmin`: autenticación y rol de administrador; V8 usa sesión y permisos de la plataforma | improve | eng | modules/provisioning/src/manifest.ts:5 |  | implemented |
+| CU-016 | create-user-hybrid/backend/module.js:59 | `requireMicrosoft`: exige sesión de Microsoft del operador para casi toda la pantalla; V8 usa una conexión de aplicación guardada en Ajustes (ADR 0010) | improve | eng | modules/provisioning/src/api.ts:167 |  | implemented |
+| CU-017 | create-user-hybrid/backend/module.js:65 | `asyncRoute`: envoltorio para rutas asíncronas de Express | drop | eng |  |  | dropped |
+| CU-018 | create-user-hybrid/backend/module.js:67 | `createApiRouter`: arma el router, limita frecuencia y tamaño; V8 es un módulo con permisos, menú y validación Zod | improve | eng | modules/provisioning/src/manifest.ts:3 |  | implemented |
+| CU-019 | create-user-hybrid/backend/module.js:143 | `createCreateUserHybridModule`: arma el router, limita frecuencia y tamaño; V8 es un módulo con permisos, menú y validación Zod | improve | eng | modules/provisioning/src/manifest.ts:3 |  | implemented |
+| CU-020 | create-user-hybrid/backend/module.js:148 | `GET /`: páginas sueltas del módulo; V8 son pantallas dentro de la aplicación | drop | eng |  |  | dropped |
+| CU-021 | create-user-hybrid/backend/module.js:153 | `GET /dashboard`: páginas sueltas del módulo; V8 son pantallas dentro de la aplicación | drop | eng |  |  | dropped |
+| CU-022 | create-user-hybrid/backend/module.js:157 | `GET /dashboard.html`: páginas sueltas del módulo; V8 son pantallas dentro de la aplicación | drop | eng |  |  | dropped |
+| CU-023 | create-user-hybrid/backend/module.js:162 | `attachTo`: arma el router, limita frecuencia y tamaño; V8 es un módulo con permisos, menú y validación Zod | improve | eng | modules/provisioning/src/manifest.ts:3 |  | implemented |
+| CU-024 | create-user-hybrid/backend/module.js:164 | `start`: arranca y detiene el trabajador de tareas pendientes; V8 usa colas y tareas programadas | improve | eng | modules/provisioning/src/tasks.ts:11 |  | implemented |
+| CU-025 | create-user-hybrid/backend/module.js:169 | `stop`: arranca y detiene el trabajador de tareas pendientes; V8 usa colas y tareas programadas | improve | eng | modules/provisioning/src/tasks.ts:11 |  | implemented |
+| CU-026 | create-user-hybrid/backend/module.js:174 | `health`: salud del módulo: base, migraciones, trabajador, directorio, caché de buzones y banderas de Exchange; V8 tiene la pantalla Salud | improve | eng | modules/provisioning/src/health-api.ts:51 |  | implemented |
+| CU-027 | create-user-hybrid/backend/routes/ad.js:8 | `GET /ad/status`: estado de AD (modo de lectura, escritura, dominios) | improve | eng | modules/provisioning/src/health-api.ts:51 |  | implemented |
+| CU-028 | create-user-hybrid/backend/routes/ad.js:9 | `GET /ad/users/search`: busca usuarios de AD por nombre (máx. 25) | improve | eng | modules/provisioning/src/api.ts:207 |  | implemented |
+| CU-029 | create-user-hybrid/backend/routes/ad.js:10 | `GET /ad/users/: lee un usuario de AD con grupos directos y heredados | improve | eng | modules/provisioning/src/api.ts:207 |  | implemented |
+| CU-030 | create-user-hybrid/backend/routes/ad.js:11 | `GET /ad/scopes`: departamentos, oficinas y cargos encadenados para autocompletar | improve | eng | modules/provisioning/src/api.ts:268 |  | implemented |
+| CU-031 | create-user-hybrid/backend/routes/ad.js:12 | `GET /ad/groups/search`: busca grupos de AD por nombre | improve | eng | modules/provisioning/src/api.ts:244 |  | implemented |
+| CU-032 | create-user-hybrid/backend/routes/ad.js:13 | `GET /ad/ous`: busca unidades organizativas | improve | eng | modules/provisioning/src/api.ts:259 |  | implemented |
+| CU-033 | create-user-hybrid/backend/routes/audit.js:10 | `GET /audit/summary`: resumen y listas de auditoría (operador, nube, diagnóstico); V8 pantalla Actividad con personas, automática y todo | improve | eng | modules/provisioning/src/health-api.ts:25 |  | implemented |
+| CU-034 | create-user-hybrid/backend/routes/audit.js:14 | `GET /audit`: resumen y listas de auditoría (operador, nube, diagnóstico); V8 pantalla Actividad con personas, automática y todo | improve | eng | modules/provisioning/src/health-api.ts:25 |  | implemented |
+| CU-035 | create-user-hybrid/backend/routes/audit.js:20 | `GET /audit/operator`: resumen y listas de auditoría (operador, nube, diagnóstico); V8 pantalla Actividad con personas, automática y todo | improve | eng | modules/provisioning/src/health-api.ts:25 |  | implemented |
+| CU-036 | create-user-hybrid/backend/routes/audit.js:24 | `GET /audit/cloud`: resumen y listas de auditoría (operador, nube, diagnóstico); V8 pantalla Actividad con personas, automática y todo | improve | eng | modules/provisioning/src/health-api.ts:25 |  | implemented |
+| CU-037 | create-user-hybrid/backend/routes/audit.js:28 | `GET /audit/sessions`: lista de "Sesiones de aprovisionamiento": agrupa los registros por sesión de trabajo del operador; V8 muestra la actividad por persona y automática, sin agrupar por sesión. Propongo dejar V8 así, porque cada solicitud ya agrupa sus pasos en su detalle | drop | ask | modules/provisioning/src/health-api.ts:25 |  | read |
+| CU-038 | create-user-hybrid/backend/routes/auth.js:12 | `esc`: ventana emergente del inicio de sesión de Microsoft del operador | drop | eng |  |  | dropped |
+| CU-039 | create-user-hybrid/backend/routes/auth.js:16 | `sendPopupHtml`: ventana emergente del inicio de sesión de Microsoft del operador | drop | eng |  |  | dropped |
+| CU-040 | create-user-hybrid/backend/routes/auth.js:36 | `notify`: ventana emergente del inicio de sesión de Microsoft del operador | drop | eng |  |  | dropped |
+| CU-041 | create-user-hybrid/backend/routes/auth.js:37 | `closeNow`: ventana emergente del inicio de sesión de Microsoft del operador | drop | eng |  |  | dropped |
+| CU-042 | create-user-hybrid/backend/routes/auth.js:41 | `setTimeout`: ventana emergente del inicio de sesión de Microsoft del operador | drop | eng |  |  | dropped |
+| CU-043 | create-user-hybrid/backend/routes/auth.js:54 | `microsoftCallback`: inicio de sesión de Microsoft por operador con ventana emergente y cierre; V8 usa una conexión de aplicación y no pide iniciar sesión a cada operador (ADR 0010) | improve | eng | modules/provisioning/src/api.ts:167 |  | implemented |
+| CU-044 | create-user-hybrid/backend/routes/auth.js:81 | `GET /auth/status`: inicio de sesión de Microsoft por operador con ventana emergente y cierre; V8 usa una conexión de aplicación y no pide iniciar sesión a cada operador (ADR 0010) | improve | eng | modules/provisioning/src/api.ts:167 |  | implemented |
+| CU-045 | create-user-hybrid/backend/routes/auth.js:82 | `POST /auth/microsoft/start`: inicio de sesión de Microsoft por operador con ventana emergente y cierre; V8 usa una conexión de aplicación y no pide iniciar sesión a cada operador (ADR 0010) | improve | eng | modules/provisioning/src/api.ts:167 |  | implemented |
+| CU-046 | create-user-hybrid/backend/routes/auth.js:83 | `GET /auth/microsoft/callback`: inicio de sesión de Microsoft por operador con ventana emergente y cierre; V8 usa una conexión de aplicación y no pide iniciar sesión a cada operador (ADR 0010) | improve | eng | modules/provisioning/src/api.ts:167 |  | implemented |
+| CU-047 | create-user-hybrid/backend/routes/auth.js:84 | `GET /cloud/oauth/callback`: inicio de sesión de Microsoft por operador con ventana emergente y cierre; V8 usa una conexión de aplicación y no pide iniciar sesión a cada operador (ADR 0010) | improve | eng | modules/provisioning/src/api.ts:167 |  | implemented |
+| CU-048 | create-user-hybrid/backend/routes/auth.js:85 | `POST /auth/logout`: inicio de sesión de Microsoft por operador con ventana emergente y cierre; V8 usa una conexión de aplicación y no pide iniciar sesión a cada operador (ADR 0010) | improve | eng | modules/provisioning/src/api.ts:167 |  | implemented |
+| CU-049 | create-user-hybrid/backend/routes/auth.js:90 | `POST /auth/ad/login`: inicio de sesión de la cuenta de administrador de AD guardado en la sesión; V8 la pide en cada creación o cambio, la comprueba y no la guarda en la sesión | improve | eng | modules/provisioning/src/api.ts:341 |  | implemented |
+| CU-050 | create-user-hybrid/backend/routes/auth.js:106 | `POST /auth/ad/logout`: inicio de sesión de la cuenta de administrador de AD guardado en la sesión; V8 la pide en cada creación o cambio, la comprueba y no la guarda en la sesión | improve | eng | modules/provisioning/src/api.ts:341 |  | implemented |
+| CU-051 | create-user-hybrid/backend/routes/cloud.js:11 | `GET /cloud/status`: estado de conexión de Microsoft | improve | eng | modules/provisioning/src/health-api.ts:51 |  | implemented |
+| CU-052 | create-user-hybrid/backend/routes/cloud.js:12 | `GET /cloud/session`: sesión de Microsoft del operador; V8 no la usa | drop | eng |  |  | dropped |
+| CU-053 | create-user-hybrid/backend/routes/cloud.js:21 | `GET /cloud/me`: lista libre de usuarios y grupos de Microsoft; V8 busca solo lo que se necesita | drop | eng |  |  | dropped |
+| CU-054 | create-user-hybrid/backend/routes/cloud.js:22 | `GET /cloud/users`: lista libre de usuarios y grupos de Microsoft; V8 busca solo lo que se necesita | drop | eng |  |  | dropped |
+| CU-055 | create-user-hybrid/backend/routes/cloud.js:23 | `GET /cloud/groups`: lista libre de usuarios y grupos de Microsoft; V8 busca solo lo que se necesita | drop | eng |  |  | dropped |
+| CU-056 | create-user-hybrid/backend/routes/cloud.js:24 | `GET /cloud/groups/search`: busca grupos de la nube por nombre | improve | eng | modules/provisioning/src/api.ts:229 |  | implemented |
+| CU-057 | create-user-hybrid/backend/routes/cloud.js:26 | `GET /cloud/unified-search`: búsqueda unificada de grupos de la nube y buzones compartidos; V8 muestra grupos de la nube y buzones recomendados por separado | improve | eng | modules/provisioning/src/api.ts:229 |  | implemented |
+| CU-058 | create-user-hybrid/backend/routes/cloud.js:39 | `POST /cloud/shared-mailboxes/sync`: lanza la lectura del catálogo de buzones compartidos; V8 la lanza con un botón y una tarea diaria | improve | eng | modules/provisioning/src/api.ts:93 |  | implemented |
+| CU-059 | create-user-hybrid/backend/routes/cloud.js:40 | `GET /cloud/graph-test`: prueba de conexión que lista usuarios y grupos; V8 prueba con Salud | drop | eng |  |  | dropped |
+| CU-060 | create-user-hybrid/backend/routes/cloud.js:48 | `GET /user/: grupos de la nube del usuario modelo | improve | eng | modules/provisioning/src/api.ts:229 |  | implemented |
+| CU-061 | create-user-hybrid/backend/routes/health.js:16 | `GET /health/details`: detalles de salud: Microsoft, AD, Exchange, trabajador, política de escritura y caché | improve | eng | modules/provisioning/src/health-api.ts:51 |  | implemented |
+| CU-062 | create-user-hybrid/backend/routes/health.js:56 | `POST /health/exchange-check`: comprueba la preparación de Exchange (solo lectura) | improve | eng | modules/provisioning/src/health-api.ts:100 |  | implemented |
+| CU-063 | create-user-hybrid/backend/routes/membership-review.js:36 | `assertSafeIdentity`: valida que la identidad solo traiga caracteres permitidos | improve | eng | modules/provisioning/src/model.ts:346 |  | implemented |
+| CU-064 | create-user-hybrid/backend/routes/membership-review.js:47 | `sourceResult`: cada fuente dice si es evidencia: una lectura fallida nunca prueba que no hay acceso | improve | eng | modules/provisioning/src/membership.ts:125 |  | implemented |
+| CU-065 | create-user-hybrid/backend/routes/membership-review.js:70 | `GET /membership-review/search`: busca personas para revisar (mínimo 2 caracteres, máx. 25) | improve | eng | modules/provisioning/src/membership-api.ts:80 |  | implemented |
+| CU-066 | create-user-hybrid/backend/routes/membership-review.js:94 | `GET /membership-review/resources/search`: busca el recurso a agregar entre grupos de AD de seguridad, grupos de Microsoft 365, de seguridad de la nube, listas de distribución, de seguridad con correo y buzones compartidos; V8 busca en grupos de AD y de la nube pero no en listas de distribución ni buzones, porque Exchange manual no se permite. Propongo dejarlo así (regla fija de Exchange manual) | keep | ask | modules/provisioning/src/api.ts:229 |  | read |
+| CU-067 | create-user-hybrid/backend/routes/membership-review.js:147 | `GET /membership-review/user/: lee el usuario en AD, nube y Exchange; clasifica directos, heredados, grupo primario, protegidos y dinámicos; resumen y categorías; V8 igual y con copia de 5 minutos | improve | eng | modules/provisioning/src/membership-api.ts:90 |  | implemented |
+| CU-068 | create-user-hybrid/backend/routes/membership-writes.js:22 | `assertIdentifiers`: valida identificadores, motivo de 8 a 500 caracteres, huella actual, llave de repetición y confirmación; V8 pide motivo de 10 a 300, huella, mismo modo y contraseña | improve | eng | modules/provisioning/src/model.ts:353 |  | implemented |
+| CU-069 | create-user-hybrid/backend/routes/membership-writes.js:27 | `parseBody`: valida identificadores, motivo de 8 a 500 caracteres, huella actual, llave de repetición y confirmación; V8 pide motivo de 10 a 300, huella, mismo modo y contraseña | improve | eng | modules/provisioning/src/model.ts:353 |  | implemented |
+| CU-070 | create-user-hybrid/backend/routes/membership-writes.js:53 | `GET /membership-review/: vista previa de la operación con huella antes de escribir; V8 lee y clasifica al enviar y compara la huella | improve | eng | modules/provisioning/src/membership-api.ts:107 |  | implemented |
+| CU-071 | create-user-hybrid/backend/routes/membership-writes.js:68 | `POST /membership-review/${spec.source}/memberships/${spec.action}`: seis operaciones de una sola membresía (AD, Microsoft, Exchange; agregar y quitar) con banderas por proveedor, motivo, huella y verificación posterior; V8 hace AD y Microsoft con interruptor por directorio, apagado por defecto; Exchange manual no se permite | improve | eng | modules/provisioning/src/membership-api.ts:107 |  | implemented |
+| CU-072 | create-user-hybrid/backend/routes/pending-cloud.js:10 | `GET /pending-cloud`: lista y detalle de tareas pendientes de la nube | improve | eng | modules/provisioning/src/api.ts:437 |  | implemented |
+| CU-073 | create-user-hybrid/backend/routes/pending-cloud.js:11 | `GET /pending-cloud/: lista y detalle de tareas pendientes de la nube | improve | eng | modules/provisioning/src/api.ts:437 |  | implemented |
+| CU-074 | create-user-hybrid/backend/routes/pending-cloud.js:12 | `POST /pending-cloud/: reintentar o ejecutar ya una tarea de la nube; V8 reintenta | improve | eng | modules/provisioning/src/api.ts:472 |  | implemented |
+| CU-075 | create-user-hybrid/backend/routes/pending-cloud.js:17 | `POST /pending-cloud/: reintentar o ejecutar ya una tarea de la nube; V8 reintenta | improve | eng | modules/provisioning/src/api.ts:472 |  | implemented |
+| CU-076 | create-user-hybrid/backend/routes/pending-cloud.js:22 | `POST /pending-cloud/: cancelar una tarea pendiente | improve | eng | modules/provisioning/src/api.ts:485 |  | implemented |
+| CU-077 | create-user-hybrid/backend/routes/pending-cloud.js:27 | `DELETE /pending-cloud/: borrar el registro de una tarea pendiente; V8 no deja borrar tareas, las cancela y la limpieza diaria quita lo viejo según la retención. Propongo dejar V8 así para no perder la historia de lo que se intentó | drop | ask | modules/provisioning/src/tasks.ts:28 |  | read |
+| CU-078 | create-user-hybrid/backend/routes/stepup.js:33 | `requiredAuthSource`: tipos de operación y quién debe autorizar; V8 no usa concesiones, pide la contraseña de la persona | improve | eng | modules/provisioning/src/reauth.ts:24 |  | implemented |
+| CU-079 | create-user-hybrid/backend/routes/stepup.js:47 | `parseRequest`: tipos de operación y quién debe autorizar; V8 no usa concesiones, pide la contraseña de la persona | improve | eng | modules/provisioning/src/reauth.ts:24 |  | implemented |
+| CU-080 | create-user-hybrid/backend/routes/stepup.js:63 | `recordIssued`: tipos de operación y quién debe autorizar; V8 no usa concesiones, pide la contraseña de la persona | improve | eng | modules/provisioning/src/reauth.ts:24 |  | implemented |
+| CU-081 | create-user-hybrid/backend/routes/stepup.js:85 | `POST /stepup/ad`: concesión de un solo uso con credenciales de AD o con inicio de sesión reciente de Microsoft; V8 pide la contraseña de la plataforma y, en AD, la cuenta de administrador de AD en cada cambio (ADR 0011) | improve | eng | modules/provisioning/src/reauth.ts:24 |  | implemented |
+| CU-082 | create-user-hybrid/backend/routes/stepup.js:126 | `POST /stepup/microsoft`: concesión de un solo uso con credenciales de AD o con inicio de sesión reciente de Microsoft; V8 pide la contraseña de la plataforma y, en AD, la cuenta de administrador de AD en cada cambio (ADR 0011) | improve | eng | modules/provisioning/src/reauth.ts:24 |  | implemented |
+| CU-083 | create-user-hybrid/backend/routes/stepup.js:173 | `GET /stepup/: ver y revocar una concesión; V8 no tiene concesiones | drop | eng |  |  | dropped |
+| CU-084 | create-user-hybrid/backend/routes/stepup.js:181 | `DELETE /stepup/: ver y revocar una concesión; V8 no tiene concesiones | drop | eng |  |  | dropped |
+| CU-085 | create-user-hybrid/backend/routes/users.js:9 | `logPreviewDuration`: medición de tiempos de la vista previa en el registro de V7; V8 registra con el identificador de la petición | drop | eng |  |  | dropped |
+| CU-086 | create-user-hybrid/backend/routes/users.js:19 | `phaseSummary`: medición de tiempos de la vista previa en el registro de V7; V8 registra con el identificador de la petición | drop | eng |  |  | dropped |
+| CU-087 | create-user-hybrid/backend/routes/users.js:33 | `sendMainPreview`: vista previa del plan: modo modelo o manual, atributos, grupos de AD y de la nube, buzones y avisos; V8 la hace con POST plan | improve | eng | modules/provisioning/src/api.ts:325 |  | implemented |
+| CU-088 | create-user-hybrid/backend/routes/users.js:95 | `POST /users/preview`: vista previa del plan: modo modelo o manual, atributos, grupos de AD y de la nube, buzones y avisos; V8 la hace con POST plan | improve | eng | modules/provisioning/src/api.ts:325 |  | implemented |
+| CU-089 | create-user-hybrid/backend/routes/users.js:96 | `POST /users/preview/shared-mailbox`: buzones compartidos del modelo desde la caché de permisos, con estados | improve | eng | modules/provisioning/src/api.ts:84 |  | implemented |
+| CU-090 | create-user-hybrid/backend/routes/users.js:159 | `GET /debug/cloud-template-user`: punto de depuración apagado por defecto | drop | eng |  |  | dropped |
+| CU-091 | create-user-hybrid/backend/routes/users.js:167 | `sendCreate`: crea la cuenta; un rechazo del directorio devuelve error; V8 devuelve el estado de la solicitud | improve | eng | modules/provisioning/src/api.ts:341 |  | implemented |
+| CU-092 | create-user-hybrid/backend/routes/users.js:172 | `POST /users/create`: crea la cuenta; un rechazo del directorio devuelve error; V8 devuelve el estado de la solicitud | improve | eng | modules/provisioning/src/api.ts:341 |  | implemented |
+| CU-093 | create-user-hybrid/backend/routes/users.js:173 | `POST /preview`: vista previa del plan: modo modelo o manual, atributos, grupos de AD y de la nube, buzones y avisos; V8 la hace con POST plan | improve | eng | modules/provisioning/src/api.ts:325 |  | implemented |
+| CU-094 | create-user-hybrid/backend/routes/users.js:174 | `POST /create`: crea la cuenta; un rechazo del directorio devuelve error; V8 devuelve el estado de la solicitud | improve | eng | modules/provisioning/src/api.ts:341 |  | implemented |
+| CU-095 | create-user-hybrid/backend/routes/users.js:175 | `GET /privileged-groups`: lista autorizada de grupos privilegiados: ver, comprobar y reemplazar con confirmación | improve | eng | modules/provisioning/src/api.ts:177 |  | implemented |
+| CU-096 | create-user-hybrid/backend/routes/users.js:176 | `POST /privileged-groups/check`: lista autorizada de grupos privilegiados: ver, comprobar y reemplazar con confirmación | improve | eng | modules/provisioning/src/api.ts:177 |  | implemented |
+| CU-097 | create-user-hybrid/backend/routes/users.js:180 | `PUT /privileged-groups`: lista autorizada de grupos privilegiados: ver, comprobar y reemplazar con confirmación | improve | eng | modules/provisioning/src/api.ts:177 |  | implemented |
 | CU-098 | create-user-hybrid/backend/scripts/sync-shared-mailbox-permissions.ps1:95 | `foreach` | | | | | unread |
 | CU-099 | create-user-hybrid/backend/scripts/sync-shared-mailbox-permissions.ps1:133 | `foreach` | | | | | unread |
 | CU-100 | create-user-hybrid/backend/scripts/sync-shared-mailbox-permissions.ps1:185 | `foreach` | | | | | unread |
@@ -496,26 +494,26 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | CU-377 | create-user-hybrid/backend/services/powershellService.js:66 | `killProcessTree` | | | | | unread |
 | CU-378 | create-user-hybrid/backend/services/powershellService.js:74 | `runScriptFile` | | | | | unread |
 | CU-379 | create-user-hybrid/backend/services/powershellService.js:107 | `runScript` | | | | | unread |
-| CU-380 | create-user-hybrid/backend/services/privilegedGroupService.js:31 | `key` | | | | | unread |
-| CU-381 | create-user-hybrid/backend/services/privilegedGroupService.js:33 | `table` | | | | | unread |
-| CU-382 | create-user-hybrid/backend/services/privilegedGroupService.js:46 | `allowList` | | | | | unread |
-| CU-383 | create-user-hybrid/backend/services/privilegedGroupService.js:53 | `classify` | | | | | unread |
-| CU-384 | create-user-hybrid/backend/services/privilegedGroupService.js:75 | `canManage` | | | | | unread |
-| CU-385 | create-user-hybrid/backend/services/privilegedGroupService.js:79 | `verifySecondFactor` | | | | | unread |
-| CU-386 | create-user-hybrid/backend/services/privilegedGroupService.js:100 | `requireDeliberateSuperAdmin` | | | | | unread |
-| CU-387 | create-user-hybrid/backend/services/privilegedGroupService.js:110 | `authorize` | | | | | unread |
-| CU-388 | create-user-hybrid/backend/services/privilegedGroupService.js:131 | `replaceAllowList` | | | | | unread |
-| CU-389 | create-user-hybrid/backend/services/privilegedGroupService.js:152 | `resetForTests` | | | | | unread |
-| CU-390 | create-user-hybrid/backend/services/provisioningService.js:14 | `cloudItemKey` | | | | | unread |
-| CU-391 | create-user-hybrid/backend/services/provisioningService.js:19 | `decisionForCoverage` | | | | | unread |
-| CU-392 | create-user-hybrid/backend/services/provisioningService.js:24 | `matchTier` | | | | | unread |
-| CU-393 | create-user-hybrid/backend/services/provisioningService.js:48 | `adGroupRecommendations` | | | | | unread |
-| CU-394 | create-user-hybrid/backend/services/provisioningService.js:90 | `cloudRecommendationsFromSimilar` | | | | | unread |
-| CU-395 | create-user-hybrid/backend/services/provisioningService.js:202 | `buildPreview` | | | | | unread |
-| CU-396 | create-user-hybrid/backend/services/provisioningService.js:324 | `keep` | | | | | unread |
-| CU-397 | create-user-hybrid/backend/services/provisioningService.js:374 | `creationFailure` | | | | | unread |
-| CU-398 | create-user-hybrid/backend/services/provisioningService.js:382 | `create` | | | | | unread |
-| CU-399 | create-user-hybrid/backend/services/provisioningService.js:421 | `recordPrivileged` | | | | | unread |
+| CU-380 | create-user-hybrid/backend/services/privilegedGroupService.js:31 | `key`: almacén propio de la lista autorizada en SQLite; V8 la guarda como ajuste de la organización | drop | eng |  |  | dropped |
+| CU-381 | create-user-hybrid/backend/services/privilegedGroupService.js:33 | `table`: almacén propio de la lista autorizada en SQLite; V8 la guarda como ajuste de la organización | drop | eng |  |  | dropped |
+| CU-382 | create-user-hybrid/backend/services/privilegedGroupService.js:46 | `allowList`: lista autorizada de grupos privilegiados (vacía por defecto) | improve | eng | modules/provisioning/src/api.ts:177 |  | implemented |
+| CU-383 | create-user-hybrid/backend/services/privilegedGroupService.js:53 | `classify`: un grupo es privilegiado si es de sistema, tiene adminCount=1 o está en la lista; los que AD no confirma quedan "sin verificar" y se rechazan al crear de verdad | improve | eng | modules/provisioning/src/service.ts:44 |  | implemented |
+| CU-384 | create-user-hybrid/backend/services/privilegedGroupService.js:75 | `canManage`: solo un Super Admin (rol admin y nombre en la variable SUPERADMIN_USERS) puede asignar o autorizar grupos privilegiados; V8 usa el permiso de administrar y de crear, asignables por grupo | improve | eng | modules/provisioning/src/manifest.ts:5 |  | implemented |
+| CU-385 | create-user-hybrid/backend/services/privilegedGroupService.js:79 | `verifySecondFactor`: segundo factor para asignar un grupo privilegiado: V7 pide el código de dos pasos de la cuenta local del operador, con límite de 5 fallos en 5 minutos; V8 pide el motivo y la contraseña de la plataforma de nuevo, porque V8 aún no tiene código de dos pasos. Propongo dejarlo así hasta que la plataforma tenga dos pasos (TOTP), y entonces pedirlo aquí | improve | ask | modules/provisioning/src/reauth.ts:24 |  | read |
+| CU-386 | create-user-hybrid/backend/services/privilegedGroupService.js:100 | `requireDeliberateSuperAdmin`: exige motivo de al menos 10 caracteres y confirmación deliberada | improve | eng | modules/provisioning/src/model.ts:110 |  | implemented |
+| CU-387 | create-user-hybrid/backend/services/privilegedGroupService.js:110 | `authorize`: autoriza grupos privilegiados antes de escribir y audita rechazos y asignaciones; V8 igual con motivo y contraseña | improve | eng | modules/provisioning/src/api.ts:341 |  | implemented |
+| CU-388 | create-user-hybrid/backend/services/privilegedGroupService.js:131 | `replaceAllowList`: reemplaza la lista autorizada con la misma confirmación, comprobando que existan en AD, y audita lo anterior y lo nuevo | improve | eng | modules/provisioning/src/api.ts:184 |  | implemented |
+| CU-389 | create-user-hybrid/backend/services/privilegedGroupService.js:152 | `resetForTests`: limpieza para pruebas de V7 | drop | eng |  |  | dropped |
+| CU-390 | create-user-hybrid/backend/services/provisioningService.js:14 | `cloudItemKey`: identifica un elemento de la nube por tipo, identidad y permiso para quitar repetidos | improve | eng | modules/provisioning/src/model.ts:82 |  | implemented |
+| CU-391 | create-user-hybrid/backend/services/provisioningService.js:19 | `decisionForCoverage`: ≥90 % obligatorio, ≥50 % sugerido, menos se ignora | improve | eng | modules/provisioning/src/recommend.ts:11 |  | implemented |
+| CU-392 | create-user-hybrid/backend/services/provisioningService.js:24 | `matchTier`: elige el grupo de personas parecidas: exacto, departamento y oficina, o departamento; V8 usa el más estrecho con gente y no compara con quien no tiene departamento | improve | eng | modules/provisioning/src/recommend.ts:39 |  | implemented |
+| CU-393 | create-user-hybrid/backend/services/provisioningService.js:48 | `adGroupRecommendations`: recomienda grupos de AD según personas activas parecidas; ignora Domain Users; V8 igual | improve | eng | modules/provisioning/src/recommend.ts:39 |  | implemented |
+| CU-394 | create-user-hybrid/backend/services/provisioningService.js:90 | `cloudRecommendationsFromSimilar`: recomendaciones de grupos de la nube y buzones según una muestra de 10 personas parecidas: V7 también muestra como "solo evidencia" lo que tiene poca cobertura (desde 10 % o 2 personas), con un contador de lo oculto; V8 solo muestra lo de 50 % o más. Propongo dejar V8, que no muestra ruido | keep | ask | modules/provisioning/src/cloud-read.ts:35 |  | read |
+| CU-395 | create-user-hybrid/backend/services/provisioningService.js:202 | `buildPreview`: arma la vista previa: modo modelo (OU, atributos, alias, grupos sin protegidos) o manual (recomendaciones), usuario duplicado, avisos y huella del plan | improve | eng | modules/provisioning/src/api.ts:325 |  | implemented |
+| CU-396 | create-user-hybrid/backend/services/provisioningService.js:324 | `keep`: filtro interno de grupos privilegiados | drop | eng |  |  | dropped |
+| CU-397 | create-user-hybrid/backend/services/provisioningService.js:374 | `creationFailure`: mensaje de fallo diferenciado si AD no respondió a tiempo: comprobar si la cuenta existe antes de reintentar | improve | eng | modules/provisioning/src/service.ts:82 |  | implemented |
+| CU-398 | create-user-hybrid/backend/services/provisioningService.js:382 | `create`: crea la cuenta: vuelve a calcular el plan y rechaza si cambió, autoriza privilegiados antes, crea en AD, agrega grupos, encola la nube, audita y entrega la contraseña una sola vez; V8 lo hace como solicitud con trabajo en cola y estado "creada/parcial" | improve | eng | modules/provisioning/src/api.ts:341 |  | implemented |
+| CU-399 | create-user-hybrid/backend/services/provisioningService.js:421 | `recordPrivileged`: audita la asignación de grupos privilegiados antes y después | improve | eng | modules/provisioning/src/api.ts:341 |  | implemented |
 | CU-400 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:9 | `rowToApi` | | | | | unread |
 | CU-401 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:23 | `canonical` | | | | | unread |
 | CU-402 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:37 | `upsert` | | | | | unread |
@@ -572,34 +570,34 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | CU-453 | create-user-hybrid/backend/services/stepUpService.js:384 | `completeIdempotent` | | | | | unread |
 | CU-454 | create-user-hybrid/backend/services/stepUpService.js:393 | `failIdempotent` | | | | | unread |
 | CU-455 | create-user-hybrid/backend/services/stepUpService.js:399 | `resetForTests` | | | | | unread |
-| CU-456 | create-user-hybrid/backend/services/validationService.js:20 | `stripAnsi` | | | | | unread |
-| CU-457 | create-user-hybrid/backend/services/validationService.js:25 | `clean` | | | | | unread |
-| CU-458 | create-user-hybrid/backend/services/validationService.js:26 | `norm` | | | | | unread |
-| CU-459 | create-user-hybrid/backend/services/validationService.js:27 | `httpError` | | | | | unread |
-| CU-460 | create-user-hybrid/backend/services/validationService.js:28 | `boolEnv` | | | | | unread |
-| CU-461 | create-user-hybrid/backend/services/validationService.js:33 | `moduleEnabled` | | | | | unread |
-| CU-462 | create-user-hybrid/backend/services/validationService.js:34 | `dryRun` | | | | | unread |
-| CU-463 | create-user-hybrid/backend/services/validationService.js:38 | `requiredText` | | | | | unread |
-| CU-464 | create-user-hybrid/backend/services/validationService.js:44 | `optionalText` | | | | | unread |
-| CU-465 | create-user-hybrid/backend/services/validationService.js:50 | `username` | | | | | unread |
-| CU-466 | create-user-hybrid/backend/services/validationService.js:57 | `dn` | | | | | unread |
-| CU-467 | create-user-hybrid/backend/services/validationService.js:63 | `identity` | | | | | unread |
-| CU-468 | create-user-hybrid/backend/services/validationService.js:68 | `cloudType` | | | | | unread |
-| CU-469 | create-user-hybrid/backend/services/validationService.js:74 | `cloudObject` | | | | | unread |
-| CU-470 | create-user-hybrid/backend/services/validationService.js:100 | `asciiName` | | | | | unread |
-| CU-471 | create-user-hybrid/backend/services/validationService.js:103 | `generateSam` | | | | | unread |
-| CU-472 | create-user-hybrid/backend/services/validationService.js:110 | `generatePassword` | | | | | unread |
-| CU-473 | create-user-hybrid/backend/services/validationService.js:125 | `isSensitiveKey` | | | | | unread |
-| CU-474 | create-user-hybrid/backend/services/validationService.js:134 | `consumeSensitiveInput` | | | | | unread |
-| CU-475 | create-user-hybrid/backend/services/validationService.js:144 | `clearSensitiveObject` | | | | | unread |
-| CU-476 | create-user-hybrid/backend/services/validationService.js:153 | `userPayload` | | | | | unread |
-| CU-477 | create-user-hybrid/backend/services/validationService.js:183 | `redact` | | | | | unread |
-| CU-478 | create-user-hybrid/backend/services/validationService.js:203 | `collectSensitiveValues` | | | | | unread |
-| CU-479 | create-user-hybrid/backend/services/validationService.js:219 | `discoveredSecrets` | | | | | unread |
-| CU-480 | create-user-hybrid/backend/services/validationService.js:232 | `sanitizeValueForPersistence` | | | | | unread |
-| CU-481 | create-user-hybrid/backend/services/validationService.js:244 | `sanitizeForPersistence` | | | | | unread |
-| CU-482 | create-user-hybrid/backend/worker.js:23 | `isCloudReady` | | | | | unread |
-| CU-483 | create-user-hybrid/backend/worker.js:43 | `taskNeedsGraphSession` | | | | | unread |
+| CU-456 | create-user-hybrid/backend/services/validationService.js:20 | `stripAnsi`: quita códigos de color del texto | improve | eng | modules/provisioning/src/model.ts:16 |  | implemented |
+| CU-457 | create-user-hybrid/backend/services/validationService.js:25 | `clean`: limpia espacios y mayúsculas del texto | improve | eng | modules/provisioning/src/model.ts:16 |  | implemented |
+| CU-458 | create-user-hybrid/backend/services/validationService.js:26 | `norm`: limpia espacios y mayúsculas del texto | improve | eng | modules/provisioning/src/model.ts:16 |  | implemented |
+| CU-459 | create-user-hybrid/backend/services/validationService.js:27 | `httpError`: error HTTP de V7; V8 usa excepciones de Nest con códigos | drop | eng |  |  | dropped |
+| CU-460 | create-user-hybrid/backend/services/validationService.js:28 | `boolEnv`: lectura de variables de entorno; V8 usa Ajustes y secretos | drop | eng |  |  | dropped |
+| CU-461 | create-user-hybrid/backend/services/validationService.js:33 | `moduleEnabled`: módulo habilitado; V8 lo activa o desactiva por configuración de módulos | improve | eng | modules/provisioning/src/manifest.ts:3 |  | implemented |
+| CU-462 | create-user-hybrid/backend/services/validationService.js:34 | `dryRun`: simulación por defecto | improve | eng | modules/provisioning/src/model.ts:22 |  | implemented |
+| CU-463 | create-user-hybrid/backend/services/validationService.js:38 | `requiredText`: texto libre con letras, números y signos permitidos | improve | eng | modules/provisioning/src/model.ts:16 |  | implemented |
+| CU-464 | create-user-hybrid/backend/services/validationService.js:44 | `optionalText`: texto libre con letras, números y signos permitidos | improve | eng | modules/provisioning/src/model.ts:16 |  | implemented |
+| CU-465 | create-user-hybrid/backend/services/validationService.js:50 | `username`: usuario de 2 a 20 caracteres | improve | eng | modules/provisioning/src/model.ts:84 |  | implemented |
+| CU-466 | create-user-hybrid/backend/services/validationService.js:57 | `dn`: nombre distinguido que empiece por CN, OU o DC y sin caracteres peligrosos | improve | eng | modules/provisioning/src/model.ts:104 |  | implemented |
+| CU-467 | create-user-hybrid/backend/services/validationService.js:63 | `identity`: identidad sin caracteres peligrosos | improve | eng | modules/provisioning/src/model.ts:84 |  | implemented |
+| CU-468 | create-user-hybrid/backend/services/validationService.js:68 | `cloudType`: tipos de objeto de la nube permitidos; V8: seguridad, Microsoft 365, listas de distribución y buzones | improve | eng | modules/provisioning/src/model.ts:62 |  | implemented |
+| CU-469 | create-user-hybrid/backend/services/validationService.js:74 | `cloudObject`: tipos de objeto de la nube permitidos; V8: seguridad, Microsoft 365, listas de distribución y buzones | improve | eng | modules/provisioning/src/model.ts:62 |  | implemented |
+| CU-470 | create-user-hybrid/backend/services/validationService.js:100 | `asciiName`: transcribe letras (ß, æ, ø, ł…) y quita acentos | improve | eng | packages/directory/src/naming.ts:5 |  | implemented |
+| CU-471 | create-user-hybrid/backend/services/validationService.js:103 | `generateSam`: sugiere usuario y cuenta de administrador con sufijo admin | improve | eng | packages/directory/src/naming.ts:14 |  | implemented |
+| CU-472 | create-user-hybrid/backend/services/validationService.js:110 | `generatePassword`: contraseña generada de 12 bytes aleatorios y !; V8 la genera, la guarda cifrada y la muestra una vez | improve | eng | modules/provisioning/src/api.ts:398 |  | implemented |
+| CU-473 | create-user-hybrid/backend/services/validationService.js:125 | `isSensitiveKey`: nombre y apellido solo con letras; UPN con sufijo; departamento, oficina y cargo opcionales en modo modelo o manual; contraseña tecleada vale | improve | eng | modules/provisioning/src/model.ts:84 |  | implemented |
+| CU-474 | create-user-hybrid/backend/services/validationService.js:134 | `consumeSensitiveInput`: nombre y apellido solo con letras; UPN con sufijo; departamento, oficina y cargo opcionales en modo modelo o manual; contraseña tecleada vale | improve | eng | modules/provisioning/src/model.ts:84 |  | implemented |
+| CU-475 | create-user-hybrid/backend/services/validationService.js:144 | `clearSensitiveObject`: nombre y apellido solo con letras; UPN con sufijo; departamento, oficina y cargo opcionales en modo modelo o manual; contraseña tecleada vale | improve | eng | modules/provisioning/src/model.ts:84 |  | implemented |
+| CU-476 | create-user-hybrid/backend/services/validationService.js:153 | `userPayload`: nombre y apellido solo con letras; UPN con sufijo; departamento, oficina y cargo opcionales en modo modelo o manual; contraseña tecleada vale | improve | eng | modules/provisioning/src/model.ts:84 |  | implemented |
+| CU-477 | create-user-hybrid/backend/services/validationService.js:183 | `redact`: nunca guarda ni registra contraseñas, claves o tokens; las enmascara en la salida de PowerShell | improve | eng | packages/directory/src/powershell.ts:89 |  | implemented |
+| CU-478 | create-user-hybrid/backend/services/validationService.js:203 | `collectSensitiveValues`: nunca guarda ni registra contraseñas, claves o tokens; las enmascara en la salida de PowerShell | improve | eng | packages/directory/src/powershell.ts:89 |  | implemented |
+| CU-479 | create-user-hybrid/backend/services/validationService.js:219 | `discoveredSecrets`: nunca guarda ni registra contraseñas, claves o tokens; las enmascara en la salida de PowerShell | improve | eng | packages/directory/src/powershell.ts:89 |  | implemented |
+| CU-480 | create-user-hybrid/backend/services/validationService.js:232 | `sanitizeValueForPersistence`: nunca guarda ni registra contraseñas, claves o tokens; las enmascara en la salida de PowerShell | improve | eng | packages/directory/src/powershell.ts:89 |  | implemented |
+| CU-481 | create-user-hybrid/backend/services/validationService.js:244 | `sanitizeForPersistence`: nunca guarda ni registra contraseñas, claves o tokens; las enmascara en la salida de PowerShell | improve | eng | packages/directory/src/powershell.ts:89 |  | implemented |
+| CU-482 | create-user-hybrid/backend/worker.js:23 | `isCloudReady` | | | |  | unread |
+| CU-483 | create-user-hybrid/backend/worker.js:43 | `taskNeedsGraphSession` | | | |  | unread |
 | CU-484 | create-user-hybrid/backend/worker.js:48 | `taskNeedsCloudReadiness` | | | | | unread |
 | CU-485 | create-user-hybrid/backend/worker.js:66 | `workerAppOnlyPreferred` | | | | | unread |
 | CU-486 | create-user-hybrid/backend/worker.js:87 | `workerReqForTask` | | | | | unread |
@@ -985,22 +983,3 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | CU-866 | test/create-user-hybrid/worker-recommendations-scopes.test.js:30 | `app` | | | | | unread |
 | CU-867 | test/create-user-hybrid/worker-recommendations-scopes.test.js:43 | `withServer` | | | | | unread |
 | CU-868 | test/create-user-hybrid/worker-recommendations-scopes.test.js:1005 | `clearRedirectEnv` | | | | | unread |
-| CU-869 | test/v7-lot10.test.js:17 | `read` | | | | | unread |
-| CU-870 | test/v7-lot10.test.js:50 | `serve` | | | | | unread |
-| CU-871 | test/v7-lot10.test.js:58 | `call` | | | | | unread |
-| CU-872 | test/v7-lot10.test.js:70 | `keepFiles` | | | | | unread |
-| CU-873 | test/v7-lot10.test.js:78 | `checklist` | | | | | unread |
-| CU-874 | test/v7-lot10.test.js:99 | `fakeLibreNms` | | | | | unread |
-| CU-875 | test/v7-lot10.test.js:112 | `powerRoutes` | | | | | unread |
-| CU-876 | test/v7-lot10.test.js:152 | `chunk` | | | | | unread |
-| CU-877 | test/v7-lot10.test.js:345 | `color` | | | | | unread |
-| CU-878 | test/v7-lot10.test.js:346 | `rgb` | | | | | unread |
-| CU-879 | test/v7-lot10.test.js:347 | `luminance` | | | | | unread |
-| CU-880 | test/v7-lot10.test.js:375 | `idfApp` | | | | | unread |
-| CU-881 | test/v7-lot10.test.js:426 | `control` | | | | | unread |
-| CU-882 | test/v7-lot7.test.js:53 | `temporary` | | | | | unread |
-| CU-883 | test/v7-lot7.test.js:59 | `preserve` | | | | | unread |
-| CU-884 | test/v7-lot7.test.js:64 | `setEnv` | | | | | unread |
-| CU-885 | test/v7-lot7.test.js:87 | `line` | | | | | unread |
-| CU-886 | test/v7-lot7.test.js:245 | `run` | | | | | unread |
-| CU-887 | test/v7-lot7.test.js:267 | `send` | | | | | unread |
