@@ -1,6 +1,6 @@
 # 0018: Organizations and permissions by group
 
-2026-12-17. **Proposed**: waiting for the owner's decision. Nothing is implemented.
+2026-12-17. **Accepted** by the owner, who delegated the open questions to the recommendations below. Nothing is implemented yet.
 
 ## Why
 
@@ -43,11 +43,12 @@ membership is refreshed at sign-in and by a job. Not part of the first implement
 `org_modules(org_id, module_id, enabled)`. Effective permissions are computed per request from the session and cached until a
 membership or a grant changes.
 
-## Not decided here
+## Decided on the open questions
 
-- Scoping a permission to a site (`site_id` exists in the schema).
-- A user belonging to several organizations.
-- A platform operator who manages organizations without belonging to one.
+- **One organization per user** for now. A person who works for two companies has two accounts. Revisit only if a real case appears; changing it later is an addition, not a rewrite.
+- **Permissions are not scoped to a site yet.** `site_id` stays in the schema; scoping is a later ADR when a module needs it.
+- **A platform operator** (manages organizations without belonging to one) is a separate, later piece, needed only when a second organization is created. Until then the first administrator of the organization is enough.
+- **Directory groups** are the second step, after groups and enabled modules work (as written above).
 
 ## Consequences
 
