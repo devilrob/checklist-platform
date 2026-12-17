@@ -33,13 +33,16 @@ export function answerComplete(buffer: string): boolean {
   return open[0].endsWith('/>') || buffer.trimEnd().endsWith(`</${open[1]}>`);
 }
 
-export const connectGmp: GmpConnect = (settings) => new Promise((resolve, reject) => {
+export const connectGmp = (settings: ConnectorSettings['greenbone'], open: typeof connect = connect): Promise<GmpSession> => new Promise((resolve, reject) => {
   let buffer = '';
   let waiting: { resolve(value: string): void; reject(error: Error): void } | null = null;
-  const socket = connect({
+  // Once the connection fails, nothing sent afterwards would ever be answered.
+  let dead: Error | null = null;
+  const socket = open({
     host: settings.host, port: settings.port, rejectUnauthorized: settings.verifyTls, ...(settings.verifyTls && settings.trustedCa ? { ca: settings.trustedCa } : {}),
   });
   const fail = (error: Error) => {
+    dead ??= error;
     reject(error);
     waiting?.reject(error);
     waiting = null;
@@ -60,6 +63,7 @@ export const connectGmp: GmpConnect = (settings) => new Promise((resolve, reject
   });
   socket.once('secureConnect', () => resolve({
     send: (command) => new Promise((done, failed) => {
+      if (dead) return failed(dead);
       buffer = '';
       waiting = { resolve: done, reject: failed };
       socket.write(command);

@@ -1,6 +1,8 @@
+import { EventEmitter } from 'node:events';
+import type { connect } from 'node:tls';
 import { describe, expect, it } from 'vitest';
 import { CONNECTOR_DEFAULTS, CONNECTOR_SCHEMAS } from '../src/connector-model.js';
-import { answerComplete, type GmpConnect, readGreenbone } from '../src/connectors/greenbone.js';
+import { answerComplete, connectGmp, type GmpConnect, readGreenbone } from '../src/connectors/greenbone.js';
 import { ConnectorError, type Http, type HttpRequest } from '../src/connectors/http.js';
 import { locationLogic, requestUrl } from '../src/connectors/location-logic.js';
 import { manageEngine } from '../src/connectors/manage-engine.js';
@@ -190,5 +192,15 @@ describe('an answer that is not the whole list', () => {
     expect(await failure(defender({ ...CONNECTOR_DEFAULTS.defender, ...app }, 's', repeated.http))).toContain('repeated a page');
     const nothing = fake((_call, url) => (url.host === 'login.microsoftonline.com' ? { access_token: 't' } : {}));
     expect(await failure(intune({ ...CONNECTOR_DEFAULTS.intune, ...app }, 's', nothing.http))).toContain('without a list');
+  });
+});
+
+describe('a Greenbone connection that drops', () => {
+  it('fails what was waiting and everything sent afterwards, instead of hanging', async () => {
+    const socket = Object.assign(new EventEmitter(), { setEncoding: () => {}, setTimeout: () => {}, destroy: () => {}, write: () => { queueMicrotask(() => socket.emit('close')); return true; } });
+    const open = (() => { queueMicrotask(() => socket.emit('secureConnect')); return socket; }) as unknown as typeof connect;
+    const session = await connectGmp({ ...CONNECTOR_DEFAULTS.greenbone, host: 'scanner' }, open);
+    expect(await failure(session.send('<get_tasks/>'))).toContain('closed the connection');
+    expect(await failure(session.send('<get_tasks/>'))).toContain('closed the connection');
   });
 });
