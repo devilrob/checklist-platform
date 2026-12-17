@@ -324,6 +324,7 @@ describe('Greenbone over SSH', () => {
     expect(await session.send('<authenticate><credentials/></authenticate>')).toContain('status="200"');
     expect(await session.send('<get_version/>')).toContain('22.4');
     expect(fake.used.lines).toHaveLength(1);
+    expect(fake.used.lines[0]).toContain('--timeout 30 ');
     expect(fake.used.lines[0]).toContain("'--xml' '<get_version/>'".replace(/'--xml'/, '--xml'));
     expect(fake.used.lines[0]).not.toContain('gmp-secret');
     expect(fake.used.inputs).toEqual(['gmp-secret\n']);

@@ -52,7 +52,9 @@ export function connectSsh(settings: ConnectorSettings['greenbone'], secrets: Gm
         send: (command) => {
           // The login is done by gvm-cli on every run, with the password on its input.
           if (command.startsWith('<authenticate')) return Promise.resolve('<authenticate_response status="200" status_text="OK"/>');
-          const line = [quote(settings.cliPath), '--gmp-username', quote(settings.username), 'socket', '--socketpath', quote(settings.socketPath), '--xml', quote(command)].join(' ');
+          // gvm-cli gives up after 60 seconds unless told otherwise, and a report page can take longer.
+          const wait = command.startsWith('<get_reports') ? REPORT_MS : CONNECT_MS;
+          const line = [quote(settings.cliPath), '--timeout', String(Math.ceil(wait / 1000)), '--gmp-username', quote(settings.username), 'socket', '--socketpath', quote(settings.socketPath), '--xml', quote(command)].join(' ');
           return new Promise((done, failed) => {
             client.exec(line, (error, stream: ClientChannel) => {
               if (error) return failed(new ConnectorError('The command could not be run on the Greenbone server.'));
@@ -60,7 +62,7 @@ export function connectSsh(settings: ConnectorSettings['greenbone'], secrets: Gm
               let size = 0;
               let stderr = '';
               let over = false;
-              const timer = setTimeout(() => { over = true; stream.close(); failed(new ConnectorError('Greenbone did not answer in time.')); }, command.startsWith('<get_reports') ? REPORT_MS : CONNECT_MS);
+              const timer = setTimeout(() => { over = true; stream.close(); failed(new ConnectorError('Greenbone did not answer in time.')); }, wait);
               stream.on('data', (chunk: Buffer) => {
                 size += chunk.length;
                 if (size > MAX_BYTES && !over) { over = true; clearTimeout(timer); stream.close(); failed(new ConnectorError('The Greenbone answer was too large.')); } else chunks.push(chunk);
