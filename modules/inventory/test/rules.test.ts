@@ -3,6 +3,8 @@ import type { Asset } from '../src/model.js';
 import { placeholderReason } from '../src/note-quality.js';
 import { actionFor, healthOf, median, scopeOf } from '../src/scanner-health.js';
 import { coverageSheet, exceptionsSheet } from '../src/coverage-sheets.js';
+import type { Analytics } from '../src/analytics.js';
+import { analysisCsv, classHealth, executiveSummary, observations } from '../src/insights.js';
 import { matchHost } from '../src/reconcile.js';
 import { monthlyName } from '../src/report-name.js';
 import { detectSource } from '../src/source-detector.js';
@@ -142,5 +144,36 @@ describe('which device a scanned host is', () => {
     expect(match('10.0.5.5', '')).toEqual({ key: 'ip:10.0.5.5', method: 'review' });
     // A name still settles it.
     expect(match('10.0.0.9', 'e')).toEqual({ key: 'E', method: 'name' });
+  });
+});
+
+describe('the executive reading', () => {
+  const row = (scope: 'server' | 'workstation', state: 'clean' | 'stale' | 'not_scanned') => ({
+    key: Math.random().toString(), name: 'x', ip: '1', assetClass: 'endpoint', state, scannedAt: null, activeFindings: 0, bySeverity: { critical: 0, high: 0, medium: 0, low: 0 }, scope, action: 'none' as const,
+  });
+  const none = { critical: 0, high: 0, medium: 0, low: 0 };
+  const analytics = { trend: [], aging: { upTo30: 0, upTo90: 0, upTo180: 0, over180: 0 }, sla: {}, remediation: { critical: { count: 0, meanDays: 3, withinTerm: 0 }, high: { count: 0, meanDays: null, withinTerm: 0 }, medium: { count: 0, meanDays: null, withinTerm: 0 }, low: { count: 0, meanDays: null, withinTerm: 0 } }, reopen: { fixed: 4, reopened: 1, rate: 25, hosts: [{ name: 'h', count: 1 }], oids: [] }, riskCalendar: { overdue: 1, within7: 0, within30: 2, within60: 0, later: 0, pending: 0 } } as unknown as Analytics;
+  void none;
+
+  it('calls a kind of device critical when something serious is past its term, and healthy only when nothing needs a look', () => {
+    const rows = [row('server', 'clean'), row('server', 'clean'), row('workstation', 'clean'), row('workstation', 'stale')];
+    const states = Object.fromEntries(classHealth(rows, [], [{ scope: 'server', bucket: 'critical', overdue: true }]).map((entry) => [entry.scope, entry.state]));
+    expect(states).toEqual({ workstation: 'attention', server: 'critical' });
+    expect(classHealth([row('server', 'clean')], [], [])[0]!.state).toBe('healthy');
+    expect(classHealth([row('server', 'clean')], [{ taskId: 't', taskName: 't', scope: 'server', state: 'incomplete', hosts: 1, usual: 9, scanEnd: '' }], [])[0]!.state).toBe('attention');
+    expect(classHealth([row('server', 'clean')], [], [{ scope: 'server', bucket: 'low', overdue: false }])[0]!.state).toBe('healthy');
+  });
+
+  it('says only facts the numbers carry, and writes the analysis as a CSV that cannot run as a formula', () => {
+    const trend = { days: 30, points: [{ at: '2026-12-01T00:00:00Z', percent: 80, byScope: {} }], change: -6, warning: true };
+    const classes = classHealth([row('server', 'clean')], [], []);
+    const codes = observations(analytics, trend, classes, 3, 2).map((entry) => entry.code);
+    expect(codes).toEqual(['coverage_down', 'critical_open', 'overdue', 'risks_ending', 'reopened']);
+    expect(observations(analytics, { ...trend, change: 0 }, classes, 0, 0).map((entry) => entry.code)).toEqual(['risks_ending', 'reopened']);
+    const summary = executiveSummary([row('server', 'clean'), row('server', 'not_scanned')], analytics, 3, 2);
+    expect(summary).toMatchObject({ coverage: 50, openCriticalHigh: 3, overdue: 2, risksEndingIn30: 3, reopenRate: 25 });
+    const csv = analysisCsv(summary, [{ ...classes[0]!, scope: '=bad' as 'server' }], analytics, trend);
+    expect(csv).toContain('"Scan coverage (%)","50"');
+    expect(csv).toContain("\"'=bad\"");
   });
 });

@@ -1,5 +1,5 @@
 import { suggestSophos } from './consolidate.js';
-import { BadRequestException, Controller, ConflictException, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Body, Res } from '@nestjs/common';
+import { BadRequestException, Controller, ConflictException, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Body, Query, Res } from '@nestjs/common';
 import { audit } from '@platform/core';
 import { type CurrentSession, DB, Permission, RequestId, RequiresModule, Session, Validate } from '@platform/core/nest';
 import type { Db } from '@platform/db';
@@ -14,7 +14,10 @@ import { sha256 as hash } from './hash.js';
 import { manifest } from './manifest.js';
 import { missingRequired, noteItems } from './notes.js';
 import { documents, findingEvents, findings, scanReports } from './schema.js';
-import { currentSnapshots, loadNotes, loadReport, readSettings } from './store.js';
+import { analysisCsv, classHealth, executiveSummary, observations, type OpenFinding } from './insights.js';
+import { coverageTrend } from './coverage-trend.js';
+import { scopeOf } from './scanner-health.js';
+import { currentSnapshots, loadAssets, loadNotes, loadReport, readSettings } from './store.js';
 import { view } from './vulnerabilities-api.js';
 
 interface Reply {
@@ -41,7 +44,44 @@ export class InsightsController {
   @Get('vulnerabilities/analytics')
   @Permission('inventory.vulns.read')
   async analytics(@Session() session: CurrentSession): Promise<Analytics> {
-    const orgId = session.orgId;
+    return (await this.compute(session.orgId)).analytics;
+  }
+
+  /** Where each kind of device stands, what is worth saying first, and the few numbers an executive reads. */
+  @Get('vulnerabilities/summary')
+  @Permission('inventory.vulns.read')
+  async summary(@Session() session: CurrentSession, @Query('days') days?: string) {
+    const { analytics, classes, executive, notes, trend } = await this.overview(session.orgId, Number(days));
+    return { classes, observations: notes, summary: executive, trend: { days: trend.days, change: trend.change, warning: trend.warning }, analytics: { reopen: analytics.reopen } };
+  }
+
+  @Get('vulnerabilities/analysis.csv')
+  @Permission('inventory.vulns.read')
+  async analysisCsv(@Session() session: CurrentSession, @RequestId() requestId: string, @Res() reply: Reply, @Query('days') days?: string) {
+    const { analytics, classes, executive, trend } = await this.overview(session.orgId, Number(days));
+    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'inventory.export.analysis', requestId });
+    reply
+      .header('content-type', 'text/csv; charset=utf-8')
+      .header('content-disposition', `attachment; filename="analysis-${new Date().toISOString().slice(0, 10)}.csv"`)
+      .header('cache-control', 'no-store')
+      .send(Buffer.from(analysisCsv(executive, classes, analytics, trend), 'utf8'));
+  }
+
+  private async overview(orgId: string, days: number) {
+    const [{ analytics, rows, views, settings }, coverage, trend] = await Promise.all([this.compute(orgId), coverageOf(this.db, orgId), coverageTrend(this.db, orgId, days)]);
+    const assets = await loadAssets(this.db, orgId);
+    const scopeOfAsset = new Map(assets.map((asset) => [asset.key, scopeOf(asset.matrixKey)]));
+    const ownerOf = ownersIn(assets);
+    const open: OpenFinding[] = rows.filter((row) => row.status !== 'REMEDIATED').map((row) => ({
+      scope: scopeOfAsset.get(ownerOf(row)) ?? 'other', bucket: row.bucket, overdue: views.get(row.id)!.sla.state === 'overdue',
+    }));
+    const classes = classHealth(coverage.rows, coverage.scanners, open);
+    const criticalHigh = open.filter((finding) => finding.bucket === 'critical' || finding.bucket === 'high').length;
+    const overdue = open.filter((finding) => finding.overdue).length;
+    return { analytics, classes, trend, notes: observations(analytics, trend, classes, criticalHigh, overdue), executive: executiveSummary(coverage.rows, analytics, criticalHigh, overdue), settings };
+  }
+
+  private async compute(orgId: string) {
     const [settings, rows, events, reports] = await Promise.all([
       readSettings(this.db, orgId),
       this.db.select().from(findings).where(eq(findings.orgId, orgId)),
@@ -50,10 +90,11 @@ export class InsightsController {
     ]);
     const now = Date.now();
     const views = new Map(rows.map((row) => [row.id, view(row, settings.vulnerabilities, new Set(), now)]));
-    return analyse(
+    const analytics = analyse(
       rows.map((row) => ({ id: row.id, bucket: row.bucket, firstSeen: row.firstSeen, status: row.status, slaState: views.get(row.id)!.sla.state, hostname: row.hostname, oid: row.oid, risk: row.risk ? { status: row.risk.status, expiresAt: row.risk.expiresAt } : null })),
       events, new Map(reports.map((report) => [report.id, report.scanEnd])), reports.map((report) => report.scanEnd), settings.vulnerabilities.slaDays, new Date(now),
     );
+    return { analytics, rows, views, settings };
   }
 
   /** Reading: nothing here changes a finding. The file lists the devices, the findings and the coverage as of now. */
