@@ -425,3 +425,97 @@ describe('the Intune ZIP and the device list as CSV', () => {
     expect((await viewer.download('/api/inventory/assets/export.csv')).status).toBe(403);
   });
 });
+
+describe('the report by email, and its history', () => {
+  const sent: { to: string; subject: string; text: string; attachments?: { filename: string }[] }[] = [];
+  const runJob = async (data: Record<string, unknown>, mail: (message: never) => Promise<boolean> = async (message) => { sent.push(message as never); return true; }) => {
+    const [org] = await database.db.select().from(organizations);
+    await job.run({ db: database.db, orgId: org!.id, secrets: new SecretStore(database.db, platform.config.APP_MASTER_KEY), sendMail: mail as never }, data, 'test');
+  };
+  const runs = async () => (await admin.call('GET', '/api/inventory/report-runs')).body as { id: string; status: string; fileName: string; mail: { state: string; reason: string }; error: string; requestedBy: string }[];
+  const settingsWith = async (report: Record<string, unknown>) => {
+    const current = (await admin.call('GET', '/api/inventory/settings')).body;
+    return admin.call('PUT', '/api/inventory/settings', { ...current, notes: { ...current.notes, requireBeforeReport: false }, report: { ...current.report, ...report } });
+  };
+
+  it('keeps each report, so it can be downloaded again, and says when the email was not sent and why', async () => {
+    await upload('ad', AD);
+    await settingsWith({ recipients: [] });
+    expect((await admin.call('POST', '/api/inventory/report-runs', { send: true })).status).toBe(202);
+    const [queued] = await runs();
+    expect(queued).toMatchObject({ status: 'queued' });
+    await runJob({ report: queued!.id, send: true });
+    const [done] = await runs();
+    expect(done).toMatchObject({ status: 'ok', mail: { state: 'skipped', reason: 'no_recipients' } });
+    expect(done!.fileName).toMatch(/^Monthly Inventory - [A-Z][a-z]+ \d{4}\.xlsx$/);
+    const file = await admin.download(`/api/inventory/report-runs/${done!.id}/download`);
+    expect(file.status).toBe(200);
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(file.content as unknown as ArrayBuffer);
+    expect(book.getWorksheet('Summary')).toBeDefined();
+    expect(sent).toHaveLength(0);
+  });
+
+  it('sends the message with the parts chosen and the workbook attached, and again on request', async () => {
+    await settingsWith({ recipients: ['team@example.com'], attach: true, sections: { summary: true, actions: false, coverage: false, exceptions: false, health: false, topOpen: false } });
+    const preview = (await admin.call('POST', '/api/inventory/report-runs/email-preview')).body as { subject: string; to: string[]; body: string };
+    expect(preview.to).toEqual(['team@example.com']);
+    expect(preview.body).toContain('Summary');
+    expect(preview.body).not.toContain('Main open findings');
+    await admin.call('POST', '/api/inventory/report-runs', { send: true });
+    const [queued] = await runs();
+    await runJob({ report: queued!.id, send: true });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ to: 'team@example.com', subject: preview.subject });
+    expect(sent[0]!.attachments![0]!.filename).toMatch(/^Monthly Inventory/);
+    expect((await runs())[0]!.mail.state).toBe('sent');
+    await runJob({ sendReport: queued!.id });
+    expect(sent).toHaveLength(2);
+  });
+
+  it('says so when mail is not set up or the server refuses, and when the notes hold the report back', async () => {
+    const [latest] = await runs();
+    await runJob({ sendReport: latest!.id }, async () => false);
+    expect((await runs())[0]!.mail).toMatchObject({ state: 'skipped', reason: 'mail_not_configured' });
+    await runJob({ sendReport: latest!.id }, async () => { throw new Error('refused'); });
+    expect((await runs())[0]!.mail).toMatchObject({ state: 'failed', reason: 'send_failed' });
+    const current = (await admin.call('GET', '/api/inventory/settings')).body;
+    await admin.call('PUT', '/api/inventory/settings', { ...current, notes: { ...current.notes, requireBeforeReport: true, required: ['Missing Intune', 'Missing MDR', 'Missing ManageEngine', 'Missing AD', 'Missing Location Logic', 'No Valid IP'] } });
+    await admin.call('POST', '/api/inventory/report-runs', { send: false });
+    const [blocked] = await runs();
+    await runJob({ report: blocked!.id, send: false });
+    expect((await runs())[0]).toMatchObject({ status: 'failed' });
+    expect((await runs())[0]!.error).toMatch(/^notes_required:/);
+    await admin.call('PUT', '/api/inventory/settings', current);
+  });
+
+  it('lets only managers send, delete and try the mail, and a viewer sees nothing', async () => {
+    expect((await operator.call('POST', '/api/inventory/report-runs', { send: true })).status).toBe(400);
+    expect((await viewer.call('GET', '/api/inventory/report-runs')).status).toBe(403);
+    expect((await operator.call('POST', '/api/inventory/report-runs/test-email', { to: 'a@example.com' })).status).toBe(403);
+    expect((await admin.call('POST', '/api/inventory/report-runs/test-email', { to: 'not an address' })).status).toBe(400);
+    await runJob({ testEmail: 'a@example.com' });
+    expect(sent.at(-1)).toMatchObject({ to: 'a@example.com' });
+    const [one] = await runs();
+    expect((await operator.call('DELETE', `/api/inventory/report-runs/${one!.id}`)).status).toBe(403);
+    expect((await admin.call('DELETE', `/api/inventory/report-runs/${one!.id}`)).status).toBe(200);
+    expect((await admin.download(`/api/inventory/report-runs/${one!.id}/download`)).status).toBe(404);
+  });
+  it('builds and sends a report by itself once a month when asked, and keeps the newest twelve', async () => {
+    await settingsWith({ recipients: ['team@example.com'], autoSend: true, dayOfMonth: 1 });
+    await sql('delete from inventory_report_runs');
+    const [org] = await database.db.select().from(organizations);
+    const queued: Record<string, unknown>[] = [];
+    const context = { db: database.db, orgId: org!.id, secrets: new SecretStore(database.db, platform.config.APP_MASTER_KEY), sendMail: async () => true, queueLong: async (_id: string, data: Record<string, unknown>) => { queued.push(data); } };
+    await daily.run(context);
+    expect(queued).toHaveLength(1);
+    expect(queued[0]).toMatchObject({ send: true });
+    expect((await runs())[0]).toMatchObject({ requestedBy: 'automatic', status: 'queued' });
+    await daily.run(context);
+    expect(queued).toHaveLength(1);
+    await settingsWith({ autoSend: false });
+    for (let index = 0; index < 14; index += 1) await sql("insert into inventory_report_runs (org_id, requested_by, status, created_at) values ($1, 'x', 'ok', now() - interval '400 days' - ($2 || ' days')::interval)", [org!.id, String(index)]);
+    await daily.run(context);
+    expect((await runs()).length).toBe(12);
+  });
+});

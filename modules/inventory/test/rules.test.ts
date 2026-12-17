@@ -5,6 +5,7 @@ import { actionFor, healthOf, median, scopeOf } from '../src/scanner-health.js';
 import { coverageSheet, exceptionsSheet } from '../src/coverage-sheets.js';
 import type { Analytics } from '../src/analytics.js';
 import { analysisCsv, classHealth, executiveSummary, observations } from '../src/insights.js';
+import { renderBody } from '../src/report-mail.js';
 import { matchHost } from '../src/reconcile.js';
 import { monthlyName } from '../src/report-name.js';
 import { detectSource } from '../src/source-detector.js';
@@ -175,5 +176,26 @@ describe('the executive reading', () => {
     const csv = analysisCsv(summary, [{ ...classes[0]!, scope: '=bad' as 'server' }], analytics, trend);
     expect(csv).toContain('"Scan coverage (%)","50"');
     expect(csv).toContain("\"'=bad\"");
+  });
+});
+
+describe('the message of the report', () => {
+  const facts = {
+    month: 'December', year: 2026, observations: [{ code: 'overdue' as const, value: 2 }], classes: [], actions: [{ problem: 'Intune', devices: 3 }], approvedExceptions: 1,
+    summary: { coverage: 80, openCriticalHigh: 4, overdue: 2, risksEndingIn30: 1, reopenRate: null, meanDaysToFix: {} },
+    topOpen: [{ device: 'srv-1', title: 'Old TLS', bucket: 'critical', overdue: true }],
+  };
+  const all = { summary: true, actions: true, coverage: true, exceptions: true, health: true, topOpen: true };
+
+  it('tells only the parts chosen, and says how to get the workbook when it is not attached', () => {
+    const body = renderBody(facts, all, true, '');
+    expect(body).toContain('Monthly Inventory - December 2026');
+    expect(body).toContain('The workbook is attached.');
+    expect(body).toContain('- Past their term: 2');
+    expect(body).toContain('- critical (past term): Old TLS on srv-1');
+    const short = renderBody(facts, { ...all, summary: false, actions: false, topOpen: false }, false, 'Download the workbook from the report history.');
+    expect(short).not.toContain('Summary');
+    expect(short).toContain('Approved exceptions: 1');
+    expect(short).toContain('Download the workbook from the report history.');
   });
 });
