@@ -28,7 +28,7 @@ stay in English so the tool can read them.
 
 ## Statuses of a row
 
-`unread` → `read` → `decided` → `implemented` → `tested`, or `dropped`.
+`unread` → `read` → `decided` → `implemented` → `tested`, or `dropped`, or `moved`.
 
 | Status | Means | The tool requires |
 |---|---|---|
@@ -38,6 +38,7 @@ stay in English so the tool can read them.
 | implemented | V8 code exists | the V8 location |
 | tested | A test named with the row id passes | the test name |
 | dropped | Owner decided to drop it | Decision = drop, Approved = yes |
+| moved | The behaviour belongs to another module or to the platform: it was copied as a row of that ledger | Decision = moved, Approved = yes, V8 = that ledger and row id |
 
 A file is `read` only when its **Read ranges** cover line 1 to the last line with no gap (for example `1-400,401-812`).
 
@@ -112,7 +113,7 @@ Only rows that are `decided`. Work in small batches; for each:
 
 All of these, with their output pasted in the pull request:
 
-1. `node tools/ledger.mjs check <ledger> --done` passes (every file read, every row tested or dropped).
+1. `node tools/ledger.mjs check <ledger> --done` passes (every file read, every row tested, dropped or moved).
 2. `pnpm check` passes.
 3. A test that two organizations never see each other's data, and that a user without the permission is refused.
 4. `modules/<module>/README.md` lists what is open and, in its own section, **what was not tried against anything real**.

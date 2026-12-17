@@ -6,8 +6,8 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const STATUSES = ['unread', 'read', 'decided', 'implemented', 'tested', 'dropped'];
-const DECISIONS = ['keep', 'improve', 'drop', 'platform'];
+const STATUSES = ['unread', 'read', 'decided', 'implemented', 'tested', 'dropped', 'moved'];
+const DECISIONS = ['keep', 'improve', 'drop', 'platform', 'moved'];
 const FILE_HEAD = '| File | Lines | Read ranges | State |';
 const ROW_HEAD = '| ID | V7 (file:line) | What it does | Decision | Approved | V8 | Test | Status |';
 const TEMPLATE = (module) => `# Function ledger: ${module}
@@ -123,6 +123,7 @@ function check(ledger, done) {
     if (row.status !== 'unread' && row.status !== 'read' && !DECISIONS.includes(row.decision)) problems.push(`${at}: decision must be one of ${DECISIONS.join(', ')}`);
     if (row.status !== 'unread' && row.status !== 'read' && row.approved !== 'yes') problems.push(`${at}: decided without the owner's approval (Approved = yes)`);
     if (row.status === 'dropped' && row.decision !== 'drop') problems.push(`${at}: dropped needs the decision drop`);
+    if (row.status === 'moved' && (row.decision !== 'moved' || !row.v8)) problems.push(`${at}: moved needs the decision moved and, in V8, the ledger and id it went to`);
     if (['implemented', 'tested'].includes(row.status) && !row.v8) problems.push(`${at}: ${row.status} without the V8 location`);
     if (row.status === 'tested' && !row.test) problems.push(`${at}: tested without the test name`);
   }
@@ -137,8 +138,8 @@ function check(ledger, done) {
           : count.implemented ? `test row ${rows.find((row) => row.status === 'implemented').id}` : 'nothing left: run check --done and pnpm check';
   if (done) {
     if (unreadFiles.length) problems.push(`${unreadFiles.length} files are not read`);
-    const open = rows.filter((row) => !['tested', 'dropped'].includes(row.status));
-    if (open.length) problems.push(`${open.length} rows are not tested or dropped (first: ${open[0].id})`);
+    const open = rows.filter((row) => !['tested', 'dropped', 'moved'].includes(row.status));
+    if (open.length) problems.push(`${open.length} rows are not tested, dropped or moved (first: ${open[0].id})`);
     if (!rows.length) problems.push('the ledger has no rows');
   }
   for (const problem of problems) console.log(`PROBLEM: ${problem}`);
