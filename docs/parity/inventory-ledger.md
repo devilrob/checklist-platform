@@ -1,0 +1,1846 @@
+# Function ledger: IM
+
+Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this file>`.
+
+## Files
+
+| File | Lines | Read ranges | State |
+|---|---|---|---|
+| inventory-master/backend/email-renderer.js | 79 | | unread |
+| inventory-master/backend/endpoint-notes.js | 650 | | unread |
+| inventory-master/backend/greenbone-client.js | 557 | | unread |
+| inventory-master/backend/greenbone-secret.js | 163 | | unread |
+| inventory-master/backend/greenbone-transport-ssh.js | 250 | | unread |
+| inventory-master/backend/history-store.js | 245 | | unread |
+| inventory-master/backend/live-inventory.js | 354 | | unread |
+| inventory-master/backend/location-logic-client.js | 72 | | unread |
+| inventory-master/backend/location-logic-secret.js | 30 | | unread |
+| inventory-master/backend/mailBridge.js | 112 | | unread |
+| inventory-master/backend/manageengine-client.js | 155 | | unread |
+| inventory-master/backend/manageengine-secret.js | 67 | | unread |
+| inventory-master/backend/module.js | 4578 | | unread |
+| inventory-master/backend/note-store.js | 194 | | unread |
+| inventory-master/backend/pipeline/classifier.js | 739 | | unread |
+| inventory-master/backend/pipeline/consolidator.js | 692 | | unread |
+| inventory-master/backend/pipeline/excel-exporter.js | 571 | | unread |
+| inventory-master/backend/pipeline/hostname-parser.js | 77 | | unread |
+| inventory-master/backend/pipeline/ip-validator.js | 142 | | unread |
+| inventory-master/backend/pipeline/normalizers.js | 110 | | unread |
+| inventory-master/backend/pipeline/pipeline.js | 956 | | unread |
+| inventory-master/backend/pipeline/readers.js | 189 | | unread |
+| inventory-master/backend/pipeline/sequence-matcher.js | 50 | | unread |
+| inventory-master/backend/pipeline/source-detector.js | 122 | | unread |
+| inventory-master/backend/pipeline/source-registry.js | 134 | | unread |
+| inventory-master/backend/pipeline/summary-builder.js | 849 | | unread |
+| inventory-master/backend/pipeline/vulnerability-coverage-sheets.js | 355 | | unread |
+| inventory-master/backend/pipeline/vulnerability-coverage.js | 2522 | | unread |
+| inventory-master/backend/report-naming.js | 28 | | unread |
+| inventory-master/backend/settings-validators.js | 368 | | unread |
+| inventory-master/backend/sophos-secret.js | 30 | | unread |
+| inventory-master/backend/source-adapters/ad-live.js | 66 | | unread |
+| inventory-master/backend/source-adapters/ad-manual.js | 10 | | unread |
+| inventory-master/backend/source-adapters/defender-api.js | 364 | | unread |
+| inventory-master/backend/source-adapters/greenbone-api.js | 360 | | unread |
+| inventory-master/backend/source-adapters/intune-api.js | 235 | | unread |
+| inventory-master/backend/source-adapters/location-logic-api.js | 134 | | unread |
+| inventory-master/backend/source-adapters/manageengine-api.js | 62 | | unread |
+| inventory-master/backend/source-adapters/sophos-api.js | 294 | | unread |
+| inventory-master/backend/source-settings.js | 547 | | unread |
+| inventory-master/backend/vulnerability-analytics.js | 727 | | unread |
+| inventory-master/backend/vulnerability-automation.js | 126 | | unread |
+| inventory-master/backend/vulnerability-coverage-notes.js | 390 | | unread |
+| inventory-master/backend/vulnerability-documents.js | 193 | | unread |
+| inventory-master/backend/vulnerability-exception-policy.js | 291 | | unread |
+| inventory-master/backend/vulnerability-lifecycle.js | 61 | | unread |
+| inventory-master/backend/vulnerability-operations.js | 162 | | unread |
+| inventory-master/backend/vulnerability-policy-engine.js | 293 | | unread |
+| inventory-master/backend/vulnerability-policy-store.js | 235 | | unread |
+| inventory-master/backend/vulnerability-store.js | 408 | | unread |
+| public/inventory-master/app.js | 6996 | | unread |
+| public/inventory-master/index.html | 1396 | | unread |
+| public/inventory-master/run-state-machine.js | 286 | | unread |
+| public/inventory-master/source-authority.js | 136 | | unread |
+| public/inventory-master/style.css | 1750 | | unread |
+| public/inventory-master/view-state.js | 52 | | unread |
+| test/inventory-audit-fix-a-authority.test.js | 155 | | unread |
+| test/inventory-audit-fix-b-run-state.test.js | 265 | | unread |
+| test/inventory-audit-fix-c-required-notes.test.js | 129 | | unread |
+| test/inventory-audit-fix-d-reporting-config.test.js | 157 | | unread |
+| test/inventory-audit-fix-f-frontend-css.test.js | 109 | | unread |
+| test/inventory-audit-fix-g-dead-code.test.js | 122 | | unread |
+| test/inventory-background-sync.test.js | 83 | | unread |
+| test/inventory-batch1-fixes.test.js | 52 | | unread |
+| test/inventory-batch2-fixes.test.js | 62 | | unread |
+| test/inventory-batch3-fixes.test.js | 84 | | unread |
+| test/inventory-defender-coverage.test.js | 80 | | unread |
+| test/inventory-defender-linux.test.js | 70 | | unread |
+| test/inventory-greenbone-results-pagination.test.js | 105 | | unread |
+| test/inventory-lot4.test.js | 327 | | unread |
+| test/inventory-lot9.test.js | 377 | | unread |
+| test/inventory-manageengine-errors.test.js | 39 | | unread |
+| test/inventory-master-live-run-workflow.test.js | 823 | | unread |
+| test/inventory-master.test.js | 10602 | | unread |
+| test/inventory-note-lifecycle.test.js | 75 | | unread |
+| test/inventory-phase11-ux-hardening.test.js | 276 | | unread |
+| test/inventory-phase11c-ui-unification.test.js | 160 | | unread |
+| test/inventory-phase11d-admin-safe-landing.test.js | 157 | | unread |
+| test/inventory-release-7019.test.js | 101 | | unread |
+| test/inventory-source-run-persistence.test.js | 37 | | unread |
+| test/inventory-upload-id.test.js | 19 | | unread |
+| test/inventory-vulnerability-analytics-phase14.test.js | 336 | | unread |
+| test/inventory-vulnerability-assignment-phase9.test.js | 194 | | unread |
+| test/inventory-vulnerability-coverage-phase4c.test.js | 314 | | unread |
+| test/inventory-vulnerability-coverage-phase4d.test.js | 217 | | unread |
+| test/inventory-vulnerability-coverage-workspace.test.js | 864 | | unread |
+| test/inventory-vulnerability-coverage.test.js | 1565 | | unread |
+| test/inventory-vulnerability-exception-policy.test.js | 80 | | unread |
+| test/inventory-vulnerability-final-audit.test.js | 23 | | unread |
+| test/inventory-vulnerability-lifecycle-phase5.test.js | 141 | | unread |
+| test/inventory-vulnerability-lifecycle.test.js | 38 | | unread |
+| test/inventory-vulnerability-network-projection.test.js | 180 | | unread |
+| test/inventory-vulnerability-notes-reporting.test.js | 746 | | unread |
+| test/inventory-vulnerability-operations-phase10.test.js | 396 | | unread |
+| test/inventory-vulnerability-policy-automation-phase11.test.js | 218 | | unread |
+| test/inventory-vulnerability-workbook-metadata.test.js | 129 | | unread |
+
+## Functions
+
+| ID | V7 (file:line) | What it does | Decision | Approved | V8 | Test | Status |
+|---|---|---|---|---|---|---|---|
+| IM-001 | inventory-master/backend/email-renderer.js:6 | `escapeHtml` | | | | | unread |
+| IM-002 | inventory-master/backend/email-renderer.js:15 | `displayValue` | | | | | unread |
+| IM-003 | inventory-master/backend/email-renderer.js:20 | `effectiveDisplayPolicy` | | | | | unread |
+| IM-004 | inventory-master/backend/email-renderer.js:27 | `renderEmailBody` | | | | | unread |
+| IM-005 | inventory-master/backend/email-renderer.js:61 | `sectionKey` | | | | | unread |
+| IM-006 | inventory-master/backend/endpoint-notes.js:93 | `normalizeSummaryPolicy` | | | | | unread |
+| IM-007 | inventory-master/backend/endpoint-notes.js:120 | `validateSummaryPolicy` | | | | | unread |
+| IM-008 | inventory-master/backend/endpoint-notes.js:138 | `boolYes` | | | | | unread |
+| IM-009 | inventory-master/backend/endpoint-notes.js:139 | `hasValue` | | | | | unread |
+| IM-010 | inventory-master/backend/endpoint-notes.js:140 | `normalizePart` | | | | | unread |
+| IM-011 | inventory-master/backend/endpoint-notes.js:143 | `issueKey` | | | | | unread |
+| IM-012 | inventory-master/backend/endpoint-notes.js:147 | `groupedIssueKey` | | | | | unread |
+| IM-013 | inventory-master/backend/endpoint-notes.js:151 | `normalizeNoteStatus` | | | | | unread |
+| IM-014 | inventory-master/backend/endpoint-notes.js:160 | `validateEndpointNoteEntries` | | | | | unread |
+| IM-015 | inventory-master/backend/endpoint-notes.js:174 | `isClosedStatus` | | | | | unread |
+| IM-016 | inventory-master/backend/endpoint-notes.js:178 | `isNoteSatisfied` | | | | | unread |
+| IM-017 | inventory-master/backend/endpoint-notes.js:182 | `formatEndpointNote` | | | | | unread |
+| IM-018 | inventory-master/backend/endpoint-notes.js:192 | `presentSystems` | | | | | unread |
+| IM-019 | inventory-master/backend/endpoint-notes.js:208 | `introducedBySystems` | | | | | unread |
+| IM-020 | inventory-master/backend/endpoint-notes.js:221 | `expectedSystemsForDevice` | | | | | unread |
+| IM-021 | inventory-master/backend/endpoint-notes.js:232 | `expectedSystemCodesForDevice` | | | | | unread |
+| IM-022 | inventory-master/backend/endpoint-notes.js:243 | `determineExpectedSources` | | | | | unread |
+| IM-023 | inventory-master/backend/endpoint-notes.js:247 | `determinePresentSources` | | | | | unread |
+| IM-024 | inventory-master/backend/endpoint-notes.js:256 | `classifyMissingSystems` | | | | | unread |
+| IM-025 | inventory-master/backend/endpoint-notes.js:274 | `canonicalIssueCategory` | | | | | unread |
+| IM-026 | inventory-master/backend/endpoint-notes.js:284 | `issueForMissingSource` | | | | | unread |
+| IM-027 | inventory-master/backend/endpoint-notes.js:294 | `canonicalIssue` | | | | | unread |
+| IM-028 | inventory-master/backend/endpoint-notes.js:316 | `buildCanonicalIssuesForDevice` | | | | | unread |
+| IM-029 | inventory-master/backend/endpoint-notes.js:404 | `canonicalIssueToken` | | | | | unread |
+| IM-030 | inventory-master/backend/endpoint-notes.js:422 | `canonicalIssueSet` | | | | | unread |
+| IM-031 | inventory-master/backend/endpoint-notes.js:426 | `noteIssueCandidates` | | | | | unread |
+| IM-032 | inventory-master/backend/endpoint-notes.js:435 | `sameIssueSet` | | | | | unread |
+| IM-033 | inventory-master/backend/endpoint-notes.js:441 | `compatibleStoredNoteForGroup` | | | | | unread |
+| IM-034 | inventory-master/backend/endpoint-notes.js:458 | `legacyNoteForGroup` | | | | | unread |
+| IM-035 | inventory-master/backend/endpoint-notes.js:479 | `noteAgeDays` | | | | | unread |
+| IM-036 | inventory-master/backend/endpoint-notes.js:488 | `noteEvidenceWarning` | | | | | unread |
+| IM-037 | inventory-master/backend/endpoint-notes.js:496 | `buildEndpointNoteItems` | | | | | unread |
+| IM-038 | inventory-master/backend/endpoint-notes.js:561 | `statusRank` | | | | | unread |
+| IM-039 | inventory-master/backend/endpoint-notes.js:568 | `buildSavedResolvedExceptions` | | | | | unread |
+| IM-040 | inventory-master/backend/endpoint-notes.js:602 | `itemHasCategory` | | | | | unread |
+| IM-041 | inventory-master/backend/endpoint-notes.js:606 | `requiredItems` | | | | | unread |
+| IM-042 | inventory-master/backend/endpoint-notes.js:611 | `missingRequiredItems` | | | | | unread |
+| IM-043 | inventory-master/backend/endpoint-notes.js:615 | `includeInSummary` | | | | | unread |
+| IM-044 | inventory-master/backend/greenbone-client.js:43 | `parseGmpXml` | | | | | unread |
+| IM-045 | inventory-master/backend/greenbone-client.js:51 | `escapeXml` | | | | | unread |
+| IM-046 | inventory-master/backend/greenbone-client.js:65 | `isXmlDocumentComplete` | | | | | unread |
+| IM-047 | inventory-master/backend/greenbone-client.js:112 | `findTagEnd` | | | | | unread |
+| IM-048 | inventory-master/backend/greenbone-client.js:136 | `mapSocketError` | | | | | unread |
+| IM-049 | inventory-master/backend/greenbone-client.js:155 | `connectViaTls` | | | | | unread |
+| IM-050 | inventory-master/backend/greenbone-client.js:172 | `failAll` | | | | | unread |
+| IM-051 | inventory-master/backend/greenbone-client.js:181 | `send` | | | | | unread |
+| IM-052 | inventory-master/backend/greenbone-client.js:190 | `close` | | | | | unread |
+| IM-053 | inventory-master/backend/greenbone-client.js:239 | `resolveTransportConnect` | | | | | unread |
+| IM-054 | inventory-master/backend/greenbone-client.js:249 | `assertGmpOk` | | | | | unread |
+| IM-055 | inventory-master/backend/greenbone-client.js:267 | `sendGmpCommand` | | | | | unread |
+| IM-056 | inventory-master/backend/greenbone-client.js:272 | `authenticate` | | | | | unread |
+| IM-057 | inventory-master/backend/greenbone-client.js:284 | `getVersion` | | | | | unread |
+| IM-058 | inventory-master/backend/greenbone-client.js:294 | `assertEveryRow` | | | | | unread |
+| IM-059 | inventory-master/backend/greenbone-client.js:302 | `getTasks` | | | | | unread |
+| IM-060 | inventory-master/backend/greenbone-client.js:311 | `getTargets` | | | | | unread |
+| IM-061 | inventory-master/backend/greenbone-client.js:342 | `getReportDetail` | | | | | unread |
+| IM-062 | inventory-master/backend/greenbone-client.js:344 | `fetchPageOnce` | | | | | unread |
+| IM-063 | inventory-master/backend/greenbone-client.js:356 | `fetchPage` | | | | | unread |
+| IM-064 | inventory-master/backend/greenbone-client.js:385 | `addPage` | | | | | unread |
+| IM-065 | inventory-master/backend/greenbone-client.js:423 | `testConnection` | | | | | unread |
+| IM-066 | inventory-master/backend/greenbone-client.js:452 | `sync` | | | | | unread |
+| IM-067 | inventory-master/backend/greenbone-secret.js:28 | `loadPassword` | | | | | unread |
+| IM-068 | inventory-master/backend/greenbone-secret.js:33 | `passwordConfigured` | | | | | unread |
+| IM-069 | inventory-master/backend/greenbone-secret.js:37 | `savePassword` | | | | | unread |
+| IM-070 | inventory-master/backend/greenbone-secret.js:45 | `clearPassword` | | | | | unread |
+| IM-071 | inventory-master/backend/greenbone-secret.js:50 | `loadTrustedCa` | | | | | unread |
+| IM-072 | inventory-master/backend/greenbone-secret.js:55 | `caConfigured` | | | | | unread |
+| IM-073 | inventory-master/backend/greenbone-secret.js:59 | `normalizeCaPem` | | | | | unread |
+| IM-074 | inventory-master/backend/greenbone-secret.js:70 | `saveTrustedCa` | | | | | unread |
+| IM-075 | inventory-master/backend/greenbone-secret.js:77 | `clearTrustedCa` | | | | | unread |
+| IM-076 | inventory-master/backend/greenbone-secret.js:82 | `loadSshPassword` | | | | | unread |
+| IM-077 | inventory-master/backend/greenbone-secret.js:87 | `sshPasswordConfigured` | | | | | unread |
+| IM-078 | inventory-master/backend/greenbone-secret.js:91 | `saveSshPassword` | | | | | unread |
+| IM-079 | inventory-master/backend/greenbone-secret.js:99 | `clearSshPassword` | | | | | unread |
+| IM-080 | inventory-master/backend/greenbone-secret.js:104 | `loadSshPrivateKey` | | | | | unread |
+| IM-081 | inventory-master/backend/greenbone-secret.js:109 | `sshPrivateKeyConfigured` | | | | | unread |
+| IM-082 | inventory-master/backend/greenbone-secret.js:113 | `loadSshPrivateKeyPassphrase` | | | | | unread |
+| IM-083 | inventory-master/backend/greenbone-secret.js:118 | `sshPrivateKeyPassphraseConfigured` | | | | | unread |
+| IM-084 | inventory-master/backend/greenbone-secret.js:129 | `saveSshPrivateKey` | | | | | unread |
+| IM-085 | inventory-master/backend/greenbone-secret.js:138 | `clearSshPrivateKey` | | | | | unread |
+| IM-086 | inventory-master/backend/greenbone-secret.js:143 | `saveSshPrivateKeyPassphrase` | | | | | unread |
+| IM-087 | inventory-master/backend/greenbone-secret.js:151 | `clearSshPrivateKeyPassphrase` | | | | | unread |
+| IM-088 | inventory-master/backend/greenbone-transport-ssh.js:42 | `shellQuoteSingle` | | | | | unread |
+| IM-089 | inventory-master/backend/greenbone-transport-ssh.js:49 | `classifySshConnectError` | | | | | unread |
+| IM-090 | inventory-master/backend/greenbone-transport-ssh.js:68 | `classifyGvmCliFailure` | | | | | unread |
+| IM-091 | inventory-master/backend/greenbone-transport-ssh.js:102 | `connectViaSshSocket` | | | | | unread |
+| IM-092 | inventory-master/backend/greenbone-transport-ssh.js:144 | `fail` | | | | | unread |
+| IM-093 | inventory-master/backend/greenbone-transport-ssh.js:156 | `send` | | | | | unread |
+| IM-094 | inventory-master/backend/greenbone-transport-ssh.js:230 | `close` | | | | | unread |
+| IM-095 | inventory-master/backend/history-store.js:11 | `getDb` | | | | | unread |
+| IM-096 | inventory-master/backend/history-store.js:65 | `closeDb` | | | | | unread |
+| IM-097 | inventory-master/backend/history-store.js:72 | `setDbPathForTests` | | | | | unread |
+| IM-098 | inventory-master/backend/history-store.js:83 | `createRun` | | | | | unread |
+| IM-099 | inventory-master/backend/history-store.js:105 | `updateRun` | | | | | unread |
+| IM-100 | inventory-master/backend/history-store.js:145 | `rowToRun` | | | | | unread |
+| IM-101 | inventory-master/backend/history-store.js:169 | `getRun` | | | | | unread |
+| IM-102 | inventory-master/backend/history-store.js:178 | `listRuns` | | | | | unread |
+| IM-103 | inventory-master/backend/history-store.js:187 | `getAllRuns` | | | | | unread |
+| IM-104 | inventory-master/backend/history-store.js:191 | `clearRuns` | | | | | unread |
+| IM-105 | inventory-master/backend/history-store.js:195 | `saveSourceRun` | | | | | unread |
+| IM-106 | inventory-master/backend/history-store.js:202 | `sourceRunRow` | | | | | unread |
+| IM-107 | inventory-master/backend/history-store.js:203 | `getSourceRun` | | | | | unread |
+| IM-108 | inventory-master/backend/history-store.js:204 | `listSourceRuns` | | | | | unread |
+| IM-109 | inventory-master/backend/history-store.js:206 | `listAllSourceRuns` | | | | | unread |
+| IM-110 | inventory-master/backend/history-store.js:208 | `discardExpiredSourceData` | | | | | unread |
+| IM-111 | inventory-master/backend/history-store.js:212 | `getSetting` | | | | | unread |
+| IM-112 | inventory-master/backend/history-store.js:218 | `getSettingRecord` | | | | | unread |
+| IM-113 | inventory-master/backend/history-store.js:225 | `setSetting` | | | | | unread |
+| IM-114 | inventory-master/backend/history-store.js:237 | `inTransaction` | | | | | unread |
+| IM-115 | inventory-master/backend/live-inventory.js:24 | `splitList` | | | | | unread |
+| IM-116 | inventory-master/backend/live-inventory.js:31 | `noteStatusFor` | | | | | unread |
+| IM-117 | inventory-master/backend/live-inventory.js:44 | `buildLiveRows` | | | | | unread |
+| IM-118 | inventory-master/backend/live-inventory.js:100 | `buildStatusSummary` | | | | | unread |
+| IM-119 | inventory-master/backend/live-inventory.js:101 | `sourceMode` | | | | | unread |
+| IM-120 | inventory-master/backend/live-inventory.js:118 | `dateManualSources` | | | | | unread |
+| IM-121 | inventory-master/backend/live-inventory.js:126 | `buildCache` | | | | | unread |
+| IM-122 | inventory-master/backend/live-inventory.js:146 | `loadLiveCache` | | | | | unread |
+| IM-123 | inventory-master/backend/live-inventory.js:150 | `saveLiveCache` | | | | | unread |
+| IM-124 | inventory-master/backend/live-inventory.js:157 | `cacheStatus` | | | | | unread |
+| IM-125 | inventory-master/backend/live-inventory.js:164 | `noStoreHeaders` | | | | | unread |
+| IM-126 | inventory-master/backend/live-inventory.js:175 | `trimPipelineOptsForPersistence` | | | | | unread |
+| IM-127 | inventory-master/backend/live-inventory.js:183 | `saveLastJobForRefresh` | | | | | unread |
+| IM-128 | inventory-master/backend/live-inventory.js:191 | `loadLastJobForRefresh` | | | | | unread |
+| IM-129 | inventory-master/backend/live-inventory.js:195 | `clearLiveCache` | | | | | unread |
+| IM-130 | inventory-master/backend/live-inventory.js:206 | `hasAnyLiveApiSourceConfigured` | | | | | unread |
+| IM-131 | inventory-master/backend/live-inventory.js:219 | `matchesFilters` | | | | | unread |
+| IM-132 | inventory-master/backend/live-inventory.js:259 | `sourceLabelToKey` | | | | | unread |
+| IM-133 | inventory-master/backend/live-inventory.js:273 | `sortRows` | | | | | unread |
+| IM-134 | inventory-master/backend/live-inventory.js:289 | `filterLiveRows` | | | | | unread |
+| IM-135 | inventory-master/backend/live-inventory.js:294 | `queryLiveRows` | | | | | unread |
+| IM-136 | inventory-master/backend/live-inventory.js:309 | `csvCell` | | | | | unread |
+| IM-137 | inventory-master/backend/live-inventory.js:318 | `exportCsv` | | | | | unread |
+| IM-138 | inventory-master/backend/location-logic-client.js:15 | `isSafeFilterValue` | | | | | unread |
+| IM-139 | inventory-master/backend/location-logic-client.js:21 | `quoteValue` | | | | | unread |
+| IM-140 | inventory-master/backend/location-logic-client.js:31 | `buildFilterExpression` | | | | | unread |
+| IM-141 | inventory-master/backend/location-logic-client.js:51 | `buildRequestUrl` | | | | | unread |
+| IM-142 | inventory-master/backend/location-logic-client.js:66 | `sanitizedEndpoint` | | | | | unread |
+| IM-143 | inventory-master/backend/location-logic-secret.js:8 | `loadKey` | | | | | unread |
+| IM-144 | inventory-master/backend/location-logic-secret.js:13 | `keyConfigured` | | | | | unread |
+| IM-145 | inventory-master/backend/location-logic-secret.js:17 | `saveKey` | | | | | unread |
+| IM-146 | inventory-master/backend/location-logic-secret.js:25 | `clearKey` | | | | | unread |
+| IM-147 | inventory-master/backend/mailBridge.js:14 | `tryRequire` | | | | | unread |
+| IM-148 | inventory-master/backend/mailBridge.js:35 | `readJsonSafe` | | | | | unread |
+| IM-149 | inventory-master/backend/mailBridge.js:42 | `firstNonEmpty` | | | | | unread |
+| IM-150 | inventory-master/backend/mailBridge.js:57 | `buildSmtpConfig` | | | | | unread |
+| IM-151 | inventory-master/backend/mailBridge.js:81 | `sendMail` | | | | | unread |
+| IM-152 | inventory-master/backend/mailBridge.js:97 | `verifySmtp` | | | | | unread |
+| IM-153 | inventory-master/backend/manageengine-client.js:9 | `normalizeBaseUrl` | | | | | unread |
+| IM-154 | inventory-master/backend/manageengine-client.js:16 | `buildRequestOptions` | | | | | unread |
+| IM-155 | inventory-master/backend/manageengine-client.js:27 | `providerDetail` | | | | | unread |
+| IM-156 | inventory-master/backend/manageengine-client.js:28 | `clean` | | | | | unread |
+| IM-157 | inventory-master/backend/manageengine-client.js:38 | `providerError` | | | | | unread |
+| IM-158 | inventory-master/backend/manageengine-client.js:43 | `requestJson` | | | | | unread |
+| IM-159 | inventory-master/backend/manageengine-client.js:76 | `objectValueCaseInsensitive` | | | | | unread |
+| IM-160 | inventory-master/backend/manageengine-client.js:82 | `responseContainer` | | | | | unread |
+| IM-161 | inventory-master/backend/manageengine-client.js:86 | `parsePage` | | | | | unread |
+| IM-162 | inventory-master/backend/manageengine-client.js:97 | `fetchAll` | | | | | unread |
+| IM-163 | inventory-master/backend/manageengine-client.js:110 | `probe` | | | | | unread |
+| IM-164 | inventory-master/backend/manageengine-client.js:129 | `sync` | | | | | unread |
+| IM-165 | inventory-master/backend/manageengine-client.js:133 | `query` | | | | | unread |
+| IM-166 | inventory-master/backend/manageengine-secret.js:10 | `loadToken` | | | | | unread |
+| IM-167 | inventory-master/backend/manageengine-secret.js:15 | `tokenConfigured` | | | | | unread |
+| IM-168 | inventory-master/backend/manageengine-secret.js:19 | `saveToken` | | | | | unread |
+| IM-169 | inventory-master/backend/manageengine-secret.js:27 | `clearToken` | | | | | unread |
+| IM-170 | inventory-master/backend/manageengine-secret.js:32 | `loadTrustedCa` | | | | | unread |
+| IM-171 | inventory-master/backend/manageengine-secret.js:37 | `caConfigured` | | | | | unread |
+| IM-172 | inventory-master/backend/manageengine-secret.js:41 | `normalizeCaPem` | | | | | unread |
+| IM-173 | inventory-master/backend/manageengine-secret.js:52 | `saveTrustedCa` | | | | | unread |
+| IM-174 | inventory-master/backend/manageengine-secret.js:59 | `clearTrustedCa` | | | | | unread |
+| IM-175 | inventory-master/backend/module.js:76 | `forgetFinishedJobs` | | | | | unread |
+| IM-176 | inventory-master/backend/module.js:83 | `closeInterruptedRuns` | | | | | unread |
+| IM-177 | inventory-master/backend/module.js:98 | `deadlineUsers` | | | | | unread |
+| IM-178 | inventory-master/backend/module.js:100 | `pruneUploads` | | | | | unread |
+| IM-179 | inventory-master/backend/module.js:121 | `runHousekeeping` | | | | | unread |
+| IM-180 | inventory-master/backend/module.js:144 | `loadSourceSettings` | | | | | unread |
+| IM-181 | inventory-master/backend/module.js:148 | `destination` | | | | | unread |
+| IM-182 | inventory-master/backend/module.js:168 | `withSecretFlags` | | | | | unread |
+| IM-183 | inventory-master/backend/module.js:184 | `storeSourceSettings` | | | | | unread |
+| IM-184 | inventory-master/backend/module.js:201 | `publicSourceSettings` | | | | | unread |
+| IM-185 | inventory-master/backend/module.js:267 | `safeAdError` | | | | | unread |
+| IM-186 | inventory-master/backend/module.js:273 | `saveSourceStatus` | | | | | unread |
+| IM-187 | inventory-master/backend/module.js:283 | `syncLiveAd` | | | | | unread |
+| IM-188 | inventory-master/backend/module.js:317 | `isManageEngineTlsError` | | | | | unread |
+| IM-189 | inventory-master/backend/module.js:321 | `safeManageEngineError` | | | | | unread |
+| IM-190 | inventory-master/backend/module.js:331 | `manageEngineErrorLogFields` | | | | | unread |
+| IM-191 | inventory-master/backend/module.js:336 | `manageEnginePartialError` | | | | | unread |
+| IM-192 | inventory-master/backend/module.js:344 | `sanitizedManageEngineBaseUrl` | | | | | unread |
+| IM-193 | inventory-master/backend/module.js:349 | `loadManageEngineConfig` | | | | | unread |
+| IM-194 | inventory-master/backend/module.js:365 | `syncManageEngine` | | | | | unread |
+| IM-195 | inventory-master/backend/module.js:404 | `loadSophosConfig` | | | | | unread |
+| IM-196 | inventory-master/backend/module.js:413 | `syncSophos` | | | | | unread |
+| IM-197 | inventory-master/backend/module.js:454 | `safeLocationLogicSyncError` | | | | | unread |
+| IM-198 | inventory-master/backend/module.js:461 | `loadLocationLogicConfig` | | | | | unread |
+| IM-199 | inventory-master/backend/module.js:480 | `syncLocationLogic` | | | | | unread |
+| IM-200 | inventory-master/backend/module.js:509 | `syncIntune` | | | | | unread |
+| IM-201 | inventory-master/backend/module.js:552 | `syncDefender` | | | | | unread |
+| IM-202 | inventory-master/backend/module.js:599 | `safeGreenboneError` | | | | | unread |
+| IM-203 | inventory-master/backend/module.js:625 | `greenboneErrorLogFields` | | | | | unread |
+| IM-204 | inventory-master/backend/module.js:637 | `loadGreenboneConfig` | | | | | unread |
+| IM-205 | inventory-master/backend/module.js:709 | `persistGreenboneHostKeyFingerprintIfNeeded` | | | | | unread |
+| IM-206 | inventory-master/backend/module.js:725 | `syncGreenbone` | | | | | unread |
+| IM-207 | inventory-master/backend/module.js:793 | `syncOrUseSnapshot` | | | | | unread |
+| IM-208 | inventory-master/backend/module.js:826 | `normalizeRunOwner` | | | | | unread |
+| IM-209 | inventory-master/backend/module.js:830 | `normalizeProgressId` | | | | | unread |
+| IM-210 | inventory-master/backend/module.js:835 | `pruneSourceRunProgress` | | | | | unread |
+| IM-211 | inventory-master/backend/module.js:842 | `saveSourceRunProgress` | | | | | unread |
+| IM-212 | inventory-master/backend/module.js:858 | `publicSourceRunProgress` | | | | | unread |
+| IM-213 | inventory-master/backend/module.js:864 | `loadVulnerabilityExceptionPolicy` | | | | | unread |
+| IM-214 | inventory-master/backend/module.js:871 | `vulnerabilityExceptionPolicyState` | | | | | unread |
+| IM-215 | inventory-master/backend/module.js:882 | `settingsCapabilities` | | | | | unread |
+| IM-216 | inventory-master/backend/module.js:896 | `saveVulnerabilityExceptionPolicy` | | | | | unread |
+| IM-217 | inventory-master/backend/module.js:922 | `summarizeSourceProgress` | | | | | unread |
+| IM-218 | inventory-master/backend/module.js:931 | `conciseProgressError` | | | | | unread |
+| IM-219 | inventory-master/backend/module.js:937 | `sanitizePersistedRunValue` | | | | | unread |
+| IM-220 | inventory-master/backend/module.js:947 | `persistRunSnapshot` | | | | | unread |
+| IM-221 | inventory-master/backend/module.js:954 | `enabledRunSourceKeys` | | | | | unread |
+| IM-222 | inventory-master/backend/module.js:958 | `sourceRunSyncValidation` | | | | | unread |
+| IM-223 | inventory-master/backend/module.js:968 | `coverageNotApplicable` | | | | | unread |
+| IM-224 | inventory-master/backend/module.js:976 | `persistedCoverageValidation` | | | | | unread |
+| IM-225 | inventory-master/backend/module.js:999 | `requireRunReadyForReview` | | | | | unread |
+| IM-226 | inventory-master/backend/module.js:1007 | `getRunSnapshot` | | | | | unread |
+| IM-227 | inventory-master/backend/module.js:1017 | `pruneRunSnapshots` | | | | | unread |
+| IM-228 | inventory-master/backend/module.js:1024 | `sourceEnabledForRun` | | | | | unread |
+| IM-229 | inventory-master/backend/module.js:1028 | `runSingleSourceSync` | | | | | unread |
+| IM-230 | inventory-master/backend/module.js:1118 | `defaultRunSourceStatus` | | | | | unread |
+| IM-231 | inventory-master/backend/module.js:1123 | `createRunSnapshot` | | | | | unread |
+| IM-232 | inventory-master/backend/module.js:1162 | `refreshRunSnapshotSource` | | | | | unread |
+| IM-233 | inventory-master/backend/module.js:1186 | `publicRunSnapshot` | | | | | unread |
+| IM-234 | inventory-master/backend/module.js:1201 | `validEvidenceDate` | | | | | unread |
+| IM-235 | inventory-master/backend/module.js:1206 | `coverageEvidenceDates` | | | | | unread |
+| IM-236 | inventory-master/backend/module.js:1217 | `buildWorkbookMetadata` | | | | | unread |
+| IM-237 | inventory-master/backend/module.js:1248 | `persistedCoverageForWorkbook` | | | | | unread |
+| IM-238 | inventory-master/backend/module.js:1267 | `runSnapshotEntry` | | | | | unread |
+| IM-239 | inventory-master/backend/module.js:1277 | `requiredRunSnapshotEntry` | | | | | unread |
+| IM-240 | inventory-master/backend/module.js:1299 | `loadCoveragePolicy` | | | | | unread |
+| IM-241 | inventory-master/backend/module.js:1304 | `loadCoverageMappings` | | | | | unread |
+| IM-242 | inventory-master/backend/module.js:1307 | `loadCoverageRoutingOverrides` | | | | | unread |
+| IM-243 | inventory-master/backend/module.js:1310 | `currentCoverageConfigFingerprint` | | | | | unread |
+| IM-244 | inventory-master/backend/module.js:1336 | `resolveGreenboneSnapshotForCoverage` | | | | | unread |
+| IM-245 | inventory-master/backend/module.js:1368 | `evaluateVulnerabilityCoverage` | | | | | unread |
+| IM-246 | inventory-master/backend/module.js:1394 | `ensureRunCoverageEvaluation` | | | | | unread |
+| IM-247 | inventory-master/backend/module.js:1403 | `evaluation` | | | | | unread |
+| IM-248 | inventory-master/backend/module.js:1431 | `resolveVulnerabilityCoverageForDiagnostics` | | | | | unread |
+| IM-249 | inventory-master/backend/module.js:1444 | `buildVulnerabilityCoverageReadiness` | | | | | unread |
+| IM-250 | inventory-master/backend/module.js:1479 | `buildVulnerabilityCoverageDiscovery` | | | | | unread |
+| IM-251 | inventory-master/backend/module.js:1498 | `resolveAdSource` | | | | | unread |
+| IM-252 | inventory-master/backend/module.js:1506 | `resolveMeSource` | | | | | unread |
+| IM-253 | inventory-master/backend/module.js:1519 | `resolveIntuneSource` | | | | | unread |
+| IM-254 | inventory-master/backend/module.js:1540 | `resolveLlSource` | | | | | unread |
+| IM-255 | inventory-master/backend/module.js:1550 | `resolveSophosSource` | | | | | unread |
+| IM-256 | inventory-master/backend/module.js:1571 | `resolveMdrSource` | | | | | unread |
+| IM-257 | inventory-master/backend/module.js:1613 | `assignUploadId` | | | | | unread |
+| IM-258 | inventory-master/backend/module.js:1618 | `isPathInside` | | | | | unread |
+| IM-259 | inventory-master/backend/module.js:1626 | `requiredAssignmentKeys` | | | | | unread |
+| IM-260 | inventory-master/backend/module.js:1636 | `resolveUploadedPath` | | | | | unread |
+| IM-261 | inventory-master/backend/module.js:1659 | `buildRawArchive` | | | | | unread |
+| IM-262 | inventory-master/backend/module.js:1693 | `canAccessJob` | | | | | unread |
+| IM-263 | inventory-master/backend/module.js:1699 | `canAccessRun` | | | | | unread |
+| IM-264 | inventory-master/backend/module.js:1712 | `planReportAttachment` | | | | | unread |
+| IM-265 | inventory-master/backend/module.js:1728 | `maybeAutoSendReport` | | | | | unread |
+| IM-266 | inventory-master/backend/module.js:1770 | `publicRun` | | | | | unread |
+| IM-267 | inventory-master/backend/module.js:1792 | `clearInventoryHistoryFiles` | | | | | unread |
+| IM-268 | inventory-master/backend/module.js:1801 | `removeLinkedFile` | | | | | unread |
+| IM-269 | inventory-master/backend/module.js:1823 | `isJobId` | | | | | unread |
+| IM-270 | inventory-master/backend/module.js:1847 | `resolveAssignmentPaths` | | | | | unread |
+| IM-271 | inventory-master/backend/module.js:1869 | `buildRequiredEndpointNotesPreview` | | | | | unread |
+| IM-272 | inventory-master/backend/module.js:1927 | `buildCurrentRunPipelineOptions` | | | | | unread |
+| IM-273 | inventory-master/backend/module.js:1959 | `checklistUserId` | | | | | unread |
+| IM-274 | inventory-master/backend/module.js:1966 | `normalizeChecklistUsers` | | | | | unread |
+| IM-275 | inventory-master/backend/module.js:1977 | `suggestedAssignmentTeam` | | | | | unread |
+| IM-276 | inventory-master/backend/module.js:1987 | `suggestedOwner` | | | | | unread |
+| IM-277 | inventory-master/backend/module.js:2007 | `buildRouter` | | | | | unread |
+| IM-278 | inventory-master/backend/module.js:2025 | `checklistUsers` | | | | | unread |
+| IM-279 | inventory-master/backend/module.js:2030 | `findChecklistUser` | | | | | unread |
+| IM-280 | inventory-master/backend/module.js:2031 | `actorFromRequest` | | | | | unread |
+| IM-281 | inventory-master/backend/module.js:2036 | `requestIsAdmin` | | | | | unread |
+| IM-282 | inventory-master/backend/module.js:2042 | `saveNotesForRequest` | | | | | unread |
+| IM-283 | inventory-master/backend/module.js:2059 | `decorateVulnerabilityResult` | | | | | unread |
+| IM-284 | inventory-master/backend/module.js:2062 | `automationFor` | | | | | unread |
+| IM-285 | inventory-master/backend/module.js:2080 | `requestOwnsRun` | | | | | unread |
+| IM-286 | inventory-master/backend/module.js:2099 | `GET /api/source-settings/public` | | | | | unread |
+| IM-287 | inventory-master/backend/module.js:2107 | `GET /api/source-runs` | | | | | unread |
+| IM-288 | inventory-master/backend/module.js:2119 | `GET /api/source-run-progress/:progressId` | | | | | unread |
+| IM-289 | inventory-master/backend/module.js:2134 | `runSourceRunSync` | | | | | unread |
+| IM-290 | inventory-master/backend/module.js:2189 | `POST /api/source-run/sync` | | | | | unread |
+| IM-291 | inventory-master/backend/module.js:2209 | `POST /api/source-run/:runId/sync/:source` | | | | | unread |
+| IM-292 | inventory-master/backend/module.js:2238 | `GET /api/source-run/:runId` | | | | | unread |
+| IM-293 | inventory-master/backend/module.js:2245 | `POST /api/source-run/:runId/coverage/evaluate` | | | | | unread |
+| IM-294 | inventory-master/backend/module.js:2271 | `POST /api/vulnerability-coverage/evaluate` | | | | | unread |
+| IM-295 | inventory-master/backend/module.js:2290 | `POST /api/vulnerability-coverage/readiness` | | | | | unread |
+| IM-296 | inventory-master/backend/module.js:2314 | `POST /api/admin/vulnerability-coverage/discovery` | | | | | unread |
+| IM-297 | inventory-master/backend/module.js:2337 | `GET /api/vulnerability-coverage/:runId` | | | | | unread |
+| IM-298 | inventory-master/backend/module.js:2353 | `analyticsInput` | | | | | unread |
+| IM-299 | inventory-master/backend/module.js:2369 | `analyticsError` | | | | | unread |
+| IM-300 | inventory-master/backend/module.js:2374 | `analyticsPayload` | | | | | unread |
+| IM-301 | inventory-master/backend/module.js:2377 | `GET /api/analytics/summary` | | | | | unread |
+| IM-302 | inventory-master/backend/module.js:2399 | `GET /api/analytics/technical` | | | | | unread |
+| IM-303 | inventory-master/backend/module.js:2405 | `GET /api/analytics/risk-calendar` | | | | | unread |
+| IM-304 | inventory-master/backend/module.js:2411 | `GET /api/analytics/scanner-anomalies` | | | | | unread |
+| IM-305 | inventory-master/backend/module.js:2417 | `GET /api/analytics/recurring-exceptions` | | | | | unread |
+| IM-306 | inventory-master/backend/module.js:2423 | `GET /api/analytics/export.csv` | | | | | unread |
+| IM-307 | inventory-master/backend/module.js:2436 | `GET /api/vulnerabilities/users` | | | | | unread |
+| IM-308 | inventory-master/backend/module.js:2440 | `GET /api/vulnerability-assignment-policy-options` | | | | | unread |
+| IM-309 | inventory-master/backend/module.js:2444 | `policyError` | | | | | unread |
+| IM-310 | inventory-master/backend/module.js:2449 | `GET /api/admin/vulnerability-assignment-policies` | | | | | unread |
+| IM-311 | inventory-master/backend/module.js:2453 | `POST /api/admin/vulnerability-assignment-policies` | | | | | unread |
+| IM-312 | inventory-master/backend/module.js:2456 | `GET /api/admin/vulnerability-assignment-policies/:policyId` | | | | | unread |
+| IM-313 | inventory-master/backend/module.js:2459 | `PATCH /api/admin/vulnerability-assignment-policies/:policyId` | | | | | unread |
+| IM-314 | inventory-master/backend/module.js:2462 | `POST /api/admin/vulnerability-assignment-policies/:policyId/clone` | | | | | unread |
+| IM-315 | inventory-master/backend/module.js:2465 | `POST /api/admin/vulnerability-assignment-policies/:policyId/preview` | | | | | unread |
+| IM-316 | inventory-master/backend/module.js:2468 | `POST /api/admin/vulnerability-assignment-policies/:policyId/mode` | | | | | unread |
+| IM-317 | inventory-master/backend/module.js:2471 | `POST /api/admin/vulnerability-assignment-policies/:policyId/archive` | | | | | unread |
+| IM-318 | inventory-master/backend/module.js:2474 | `POST /api/admin/vulnerability-assignment-policies/apply` | | | | | unread |
+| IM-319 | inventory-master/backend/module.js:2477 | `POST /api/admin/vulnerability-sla-policies` | | | | | unread |
+| IM-320 | inventory-master/backend/module.js:2480 | `GET /api/admin/vulnerability-sla-policies/:slaPolicyId` | | | | | unread |
+| IM-321 | inventory-master/backend/module.js:2483 | `PATCH /api/admin/vulnerability-sla-policies/:slaPolicyId` | | | | | unread |
+| IM-322 | inventory-master/backend/module.js:2486 | `GET /api/admin/vulnerability-notification-intents` | | | | | unread |
+| IM-323 | inventory-master/backend/module.js:2489 | `POST /api/admin/vulnerability-notification-intents/:intentId/deliver` | | | | | unread |
+| IM-324 | inventory-master/backend/module.js:2492 | `GET /api/vulnerabilities` | | | | | unread |
+| IM-325 | inventory-master/backend/module.js:2496 | `GET /api/vulnerabilities/:findingId` | | | | | unread |
+| IM-326 | inventory-master/backend/module.js:2501 | `POST /api/vulnerabilities/:findingId/assign` | | | | | unread |
+| IM-327 | inventory-master/backend/module.js:2511 | `POST /api/vulnerabilities/:findingId/unassign` | | | | | unread |
+| IM-328 | inventory-master/backend/module.js:2519 | `POST /api/vulnerabilities/:findingId/start-remediation` | | | | | unread |
+| IM-329 | inventory-master/backend/module.js:2531 | `POST /api/vulnerabilities/:findingId/suggestions/:suggestionId/accept` | | | | | unread |
+| IM-330 | inventory-master/backend/module.js:2534 | `POST /api/vulnerabilities/:findingId/suggestions/:suggestionId/dismiss` | | | | | unread |
+| IM-331 | inventory-master/backend/module.js:2537 | `POST /api/vulnerabilities/suggestions/bulk` | | | | | unread |
+| IM-332 | inventory-master/backend/module.js:2540 | `POST /api/vulnerabilities/:findingId/remediation-evidence` | | | | | unread |
+| IM-333 | inventory-master/backend/module.js:2553 | `POST /api/vulnerabilities/:findingId/risk-acceptance-request` | | | | | unread |
+| IM-334 | inventory-master/backend/module.js:2567 | `POST /api/vulnerabilities/:findingId/risk-acceptance` | | | | | unread |
+| IM-335 | inventory-master/backend/module.js:2596 | `GET /api/vulnerability-documents/readiness` | | | | | unread |
+| IM-336 | inventory-master/backend/module.js:2597 | `GET /api/vulnerabilities/:findingId/documents` | | | | | unread |
+| IM-337 | inventory-master/backend/module.js:2601 | `POST /api/vulnerabilities/:findingId/documents/validate` | | | | | unread |
+| IM-338 | inventory-master/backend/module.js:2605 | `generateVulnerabilityDocument` | | | | | unread |
+| IM-339 | inventory-master/backend/module.js:2614 | `POST /api/vulnerabilities/:findingId/documents/remediation` | | | | | unread |
+| IM-340 | inventory-master/backend/module.js:2615 | `POST /api/vulnerabilities/:findingId/documents/risk` | | | | | unread |
+| IM-341 | inventory-master/backend/module.js:2616 | `GET /api/vulnerabilities/:findingId/documents/:documentId/download` | | | | | unread |
+| IM-342 | inventory-master/backend/module.js:2625 | `POST /api/upload` | | | | | unread |
+| IM-343 | inventory-master/backend/module.js:2635 | `nameOf` | | | | | unread |
+| IM-344 | inventory-master/backend/module.js:2647 | `POST /api/generate` | | | | | unread |
+| IM-345 | inventory-master/backend/module.js:2936 | `POST /api/required-endpoint-notes/preview` | | | | | unread |
+| IM-346 | inventory-master/backend/module.js:3024 | `POST /api/admin/device-trace` | | | | | unread |
+| IM-347 | inventory-master/backend/module.js:3071 | `POST /api/admin/required-notes-reconcile` | | | | | unread |
+| IM-348 | inventory-master/backend/module.js:3101 | `POST /api/admin/note-trace` | | | | | unread |
+| IM-349 | inventory-master/backend/module.js:3156 | `POST /api/endpoint-notes` | | | | | unread |
+| IM-350 | inventory-master/backend/module.js:3169 | `GET /api/endpoint-notes/:key/history` | | | | | unread |
+| IM-351 | inventory-master/backend/module.js:3186 | `allReferencedFilesExist` | | | | | unread |
+| IM-352 | inventory-master/backend/module.js:3197 | `exists` | | | | | unread |
+| IM-353 | inventory-master/backend/module.js:3210 | `mostRecentUsableJob` | | | | | unread |
+| IM-354 | inventory-master/backend/module.js:3226 | `resolveLiveSources` | | | | | unread |
+| IM-355 | inventory-master/backend/module.js:3257 | `liveSourceOptions` | | | | | unread |
+| IM-356 | inventory-master/backend/module.js:3258 | `present` | | | | | unread |
+| IM-357 | inventory-master/backend/module.js:3274 | `liveCacheFrom` | | | | | unread |
+| IM-358 | inventory-master/backend/module.js:3282 | `buildLiveCacheFromSourcesOnly` | | | | | unread |
+| IM-359 | inventory-master/backend/module.js:3291 | `GET /api/inventory/live/status` | | | | | unread |
+| IM-360 | inventory-master/backend/module.js:3310 | `GET /api/inventory/live` | | | | | unread |
+| IM-361 | inventory-master/backend/module.js:3342 | `POST /api/inventory/live/clear` | | | | | unread |
+| IM-362 | inventory-master/backend/module.js:3349 | `GET /api/inventory/live/filters` | | | | | unread |
+| IM-363 | inventory-master/backend/module.js:3353 | `uniq` | | | | | unread |
+| IM-364 | inventory-master/backend/module.js:3364 | `GET /api/inventory/live/export.csv` | | | | | unread |
+| IM-365 | inventory-master/backend/module.js:3383 | `GET /api/inventory/live/:assetKey` | | | | | unread |
+| IM-366 | inventory-master/backend/module.js:3393 | `POST /api/inventory/live/refresh` | | | | | unread |
+| IM-367 | inventory-master/backend/module.js:3464 | `GET /api/jobs/:jobId` | | | | | unread |
+| IM-368 | inventory-master/backend/module.js:3481 | `GET /api/download/:jobId` | | | | | unread |
+| IM-369 | inventory-master/backend/module.js:3493 | `GET /api/history` | | | | | unread |
+| IM-370 | inventory-master/backend/module.js:3499 | `GET /api/history/:runId` | | | | | unread |
+| IM-371 | inventory-master/backend/module.js:3506 | `GET /api/history/:runId/report` | | | | | unread |
+| IM-372 | inventory-master/backend/module.js:3514 | `GET /api/history/:runId/raw` | | | | | unread |
+| IM-373 | inventory-master/backend/module.js:3522 | `POST /api/admin/history/clear` | | | | | unread |
+| IM-374 | inventory-master/backend/module.js:3549 | `GET /api/admin/settings` | | | | | unread |
+| IM-375 | inventory-master/backend/module.js:3571 | `rejectSettings` | | | | | unread |
+| IM-376 | inventory-master/backend/module.js:3574 | `POST /api/admin/settings` | | | | | unread |
+| IM-377 | inventory-master/backend/module.js:3579 | `save` | | | | | unread |
+| IM-378 | inventory-master/backend/module.js:3660 | `POST /api/admin/settings/restore-vulnerability-exception-policy` | | | | | unread |
+| IM-379 | inventory-master/backend/module.js:3681 | `POST /api/admin/settings/reset-classification` | | | | | unread |
+| IM-380 | inventory-master/backend/module.js:3695 | `POST /api/admin/settings/reset-source-expectations` | | | | | unread |
+| IM-381 | inventory-master/backend/module.js:3705 | `POST /api/admin/settings/reset-keywords` | | | | | unread |
+| IM-382 | inventory-master/backend/module.js:3718 | `POST /api/admin/test-classification` | | | | | unread |
+| IM-383 | inventory-master/backend/module.js:3766 | `GET /api/admin/source-settings` | | | | | unread |
+| IM-384 | inventory-master/backend/module.js:3770 | `POST /api/admin/source-settings` | | | | | unread |
+| IM-385 | inventory-master/backend/module.js:3884 | `POST /api/admin/ad/test` | | | | | unread |
+| IM-386 | inventory-master/backend/module.js:3894 | `POST /api/admin/ad/sync` | | | | | unread |
+| IM-387 | inventory-master/backend/module.js:3904 | `GET /api/admin/ad/last-sync` | | | | | unread |
+| IM-388 | inventory-master/backend/module.js:3910 | `GET /admin/manageengine/settings` | | | | | unread |
+| IM-389 | inventory-master/backend/module.js:3914 | `POST /admin/manageengine/settings` | | | | | unread |
+| IM-390 | inventory-master/backend/module.js:3943 | `POST /admin/manageengine/token` | | | | | unread |
+| IM-391 | inventory-master/backend/module.js:3955 | `POST /admin/manageengine/ca` | | | | | unread |
+| IM-392 | inventory-master/backend/module.js:3967 | `POST /admin/manageengine/test` | | | | | unread |
+| IM-393 | inventory-master/backend/module.js:3977 | `POST /admin/manageengine/sync` | | | | | unread |
+| IM-394 | inventory-master/backend/module.js:3996 | `GET /admin/manageengine/last-sync` | | | | | unread |
+| IM-395 | inventory-master/backend/module.js:4002 | `GET /admin/sophos/settings` | | | | | unread |
+| IM-396 | inventory-master/backend/module.js:4006 | `POST /admin/sophos/settings` | | | | | unread |
+| IM-397 | inventory-master/backend/module.js:4034 | `POST /admin/sophos/secret` | | | | | unread |
+| IM-398 | inventory-master/backend/module.js:4046 | `POST /admin/sophos/test` | | | | | unread |
+| IM-399 | inventory-master/backend/module.js:4064 | `POST /admin/sophos/sync` | | | | | unread |
+| IM-400 | inventory-master/backend/module.js:4086 | `GET /admin/sophos/last-sync` | | | | | unread |
+| IM-401 | inventory-master/backend/module.js:4092 | `GET /admin/location-logic/settings` | | | | | unread |
+| IM-402 | inventory-master/backend/module.js:4096 | `POST /admin/location-logic/settings` | | | | | unread |
+| IM-403 | inventory-master/backend/module.js:4124 | `POST /admin/location-logic/key` | | | | | unread |
+| IM-404 | inventory-master/backend/module.js:4136 | `POST /admin/location-logic/test` | | | | | unread |
+| IM-405 | inventory-master/backend/module.js:4149 | `POST /admin/location-logic/sync` | | | | | unread |
+| IM-406 | inventory-master/backend/module.js:4168 | `GET /admin/location-logic/last-sync` | | | | | unread |
+| IM-407 | inventory-master/backend/module.js:4175 | `GET /admin/greenbone/settings` | | | | | unread |
+| IM-408 | inventory-master/backend/module.js:4179 | `POST /admin/greenbone/settings` | | | | | unread |
+| IM-409 | inventory-master/backend/module.js:4220 | `POST /admin/greenbone/secret` | | | | | unread |
+| IM-410 | inventory-master/backend/module.js:4232 | `POST /admin/greenbone/ca` | | | | | unread |
+| IM-411 | inventory-master/backend/module.js:4245 | `POST /admin/greenbone/ssh-secret` | | | | | unread |
+| IM-412 | inventory-master/backend/module.js:4261 | `POST /admin/greenbone/ssh-private-key` | | | | | unread |
+| IM-413 | inventory-master/backend/module.js:4275 | `POST /admin/greenbone/test` | | | | | unread |
+| IM-414 | inventory-master/backend/module.js:4294 | `POST /admin/greenbone/sync` | | | | | unread |
+| IM-415 | inventory-master/backend/module.js:4312 | `GET /admin/greenbone/last-sync` | | | | | unread |
+| IM-416 | inventory-master/backend/module.js:4318 | `GET /admin/intune/settings` | | | | | unread |
+| IM-417 | inventory-master/backend/module.js:4322 | `POST /admin/intune/test` | | | | | unread |
+| IM-418 | inventory-master/backend/module.js:4351 | `POST /admin/intune/sync` | | | | | unread |
+| IM-419 | inventory-master/backend/module.js:4372 | `GET /admin/intune/last-sync` | | | | | unread |
+| IM-420 | inventory-master/backend/module.js:4378 | `GET /admin/defender/settings` | | | | | unread |
+| IM-421 | inventory-master/backend/module.js:4382 | `GET /admin/defender/lookup` | | | | | unread |
+| IM-422 | inventory-master/backend/module.js:4392 | `POST /admin/defender/test` | | | | | unread |
+| IM-423 | inventory-master/backend/module.js:4410 | `POST /admin/defender/sync` | | | | | unread |
+| IM-424 | inventory-master/backend/module.js:4435 | `GET /admin/defender/last-sync` | | | | | unread |
+| IM-425 | inventory-master/backend/module.js:4441 | `POST /api/admin/email-preview` | | | | | unread |
+| IM-426 | inventory-master/backend/module.js:4464 | `POST /api/admin/test-email` | | | | | unread |
+| IM-427 | inventory-master/backend/module.js:4493 | `POST /api/admin/send-latest` | | | | | unread |
+| IM-428 | inventory-master/backend/module.js:4532 | `createModule` | | | | | unread |
+| IM-429 | inventory-master/backend/module.js:4536 | `GET /` | | | | | unread |
+| IM-430 | inventory-master/backend/module.js:4541 | `GET /dashboard` | | | | | unread |
+| IM-431 | inventory-master/backend/module.js:4549 | `attachTo` | | | | | unread |
+| IM-432 | inventory-master/backend/module.js:4553 | `health` | | | | | unread |
+| IM-433 | inventory-master/backend/module.js:4554 | `start` | | | | | unread |
+| IM-434 | inventory-master/backend/module.js:4561 | `stop` | | | | | unread |
+| IM-435 | inventory-master/backend/note-store.js:11 | `getDb` | | | | | unread |
+| IM-436 | inventory-master/backend/note-store.js:56 | `closeDb` | | | | | unread |
+| IM-437 | inventory-master/backend/note-store.js:63 | `setDbPathForTests` | | | | | unread |
+| IM-438 | inventory-master/backend/note-store.js:72 | `loadNotes` | | | | | unread |
+| IM-439 | inventory-master/backend/note-store.js:86 | `saveNotes` | | | | | unread |
+| IM-440 | inventory-master/backend/note-store.js:110 | `rowToEndpointNote` | | | | | unread |
+| IM-441 | inventory-master/backend/note-store.js:125 | `loadEndpointNotes` | | | | | unread |
+| IM-442 | inventory-master/backend/note-store.js:134 | `saveEndpointNotes` | | | | | unread |
+| IM-443 | inventory-master/backend/note-store.js:186 | `loadEndpointNoteHistory` | | | | | unread |
+| IM-444 | inventory-master/backend/pipeline/classifier.js:193 | `low` | | | | | unread |
+| IM-445 | inventory-master/backend/pipeline/classifier.js:196 | `matchedKeywords` | | | | | unread |
+| IM-446 | inventory-master/backend/pipeline/classifier.js:209 | `classifyByType` | | | | | unread |
+| IM-447 | inventory-master/backend/pipeline/classifier.js:249 | `classifyByOS` | | | | | unread |
+| IM-448 | inventory-master/backend/pipeline/classifier.js:277 | `classifyByHostname` | | | | | unread |
+| IM-449 | inventory-master/backend/pipeline/classifier.js:308 | `classifyDevice` | | | | | unread |
+| IM-450 | inventory-master/backend/pipeline/classifier.js:333 | `deviceTypeLabel` | | | | | unread |
+| IM-451 | inventory-master/backend/pipeline/classifier.js:337 | `isWindowsServerOS` | | | | | unread |
+| IM-452 | inventory-master/backend/pipeline/classifier.js:342 | `isWindowsClientOS` | | | | | unread |
+| IM-453 | inventory-master/backend/pipeline/classifier.js:348 | `isLinuxOS` | | | | | unread |
+| IM-454 | inventory-master/backend/pipeline/classifier.js:353 | `isUnixOS` | | | | | unread |
+| IM-455 | inventory-master/backend/pipeline/classifier.js:358 | `isVmwareEsxiText` | | | | | unread |
+| IM-456 | inventory-master/backend/pipeline/classifier.js:363 | `isApplianceLikeText` | | | | | unread |
+| IM-457 | inventory-master/backend/pipeline/classifier.js:368 | `listIncludes` | | | | | unread |
+| IM-458 | inventory-master/backend/pipeline/classifier.js:376 | `baseMatrixKeyForClassification` | | | | | unread |
+| IM-459 | inventory-master/backend/pipeline/classifier.js:397 | `sourceExpectedFor` | | | | | unread |
+| IM-460 | inventory-master/backend/pipeline/classifier.js:402 | `intuneEligibility` | | | | | unread |
+| IM-461 | inventory-master/backend/pipeline/classifier.js:416 | `sophosEligibility` | | | | | unread |
+| IM-462 | inventory-master/backend/pipeline/classifier.js:425 | `manageEngineEligibility` | | | | | unread |
+| IM-463 | inventory-master/backend/pipeline/classifier.js:441 | `adEligibility` | | | | | unread |
+| IM-464 | inventory-master/backend/pipeline/classifier.js:463 | `locationLogicEligibility` | | | | | unread |
+| IM-465 | inventory-master/backend/pipeline/classifier.js:472 | `normalizeStringList` | | | | | unread |
+| IM-466 | inventory-master/backend/pipeline/classifier.js:481 | `normalizeBoolean` | | | | | unread |
+| IM-467 | inventory-master/backend/pipeline/classifier.js:490 | `own` | | | | | unread |
+| IM-468 | inventory-master/backend/pipeline/classifier.js:494 | `normalizeSummaryEligibility` | | | | | unread |
+| IM-469 | inventory-master/backend/pipeline/classifier.js:564 | `buildSourceExpectationsFromLegacy` | | | | | unread |
+| IM-470 | inventory-master/backend/pipeline/classifier.js:625 | `normalizeSourceExpectations` | | | | | unread |
+| IM-471 | inventory-master/backend/pipeline/classifier.js:650 | `normalizeClassificationRules` | | | | | unread |
+| IM-472 | inventory-master/backend/pipeline/classifier.js:671 | `validateClassificationRules` | | | | | unread |
+| IM-473 | inventory-master/backend/pipeline/consolidator.js:26 | `mdrProviderLabel` | | | | | unread |
+| IM-474 | inventory-master/backend/pipeline/consolidator.js:35 | `extractField` | | | | | unread |
+| IM-475 | inventory-master/backend/pipeline/consolidator.js:45 | `normalizeAD` | | | | | unread |
+| IM-476 | inventory-master/backend/pipeline/consolidator.js:59 | `normalizeLL` | | | | | unread |
+| IM-477 | inventory-master/backend/pipeline/consolidator.js:76 | `normalizeSophos` | | | | | unread |
+| IM-478 | inventory-master/backend/pipeline/consolidator.js:91 | `normalizeME` | | | | | unread |
+| IM-479 | inventory-master/backend/pipeline/consolidator.js:106 | `normalizeIntune` | | | | | unread |
+| IM-480 | inventory-master/backend/pipeline/consolidator.js:122 | `normalizeDefender` | | | | | unread |
+| IM-481 | inventory-master/backend/pipeline/consolidator.js:139 | `activityTime` | | | | | unread |
+| IM-482 | inventory-master/backend/pipeline/consolidator.js:142 | `supersedes` | | | | | unread |
+| IM-483 | inventory-master/backend/pipeline/consolidator.js:147 | `domainOf` | | | | | unread |
+| IM-484 | inventory-master/backend/pipeline/consolidator.js:160 | `isNetworkEligibleLL` | | | | | unread |
+| IM-485 | inventory-master/backend/pipeline/consolidator.js:165 | `buildNetworkSheet` | | | | | unread |
+| IM-486 | inventory-master/backend/pipeline/consolidator.js:199 | `recommendedNote` | | | | | unread |
+| IM-487 | inventory-master/backend/pipeline/consolidator.js:225 | `consolidate` | | | | | unread |
+| IM-488 | inventory-master/backend/pipeline/consolidator.js:238 | `progress` | | | | | unread |
+| IM-489 | inventory-master/backend/pipeline/consolidator.js:246 | `named` | | | | | unread |
+| IM-490 | inventory-master/backend/pipeline/consolidator.js:252 | `countRepeat` | | | | | unread |
+| IM-491 | inventory-master/backend/pipeline/consolidator.js:260 | `upsert` | | | | | unread |
+| IM-492 | inventory-master/backend/pipeline/consolidator.js:421 | `worker` | | | | | unread |
+| IM-493 | inventory-master/backend/pipeline/consolidator.js:448 | `bestDisplayName` | | | | | unread |
+| IM-494 | inventory-master/backend/pipeline/consolidator.js:460 | `bestOS` | | | | | unread |
+| IM-495 | inventory-master/backend/pipeline/excel-exporter.js:12 | `blankSafe` | | | | | unread |
+| IM-496 | inventory-master/backend/pipeline/excel-exporter.js:44 | `applyFont` | | | | | unread |
+| IM-497 | inventory-master/backend/pipeline/excel-exporter.js:48 | `applyFill` | | | | | unread |
+| IM-498 | inventory-master/backend/pipeline/excel-exporter.js:52 | `applyBorder` | | | | | unread |
+| IM-499 | inventory-master/backend/pipeline/excel-exporter.js:57 | `autoWidth` | | | | | unread |
+| IM-500 | inventory-master/backend/pipeline/excel-exporter.js:120 | `safeSheetName` | | | | | unread |
+| IM-501 | inventory-master/backend/pipeline/excel-exporter.js:129 | `displayHeader` | | | | | unread |
+| IM-502 | inventory-master/backend/pipeline/excel-exporter.js:133 | `writeMasterSheet` | | | | | unread |
+| IM-503 | inventory-master/backend/pipeline/excel-exporter.js:188 | `writeNetworkSheet` | | | | | unread |
+| IM-504 | inventory-master/backend/pipeline/excel-exporter.js:219 | `writeDebugSheet` | | | | | unread |
+| IM-505 | inventory-master/backend/pipeline/excel-exporter.js:241 | `writeSummarySheet` | | | | | unread |
+| IM-506 | inventory-master/backend/pipeline/excel-exporter.js:315 | `writeActionSheet` | | | | | unread |
+| IM-507 | inventory-master/backend/pipeline/excel-exporter.js:357 | `writeMetricsRow` | | | | | unread |
+| IM-508 | inventory-master/backend/pipeline/excel-exporter.js:370 | `writeCoverageTableRows` | | | | | unread |
+| IM-509 | inventory-master/backend/pipeline/excel-exporter.js:402 | `writeVulnerabilityCoverageSheet` | | | | | unread |
+| IM-510 | inventory-master/backend/pipeline/excel-exporter.js:455 | `writeVulnerabilityExceptionsSheet` | | | | | unread |
+| IM-511 | inventory-master/backend/pipeline/excel-exporter.js:496 | `unlinkOmittedSheets` | | | | | unread |
+| IM-512 | inventory-master/backend/pipeline/excel-exporter.js:503 | `exportExcel` | | | | | unread |
+| IM-513 | inventory-master/backend/pipeline/excel-exporter.js:547 | `metadataValue` | | | | | unread |
+| IM-514 | inventory-master/backend/pipeline/hostname-parser.js:10 | `parseHostname` | | | | | unread |
+| IM-515 | inventory-master/backend/pipeline/hostname-parser.js:26 | `sameStructuralClass` | | | | | unread |
+| IM-516 | inventory-master/backend/pipeline/hostname-parser.js:37 | `sameNumbers` | | | | | unread |
+| IM-517 | inventory-master/backend/pipeline/hostname-parser.js:38 | `numbers` | | | | | unread |
+| IM-518 | inventory-master/backend/pipeline/hostname-parser.js:46 | `scoreHostnameCandidates` | | | | | unread |
+| IM-519 | inventory-master/backend/pipeline/ip-validator.js:24 | `parseDate` | | | | | unread |
+| IM-520 | inventory-master/backend/pipeline/ip-validator.js:45 | `decideIP` | | | | | unread |
+| IM-521 | inventory-master/backend/pipeline/ip-validator.js:97 | `resolveIPv4` | | | | | unread |
+| IM-522 | inventory-master/backend/pipeline/ip-validator.js:121 | `applyVAFindingStatus` | | | | | unread |
+| IM-523 | inventory-master/backend/pipeline/normalizers.js:4 | `normalizeHostname` | | | | | unread |
+| IM-524 | inventory-master/backend/pipeline/normalizers.js:21 | `isValidIPv4` | | | | | unread |
+| IM-525 | inventory-master/backend/pipeline/normalizers.js:30 | `extractIPs` | | | | | unread |
+| IM-526 | inventory-master/backend/pipeline/normalizers.js:46 | `pickFirstValidIP` | | | | | unread |
+| IM-527 | inventory-master/backend/pipeline/normalizers.js:54 | `normalizeOS` | | | | | unread |
+| IM-528 | inventory-master/backend/pipeline/normalizers.js:61 | `bucketOS` | | | | | unread |
+| IM-529 | inventory-master/backend/pipeline/normalizers.js:81 | `osSpecificityScore` | | | | | unread |
+| IM-530 | inventory-master/backend/pipeline/normalizers.js:93 | `cleanCell` | | | | | unread |
+| IM-531 | inventory-master/backend/pipeline/pipeline.js:27 | `projectionIdentity` | | | | | unread |
+| IM-532 | inventory-master/backend/pipeline/pipeline.js:29 | `addUniqueProjection` | | | | | unread |
+| IM-533 | inventory-master/backend/pipeline/pipeline.js:37 | `buildCoverageProjectionCollection` | | | | | unread |
+| IM-534 | inventory-master/backend/pipeline/pipeline.js:52 | `projectedCoverageForInventoryRow` | | | | | unread |
+| IM-535 | inventory-master/backend/pipeline/pipeline.js:68 | `applyProjectedCoverageToInventoryRow` | | | | | unread |
+| IM-536 | inventory-master/backend/pipeline/pipeline.js:86 | `withCoverageNoteItems` | | | | | unread |
+| IM-537 | inventory-master/backend/pipeline/pipeline.js:101 | `endpointNoteBuildOpts` | | | | | unread |
+| IM-538 | inventory-master/backend/pipeline/pipeline.js:147 | `sourceWarnings` | | | | | unread |
+| IM-539 | inventory-master/backend/pipeline/pipeline.js:159 | `parseVulnerabilityReports` | | | | | unread |
+| IM-540 | inventory-master/backend/pipeline/pipeline.js:180 | `collectKnownAssetIPs` | | | | | unread |
+| IM-541 | inventory-master/backend/pipeline/pipeline.js:196 | `applyOutputOptions` | | | | | unread |
+| IM-542 | inventory-master/backend/pipeline/pipeline.js:217 | `computeMissingSystems` | | | | | unread |
+| IM-543 | inventory-master/backend/pipeline/pipeline.js:244 | `probableGeneratedOutput` | | | | | unread |
+| IM-544 | inventory-master/backend/pipeline/pipeline.js:261 | `rankSophosDetection` | | | | | unread |
+| IM-545 | inventory-master/backend/pipeline/pipeline.js:270 | `compareRank` | | | | | unread |
+| IM-546 | inventory-master/backend/pipeline/pipeline.js:276 | `buildAutoMapping` | | | | | unread |
+| IM-547 | inventory-master/backend/pipeline/pipeline.js:379 | `buildInventoryData` | | | | | unread |
+| IM-548 | inventory-master/backend/pipeline/pipeline.js:618 | `previewEndpointNotes` | | | | | unread |
+| IM-549 | inventory-master/backend/pipeline/pipeline.js:631 | `noteKeyDevice` | | | | | unread |
+| IM-550 | inventory-master/backend/pipeline/pipeline.js:635 | `explainNotBlocking` | | | | | unread |
+| IM-551 | inventory-master/backend/pipeline/pipeline.js:644 | `reconcileRequiredNotes` | | | | | unread |
+| IM-552 | inventory-master/backend/pipeline/pipeline.js:747 | `traceDevice` | | | | | unread |
+| IM-553 | inventory-master/backend/pipeline/pipeline.js:835 | `runPipeline` | | | | | unread |
+| IM-554 | inventory-master/backend/pipeline/pipeline.js:909 | `detectSources` | | | | | unread |
+| IM-555 | inventory-master/backend/pipeline/readers.js:13 | `decodeText` | | | | | unread |
+| IM-556 | inventory-master/backend/pipeline/readers.js:24 | `headerDelimiter` | | | | | unread |
+| IM-557 | inventory-master/backend/pipeline/readers.js:26 | `count` | | | | | unread |
+| IM-558 | inventory-master/backend/pipeline/readers.js:30 | `parseCsv` | | | | | unread |
+| IM-559 | inventory-master/backend/pipeline/readers.js:45 | `readCsv` | | | | | unread |
+| IM-560 | inventory-master/backend/pipeline/readers.js:51 | `assertWorkbookSize` | | | | | unread |
+| IM-561 | inventory-master/backend/pipeline/readers.js:61 | `readXlsx` | | | | | unread |
+| IM-562 | inventory-master/backend/pipeline/readers.js:81 | `cellObjectText` | | | | | unread |
+| IM-563 | inventory-master/backend/pipeline/readers.js:93 | `worksheetToRows` | | | | | unread |
+| IM-564 | inventory-master/backend/pipeline/readers.js:121 | `readIntune` | | | | | unread |
+| IM-565 | inventory-master/backend/pipeline/readers.js:149 | `readFile` | | | | | unread |
+| IM-566 | inventory-master/backend/pipeline/readers.js:163 | `findIPColumn` | | | | | unread |
+| IM-567 | inventory-master/backend/pipeline/readers.js:180 | `readVulnerabilityReport` | | | | | unread |
+| IM-568 | inventory-master/backend/pipeline/sequence-matcher.js:7 | `findLongestMatch` | | | | | unread |
+| IM-569 | inventory-master/backend/pipeline/sequence-matcher.js:28 | `countMatchingChars` | | | | | unread |
+| IM-570 | inventory-master/backend/pipeline/sequence-matcher.js:41 | `ratio` | | | | | unread |
+| IM-571 | inventory-master/backend/pipeline/source-detector.js:18 | `normCol` | | | | | unread |
+| IM-572 | inventory-master/backend/pipeline/source-detector.js:22 | `columnMatchScore` | | | | | unread |
+| IM-573 | inventory-master/backend/pipeline/source-detector.js:41 | `filenameScore` | | | | | unread |
+| IM-574 | inventory-master/backend/pipeline/source-detector.js:46 | `locationLogicVariant` | | | | | unread |
+| IM-575 | inventory-master/backend/pipeline/source-detector.js:70 | `detectSource` | | | | | unread |
+| IM-576 | inventory-master/backend/pipeline/source-registry.js:120 | `isNetworkDevice` | | | | | unread |
+| IM-577 | inventory-master/backend/pipeline/source-registry.js:125 | `isComputeDevice` | | | | | unread |
+| IM-578 | inventory-master/backend/pipeline/source-registry.js:130 | `getSource` | | | | | unread |
+| IM-579 | inventory-master/backend/pipeline/summary-builder.js:23 | `systemPresent` | | | | | unread |
+| IM-580 | inventory-master/backend/pipeline/summary-builder.js:28 | `countSystems` | | | | | unread |
+| IM-581 | inventory-master/backend/pipeline/summary-builder.js:32 | `pct` | | | | | unread |
+| IM-582 | inventory-master/backend/pipeline/summary-builder.js:37 | `severityForCoverage` | | | | | unread |
+| IM-583 | inventory-master/backend/pipeline/summary-builder.js:43 | `severityForThreshold` | | | | | unread |
+| IM-584 | inventory-master/backend/pipeline/summary-builder.js:64 | `severityForOpenAndActionable` | | | | | unread |
+| IM-585 | inventory-master/backend/pipeline/summary-builder.js:80 | `actionableRatio` | | | | | unread |
+| IM-586 | inventory-master/backend/pipeline/summary-builder.js:85 | `groupBy` | | | | | unread |
+| IM-587 | inventory-master/backend/pipeline/summary-builder.js:94 | `isYes` | | | | | unread |
+| IM-588 | inventory-master/backend/pipeline/summary-builder.js:98 | `debugFor` | | | | | unread |
+| IM-589 | inventory-master/backend/pipeline/summary-builder.js:102 | `deviceType` | | | | | unread |
+| IM-590 | inventory-master/backend/pipeline/summary-builder.js:106 | `displayDeviceType` | | | | | unread |
+| IM-591 | inventory-master/backend/pipeline/summary-builder.js:129 | `presentSystems` | | | | | unread |
+| IM-592 | inventory-master/backend/pipeline/summary-builder.js:133 | `expectedSystems` | | | | | unread |
+| IM-593 | inventory-master/backend/pipeline/summary-builder.js:144 | `expectedMissing` | | | | | unread |
+| IM-594 | inventory-master/backend/pipeline/summary-builder.js:148 | `missingSystemsReason` | | | | | unread |
+| IM-595 | inventory-master/backend/pipeline/summary-builder.js:155 | `actionLink` | | | | | unread |
+| IM-596 | inventory-master/backend/pipeline/summary-builder.js:235 | `applySummaryDisplayPolicy` | | | | | unread |
+| IM-597 | inventory-master/backend/pipeline/summary-builder.js:259 | `makeSheet` | | | | | unread |
+| IM-598 | inventory-master/backend/pipeline/summary-builder.js:267 | `rowFromObject` | | | | | unread |
+| IM-599 | inventory-master/backend/pipeline/summary-builder.js:274 | `yn` | | | | | unread |
+| IM-600 | inventory-master/backend/pipeline/summary-builder.js:284 | `vaFindingStats` | | | | | unread |
+| IM-601 | inventory-master/backend/pipeline/summary-builder.js:296 | `buildEndpointPairs` | | | | | unread |
+| IM-602 | inventory-master/backend/pipeline/summary-builder.js:300 | `buildActionSheets` | | | | | unread |
+| IM-603 | inventory-master/backend/pipeline/summary-builder.js:310 | `rowForItem` | | | | | unread |
+| IM-604 | inventory-master/backend/pipeline/summary-builder.js:322 | `openItemsFor` | | | | | unread |
+| IM-605 | inventory-master/backend/pipeline/summary-builder.js:326 | `sheetForIssue` | | | | | unread |
+| IM-606 | inventory-master/backend/pipeline/summary-builder.js:362 | `sheetRowCount` | | | | | unread |
+| IM-607 | inventory-master/backend/pipeline/summary-builder.js:366 | `countEndpointItems` | | | | | unread |
+| IM-608 | inventory-master/backend/pipeline/summary-builder.js:374 | `buildSummary` | | | | | unread |
+| IM-609 | inventory-master/backend/pipeline/summary-builder.js:480 | `actionableFor` | | | | | unread |
+| IM-610 | inventory-master/backend/pipeline/summary-builder.js:687 | `sheetForTopIssue` | | | | | unread |
+| IM-611 | inventory-master/backend/pipeline/vulnerability-coverage-sheets.js:35 | `rowFromObject` | | | | | unread |
+| IM-612 | inventory-master/backend/pipeline/vulnerability-coverage-sheets.js:42 | `taskName` | | | | | unread |
+| IM-613 | inventory-master/backend/pipeline/vulnerability-coverage-sheets.js:45 | `targetName` | | | | | unread |
+| IM-614 | inventory-master/backend/pipeline/vulnerability-coverage-sheets.js:48 | `scopeLabel` | | | | | unread |
+| IM-615 | inventory-master/backend/pipeline/vulnerability-coverage-sheets.js:51 | `scanGroupLabel` | | | | | unread |
+| IM-616 | inventory-master/backend/pipeline/vulnerability-coverage-sheets.js:54 | `targetedText` | | | | | unread |
+| IM-617 | inventory-master/backend/pipeline/vulnerability-coverage-sheets.js:59 | `targetMembershipText` | | | | | unread |
+| IM-618 | inventory-master/backend/pipeline/vulnerability-coverage-sheets.js:67 | `reportDate` | | | | | unread |
+| IM-619 | inventory-master/backend/pipeline/vulnerability-coverage-sheets.js:70 | `reportHostEvidenceText` | | | | | unread |
+| IM-620 | inventory-master/backend/pipeline/vulnerability-coverage-sheets.js:80 | `findingCount` | | | | | unread |
+| IM-621 | inventory-master/backend/pipeline/vulnerability-coverage-sheets.js:85 | `severityCount` | | | | | unread |
+| IM-622 | inventory-master/backend/pipeline/vulnerability-coverage-sheets.js:88 | `reportHostMatchMethod` | | | | | unread |
+| IM-623 | inventory-master/backend/pipeline/vulnerability-coverage-sheets.js:91 | `workbookStatus` | | | | | unread |
+| IM-624 | inventory-master/backend/pipeline/vulnerability-coverage-sheets.js:104 | `scannerHealth` | | | | | unread |
+| IM-625 | inventory-master/backend/pipeline/vulnerability-coverage-sheets.js:107 | `projectCoverageAsset` | | | | | unread |
+| IM-626 | inventory-master/backend/pipeline/vulnerability-coverage-sheets.js:119 | `candidateSummary` | | | | | unread |
+| IM-627 | inventory-master/backend/pipeline/vulnerability-coverage-sheets.js:134 | `coverageRow` | | | | | unread |
+| IM-628 | inventory-master/backend/pipeline/vulnerability-coverage-sheets.js:164 | `exceptionRow` | | | | | unread |
+| IM-629 | inventory-master/backend/pipeline/vulnerability-coverage-sheets.js:189 | `scanIncompleteExceptionRow` | | | | | unread |
+| IM-630 | inventory-master/backend/pipeline/vulnerability-coverage-sheets.js:219 | `buildMetricsRows` | | | | | unread |
+| IM-631 | inventory-master/backend/pipeline/vulnerability-coverage-sheets.js:258 | `unavailableMetricsRows` | | | | | unread |
+| IM-632 | inventory-master/backend/pipeline/vulnerability-coverage-sheets.js:288 | `buildVulnerabilityCoverageSheetData` | | | | | unread |
+| IM-633 | inventory-master/backend/pipeline/vulnerability-coverage-sheets.js:317 | `buildVulnerabilityExceptionsSheetData` | | | | | unread |
+| IM-634 | inventory-master/backend/pipeline/vulnerability-coverage.js:238 | `normalizeMinimumFindingQod` | | | | | unread |
+| IM-635 | inventory-master/backend/pipeline/vulnerability-coverage.js:244 | `clampInteger` | | | | | unread |
+| IM-636 | inventory-master/backend/pipeline/vulnerability-coverage.js:250 | `clampNumber` | | | | | unread |
+| IM-637 | inventory-master/backend/pipeline/vulnerability-coverage.js:257 | `normalizeScannerHealthPolicy` | | | | | unread |
+| IM-638 | inventory-master/backend/pipeline/vulnerability-coverage.js:288 | `validateScannerHealthPolicy` | | | | | unread |
+| IM-639 | inventory-master/backend/pipeline/vulnerability-coverage.js:294 | `range` | | | | | unread |
+| IM-640 | inventory-master/backend/pipeline/vulnerability-coverage.js:341 | `normalizeCoveragePolicy` | | | | | unread |
+| IM-641 | inventory-master/backend/pipeline/vulnerability-coverage.js:353 | `validateCoveragePolicy` | | | | | unread |
+| IM-642 | inventory-master/backend/pipeline/vulnerability-coverage.js:379 | `normalizeCoverageMapping` | | | | | unread |
+| IM-643 | inventory-master/backend/pipeline/vulnerability-coverage.js:416 | `normalizeCoverageMappings` | | | | | unread |
+| IM-644 | inventory-master/backend/pipeline/vulnerability-coverage.js:420 | `validateCoverageMappings` | | | | | unread |
+| IM-645 | inventory-master/backend/pipeline/vulnerability-coverage.js:475 | `isSourceFlagCode` | | | | | unread |
+| IM-646 | inventory-master/backend/pipeline/vulnerability-coverage.js:483 | `coverageSubClass` | | | | | unread |
+| IM-647 | inventory-master/backend/pipeline/vulnerability-coverage.js:489 | `excludedFromCoverage` | | | | | unread |
+| IM-648 | inventory-master/backend/pipeline/vulnerability-coverage.js:500 | `buildCanonicalCoverageAssets` | | | | | unread |
+| IM-649 | inventory-master/backend/pipeline/vulnerability-coverage.js:532 | `buildCanonicalNetworkCoverageAssets` | | | | | unread |
+| IM-650 | inventory-master/backend/pipeline/vulnerability-coverage.js:551 | `canonicalIdentityKey` | | | | | unread |
+| IM-651 | inventory-master/backend/pipeline/vulnerability-coverage.js:555 | `buildCanonicalCoverageAssetPopulation` | | | | | unread |
+| IM-652 | inventory-master/backend/pipeline/vulnerability-coverage.js:569 | `isInCoveragePolicy` | | | | | unread |
+| IM-653 | inventory-master/backend/pipeline/vulnerability-coverage.js:577 | `resolveExpectedAssets` | | | | | unread |
+| IM-654 | inventory-master/backend/pipeline/vulnerability-coverage.js:590 | `normalizeRoutingOverrides` | | | | | unread |
+| IM-655 | inventory-master/backend/pipeline/vulnerability-coverage.js:598 | `validateRoutingOverrides` | | | | | unread |
+| IM-656 | inventory-master/backend/pipeline/vulnerability-coverage.js:612 | `routingOverrideFor` | | | | | unread |
+| IM-657 | inventory-master/backend/pipeline/vulnerability-coverage.js:616 | `resolveCoverageScope` | | | | | unread |
+| IM-658 | inventory-master/backend/pipeline/vulnerability-coverage.js:629 | `matchesCanonicalTypes` | | | | | unread |
+| IM-659 | inventory-master/backend/pipeline/vulnerability-coverage.js:635 | `resolveCoverageMappingRoute` | | | | | unread |
+| IM-660 | inventory-master/backend/pipeline/vulnerability-coverage.js:664 | `findTaskById` | | | | | unread |
+| IM-661 | inventory-master/backend/pipeline/vulnerability-coverage.js:667 | `findTargetById` | | | | | unread |
+| IM-662 | inventory-master/backend/pipeline/vulnerability-coverage.js:678 | `resolveTaskTarget` | | | | | unread |
+| IM-663 | inventory-master/backend/pipeline/vulnerability-coverage.js:693 | `validateScopeMapping` | | | | | unread |
+| IM-664 | inventory-master/backend/pipeline/vulnerability-coverage.js:714 | `ipToInt` | | | | | unread |
+| IM-665 | inventory-master/backend/pipeline/vulnerability-coverage.js:723 | `classifyHostExpression` | | | | | unread |
+| IM-666 | inventory-master/backend/pipeline/vulnerability-coverage.js:749 | `ipMatchesCidr` | | | | | unread |
+| IM-667 | inventory-master/backend/pipeline/vulnerability-coverage.js:755 | `ipMatchesRange` | | | | | unread |
+| IM-668 | inventory-master/backend/pipeline/vulnerability-coverage.js:769 | `evaluateTargetMembership` | | | | | unread |
+| IM-669 | inventory-master/backend/pipeline/vulnerability-coverage.js:774 | `matchesAnyExpr` | | | | | unread |
+| IM-670 | inventory-master/backend/pipeline/vulnerability-coverage.js:817 | `resolveValidCompletedReport` | | | | | unread |
+| IM-671 | inventory-master/backend/pipeline/vulnerability-coverage.js:832 | `isReportHostEvidenceComplete` | | | | | unread |
+| IM-672 | inventory-master/backend/pipeline/vulnerability-coverage.js:839 | `detectReportHostCountAnomaly` | | | | | unread |
+| IM-673 | inventory-master/backend/pipeline/vulnerability-coverage.js:849 | `reportHostIdentityKey` | | | | | unread |
+| IM-674 | inventory-master/backend/pipeline/vulnerability-coverage.js:875 | `identityProfileForAsset` | | | | | unread |
+| IM-675 | inventory-master/backend/pipeline/vulnerability-coverage.js:879 | `assetEvidence` | | | | | unread |
+| IM-676 | inventory-master/backend/pipeline/vulnerability-coverage.js:892 | `findReportHostCandidate` | | | | | unread |
+| IM-677 | inventory-master/backend/pipeline/vulnerability-coverage.js:894 | `recordMatch` | | | | | unread |
+| IM-678 | inventory-master/backend/pipeline/vulnerability-coverage.js:972 | `parsedSeverity` | | | | | unread |
+| IM-679 | inventory-master/backend/pipeline/vulnerability-coverage.js:979 | `isValidStableResultId` | | | | | unread |
+| IM-680 | inventory-master/backend/pipeline/vulnerability-coverage.js:988 | `canonicalFindingClass` | | | | | unread |
+| IM-681 | inventory-master/backend/pipeline/vulnerability-coverage.js:1006 | `numericQod` | | | | | unread |
+| IM-682 | inventory-master/backend/pipeline/vulnerability-coverage.js:1025 | `classifyGreenboneResult` | | | | | unread |
+| IM-683 | inventory-master/backend/pipeline/vulnerability-coverage.js:1057 | `severityBucket` | | | | | unread |
+| IM-684 | inventory-master/backend/pipeline/vulnerability-coverage.js:1093 | `bindResultsToReportHost` | | | | | unread |
+| IM-685 | inventory-master/backend/pipeline/vulnerability-coverage.js:1138 | `correlateFindingsForHost` | | | | | unread |
+| IM-686 | inventory-master/backend/pipeline/vulnerability-coverage.js:1187 | `findingEvaluationFingerprint` | | | | | unread |
+| IM-687 | inventory-master/backend/pipeline/vulnerability-coverage.js:1210 | `evaluateAssetCoverage` | | | | | unread |
+| IM-688 | inventory-master/backend/pipeline/vulnerability-coverage.js:1314 | `finalizeReportHostDecision` | | | | | unread |
+| IM-689 | inventory-master/backend/pipeline/vulnerability-coverage.js:1353 | `mergeCandidateFindings` | | | | | unread |
+| IM-690 | inventory-master/backend/pipeline/vulnerability-coverage.js:1379 | `relevantCompletedReports` | | | | | unread |
+| IM-691 | inventory-master/backend/pipeline/vulnerability-coverage.js:1388 | `targetDiagnostics` | | | | | unread |
+| IM-692 | inventory-master/backend/pipeline/vulnerability-coverage.js:1400 | `reportProvenance` | | | | | unread |
+| IM-693 | inventory-master/backend/pipeline/vulnerability-coverage.js:1404 | `evaluateAssetCoverageGlobally` | | | | | unread |
+| IM-694 | inventory-master/backend/pipeline/vulnerability-coverage.js:1513 | `sharedFurtherReports` | | | | | unread |
+| IM-695 | inventory-master/backend/pipeline/vulnerability-coverage.js:1538 | `computeCoverageMetrics` | | | | | unread |
+| IM-696 | inventory-master/backend/pipeline/vulnerability-coverage.js:1574 | `evidenceHealthForReport` | | | | | unread |
+| IM-697 | inventory-master/backend/pipeline/vulnerability-coverage.js:1588 | `median` | | | | | unread |
+| IM-698 | inventory-master/backend/pipeline/vulnerability-coverage.js:1595 | `reportCompletedAt` | | | | | unread |
+| IM-699 | inventory-master/backend/pipeline/vulnerability-coverage.js:1599 | `reportDurationSeconds` | | | | | unread |
+| IM-700 | inventory-master/backend/pipeline/vulnerability-coverage.js:1606 | `countResultsForReport` | | | | | unread |
+| IM-701 | inventory-master/backend/pipeline/vulnerability-coverage.js:1610 | `severityDistributionForReport` | | | | | unread |
+| IM-702 | inventory-master/backend/pipeline/vulnerability-coverage.js:1621 | `scannerHealthPolicyForScope` | | | | | unread |
+| IM-703 | inventory-master/backend/pipeline/vulnerability-coverage.js:1633 | `qualifyingScannerHealthReport` | | | | | unread |
+| IM-704 | inventory-master/backend/pipeline/vulnerability-coverage.js:1643 | `reportHealthSnapshot` | | | | | unread |
+| IM-705 | inventory-master/backend/pipeline/vulnerability-coverage.js:1659 | `carryReportHistory` | | | | | unread |
+| IM-706 | inventory-master/backend/pipeline/vulnerability-coverage.js:1679 | `scannerHealthRecommendedAction` | | | | | unread |
+| IM-707 | inventory-master/backend/pipeline/vulnerability-coverage.js:1695 | `scannerHealthFingerprint` | | | | | unread |
+| IM-708 | inventory-master/backend/pipeline/vulnerability-coverage.js:1699 | `evaluateScannerHealthForScope` | | | | | unread |
+| IM-709 | inventory-master/backend/pipeline/vulnerability-coverage.js:1849 | `evaluateScannerHealth` | | | | | unread |
+| IM-710 | inventory-master/backend/pipeline/vulnerability-coverage.js:1866 | `applyScannerHealthToCoverage` | | | | | unread |
+| IM-711 | inventory-master/backend/pipeline/vulnerability-coverage.js:1889 | `attachScannerHealthToPerScope` | | | | | unread |
+| IM-712 | inventory-master/backend/pipeline/vulnerability-coverage.js:1904 | `scopeWithConfiguredAge` | | | | | unread |
+| IM-713 | inventory-master/backend/pipeline/vulnerability-coverage.js:1909 | `applyEvidenceHealth` | | | | | unread |
+| IM-714 | inventory-master/backend/pipeline/vulnerability-coverage.js:1918 | `computePerScopeMetrics` | | | | | unread |
+| IM-715 | inventory-master/backend/pipeline/vulnerability-coverage.js:1970 | `stableConfigFingerprint` | | | | | unread |
+| IM-716 | inventory-master/backend/pipeline/vulnerability-coverage.js:1981 | `expectedAssetsForScopeRoute` | | | | | unread |
+| IM-717 | inventory-master/backend/pipeline/vulnerability-coverage.js:1986 | `recommendationScoreForScope` | | | | | unread |
+| IM-718 | inventory-master/backend/pipeline/vulnerability-coverage.js:2022 | `recommendCoverageMappings` | | | | | unread |
+| IM-719 | inventory-master/backend/pipeline/vulnerability-coverage.js:2062 | `buildCoverageReadiness` | | | | | unread |
+| IM-720 | inventory-master/backend/pipeline/vulnerability-coverage.js:2131 | `describeDecisionRule` | | | | | unread |
+| IM-721 | inventory-master/backend/pipeline/vulnerability-coverage.js:2257 | `evidenceReadiness` | | | | | unread |
+| IM-722 | inventory-master/backend/pipeline/vulnerability-coverage.js:2264 | `evaluateCoverage` | | | | | unread |
+| IM-723 | inventory-master/backend/pipeline/vulnerability-coverage.js:2271 | `evaluateOne` | | | | | unread |
+| IM-724 | inventory-master/backend/report-naming.js:3 | `reportMonth` | | | | | unread |
+| IM-725 | inventory-master/backend/report-naming.js:13 | `friendlyReportFilename` | | | | | unread |
+| IM-726 | inventory-master/backend/report-naming.js:18 | `storedReportFilename` | | | | | unread |
+| IM-727 | inventory-master/backend/report-naming.js:24 | `reportSubject` | | | | | unread |
+| IM-728 | inventory-master/backend/settings-validators.js:9 | `isLikelyEmail` | | | | | unread |
+| IM-729 | inventory-master/backend/settings-validators.js:13 | `parseEmailList` | | | | | unread |
+| IM-730 | inventory-master/backend/settings-validators.js:136 | `profileSections` | | | | | unread |
+| IM-731 | inventory-master/backend/settings-validators.js:169 | `emailProfileSections` | | | | | unread |
+| IM-732 | inventory-master/backend/settings-validators.js:188 | `normalizeEmailBodyPolicy` | | | | | unread |
+| IM-733 | inventory-master/backend/settings-validators.js:219 | `validateEmailBodyPolicy` | | | | | unread |
+| IM-734 | inventory-master/backend/settings-validators.js:247 | `normalizeSummaryDisplayPolicy` | | | | | unread |
+| IM-735 | inventory-master/backend/settings-validators.js:267 | `validateSummaryDisplayPolicy` | | | | | unread |
+| IM-736 | inventory-master/backend/settings-validators.js:291 | `normalizeWorkbookSheetVisibility` | | | | | unread |
+| IM-737 | inventory-master/backend/settings-validators.js:301 | `validateWorkbookSheetVisibility` | | | | | unread |
+| IM-738 | inventory-master/backend/settings-validators.js:322 | `validateEmailReportSettings` | | | | | unread |
+| IM-739 | inventory-master/backend/settings-validators.js:346 | `renderTemplate` | | | | | unread |
+| IM-740 | inventory-master/backend/sophos-secret.js:8 | `loadClientSecret` | | | | | unread |
+| IM-741 | inventory-master/backend/sophos-secret.js:13 | `clientSecretConfigured` | | | | | unread |
+| IM-742 | inventory-master/backend/sophos-secret.js:17 | `saveClientSecret` | | | | | unread |
+| IM-743 | inventory-master/backend/sophos-secret.js:25 | `clearClientSecret` | | | | | unread |
+| IM-744 | inventory-master/backend/source-adapters/ad-live.js:7 | `scalar` | | | | | unread |
+| IM-745 | inventory-master/backend/source-adapters/ad-live.js:11 | `readableAdTimestamp` | | | | | unread |
+| IM-746 | inventory-master/backend/source-adapters/ad-live.js:24 | `isDisabled` | | | | | unread |
+| IM-747 | inventory-master/backend/source-adapters/ad-live.js:29 | `mapComputer` | | | | | unread |
+| IM-748 | inventory-master/backend/source-adapters/ad-live.js:56 | `mapEnabledComputers` | | | | | unread |
+| IM-749 | inventory-master/backend/source-adapters/ad-live.js:60 | `fetchLiveAdRows` | | | | | unread |
+| IM-750 | inventory-master/backend/source-adapters/ad-manual.js:5 | `readManualAd` | | | | | unread |
+| IM-751 | inventory-master/backend/source-adapters/defender-api.js:13 | `isPermissionDenied` | | | | | unread |
+| IM-752 | inventory-master/backend/source-adapters/defender-api.js:20 | `safeDefenderError` | | | | | unread |
+| IM-753 | inventory-master/backend/source-adapters/defender-api.js:30 | `defenderError` | | | | | unread |
+| IM-754 | inventory-master/backend/source-adapters/defender-api.js:39 | `mergeFilters` | | | | | unread |
+| IM-755 | inventory-master/backend/source-adapters/defender-api.js:63 | `normalizeOnboardingStatus` | | | | | unread |
+| IM-756 | inventory-master/backend/source-adapters/defender-api.js:80 | `normalizeDefenderOsPlatform` | | | | | unread |
+| IM-757 | inventory-master/backend/source-adapters/defender-api.js:90 | `withinLastSeenWindow` | | | | | unread |
+| IM-758 | inventory-master/backend/source-adapters/defender-api.js:98 | `machineTags` | | | | | unread |
+| IM-759 | inventory-master/backend/source-adapters/defender-api.js:107 | `exclusionReasons` | | | | | unread |
+| IM-760 | inventory-master/backend/source-adapters/defender-api.js:126 | `passesFilters` | | | | | unread |
+| IM-761 | inventory-master/backend/source-adapters/defender-api.js:130 | `mapMachineToReportRow` | | | | | unread |
+| IM-762 | inventory-master/backend/source-adapters/defender-api.js:148 | `createDefenderApiClient` | | | | | unread |
+| IM-763 | inventory-master/backend/source-adapters/defender-api.js:149 | `authStatus` | | | | | unread |
+| IM-764 | inventory-master/backend/source-adapters/defender-api.js:161 | `ensureToken` | | | | | unread |
+| IM-765 | inventory-master/backend/source-adapters/defender-api.js:168 | `requestPage` | | | | | unread |
+| IM-766 | inventory-master/backend/source-adapters/defender-api.js:197 | `initialUrl` | | | | | unread |
+| IM-767 | inventory-master/backend/source-adapters/defender-api.js:204 | `fetchMachines` | | | | | unread |
+| IM-768 | inventory-master/backend/source-adapters/defender-api.js:295 | `probe` | | | | | unread |
+| IM-769 | inventory-master/backend/source-adapters/defender-api.js:316 | `lookup` | | | | | unread |
+| IM-770 | inventory-master/backend/source-adapters/greenbone-api.js:32 | `isValidGmpUuid` | | | | | unread |
+| IM-771 | inventory-master/backend/source-adapters/greenbone-api.js:35 | `assertValidGmpUuid` | | | | | unread |
+| IM-772 | inventory-master/backend/source-adapters/greenbone-api.js:50 | `assertAllowedGmpCommand` | | | | | unread |
+| IM-773 | inventory-master/backend/source-adapters/greenbone-api.js:77 | `buildReportFilter` | | | | | unread |
+| IM-774 | inventory-master/backend/source-adapters/greenbone-api.js:95 | `toArray` | | | | | unread |
+| IM-775 | inventory-master/backend/source-adapters/greenbone-api.js:101 | `attr` | | | | | unread |
+| IM-776 | inventory-master/backend/source-adapters/greenbone-api.js:110 | `extractText` | | | | | unread |
+| IM-777 | inventory-master/backend/source-adapters/greenbone-api.js:122 | `splitHostExpression` | | | | | unread |
+| IM-778 | inventory-master/backend/source-adapters/greenbone-api.js:129 | `splitCveList` | | | | | unread |
+| IM-779 | inventory-master/backend/source-adapters/greenbone-api.js:135 | `normalizeTask` | | | | | unread |
+| IM-780 | inventory-master/backend/source-adapters/greenbone-api.js:158 | `normalizeTasksResponse` | | | | | unread |
+| IM-781 | inventory-master/backend/source-adapters/greenbone-api.js:162 | `normalizeTarget` | | | | | unread |
+| IM-782 | inventory-master/backend/source-adapters/greenbone-api.js:177 | `normalizeTargetsResponse` | | | | | unread |
+| IM-783 | inventory-master/backend/source-adapters/greenbone-api.js:195 | `normalizeReportMeta` | | | | | unread |
+| IM-784 | inventory-master/backend/source-adapters/greenbone-api.js:212 | `pageCount` | | | | | unread |
+| IM-785 | inventory-master/backend/source-adapters/greenbone-api.js:228 | `normalizeReportHost` | | | | | unread |
+| IM-786 | inventory-master/backend/source-adapters/greenbone-api.js:279 | `normalizeReportHostsResponse` | | | | | unread |
+| IM-787 | inventory-master/backend/source-adapters/greenbone-api.js:297 | `normalizeResult` | | | | | unread |
+| IM-788 | inventory-master/backend/source-adapters/greenbone-api.js:333 | `normalizeResultsResponse` | | | | | unread |
+| IM-789 | inventory-master/backend/source-adapters/greenbone-api.js:342 | `splitPortProtocol` | | | | | unread |
+| IM-790 | inventory-master/backend/source-adapters/intune-api.js:23 | `isPermissionDenied` | | | | | unread |
+| IM-791 | inventory-master/backend/source-adapters/intune-api.js:30 | `safeGraphError` | | | | | unread |
+| IM-792 | inventory-master/backend/source-adapters/intune-api.js:43 | `graphError` | | | | | unread |
+| IM-793 | inventory-master/backend/source-adapters/intune-api.js:61 | `normalizePlatform` | | | | | unread |
+| IM-794 | inventory-master/backend/source-adapters/intune-api.js:71 | `mapManagedDeviceToReportRow` | | | | | unread |
+| IM-795 | inventory-master/backend/source-adapters/intune-api.js:96 | `createIntuneApiClient` | | | | | unread |
+| IM-796 | inventory-master/backend/source-adapters/intune-api.js:97 | `authStatus` | | | | | unread |
+| IM-797 | inventory-master/backend/source-adapters/intune-api.js:103 | `requestPage` | | | | | unread |
+| IM-798 | inventory-master/backend/source-adapters/intune-api.js:132 | `initialUrl` | | | | | unread |
+| IM-799 | inventory-master/backend/source-adapters/intune-api.js:139 | `fetchManagedDevices` | | | | | unread |
+| IM-800 | inventory-master/backend/source-adapters/intune-api.js:204 | `probe` | | | | | unread |
+| IM-801 | inventory-master/backend/source-adapters/location-logic-api.js:5 | `safeLocationLogicError` | | | | | unread |
+| IM-802 | inventory-master/backend/source-adapters/location-logic-api.js:15 | `extractRecords` | | | | | unread |
+| IM-803 | inventory-master/backend/source-adapters/location-logic-api.js:24 | `pick` | | | | | unread |
+| IM-804 | inventory-master/backend/source-adapters/location-logic-api.js:38 | `mapRecordToReportRow` | | | | | unread |
+| IM-805 | inventory-master/backend/source-adapters/location-logic-api.js:55 | `createLocationLogicApiClient` | | | | | unread |
+| IM-806 | inventory-master/backend/source-adapters/location-logic-api.js:56 | `fetchRecords` | | | | | unread |
+| IM-807 | inventory-master/backend/source-adapters/location-logic-api.js:109 | `probe` | | | | | unread |
+| IM-808 | inventory-master/backend/source-adapters/manageengine-api.js:5 | `value` | | | | | unread |
+| IM-809 | inventory-master/backend/source-adapters/manageengine-api.js:12 | `isoTimestamp` | | | | | unread |
+| IM-810 | inventory-master/backend/source-adapters/manageengine-api.js:20 | `rowKey` | | | | | unread |
+| IM-811 | inventory-master/backend/source-adapters/manageengine-api.js:26 | `mergeEndpointRows` | | | | | unread |
+| IM-812 | inventory-master/backend/source-adapters/manageengine-api.js:38 | `mapPairToReportRow` | | | | | unread |
+| IM-813 | inventory-master/backend/source-adapters/manageengine-api.js:56 | `mapEndpointRows` | | | | | unread |
+| IM-814 | inventory-master/backend/source-adapters/sophos-api.js:10 | `redact` | | | | | unread |
+| IM-815 | inventory-master/backend/source-adapters/sophos-api.js:14 | `safeSophosError` | | | | | unread |
+| IM-816 | inventory-master/backend/source-adapters/sophos-api.js:23 | `sophosError` | | | | | unread |
+| IM-817 | inventory-master/backend/source-adapters/sophos-api.js:30 | `boundedInteger` | | | | | unread |
+| IM-818 | inventory-master/backend/source-adapters/sophos-api.js:35 | `normalizeApiHost` | | | | | unread |
+| IM-819 | inventory-master/backend/source-adapters/sophos-api.js:41 | `apiHostFromRegion` | | | | | unread |
+| IM-820 | inventory-master/backend/source-adapters/sophos-api.js:48 | `recordArray` | | | | | unread |
+| IM-821 | inventory-master/backend/source-adapters/sophos-api.js:56 | `nextPage` | | | | | unread |
+| IM-822 | inventory-master/backend/source-adapters/sophos-api.js:68 | `pick` | | | | | unread |
+| IM-823 | inventory-master/backend/source-adapters/sophos-api.js:76 | `endpointIps` | | | | | unread |
+| IM-824 | inventory-master/backend/source-adapters/sophos-api.js:85 | `normalizeSophosEndpoint` | | | | | unread |
+| IM-825 | inventory-master/backend/source-adapters/sophos-api.js:107 | `endpointType` | | | | | unread |
+| IM-826 | inventory-master/backend/source-adapters/sophos-api.js:111 | `withinLastSeen` | | | | | unread |
+| IM-827 | inventory-master/backend/source-adapters/sophos-api.js:119 | `passesFilters` | | | | | unread |
+| IM-828 | inventory-master/backend/source-adapters/sophos-api.js:133 | `resolveTenantContext` | | | | | unread |
+| IM-829 | inventory-master/backend/source-adapters/sophos-api.js:151 | `createSophosApiClient` | | | | | unread |
+| IM-830 | inventory-master/backend/source-adapters/sophos-api.js:152 | `readJson` | | | | | unread |
+| IM-831 | inventory-master/backend/source-adapters/sophos-api.js:156 | `requestJson` | | | | | unread |
+| IM-832 | inventory-master/backend/source-adapters/sophos-api.js:173 | `getSophosAccessToken` | | | | | unread |
+| IM-833 | inventory-master/backend/source-adapters/sophos-api.js:188 | `getSophosWhoami` | | | | | unread |
+| IM-834 | inventory-master/backend/source-adapters/sophos-api.js:194 | `fetchSophosEndpoints` | | | | | unread |
+| IM-835 | inventory-master/backend/source-adapters/sophos-api.js:207 | `incomplete` | | | | | unread |
+| IM-836 | inventory-master/backend/source-adapters/sophos-api.js:260 | `probe` | | | | | unread |
+| IM-837 | inventory-master/backend/source-settings.js:131 | `normalizePlatformList` | | | | | unread |
+| IM-838 | inventory-master/backend/source-settings.js:137 | `normalizeEnumList` | | | | | unread |
+| IM-839 | inventory-master/backend/source-settings.js:143 | `normalizeStringTagList` | | | | | unread |
+| IM-840 | inventory-master/backend/source-settings.js:149 | `normalizeCountMap` | | | | | unread |
+| IM-841 | inventory-master/backend/source-settings.js:158 | `boundedInteger` | | | | | unread |
+| IM-842 | inventory-master/backend/source-settings.js:163 | `normalizeBaseUrl` | | | | | unread |
+| IM-843 | inventory-master/backend/source-settings.js:177 | `isSafeLlFilterValue` | | | | | unread |
+| IM-844 | inventory-master/backend/source-settings.js:180 | `normalizeLlFilterList` | | | | | unread |
+| IM-845 | inventory-master/backend/source-settings.js:186 | `normalizeSourceSettings` | | | | | unread |
+| IM-846 | inventory-master/backend/source-settings.js:381 | `validateSourceSettings` | | | | | unread |
+| IM-847 | inventory-master/backend/vulnerability-analytics.js:113 | `parseDate` | | | | | unread |
+| IM-848 | inventory-master/backend/vulnerability-analytics.js:117 | `iso` | | | | | unread |
+| IM-849 | inventory-master/backend/vulnerability-analytics.js:118 | `round` | | | | | unread |
+| IM-850 | inventory-master/backend/vulnerability-analytics.js:124 | `percent` | | | | | unread |
+| IM-851 | inventory-master/backend/vulnerability-analytics.js:125 | `daysBetween` | | | | | unread |
+| IM-852 | inventory-master/backend/vulnerability-analytics.js:126 | `parseJson` | | | | | unread |
+| IM-853 | inventory-master/backend/vulnerability-analytics.js:128 | `tableExists` | | | | | unread |
+| IM-854 | inventory-master/backend/vulnerability-analytics.js:132 | `normalizeRange` | | | | | unread |
+| IM-855 | inventory-master/backend/vulnerability-analytics.js:159 | `bucketKey` | | | | | unread |
+| IM-856 | inventory-master/backend/vulnerability-analytics.js:177 | `coverageSnapshotTime` | | | | | unread |
+| IM-857 | inventory-master/backend/vulnerability-analytics.js:185 | `coverageSnapshotInventory` | | | | | unread |
+| IM-858 | inventory-master/backend/vulnerability-analytics.js:192 | `computeCoverageSnapshotInventory` | | | | | unread |
+| IM-859 | inventory-master/backend/vulnerability-analytics.js:243 | `qualifyingCoverageSnapshots` | | | | | unread |
+| IM-860 | inventory-master/backend/vulnerability-analytics.js:247 | `latestPerBucket` | | | | | unread |
+| IM-861 | inventory-master/backend/vulnerability-analytics.js:253 | `assetClassOf` | | | | | unread |
+| IM-862 | inventory-master/backend/vulnerability-analytics.js:256 | `scopeOf` | | | | | unread |
+| IM-863 | inventory-master/backend/vulnerability-analytics.js:257 | `scannerHealthOf` | | | | | unread |
+| IM-864 | inventory-master/backend/vulnerability-analytics.js:259 | `computeCoverageMetrics` | | | | | unread |
+| IM-865 | inventory-master/backend/vulnerability-analytics.js:265 | `bump` | | | | | unread |
+| IM-866 | inventory-master/backend/vulnerability-analytics.js:290 | `alias` | | | | | unread |
+| IM-867 | inventory-master/backend/vulnerability-analytics.js:301 | `coverageTrends` | | | | | unread |
+| IM-868 | inventory-master/backend/vulnerability-analytics.js:347 | `whereBetween` | | | | | unread |
+| IM-869 | inventory-master/backend/vulnerability-analytics.js:352 | `findingsTrends` | | | | | unread |
+| IM-870 | inventory-master/backend/vulnerability-analytics.js:381 | `latestEventMap` | | | | | unread |
+| IM-871 | inventory-master/backend/vulnerability-analytics.js:389 | `remediationAging` | | | | | unread |
+| IM-872 | inventory-master/backend/vulnerability-analytics.js:419 | `slaMetrics` | | | | | unread |
+| IM-873 | inventory-master/backend/vulnerability-analytics.js:438 | `reopenRate` | | | | | unread |
+| IM-874 | inventory-master/backend/vulnerability-analytics.js:447 | `riskCalendar` | | | | | unread |
+| IM-875 | inventory-master/backend/vulnerability-analytics.js:470 | `scannerAnalytics` | | | | | unread |
+| IM-876 | inventory-master/backend/vulnerability-analytics.js:510 | `recurringExceptions` | | | | | unread |
+| IM-877 | inventory-master/backend/vulnerability-analytics.js:538 | `activeCriticalHighByClass` | | | | | unread |
+| IM-878 | inventory-master/backend/vulnerability-analytics.js:549 | `parseJsonSafe` | | | | | unread |
+| IM-879 | inventory-master/backend/vulnerability-analytics.js:553 | `assetClassHealth` | | | | | unread |
+| IM-880 | inventory-master/backend/vulnerability-analytics.js:571 | `insights` | | | | | unread |
+| IM-881 | inventory-master/backend/vulnerability-analytics.js:596 | `executiveSummary` | | | | | unread |
+| IM-882 | inventory-master/backend/vulnerability-analytics.js:643 | `buildAnalytics` | | | | | unread |
+| IM-883 | inventory-master/backend/vulnerability-analytics.js:653 | `buildAnalyticsUncached` | | | | | unread |
+| IM-884 | inventory-master/backend/vulnerability-analytics.js:694 | `exportCsv` | | | | | unread |
+| IM-885 | inventory-master/backend/vulnerability-automation.js:10 | `allFindings` | | | | | unread |
+| IM-886 | inventory-master/backend/vulnerability-automation.js:16 | `selectedFindings` | | | | | unread |
+| IM-887 | inventory-master/backend/vulnerability-automation.js:21 | `sanitizedResult` | | | | | unread |
+| IM-888 | inventory-master/backend/vulnerability-automation.js:25 | `previewPolicy` | | | | | unread |
+| IM-889 | inventory-master/backend/vulnerability-automation.js:35 | `cycleIdentity` | | | | | unread |
+| IM-890 | inventory-master/backend/vulnerability-automation.js:41 | `ensureSla` | | | | | unread |
+| IM-891 | inventory-master/backend/vulnerability-automation.js:63 | `intent` | | | | | unread |
+| IM-892 | inventory-master/backend/vulnerability-automation.js:69 | `trackSla` | | | | | unread |
+| IM-893 | inventory-master/backend/vulnerability-automation.js:76 | `refreshDeadlines` | | | | | unread |
+| IM-894 | inventory-master/backend/vulnerability-automation.js:88 | `applyPolicies` | | | | | unread |
+| IM-895 | inventory-master/backend/vulnerability-automation.js:107 | `acceptSuggestion` | | | | | unread |
+| IM-896 | inventory-master/backend/vulnerability-automation.js:108 | `dismissSuggestion` | | | | | unread |
+| IM-897 | inventory-master/backend/vulnerability-automation.js:109 | `bulkSuggestion` | | | | | unread |
+| IM-898 | inventory-master/backend/vulnerability-automation.js:110 | `deliverNotification` | | | | | unread |
+| IM-899 | inventory-master/backend/vulnerability-automation.js:112 | `workloadContext` | | | | | unread |
+| IM-900 | inventory-master/backend/vulnerability-coverage-notes.js:53 | `isStale` | | | | | unread |
+| IM-901 | inventory-master/backend/vulnerability-coverage-notes.js:57 | `isEligibleCoverageNote` | | | | | unread |
+| IM-902 | inventory-master/backend/vulnerability-coverage-notes.js:66 | `perAssetOf` | | | | | unread |
+| IM-903 | inventory-master/backend/vulnerability-coverage-notes.js:75 | `coverageEvidenceText` | | | | | unread |
+| IM-904 | inventory-master/backend/vulnerability-coverage-notes.js:87 | `buildCoverageDraftIssue` | | | | | unread |
+| IM-905 | inventory-master/backend/vulnerability-coverage-notes.js:124 | `buildCoverageIssuesByAssetKey` | | | | | unread |
+| IM-906 | inventory-master/backend/vulnerability-coverage-notes.js:141 | `nonBlockingCanonicalIssue` | | | | | unread |
+| IM-907 | inventory-master/backend/vulnerability-coverage-notes.js:172 | `buildSyntheticGroup` | | | | | unread |
+| IM-908 | inventory-master/backend/vulnerability-coverage-notes.js:217 | `buildNetworkCoverageNoteItems` | | | | | unread |
+| IM-909 | inventory-master/backend/vulnerability-coverage-notes.js:266 | `groupScanIncompleteByScope` | | | | | unread |
+| IM-910 | inventory-master/backend/vulnerability-coverage-notes.js:290 | `buildScanIncompleteScopeNotes` | | | | | unread |
+| IM-911 | inventory-master/backend/vulnerability-coverage-notes.js:348 | `buildStaleScopeNotes` | | | | | unread |
+| IM-912 | inventory-master/backend/vulnerability-documents.js:38 | `buildReplacements` | | | | | unread |
+| IM-913 | inventory-master/backend/vulnerability-documents.js:126 | `sha256` | | | | | unread |
+| IM-914 | inventory-master/backend/vulnerability-documents.js:127 | `stable` | | | | | unread |
+| IM-915 | inventory-master/backend/vulnerability-documents.js:128 | `safeName` | | | | | unread |
+| IM-916 | inventory-master/backend/vulnerability-documents.js:129 | `xmlEscape` | | | | | unread |
+| IM-917 | inventory-master/backend/vulnerability-documents.js:130 | `regexEscape` | | | | | unread |
+| IM-918 | inventory-master/backend/vulnerability-documents.js:131 | `templateDir` | | | | | unread |
+| IM-919 | inventory-master/backend/vulnerability-documents.js:132 | `storageDir` | | | | | unread |
+| IM-920 | inventory-master/backend/vulnerability-documents.js:133 | `templatePath` | | | | | unread |
+| IM-921 | inventory-master/backend/vulnerability-documents.js:135 | `inspectTemplate` | | | | | unread |
+| IM-922 | inventory-master/backend/vulnerability-documents.js:140 | `readiness` | | | | | unread |
+| IM-923 | inventory-master/backend/vulnerability-documents.js:141 | `splitList` | | | | | unread |
+| IM-924 | inventory-master/backend/vulnerability-documents.js:143 | `textValue` | | | | | unread |
+| IM-925 | inventory-master/backend/vulnerability-documents.js:144 | `renderPart` | | | | | unread |
+| IM-926 | inventory-master/backend/vulnerability-documents.js:167 | `renderTemplate` | | | | | unread |
+| IM-927 | inventory-master/backend/vulnerability-documents.js:186 | `buildData` | | | | | unread |
+| IM-928 | inventory-master/backend/vulnerability-documents.js:187 | `validateEligibility` | | | | | unread |
+| IM-929 | inventory-master/backend/vulnerability-documents.js:188 | `validate` | | | | | unread |
+| IM-930 | inventory-master/backend/vulnerability-documents.js:189 | `withLock` | | | | | unread |
+| IM-931 | inventory-master/backend/vulnerability-documents.js:190 | `generate` | | | | | unread |
+| IM-932 | inventory-master/backend/vulnerability-documents.js:191 | `resolveDownload` | | | | | unread |
+| IM-933 | inventory-master/backend/vulnerability-exception-policy.js:61 | `clone` | | | | | unread |
+| IM-934 | inventory-master/backend/vulnerability-exception-policy.js:62 | `isObject` | | | | | unread |
+| IM-935 | inventory-master/backend/vulnerability-exception-policy.js:64 | `normalizeCategory` | | | | | unread |
+| IM-936 | inventory-master/backend/vulnerability-exception-policy.js:79 | `normalizePolicy` | | | | | unread |
+| IM-937 | inventory-master/backend/vulnerability-exception-policy.js:97 | `validatePolicy` | | | | | unread |
+| IM-938 | inventory-master/backend/vulnerability-exception-policy.js:134 | `atLeastAsStrictAsUnscanned` | | | | | unread |
+| IM-939 | inventory-master/backend/vulnerability-exception-policy.js:145 | `effectiveCategory` | | | | | unread |
+| IM-940 | inventory-master/backend/vulnerability-exception-policy.js:162 | `categoryForAsset` | | | | | unread |
+| IM-941 | inventory-master/backend/vulnerability-exception-policy.js:170 | `normalizeNoteText` | | | | | unread |
+| IM-942 | inventory-master/backend/vulnerability-exception-policy.js:171 | `placeholderReason` | | | | | unread |
+| IM-943 | inventory-master/backend/vulnerability-exception-policy.js:181 | `validateMeaningfulNote` | | | | | unread |
+| IM-944 | inventory-master/backend/vulnerability-exception-policy.js:188 | `categoryCounts` | | | | | unread |
+| IM-945 | inventory-master/backend/vulnerability-exception-policy.js:197 | `applyQuickAction` | | | | | unread |
+| IM-946 | inventory-master/backend/vulnerability-exception-policy.js:208 | `capabilities` | | | | | unread |
+| IM-947 | inventory-master/backend/vulnerability-exception-policy.js:232 | `materialPolicy` | | | | | unread |
+| IM-948 | inventory-master/backend/vulnerability-exception-policy.js:237 | `buildGenerationPreflight` | | | | | unread |
+| IM-949 | inventory-master/backend/vulnerability-lifecycle.js:12 | `normalizePort` | | | | | unread |
+| IM-950 | inventory-master/backend/vulnerability-lifecycle.js:13 | `normalizeProtocol` | | | | | unread |
+| IM-951 | inventory-master/backend/vulnerability-lifecycle.js:14 | `stableFindingKey` | | | | | unread |
+| IM-952 | inventory-master/backend/vulnerability-lifecycle.js:19 | `scannerTransition` | | | | | unread |
+| IM-953 | inventory-master/backend/vulnerability-lifecycle.js:35 | `userTransition` | | | | | unread |
+| IM-954 | inventory-master/backend/vulnerability-operations.js:28 | `evidenceHealth` | | | | | unread |
+| IM-955 | inventory-master/backend/vulnerability-operations.js:32 | `recommendedAction` | | | | | unread |
+| IM-956 | inventory-master/backend/vulnerability-operations.js:68 | `hasSourceActivityData` | | | | | unread |
+| IM-957 | inventory-master/backend/vulnerability-operations.js:73 | `sourceActivity` | | | | | unread |
+| IM-958 | inventory-master/backend/vulnerability-operations.js:84 | `activityExplanation` | | | | | unread |
+| IM-959 | inventory-master/backend/vulnerability-operations.js:93 | `projectCoverageAsset` | | | | | unread |
+| IM-960 | inventory-master/backend/vulnerability-operations.js:131 | `projectCoverageEvaluation` | | | | | unread |
+| IM-961 | inventory-master/backend/vulnerability-operations.js:135 | `findingCapabilities` | | | | | unread |
+| IM-962 | inventory-master/backend/vulnerability-policy-engine.js:18 | `fail` | | | | | unread |
+| IM-963 | inventory-master/backend/vulnerability-policy-engine.js:22 | `stable` | | | | | unread |
+| IM-964 | inventory-master/backend/vulnerability-policy-engine.js:28 | `fingerprint` | | | | | unread |
+| IM-965 | inventory-master/backend/vulnerability-policy-engine.js:32 | `cleanString` | | | | | unread |
+| IM-966 | inventory-master/backend/vulnerability-policy-engine.js:36 | `cleanStringArray` | | | | | unread |
+| IM-967 | inventory-master/backend/vulnerability-policy-engine.js:42 | `validatePattern` | | | | | unread |
+| IM-968 | inventory-master/backend/vulnerability-policy-engine.js:51 | `validateConditions` | | | | | unread |
+| IM-969 | inventory-master/backend/vulnerability-policy-engine.js:78 | `validateActions` | | | | | unread |
+| IM-970 | inventory-master/backend/vulnerability-policy-engine.js:96 | `validatePolicy` | | | | | unread |
+| IM-971 | inventory-master/backend/vulnerability-policy-engine.js:120 | `globMatch` | | | | | unread |
+| IM-972 | inventory-master/backend/vulnerability-policy-engine.js:137 | `findingContext` | | | | | unread |
+| IM-973 | inventory-master/backend/vulnerability-policy-engine.js:161 | `includesIfSet` | | | | | unread |
+| IM-974 | inventory-master/backend/vulnerability-policy-engine.js:162 | `intersectsIfSet` | | | | | unread |
+| IM-975 | inventory-master/backend/vulnerability-policy-engine.js:164 | `matchPolicy` | | | | | unread |
+| IM-976 | inventory-master/backend/vulnerability-policy-engine.js:194 | `specificity` | | | | | unread |
+| IM-977 | inventory-master/backend/vulnerability-policy-engine.js:198 | `assignmentOrigin` | | | | | unread |
+| IM-978 | inventory-master/backend/vulnerability-policy-engine.js:202 | `manualAssignmentProtected` | | | | | unread |
+| IM-979 | inventory-master/backend/vulnerability-policy-engine.js:206 | `evaluateFinding` | | | | | unread |
+| IM-980 | inventory-master/backend/vulnerability-policy-engine.js:231 | `preview` | | | | | unread |
+| IM-981 | inventory-master/backend/vulnerability-policy-engine.js:233 | `count` | | | | | unread |
+| IM-982 | inventory-master/backend/vulnerability-policy-engine.js:253 | `slaStatus` | | | | | unread |
+| IM-983 | inventory-master/backend/vulnerability-policy-engine.js:265 | `addHours` | | | | | unread |
+| IM-984 | inventory-master/backend/vulnerability-policy-engine.js:267 | `buildSlaCycle` | | | | | unread |
+| IM-985 | inventory-master/backend/vulnerability-policy-engine.js:283 | `escalationLevels` | | | | | unread |
+| IM-986 | inventory-master/backend/vulnerability-policy-store.js:7 | `id` | | | | | unread |
+| IM-987 | inventory-master/backend/vulnerability-policy-store.js:8 | `nowIso` | | | | | unread |
+| IM-988 | inventory-master/backend/vulnerability-policy-store.js:9 | `json` | | | | | unread |
+| IM-989 | inventory-master/backend/vulnerability-policy-store.js:10 | `parse` | | | | | unread |
+| IM-990 | inventory-master/backend/vulnerability-policy-store.js:12 | `db` | | | | | unread |
+| IM-991 | inventory-master/backend/vulnerability-policy-store.js:14 | `ensureSchema` | | | | | unread |
+| IM-992 | inventory-master/backend/vulnerability-policy-store.js:82 | `actorId` | | | | | unread |
+| IM-993 | inventory-master/backend/vulnerability-policy-store.js:83 | `actorDisplay` | | | | | unread |
+| IM-994 | inventory-master/backend/vulnerability-policy-store.js:85 | `policyShape` | | | | | unread |
+| IM-995 | inventory-master/backend/vulnerability-policy-store.js:95 | `audit` | | | | | unread |
+| IM-996 | inventory-master/backend/vulnerability-policy-store.js:101 | `auditShape` | | | | | unread |
+| IM-997 | inventory-master/backend/vulnerability-policy-store.js:108 | `listAuditEvents` | | | | | unread |
+| IM-998 | inventory-master/backend/vulnerability-policy-store.js:116 | `evaluationShape` | | | | | unread |
+| IM-999 | inventory-master/backend/vulnerability-policy-store.js:122 | `saveEvaluationResults` | | | | | unread |
+| IM-1000 | inventory-master/backend/vulnerability-policy-store.js:136 | `latestEvaluation` | | | | | unread |
+| IM-1001 | inventory-master/backend/vulnerability-policy-store.js:140 | `snapshotPolicy` | | | | | unread |
+| IM-1002 | inventory-master/backend/vulnerability-policy-store.js:141 | `savePolicyVersion` | | | | | unread |
+| IM-1003 | inventory-master/backend/vulnerability-policy-store.js:143 | `listPolicies` | | | | | unread |
+| IM-1004 | inventory-master/backend/vulnerability-policy-store.js:144 | `getPolicy` | | | | | unread |
+| IM-1005 | inventory-master/backend/vulnerability-policy-store.js:145 | `policyHistory` | | | | | unread |
+| IM-1006 | inventory-master/backend/vulnerability-policy-store.js:147 | `createPolicy` | | | | | unread |
+| IM-1007 | inventory-master/backend/vulnerability-policy-store.js:157 | `updatePolicy` | | | | | unread |
+| IM-1008 | inventory-master/backend/vulnerability-policy-store.js:170 | `clonePolicy` | | | | | unread |
+| IM-1009 | inventory-master/backend/vulnerability-policy-store.js:172 | `savePreview` | | | | | unread |
+| IM-1010 | inventory-master/backend/vulnerability-policy-store.js:182 | `setPolicyMode` | | | | | unread |
+| IM-1011 | inventory-master/backend/vulnerability-policy-store.js:199 | `archivePolicy` | | | | | unread |
+| IM-1012 | inventory-master/backend/vulnerability-policy-store.js:201 | `saveAppliedSummary` | | | | | unread |
+| IM-1013 | inventory-master/backend/vulnerability-policy-store.js:203 | `suggestionShape` | | | | | unread |
+| IM-1014 | inventory-master/backend/vulnerability-policy-store.js:204 | `saveSuggestion` | | | | | unread |
+| IM-1015 | inventory-master/backend/vulnerability-policy-store.js:205 | `getSuggestion` | | | | | unread |
+| IM-1016 | inventory-master/backend/vulnerability-policy-store.js:206 | `currentSuggestion` | | | | | unread |
+| IM-1017 | inventory-master/backend/vulnerability-policy-store.js:207 | `setSuggestionStatus` | | | | | unread |
+| IM-1018 | inventory-master/backend/vulnerability-policy-store.js:209 | `validateSlaPolicy` | | | | | unread |
+| IM-1019 | inventory-master/backend/vulnerability-policy-store.js:210 | `slaPolicyShape` | | | | | unread |
+| IM-1020 | inventory-master/backend/vulnerability-policy-store.js:211 | `listSlaPolicies` | | | | | unread |
+| IM-1021 | inventory-master/backend/vulnerability-policy-store.js:212 | `slaPolicyHistory` | | | | | unread |
+| IM-1022 | inventory-master/backend/vulnerability-policy-store.js:213 | `createSlaPolicy` | | | | | unread |
+| IM-1023 | inventory-master/backend/vulnerability-policy-store.js:214 | `updateSlaPolicy` | | | | | unread |
+| IM-1024 | inventory-master/backend/vulnerability-policy-store.js:216 | `cycleShape` | | | | | unread |
+| IM-1025 | inventory-master/backend/vulnerability-policy-store.js:217 | `latestSlaCycle` | | | | | unread |
+| IM-1026 | inventory-master/backend/vulnerability-policy-store.js:218 | `saveSlaCycle` | | | | | unread |
+| IM-1027 | inventory-master/backend/vulnerability-policy-store.js:219 | `updateSlaCycle` | | | | | unread |
+| IM-1028 | inventory-master/backend/vulnerability-policy-store.js:221 | `escalationShape` | | | | | unread |
+| IM-1029 | inventory-master/backend/vulnerability-policy-store.js:222 | `saveEscalation` | | | | | unread |
+| IM-1030 | inventory-master/backend/vulnerability-policy-store.js:223 | `listEscalations` | | | | | unread |
+| IM-1031 | inventory-master/backend/vulnerability-policy-store.js:225 | `intentShape` | | | | | unread |
+| IM-1032 | inventory-master/backend/vulnerability-policy-store.js:226 | `saveNotificationIntent` | | | | | unread |
+| IM-1033 | inventory-master/backend/vulnerability-policy-store.js:227 | `getNotificationIntent` | | | | | unread |
+| IM-1034 | inventory-master/backend/vulnerability-policy-store.js:229 | `reserveNotificationDelivery` | | | | | unread |
+| IM-1035 | inventory-master/backend/vulnerability-policy-store.js:230 | `markNotificationResult` | | | | | unread |
+| IM-1036 | inventory-master/backend/vulnerability-policy-store.js:231 | `findingAutomation` | | | | | unread |
+| IM-1037 | inventory-master/backend/vulnerability-policy-store.js:233 | `operationalFindingIds` | | | | | unread |
+| IM-1038 | inventory-master/backend/vulnerability-store.js:11 | `nowIso` | | | | | unread |
+| IM-1039 | inventory-master/backend/vulnerability-store.js:13 | `reportIsBefore` | | | | | unread |
+| IM-1040 | inventory-master/backend/vulnerability-store.js:19 | `id` | | | | | unread |
+| IM-1041 | inventory-master/backend/vulnerability-store.js:20 | `json` | | | | | unread |
+| IM-1042 | inventory-master/backend/vulnerability-store.js:21 | `parse` | | | | | unread |
+| IM-1043 | inventory-master/backend/vulnerability-store.js:24 | `getDb` | | | | | unread |
+| IM-1044 | inventory-master/backend/vulnerability-store.js:88 | `ensureColumn` | | | | | unread |
+| IM-1045 | inventory-master/backend/vulnerability-store.js:93 | `closeDb` | | | | | unread |
+| IM-1046 | inventory-master/backend/vulnerability-store.js:94 | `setDbPathForTests` | | | | | unread |
+| IM-1047 | inventory-master/backend/vulnerability-store.js:95 | `getLifecycleSummary` | | | | | unread |
+| IM-1048 | inventory-master/backend/vulnerability-store.js:102 | `count` | | | | | unread |
+| IM-1049 | inventory-master/backend/vulnerability-store.js:106 | `event` | | | | | unread |
+| IM-1050 | inventory-master/backend/vulnerability-store.js:113 | `shape` | | | | | unread |
+| IM-1051 | inventory-master/backend/vulnerability-store.js:127 | `expireRiskAcceptances` | | | | | unread |
+| IM-1052 | inventory-master/backend/vulnerability-store.js:140 | `withDetectingTasks` | | | | | unread |
+| IM-1053 | inventory-master/backend/vulnerability-store.js:148 | `absenceReport` | | | | | unread |
+| IM-1054 | inventory-master/backend/vulnerability-store.js:156 | `groupKey` | | | | | unread |
+| IM-1055 | inventory-master/backend/vulnerability-store.js:160 | `holdForValidation` | | | | | unread |
+| IM-1056 | inventory-master/backend/vulnerability-store.js:167 | `reconcile` | | | | | unread |
+| IM-1057 | inventory-master/backend/vulnerability-store.js:312 | `list` | | | | | unread |
+| IM-1058 | inventory-master/backend/vulnerability-store.js:332 | `detail` | | | | | unread |
+| IM-1059 | inventory-master/backend/vulnerability-store.js:349 | `act` | | | | | unread |
+| IM-1060 | inventory-master/backend/vulnerability-store.js:401 | `shapeDocument` | | | | | unread |
+| IM-1061 | inventory-master/backend/vulnerability-store.js:402 | `listDocuments` | | | | | unread |
+| IM-1062 | inventory-master/backend/vulnerability-store.js:403 | `getDocument` | | | | | unread |
+| IM-1063 | inventory-master/backend/vulnerability-store.js:404 | `findDocumentByIdempotency` | | | | | unread |
+| IM-1064 | inventory-master/backend/vulnerability-store.js:405 | `nextDocumentVersion` | | | | | unread |
+| IM-1065 | inventory-master/backend/vulnerability-store.js:406 | `saveDocument` | | | | | unread |
+| IM-1066 | public/inventory-master/app.js:4 | `$` | | | | | unread |
+| IM-1067 | public/inventory-master/app.js:60 | `transitionView` | | | | | unread |
+| IM-1068 | public/inventory-master/app.js:91 | `api` | | | | | unread |
+| IM-1069 | public/inventory-master/app.js:112 | `newRequestId` | | | | | unread |
+| IM-1070 | public/inventory-master/app.js:117 | `show` | | | | | unread |
+| IM-1071 | public/inventory-master/app.js:118 | `hide` | | | | | unread |
+| IM-1072 | public/inventory-master/app.js:119 | `setStatus` | | | | | unread |
+| IM-1073 | public/inventory-master/app.js:120 | `escHtml` | | | | | unread |
+| IM-1074 | public/inventory-master/app.js:125 | `formatBytes` | | | | | unread |
+| IM-1075 | public/inventory-master/app.js:131 | `showInventoryModal` | | | | | unread |
+| IM-1076 | public/inventory-master/app.js:179 | `focusableEls` | | | | | unread |
+| IM-1077 | public/inventory-master/app.js:184 | `cleanup` | | | | | unread |
+| IM-1078 | public/inventory-master/app.js:197 | `onCancel` | | | | | unread |
+| IM-1079 | public/inventory-master/app.js:198 | `onConfirm` | | | | | unread |
+| IM-1080 | public/inventory-master/app.js:202 | `onTypedInput` | | | | | unread |
+| IM-1081 | public/inventory-master/app.js:205 | `onBackdropClick` | | | | | unread |
+| IM-1082 | public/inventory-master/app.js:208 | `onKeydown` | | | | | unread |
+| IM-1083 | public/inventory-master/app.js:243 | `showInventoryConfirm` | | | | | unread |
+| IM-1084 | public/inventory-master/app.js:247 | `showInventoryAlert` | | | | | unread |
+| IM-1085 | public/inventory-master/app.js:251 | `adLiveMode` | | | | | unread |
+| IM-1086 | public/inventory-master/app.js:255 | `manageEngineApiMode` | | | | | unread |
+| IM-1087 | public/inventory-master/app.js:259 | `sophosApiMode` | | | | | unread |
+| IM-1088 | public/inventory-master/app.js:263 | `intuneApiMode` | | | | | unread |
+| IM-1089 | public/inventory-master/app.js:267 | `mdrApiMode` | | | | | unread |
+| IM-1090 | public/inventory-master/app.js:271 | `llApiMode` | | | | | unread |
+| IM-1091 | public/inventory-master/app.js:275 | `greenboneLiveMode` | | | | | unread |
+| IM-1092 | public/inventory-master/app.js:279 | `greenboneSshTransport` | | | | | unread |
+| IM-1093 | public/inventory-master/app.js:283 | `sourceReadyForRun` | | | | | unread |
+| IM-1094 | public/inventory-master/app.js:319 | `anyLiveSourceEnabled` | | | | | unread |
+| IM-1095 | public/inventory-master/app.js:323 | `formatAdSyncStatus` | | | | | unread |
+| IM-1096 | public/inventory-master/app.js:331 | `formatManageEngineSyncStatus` | | | | | unread |
+| IM-1097 | public/inventory-master/app.js:342 | `formatLlSyncStatus` | | | | | unread |
+| IM-1098 | public/inventory-master/app.js:352 | `formatGreenboneSyncStatus` | | | | | unread |
+| IM-1099 | public/inventory-master/app.js:370 | `formatGreenboneReportHostEvidence` | | | | | unread |
+| IM-1100 | public/inventory-master/app.js:379 | `formatSophosSyncStatus` | | | | | unread |
+| IM-1101 | public/inventory-master/app.js:399 | `platformLabel` | | | | | unread |
+| IM-1102 | public/inventory-master/app.js:403 | `formatIntuneSyncStatus` | | | | | unread |
+| IM-1103 | public/inventory-master/app.js:422 | `mdrFilterSummary` | | | | | unread |
+| IM-1104 | public/inventory-master/app.js:437 | `mdrExclusionSummary` | | | | | unread |
+| IM-1105 | public/inventory-master/app.js:438 | `byCount` | | | | | unread |
+| IM-1106 | public/inventory-master/app.js:448 | `formatMdrSyncStatus` | | | | | unread |
+| IM-1107 | public/inventory-master/app.js:469 | `formatRunSourceStatus` | | | | | unread |
+| IM-1108 | public/inventory-master/app.js:499 | `renderRunContext` | | | | | unread |
+| IM-1109 | public/inventory-master/app.js:511 | `manageEngineTlsPresentation` | | | | | unread |
+| IM-1110 | public/inventory-master/app.js:523 | `renderManageEngineTlsState` | | | | | unread |
+| IM-1111 | public/inventory-master/app.js:534 | `greenboneTlsPresentation` | | | | | unread |
+| IM-1112 | public/inventory-master/app.js:546 | `renderGreenboneTlsState` | | | | | unread |
+| IM-1113 | public/inventory-master/app.js:564 | `applyGreenboneTransportUI` | | | | | unread |
+| IM-1114 | public/inventory-master/app.js:574 | `currentRunEvidenceSummary` | | | | | unread |
+| IM-1115 | public/inventory-master/app.js:584 | `currentRunEvidenceDetails` | | | | | unread |
+| IM-1116 | public/inventory-master/app.js:601 | `applyCurrentRunEvidenceDisclosureState` | | | | | unread |
+| IM-1117 | public/inventory-master/app.js:614 | `renderCurrentRunSourceEvidence` | | | | | unread |
+| IM-1118 | public/inventory-master/app.js:661 | `currentRunCoverageReady` | | | | | unread |
+| IM-1119 | public/inventory-master/app.js:667 | `coverageSettled` | | | | | unread |
+| IM-1120 | public/inventory-master/app.js:671 | `renderCoverageWorkflowState` | | | | | unread |
+| IM-1121 | public/inventory-master/app.js:709 | `presentPendingCoverageRun` | | | | | unread |
+| IM-1122 | public/inventory-master/app.js:721 | `retryCoverageEvaluation` | | | | | unread |
+| IM-1123 | public/inventory-master/app.js:749 | `applySourceModeUI` | | | | | unread |
+| IM-1124 | public/inventory-master/app.js:776 | `renderLiveSourceSummary` | | | | | unread |
+| IM-1125 | public/inventory-master/app.js:836 | `updateUploadSectionCopy` | | | | | unread |
+| IM-1126 | public/inventory-master/app.js:854 | `renderCanonicalHelpMetadata` | | | | | unread |
+| IM-1127 | public/inventory-master/app.js:868 | `loadPublicSourceSettings` | | | | | unread |
+| IM-1128 | public/inventory-master/app.js:885 | `updateContinueButtonLabel` | | | | | unread |
+| IM-1129 | public/inventory-master/app.js:896 | `setRunProgress` | | | | | unread |
+| IM-1130 | public/inventory-master/app.js:915 | `setDetectBusy` | | | | | unread |
+| IM-1131 | public/inventory-master/app.js:927 | `stopSourceRunProgressPolling` | | | | | unread |
+| IM-1132 | public/inventory-master/app.js:932 | `sourceProgressCounts` | | | | | unread |
+| IM-1133 | public/inventory-master/app.js:951 | `progressPanelHtml` | | | | | unread |
+| IM-1134 | public/inventory-master/app.js:1007 | `sourceProgressMessage` | | | | | unread |
+| IM-1135 | public/inventory-master/app.js:1011 | `applySourceRunProgress` | | | | | unread |
+| IM-1136 | public/inventory-master/app.js:1024 | `startSourceRunProgressPolling` | | | | | unread |
+| IM-1137 | public/inventory-master/app.js:1028 | `poll` | | | | | unread |
+| IM-1138 | public/inventory-master/app.js:1045 | `persistActiveRunContext` | | | | | unread |
+| IM-1139 | public/inventory-master/app.js:1056 | `clearActiveRunContext` | | | | | unread |
+| IM-1140 | public/inventory-master/app.js:1065 | `promoteActiveRun` | | | | | unread |
+| IM-1141 | public/inventory-master/app.js:1075 | `restoreActiveRunContext` | | | | | unread |
+| IM-1142 | public/inventory-master/app.js:1080 | `applyRestored` | | | | | unread |
+| IM-1143 | public/inventory-master/app.js:1110 | `assignmentsForActiveRun` | | | | | unread |
+| IM-1144 | public/inventory-master/app.js:1114 | `renderFileList` | | | | | unread |
+| IM-1145 | public/inventory-master/app.js:1130 | `addFiles` | | | | | unread |
+| IM-1146 | public/inventory-master/app.js:1140 | `uploadAndDetect` | | | | | unread |
+| IM-1147 | public/inventory-master/app.js:1200 | `syncRunSourcesAndContinue` | | | | | unread |
+| IM-1148 | public/inventory-master/app.js:1312 | `awaitBackgroundSyncOutcome` | | | | | unread |
+| IM-1149 | public/inventory-master/app.js:1344 | `recoverRunAfterGatewayTimeout` | | | | | unread |
+| IM-1150 | public/inventory-master/app.js:1365 | `retryFailedRunSource` | | | | | unread |
+| IM-1151 | public/inventory-master/app.js:1433 | `renderDetectionTable` | | | | | unread |
+| IM-1152 | public/inventory-master/app.js:1459 | `populateSelects` | | | | | unread |
+| IM-1153 | public/inventory-master/app.js:1510 | `showStepAssign` | | | | | unread |
+| IM-1154 | public/inventory-master/app.js:1529 | `prepareNewInventoryRun` | | | | | unread |
+| IM-1155 | public/inventory-master/app.js:1555 | `currentAssignments` | | | | | unread |
+| IM-1156 | public/inventory-master/app.js:1568 | `collectEndpointNotes` | | | | | unread |
+| IM-1157 | public/inventory-master/app.js:1579 | `noteComplete` | | | | | unread |
+| IM-1158 | public/inventory-master/app.js:1585 | `requiredNoteSaveState` | | | | | unread |
+| IM-1159 | public/inventory-master/app.js:1593 | `requiredPlaceholderMessage` | | | | | unread |
+| IM-1160 | public/inventory-master/app.js:1600 | `requiredNoteGenerationProjection` | | | | | unread |
+| IM-1161 | public/inventory-master/app.js:1647 | `updateRequiredNoteProgress` | | | | | unread |
+| IM-1162 | public/inventory-master/app.js:1697 | `problemLabel` | | | | | unread |
+| IM-1163 | public/inventory-master/app.js:1706 | `actionBadgeClass` | | | | | unread |
+| IM-1164 | public/inventory-master/app.js:1713 | `normalizeRequiredProblem` | | | | | unread |
+| IM-1165 | public/inventory-master/app.js:1726 | `sortedRequiredProblems` | | | | | unread |
+| IM-1166 | public/inventory-master/app.js:1727 | `rank` | | | | | unread |
+| IM-1167 | public/inventory-master/app.js:1735 | `requiredProblemCombo` | | | | | unread |
+| IM-1168 | public/inventory-master/app.js:1740 | `buildRequiredProblemCombos` | | | | | unread |
+| IM-1169 | public/inventory-master/app.js:1766 | `populateRequiredComboFilter` | | | | | unread |
+| IM-1170 | public/inventory-master/app.js:1776 | `requiredItemMatches` | | | | | unread |
+| IM-1171 | public/inventory-master/app.js:1804 | `updateRequiredBulkState` | | | | | unread |
+| IM-1172 | public/inventory-master/app.js:1813 | `applyRequiredNoteFilter` | | | | | unread |
+| IM-1173 | public/inventory-master/app.js:1856 | `sortRequiredNoteCards` | | | | | unread |
+| IM-1174 | public/inventory-master/app.js:1895 | `setRequiredCardDirty` | | | | | unread |
+| IM-1175 | public/inventory-master/app.js:1908 | `saveRequiredCards` | | | | | unread |
+| IM-1176 | public/inventory-master/app.js:1973 | `renderSavedResolvedExceptions` | | | | | unread |
+| IM-1177 | public/inventory-master/app.js:1980 | `savedCard` | | | | | unread |
+| IM-1178 | public/inventory-master/app.js:2019 | `applyRequiredDisclosureState` | | | | | unread |
+| IM-1179 | public/inventory-master/app.js:2036 | `resetRequiredCardEditor` | | | | | unread |
+| IM-1180 | public/inventory-master/app.js:2049 | `closeRequiredNoteEditor` | | | | | unread |
+| IM-1181 | public/inventory-master/app.js:2060 | `discardAndCloseRequiredEditor` | | | | | unread |
+| IM-1182 | public/inventory-master/app.js:2075 | `toggleRequiredNoteEditor` | | | | | unread |
+| IM-1183 | public/inventory-master/app.js:2092 | `openRequiredNoteEvidence` | | | | | unread |
+| IM-1184 | public/inventory-master/app.js:2115 | `renderRequiredEndpointNotes` | | | | | unread |
+| IM-1185 | public/inventory-master/app.js:2137 | `card` | | | | | unread |
+| IM-1186 | public/inventory-master/app.js:2223 | `previewRequiredEndpointNotes` | | | | | unread |
+| IM-1187 | public/inventory-master/app.js:2285 | `openNotesReview` | | | | | unread |
+| IM-1188 | public/inventory-master/app.js:2304 | `backToAssignments` | | | | | unread |
+| IM-1189 | public/inventory-master/app.js:2323 | `confirmNotesAndGenerate` | | | | | unread |
+| IM-1190 | public/inventory-master/app.js:2387 | `showStepProgress` | | | | | unread |
+| IM-1191 | public/inventory-master/app.js:2396 | `setProgress` | | | | | unread |
+| IM-1192 | public/inventory-master/app.js:2405 | `pollJob` | | | | | unread |
+| IM-1193 | public/inventory-master/app.js:2437 | `downloadResult` | | | | | unread |
+| IM-1194 | public/inventory-master/app.js:2442 | `startOver` | | | | | unread |
+| IM-1195 | public/inventory-master/app.js:2472 | `createAdminAppSessionId` | | | | | unread |
+| IM-1196 | public/inventory-master/app.js:2485 | `parseAdminRoute` | | | | | unread |
+| IM-1197 | public/inventory-master/app.js:2496 | `readStoredAdminSection` | | | | | unread |
+| IM-1198 | public/inventory-master/app.js:2515 | `restoredAdminSection` | | | | | unread |
+| IM-1199 | public/inventory-master/app.js:2521 | `buildAdminPrimaryPanels` | | | | | unread |
+| IM-1200 | public/inventory-master/app.js:2543 | `showAdminSection` | | | | | unread |
+| IM-1201 | public/inventory-master/app.js:2570 | `updateAdminTabOverflowState` | | | | | unread |
+| IM-1202 | public/inventory-master/app.js:2578 | `requestAdminSection` | | | | | unread |
+| IM-1203 | public/inventory-master/app.js:2586 | `setPolicyEditorOpen` | | | | | unread |
+| IM-1204 | public/inventory-master/app.js:2592 | `switchTab` | | | | | unread |
+| IM-1205 | public/inventory-master/app.js:2616 | `filterHelpSections` | | | | | unread |
+| IM-1206 | public/inventory-master/app.js:2631 | `openHelpTab` | | | | | unread |
+| IM-1207 | public/inventory-master/app.js:2644 | `openContextHelp` | | | | | unread |
+| IM-1208 | public/inventory-master/app.js:2655 | `metricValue` | | | | | unread |
+| IM-1209 | public/inventory-master/app.js:2661 | `analyticsParams` | | | | | unread |
+| IM-1210 | public/inventory-master/app.js:2677 | `analyticsCard` | | | | | unread |
+| IM-1211 | public/inventory-master/app.js:2681 | `analyticsBar` | | | | | unread |
+| IM-1212 | public/inventory-master/app.js:2686 | `trendTable` | | | | | unread |
+| IM-1213 | public/inventory-master/app.js:2691 | `analyticsRows` | | | | | unread |
+| IM-1214 | public/inventory-master/app.js:2695 | `analyticsCountRows` | | | | | unread |
+| IM-1215 | public/inventory-master/app.js:2700 | `scannerHealthDisplayLabel` | | | | | unread |
+| IM-1216 | public/inventory-master/app.js:2707 | `renderAnalyticsExecutive` | | | | | unread |
+| IM-1217 | public/inventory-master/app.js:2728 | `renderAnalyticsCoverage` | | | | | unread |
+| IM-1218 | public/inventory-master/app.js:2741 | `renderAnalyticsFindings` | | | | | unread |
+| IM-1219 | public/inventory-master/app.js:2755 | `renderAnalyticsRemediation` | | | | | unread |
+| IM-1220 | public/inventory-master/app.js:2769 | `renderAnalyticsRisk` | | | | | unread |
+| IM-1221 | public/inventory-master/app.js:2781 | `renderAnalyticsScanner` | | | | | unread |
+| IM-1222 | public/inventory-master/app.js:2793 | `renderAnalyticsTechnical` | | | | | unread |
+| IM-1223 | public/inventory-master/app.js:2806 | `showAnalyticsView` | | | | | unread |
+| IM-1224 | public/inventory-master/app.js:2815 | `renderAnalytics` | | | | | unread |
+| IM-1225 | public/inventory-master/app.js:2827 | `loadAnalytics` | | | | | unread |
+| IM-1226 | public/inventory-master/app.js:2856 | `openAnalyticsTab` | | | | | unread |
+| IM-1227 | public/inventory-master/app.js:2861 | `exportAnalyticsCsv` | | | | | unread |
+| IM-1228 | public/inventory-master/app.js:2872 | `renderVfBulkBar` | | | | | unread |
+| IM-1229 | public/inventory-master/app.js:2873 | `closeVulnerabilityDrawer` | | | | | unread |
+| IM-1230 | public/inventory-master/app.js:2874 | `loadVulnerabilities` | | | | | unread |
+| IM-1231 | public/inventory-master/app.js:2922 | `runVfBulkSuggestion` | | | | | unread |
+| IM-1232 | public/inventory-master/app.js:2923 | `openVulnerability` | | | | | unread |
+| IM-1233 | public/inventory-master/app.js:2968 | `renderHistoryTable` | | | | | unread |
+| IM-1234 | public/inventory-master/app.js:3000 | `loadHistory` | | | | | unread |
+| IM-1235 | public/inventory-master/app.js:3014 | `showHistoryDetail` | | | | | unread |
+| IM-1236 | public/inventory-master/app.js:3054 | `splitRuleList` | | | | | unread |
+| IM-1237 | public/inventory-master/app.js:3070 | `renderSourceExpectationsMatrix` | | | | | unread |
+| IM-1238 | public/inventory-master/app.js:3081 | `collectSourceExpectationsMatrix` | | | | | unread |
+| IM-1239 | public/inventory-master/app.js:3103 | `matrixCheckbox` | | | | | unread |
+| IM-1240 | public/inventory-master/app.js:3111 | `syncSimpleModeFromMatrix` | | | | | unread |
+| IM-1241 | public/inventory-master/app.js:3119 | `applySimpleGroupToggle` | | | | | unread |
+| IM-1242 | public/inventory-master/app.js:3126 | `renderKeywordSummaries` | | | | | unread |
+| IM-1243 | public/inventory-master/app.js:3127 | `count` | | | | | unread |
+| IM-1244 | public/inventory-master/app.js:3145 | `setClassificationRulesForm` | | | | | unread |
+| IM-1245 | public/inventory-master/app.js:3166 | `applyRecommendedSourceExpectationDefaults` | | | | | unread |
+| IM-1246 | public/inventory-master/app.js:3187 | `requireAllManagedAssetsToggle` | | | | | unread |
+| IM-1247 | public/inventory-master/app.js:3197 | `excludeInfrastructureFromEndpointRequirements` | | | | | unread |
+| IM-1248 | public/inventory-master/app.js:3208 | `showAdvancedMatrix` | | | | | unread |
+| IM-1249 | public/inventory-master/app.js:3213 | `exportClassificationRulesJson` | | | | | unread |
+| IM-1250 | public/inventory-master/app.js:3226 | `importClassificationRulesJson` | | | | | unread |
+| IM-1251 | public/inventory-master/app.js:3230 | `handleImportClassificationRulesFile` | | | | | unread |
+| IM-1252 | public/inventory-master/app.js:3244 | `resetSourceExpectationsOnly` | | | | | unread |
+| IM-1253 | public/inventory-master/app.js:3255 | `runTestClassification` | | | | | unread |
+| IM-1254 | public/inventory-master/app.js:3286 | `setSummaryPolicyForm` | | | | | unread |
+| IM-1255 | public/inventory-master/app.js:3313 | `collectSummaryPolicyForm` | | | | | unread |
+| IM-1256 | public/inventory-master/app.js:3322 | `num` | | | | | unread |
+| IM-1257 | public/inventory-master/app.js:3348 | `cloneJson` | | | | | unread |
+| IM-1258 | public/inventory-master/app.js:3352 | `renderSummaryDisplayPolicy` | | | | | unread |
+| IM-1259 | public/inventory-master/app.js:3384 | `markDirty` | | | | | unread |
+| IM-1260 | public/inventory-master/app.js:3402 | `collectSummaryDisplayPolicy` | | | | | unread |
+| IM-1261 | public/inventory-master/app.js:3414 | `selectSummaryDisplayProfile` | | | | | unread |
+| IM-1262 | public/inventory-master/app.js:3425 | `renderWorkbookSheetVisibility` | | | | | unread |
+| IM-1263 | public/inventory-master/app.js:3434 | `collectWorkbookSheetVisibility` | | | | | unread |
+| IM-1264 | public/inventory-master/app.js:3440 | `saveWorkbookSheetVisibility` | | | | | unread |
+| IM-1265 | public/inventory-master/app.js:3455 | `selectAllSummaryDisplay` | | | | | unread |
+| IM-1266 | public/inventory-master/app.js:3462 | `clearAllSummaryDisplay` | | | | | unread |
+| IM-1267 | public/inventory-master/app.js:3469 | `vulnerabilityPolicySelect` | | | | | unread |
+| IM-1268 | public/inventory-master/app.js:3478 | `renderVulnerabilityExceptionPolicy` | | | | | unread |
+| IM-1269 | public/inventory-master/app.js:3484 | `optionLabel` | | | | | unread |
+| IM-1270 | public/inventory-master/app.js:3518 | `collectVulnerabilityExceptionPolicy` | | | | | unread |
+| IM-1271 | public/inventory-master/app.js:3521 | `value` | | | | | unread |
+| IM-1272 | public/inventory-master/app.js:3534 | `applyVulnerabilityPolicyQuickAction` | | | | | unread |
+| IM-1273 | public/inventory-master/app.js:3547 | `saveVulnerabilityExceptionPolicy` | | | | | unread |
+| IM-1274 | public/inventory-master/app.js:3556 | `restorePreviousVulnerabilityPolicy` | | | | | unread |
+| IM-1275 | public/inventory-master/app.js:3565 | `renderEmailBodyPolicy` | | | | | unread |
+| IM-1276 | public/inventory-master/app.js:3590 | `collectEmailBodyPolicy` | | | | | unread |
+| IM-1277 | public/inventory-master/app.js:3607 | `selectEmailBodyProfile` | | | | | unread |
+| IM-1278 | public/inventory-master/app.js:3617 | `saveEmailBodyPolicy` | | | | | unread |
+| IM-1279 | public/inventory-master/app.js:3629 | `previewEmailBody` | | | | | unread |
+| IM-1280 | public/inventory-master/app.js:3643 | `saveSummaryDisplayPolicy` | | | | | unread |
+| IM-1281 | public/inventory-master/app.js:3658 | `collectClassificationRulesForm` | | | | | unread |
+| IM-1282 | public/inventory-master/app.js:3679 | `renderSourceModeCapabilities` | | | | | unread |
+| IM-1283 | public/inventory-master/app.js:3712 | `renderSourceSettings` | | | | | unread |
+| IM-1284 | public/inventory-master/app.js:3853 | `sourceStatusFor` | | | | | unread |
+| IM-1285 | public/inventory-master/app.js:3857 | `apiStatus` | | | | | unread |
+| IM-1286 | public/inventory-master/app.js:3866 | `inactiveStatus` | | | | | unread |
+| IM-1287 | public/inventory-master/app.js:3927 | `renderSourceStatusSummaryBar` | | | | | unread |
+| IM-1288 | public/inventory-master/app.js:3952 | `renderSourcePanelHeaderMeta` | | | | | unread |
+| IM-1289 | public/inventory-master/app.js:3968 | `selectSourcePanel` | | | | | unread |
+| IM-1290 | public/inventory-master/app.js:3983 | `selectInitialSourcePanel` | | | | | unread |
+| IM-1291 | public/inventory-master/app.js:3992 | `renderGraphAuthCompact` | | | | | unread |
+| IM-1292 | public/inventory-master/app.js:4008 | `onboardingChoice` | | | | | unread |
+| IM-1293 | public/inventory-master/app.js:4013 | `onboardingSelection` | | | | | unread |
+| IM-1294 | public/inventory-master/app.js:4018 | `collectSourceSettings` | | | | | unread |
+| IM-1295 | public/inventory-master/app.js:4121 | `loadSourceSettingsAdmin` | | | | | unread |
+| IM-1296 | public/inventory-master/app.js:4139 | `saveSourceSettings` | | | | | unread |
+| IM-1297 | public/inventory-master/app.js:4152 | `testAdConnection` | | | | | unread |
+| IM-1298 | public/inventory-master/app.js:4160 | `syncAdNow` | | | | | unread |
+| IM-1299 | public/inventory-master/app.js:4169 | `testManageEngineConnection` | | | | | unread |
+| IM-1300 | public/inventory-master/app.js:4177 | `syncManageEngineNow` | | | | | unread |
+| IM-1301 | public/inventory-master/app.js:4187 | `testSophosConnection` | | | | | unread |
+| IM-1302 | public/inventory-master/app.js:4198 | `syncSophosNow` | | | | | unread |
+| IM-1303 | public/inventory-master/app.js:4208 | `testLlConnection` | | | | | unread |
+| IM-1304 | public/inventory-master/app.js:4216 | `syncLlNow` | | | | | unread |
+| IM-1305 | public/inventory-master/app.js:4226 | `clearLlKey` | | | | | unread |
+| IM-1306 | public/inventory-master/app.js:4244 | `testIntuneConnection` | | | | | unread |
+| IM-1307 | public/inventory-master/app.js:4259 | `syncIntuneNow` | | | | | unread |
+| IM-1308 | public/inventory-master/app.js:4273 | `syncRunSourceNow` | | | | | unread |
+| IM-1309 | public/inventory-master/app.js:4302 | `testMdrConnection` | | | | | unread |
+| IM-1310 | public/inventory-master/app.js:4316 | `syncMdrNow` | | | | | unread |
+| IM-1311 | public/inventory-master/app.js:4326 | `testGreenboneConnection` | | | | | unread |
+| IM-1312 | public/inventory-master/app.js:4337 | `syncGreenboneNow` | | | | | unread |
+| IM-1313 | public/inventory-master/app.js:4351 | `clearGreenboneSshSecret` | | | | | unread |
+| IM-1314 | public/inventory-master/app.js:4369 | `clearGreenboneSshPrivateKey` | | | | | unread |
+| IM-1315 | public/inventory-master/app.js:4387 | `clearGreenboneSecret` | | | | | unread |
+| IM-1316 | public/inventory-master/app.js:4405 | `clearGreenboneCa` | | | | | unread |
+| IM-1317 | public/inventory-master/app.js:4423 | `clearManageEngineToken` | | | | | unread |
+| IM-1318 | public/inventory-master/app.js:4441 | `clearManageEngineCa` | | | | | unread |
+| IM-1319 | public/inventory-master/app.js:4459 | `renderCoverageAdmin` | | | | | unread |
+| IM-1320 | public/inventory-master/app.js:4488 | `setNumberInputValue` | | | | | unread |
+| IM-1321 | public/inventory-master/app.js:4493 | `renderScannerHealthPolicyAdmin` | | | | | unread |
+| IM-1322 | public/inventory-master/app.js:4530 | `renderCoverageRoutingOverrides` | | | | | unread |
+| IM-1323 | public/inventory-master/app.js:4541 | `addCoverageRoutingOverride` | | | | | unread |
+| IM-1324 | public/inventory-master/app.js:4552 | `coverageRouteKey` | | | | | unread |
+| IM-1325 | public/inventory-master/app.js:4556 | `coverageMappingFor` | | | | | unread |
+| IM-1326 | public/inventory-master/app.js:4560 | `coverageRecommendationFor` | | | | | unread |
+| IM-1327 | public/inventory-master/app.js:4564 | `coverageReadinessFor` | | | | | unread |
+| IM-1328 | public/inventory-master/app.js:4568 | `coverageRouteCards` | | | | | unread |
+| IM-1329 | public/inventory-master/app.js:4590 | `renderCoverageMappingCards` | | | | | unread |
+| IM-1330 | public/inventory-master/app.js:4629 | `collectCoveragePolicy` | | | | | unread |
+| IM-1331 | public/inventory-master/app.js:4633 | `numeric` | | | | | unread |
+| IM-1332 | public/inventory-master/app.js:4639 | `checkbox` | | | | | unread |
+| IM-1333 | public/inventory-master/app.js:4681 | `useCoverageRecommendation` | | | | | unread |
+| IM-1334 | public/inventory-master/app.js:4701 | `discoverCoverageMappings` | | | | | unread |
+| IM-1335 | public/inventory-master/app.js:4721 | `saveCoverageConfig` | | | | | unread |
+| IM-1336 | public/inventory-master/app.js:4738 | `clearSophosSecret` | | | | | unread |
+| IM-1337 | public/inventory-master/app.js:4759 | `csvValues` | | | | | unread |
+| IM-1338 | public/inventory-master/app.js:4760 | `collectAssignmentPolicyForm` | | | | | unread |
+| IM-1339 | public/inventory-master/app.js:4761 | `resetAssignmentPolicyForm` | | | | | unread |
+| IM-1340 | public/inventory-master/app.js:4762 | `fillAssignmentPolicyForm` | | | | | unread |
+| IM-1341 | public/inventory-master/app.js:4763 | `policySummary` | | | | | unread |
+| IM-1342 | public/inventory-master/app.js:4764 | `renderAssignmentPolicyAdmin` | | | | | unread |
+| IM-1343 | public/inventory-master/app.js:4765 | `loadAssignmentPolicyAdmin` | | | | | unread |
+| IM-1344 | public/inventory-master/app.js:4766 | `saveAssignmentPolicy` | | | | | unread |
+| IM-1345 | public/inventory-master/app.js:4767 | `renderPolicyPreview` | | | | | unread |
+| IM-1346 | public/inventory-master/app.js:4768 | `previewAssignmentPolicy` | | | | | unread |
+| IM-1347 | public/inventory-master/app.js:4769 | `setAssignmentPolicyMode` | | | | | unread |
+| IM-1348 | public/inventory-master/app.js:4770 | `handlePolicyListAction` | | | | | unread |
+| IM-1349 | public/inventory-master/app.js:4785 | `applyEnabledPolicies` | | | | | unread |
+| IM-1350 | public/inventory-master/app.js:4786 | `createSlaPolicy` | | | | | unread |
+| IM-1351 | public/inventory-master/app.js:4787 | `handleSlaPolicyAction` | | | | | unread |
+| IM-1352 | public/inventory-master/app.js:4788 | `loadNotificationIntents` | | | | | unread |
+| IM-1353 | public/inventory-master/app.js:4789 | `deliverNotificationFromAdmin` | | | | | unread |
+| IM-1354 | public/inventory-master/app.js:4791 | `loadAdminSettings` | | | | | unread |
+| IM-1355 | public/inventory-master/app.js:4822 | `renderAdminOverview` | | | | | unread |
+| IM-1356 | public/inventory-master/app.js:4852 | `saveSummaryPolicy` | | | | | unread |
+| IM-1357 | public/inventory-master/app.js:4867 | `saveClassificationRules` | | | | | unread |
+| IM-1358 | public/inventory-master/app.js:4897 | `resetClassificationRules` | | | | | unread |
+| IM-1359 | public/inventory-master/app.js:4908 | `toggleClassificationJson` | | | | | unread |
+| IM-1360 | public/inventory-master/app.js:4921 | `saveEmailSettings` | | | | | unread |
+| IM-1361 | public/inventory-master/app.js:4942 | `sendTestEmail` | | | | | unread |
+| IM-1362 | public/inventory-master/app.js:4956 | `sendLatestReport` | | | | | unread |
+| IM-1363 | public/inventory-master/app.js:4966 | `openClearHistoryModal` | | | | | unread |
+| IM-1364 | public/inventory-master/app.js:4974 | `closeClearHistoryModal` | | | | | unread |
+| IM-1365 | public/inventory-master/app.js:4979 | `clearInventoryHistory` | | | | | unread |
+| IM-1366 | public/inventory-master/app.js:5096 | `covStatusLabel` | | | | | unread |
+| IM-1367 | public/inventory-master/app.js:5097 | `covAssetStatusLabel` | | | | | unread |
+| IM-1368 | public/inventory-master/app.js:5104 | `covStatusBadgeClass` | | | | | unread |
+| IM-1369 | public/inventory-master/app.js:5105 | `covRowClass` | | | | | unread |
+| IM-1370 | public/inventory-master/app.js:5106 | `covMembershipMatchLabel` | | | | | unread |
+| IM-1371 | public/inventory-master/app.js:5108 | `covFormatAbsolute` | | | | | unread |
+| IM-1372 | public/inventory-master/app.js:5115 | `covFormatRelative` | | | | | unread |
+| IM-1373 | public/inventory-master/app.js:5131 | `covNoCurrentRun` | | | | | unread |
+| IM-1374 | public/inventory-master/app.js:5132 | `covNotApplicable` | | | | | unread |
+| IM-1375 | public/inventory-master/app.js:5137 | `covRecommendedAction` | | | | | unread |
+| IM-1376 | public/inventory-master/app.js:5143 | `covIssueLine` | | | | | unread |
+| IM-1377 | public/inventory-master/app.js:5171 | `covLoadPolicyIfAdmin` | | | | | unread |
+| IM-1378 | public/inventory-master/app.js:5180 | `covPolicyLabel` | | | | | unread |
+| IM-1379 | public/inventory-master/app.js:5186 | `covScopeOptions` | | | | | unread |
+| IM-1380 | public/inventory-master/app.js:5200 | `covReportEvidenceSummary` | | | | | unread |
+| IM-1381 | public/inventory-master/app.js:5226 | `covScopeReportEvidence` | | | | | unread |
+| IM-1382 | public/inventory-master/app.js:5238 | `covFetchEvaluation` | | | | | unread |
+| IM-1383 | public/inventory-master/app.js:5241 | `covEvaluateNow` | | | | | unread |
+| IM-1384 | public/inventory-master/app.js:5248 | `covFetchReadiness` | | | | | unread |
+| IM-1385 | public/inventory-master/app.js:5257 | `covVisibleAssets` | | | | | unread |
+| IM-1386 | public/inventory-master/app.js:5309 | `renderCovWorkspace` | | | | | unread |
+| IM-1387 | public/inventory-master/app.js:5370 | `renderCovMeta` | | | | | unread |
+| IM-1388 | public/inventory-master/app.js:5408 | `renderCovMainContent` | | | | | unread |
+| IM-1389 | public/inventory-master/app.js:5418 | `renderCovHealth` | | | | | unread |
+| IM-1390 | public/inventory-master/app.js:5433 | `renderCovSummaryCards` | | | | | unread |
+| IM-1391 | public/inventory-master/app.js:5458 | `covHealthBadgeClass` | | | | | unread |
+| IM-1392 | public/inventory-master/app.js:5465 | `renderCovScannerHealth` | | | | | unread |
+| IM-1393 | public/inventory-master/app.js:5524 | `renderCovScopeSummary` | | | | | unread |
+| IM-1394 | public/inventory-master/app.js:5548 | `renderCovFilterChips` | | | | | unread |
+| IM-1395 | public/inventory-master/app.js:5563 | `renderCovScopeFilter` | | | | | unread |
+| IM-1396 | public/inventory-master/app.js:5577 | `covSetFilter` | | | | | unread |
+| IM-1397 | public/inventory-master/app.js:5588 | `renderCovHiddenMatchesNotice` | | | | | unread |
+| IM-1398 | public/inventory-master/app.js:5600 | `renderCovAssetList` | | | | | unread |
+| IM-1399 | public/inventory-master/app.js:5633 | `covRenderExceptionCard` | | | | | unread |
+| IM-1400 | public/inventory-master/app.js:5679 | `covDrawerRow` | | | | | unread |
+| IM-1401 | public/inventory-master/app.js:5683 | `covDrawerSection` | | | | | unread |
+| IM-1402 | public/inventory-master/app.js:5694 | `covUnassignedCandidateSummary` | | | | | unread |
+| IM-1403 | public/inventory-master/app.js:5696 | `n` | | | | | unread |
+| IM-1404 | public/inventory-master/app.js:5713 | `covRenderDrawerBody` | | | | | unread |
+| IM-1405 | public/inventory-master/app.js:5952 | `covFocusableEls` | | | | | unread |
+| IM-1406 | public/inventory-master/app.js:5957 | `openCovDrawer` | | | | | unread |
+| IM-1407 | public/inventory-master/app.js:5992 | `closeCovDrawer` | | | | | unread |
+| IM-1408 | public/inventory-master/app.js:6003 | `covRunEvaluate` | | | | | unread |
+| IM-1409 | public/inventory-master/app.js:6032 | `showCovError` | | | | | unread |
+| IM-1410 | public/inventory-master/app.js:6036 | `covLoadExistingEvaluation` | | | | | unread |
+| IM-1411 | public/inventory-master/app.js:6064 | `covLoadReadinessAndMaybeEvaluate` | | | | | unread |
+| IM-1412 | public/inventory-master/app.js:6076 | `covFetchSourceStatus` | | | | | unread |
+| IM-1413 | public/inventory-master/app.js:6080 | `covRenderSourcePills` | | | | | unread |
+| IM-1414 | public/inventory-master/app.js:6099 | `loadCovPlatformPanel` | | | | | unread |
+| IM-1415 | public/inventory-master/app.js:6110 | `loadCovMdrPanel` | | | | | unread |
+| IM-1416 | public/inventory-master/app.js:6123 | `switchCovSubTab` | | | | | unread |
+| IM-1417 | public/inventory-master/app.js:6142 | `covRefreshVulnPanel` | | | | | unread |
+| IM-1418 | public/inventory-master/app.js:6154 | `openCoverageTab` | | | | | unread |
+| IM-1419 | public/inventory-master/app.js:6159 | `initCoverageTab` | | | | | unread |
+| IM-1420 | public/inventory-master/app.js:6504 | `liveDebounce` | | | | | unread |
+| IM-1421 | public/inventory-master/app.js:6508 | `openLiveInventoryTab` | | | | | unread |
+| IM-1422 | public/inventory-master/app.js:6513 | `loadLiveStatus` | | | | | unread |
+| IM-1423 | public/inventory-master/app.js:6528 | `renderLiveStatusBadge` | | | | | unread |
+| IM-1424 | public/inventory-master/app.js:6542 | `renderLiveStats` | | | | | unread |
+| IM-1425 | public/inventory-master/app.js:6569 | `sourceHealthState` | | | | | unread |
+| IM-1426 | public/inventory-master/app.js:6587 | `renderLiveSourceStatus` | | | | | unread |
+| IM-1427 | public/inventory-master/app.js:6629 | `renderLiveQuickChips` | | | | | unread |
+| IM-1428 | public/inventory-master/app.js:6643 | `liveFilterParams` | | | | | unread |
+| IM-1429 | public/inventory-master/app.js:6668 | `loadLiveInventory` | | | | | unread |
+| IM-1430 | public/inventory-master/app.js:6716 | `populateLiveFilterOptions` | | | | | unread |
+| IM-1431 | public/inventory-master/app.js:6720 | `fill` | | | | | unread |
+| IM-1432 | public/inventory-master/app.js:6736 | `mdrProviderShort` | | | | | unread |
+| IM-1433 | public/inventory-master/app.js:6743 | `sourceBadgeCell` | | | | | unread |
+| IM-1434 | public/inventory-master/app.js:6748 | `sourceBadgeClass` | | | | | unread |
+| IM-1435 | public/inventory-master/app.js:6759 | `renderLiveTable` | | | | | unread |
+| IM-1436 | public/inventory-master/app.js:6796 | `renderLiveMobileCards` | | | | | unread |
+| IM-1437 | public/inventory-master/app.js:6823 | `renderLivePagination` | | | | | unread |
+| IM-1438 | public/inventory-master/app.js:6839 | `liveDrawerRow` | | | | | unread |
+| IM-1439 | public/inventory-master/app.js:6844 | `openLiveDrawer` | | | | | unread |
+| IM-1440 | public/inventory-master/app.js:6901 | `liveExportCsv` | | | | | unread |
+| IM-1441 | public/inventory-master/app.js:6928 | `initLiveInventoryTab` | | | | | unread |
+| IM-1442 | public/inventory-master/run-state-machine.js:50 | `initialState` | | | | | unread |
+| IM-1443 | public/inventory-master/run-state-machine.js:69 | `normalizeError` | | | | | unread |
+| IM-1444 | public/inventory-master/run-state-machine.js:84 | `freeze` | | | | | unread |
+| IM-1445 | public/inventory-master/run-state-machine.js:85 | `reject` | | | | | unread |
+| IM-1446 | public/inventory-master/run-state-machine.js:94 | `reduce` | | | | | unread |
+| IM-1447 | public/inventory-master/run-state-machine.js:227 | `isOperationActive` | | | | | unread |
+| IM-1448 | public/inventory-master/run-state-machine.js:228 | `activeRunId` | | | | | unread |
+| IM-1449 | public/inventory-master/run-state-machine.js:229 | `ownsOperation` | | | | | unread |
+| IM-1450 | public/inventory-master/run-state-machine.js:230 | `canStartSync` | | | | | unread |
+| IM-1451 | public/inventory-master/run-state-machine.js:231 | `canRetry` | | | | | unread |
+| IM-1452 | public/inventory-master/run-state-machine.js:232 | `canOpenStep2` | | | | | unread |
+| IM-1453 | public/inventory-master/run-state-machine.js:233 | `canEvaluateCoverage` | | | | | unread |
+| IM-1454 | public/inventory-master/run-state-machine.js:234 | `canGenerate` | | | | | unread |
+| IM-1455 | public/inventory-master/run-state-machine.js:235 | `restorableRun` | | | | | unread |
+| IM-1456 | public/inventory-master/run-state-machine.js:236 | `visibleError` | | | | | unread |
+| IM-1457 | public/inventory-master/run-state-machine.js:237 | `sourceProgress` | | | | | unread |
+| IM-1458 | public/inventory-master/run-state-machine.js:239 | `currentProgress` | | | | | unread |
+| IM-1459 | public/inventory-master/run-state-machine.js:252 | `navigationAvailability` | | | | | unread |
+| IM-1460 | public/inventory-master/run-state-machine.js:266 | `create` | | | | | unread |
+| IM-1461 | public/inventory-master/source-authority.js:26 | `source` | | | | | unread |
+| IM-1462 | public/inventory-master/source-authority.js:47 | `normalizeSourceId` | | | | | unread |
+| IM-1463 | public/inventory-master/source-authority.js:54 | `getSource` | | | | | unread |
+| IM-1464 | public/inventory-master/source-authority.js:59 | `listSources` | | | | | unread |
+| IM-1465 | public/inventory-master/source-authority.js:61 | `integrationMode` | | | | | unread |
+| IM-1466 | public/inventory-master/source-authority.js:66 | `operationalStatus` | | | | | unread |
+| IM-1467 | public/inventory-master/source-authority.js:83 | `freshnessStatus` | | | | | unread |
+| IM-1468 | public/inventory-master/source-authority.js:88 | `projectSourceStatus` | | | | | unread |
+| IM-1469 | public/inventory-master/source-authority.js:111 | `sourceSettingsEntry` | | | | | unread |
+| IM-1470 | public/inventory-master/source-authority.js:116 | `isEnabledForRun` | | | | | unread |
+| IM-1471 | public/inventory-master/source-authority.js:121 | `capabilities` | | | | | unread |
+| IM-1472 | public/inventory-master/view-state.js:16 | `initialState` | | | | | unread |
+| IM-1473 | public/inventory-master/view-state.js:20 | `optionalKey` | | | | | unread |
+| IM-1474 | public/inventory-master/view-state.js:24 | `transition` | | | | | unread |
+| IM-1475 | test/inventory-audit-fix-b-run-state.test.js:14 | `toCoverageReady` | | | | | unread |
+| IM-1476 | test/inventory-audit-fix-c-required-notes.test.js:15 | `block` | | | | | unread |
+| IM-1477 | test/inventory-audit-fix-d-reporting-config.test.js:17 | `samplePayload` | | | | | unread |
+| IM-1478 | test/inventory-background-sync.test.js:14 | `extract` | | | | | unread |
+| IM-1479 | test/inventory-background-sync.test.js:38 | `loadAwait` | | | | | unread |
+| IM-1480 | test/inventory-batch1-fixes.test.js:18 | `request` | | | | | unread |
+| IM-1481 | test/inventory-batch1-fixes.test.js:28 | `snapshotWith` | | | | | unread |
+| IM-1482 | test/inventory-batch3-fixes.test.js:31 | `defenderClient` | | | | | unread |
+| IM-1483 | test/inventory-batch3-fixes.test.js:67 | `send` | | | | | unread |
+| IM-1484 | test/inventory-defender-coverage.test.js:10 | `machine` | | | | | unread |
+| IM-1485 | test/inventory-defender-linux.test.js:14 | `machine` | | | | | unread |
+| IM-1486 | test/inventory-greenbone-results-pagination.test.js:15 | `fakeGvmdSession` | | | | | unread |
+| IM-1487 | test/inventory-greenbone-results-pagination.test.js:20 | `send` | | | | | unread |
+| IM-1488 | test/inventory-greenbone-results-pagination.test.js:62 | `send` | | | | | unread |
+| IM-1489 | test/inventory-lot4.test.js:26 | `sophosClient` | | | | | unread |
+| IM-1490 | test/inventory-lot4.test.js:38 | `device` | | | | | unread |
+| IM-1491 | test/inventory-lot4.test.js:96 | `rows` | | | | | unread |
+| IM-1492 | test/inventory-lot4.test.js:103 | `snapshot` | | | | | unread |
+| IM-1493 | test/inventory-lot4.test.js:113 | `evaluate` | | | | | unread |
+| IM-1494 | test/inventory-lot4.test.js:164 | `lifecycleDb` | | | | | unread |
+| IM-1495 | test/inventory-lot4.test.js:174 | `deep` | | | | | unread |
+| IM-1496 | test/inventory-lot4.test.js:175 | `light` | | | | | unread |
+| IM-1497 | test/inventory-lot4.test.js:210 | `inventoryRun` | | | | | unread |
+| IM-1498 | test/inventory-lot9.test.js:36 | `clientFunction` | | | | | unread |
+| IM-1499 | test/inventory-lot9.test.js:43 | `tempDir` | | | | | unread |
+| IM-1500 | test/inventory-lot9.test.js:49 | `writeFile` | | | | | unread |
+| IM-1501 | test/inventory-lot9.test.js:73 | `row` | | | | | unread |
+| IM-1502 | test/inventory-lot9.test.js:124 | `evaluation` | | | | | unread |
+| IM-1503 | test/inventory-lot9.test.js:143 | `findingsDb` | | | | | unread |
+| IM-1504 | test/inventory-lot9.test.js:191 | `historyDb` | | | | | unread |
+| IM-1505 | test/inventory-lot9.test.js:199 | `save` | | | | | unread |
+| IM-1506 | test/inventory-lot9.test.js:212 | `startApp` | | | | | unread |
+| IM-1507 | test/inventory-lot9.test.js:222 | `post` | | | | | unread |
+| IM-1508 | test/inventory-lot9.test.js:277 | `fetchEnabledComputers` | | | | | unread |
+| IM-1509 | test/inventory-lot9.test.js:356 | `file` | | | | | unread |
+| IM-1510 | test/inventory-manageengine-errors.test.js:10 | `page` | | | | | unread |
+| IM-1511 | test/inventory-manageengine-errors.test.js:13 | `refuseSom` | | | | | unread |
+| IM-1512 | test/inventory-master-live-run-workflow.test.js:54 | `extractFunction` | | | | | unread |
+| IM-1513 | test/inventory-master-live-run-workflow.test.js:76 | `extractConst` | | | | | unread |
+| IM-1514 | test/inventory-master-live-run-workflow.test.js:108 | `makeStubEl` | | | | | unread |
+| IM-1515 | test/inventory-master-live-run-workflow.test.js:114 | `toggle` | | | | | unread |
+| IM-1516 | test/inventory-master-live-run-workflow.test.js:136 | `buildWorkflowContext` | | | | | unread |
+| IM-1517 | test/inventory-master-live-run-workflow.test.js:191 | `showInventoryAlert` | | | | | unread |
+| IM-1518 | test/inventory-master-live-run-workflow.test.js:237 | `runIn` | | | | | unread |
+| IM-1519 | test/inventory-master-live-run-workflow.test.js:242 | `runAsyncIn` | | | | | unread |
+| IM-1520 | test/inventory-master-live-run-workflow.test.js:246 | `allLiveSourceSettings` | | | | | unread |
+| IM-1521 | test/inventory-master-live-run-workflow.test.js:258 | `allManualSourceSettings` | | | | | unread |
+| IM-1522 | test/inventory-master-live-run-workflow.test.js:270 | `allLiveSuccessSources` | | | | | unread |
+| IM-1523 | test/inventory-master.test.js:51 | `uploadFolder` | | | | | unread |
+| IM-1524 | test/inventory-master.test.js:85 | `writeCsv` | | | | | unread |
+| IM-1525 | test/inventory-master.test.js:86 | `escape` | | | | | unread |
+| IM-1526 | test/inventory-master.test.js:97 | `textValue` | | | | | unread |
+| IM-1527 | test/inventory-master.test.js:103 | `countColumnValues` | | | | | unread |
+| IM-1528 | test/inventory-master.test.js:114 | `workbookContract` | | | | | unread |
+| IM-1529 | test/inventory-master.test.js:685 | `intuneMixedFleetClient` | | | | | unread |
+| IM-1530 | test/inventory-master.test.js:860 | `search` | | | | | unread |
+| IM-1531 | test/inventory-master.test.js:1407 | `mdrFixture` | | | | | unread |
+| IM-1532 | test/inventory-master.test.js:1532 | `defectBFixture` | | | | | unread |
+| IM-1533 | test/inventory-master.test.js:1562 | `thirdUnrelatedAssetRows` | | | | | unread |
+| IM-1534 | test/inventory-master.test.js:1570 | `runDefectBFixture` | | | | | unread |
+| IM-1535 | test/inventory-master.test.js:1582 | `idx` | | | | | unread |
+| IM-1536 | test/inventory-master.test.js:2127 | `probe` | | | | | unread |
+| IM-1537 | test/inventory-master.test.js:2206 | `device` | | | | | unread |
+| IM-1538 | test/inventory-master.test.js:2245 | `probe` | | | | | unread |
+| IM-1539 | test/inventory-master.test.js:2250 | `sync` | | | | | unread |
+| IM-1540 | test/inventory-master.test.js:2304 | `defenderMachineFixtures` | | | | | unread |
+| IM-1541 | test/inventory-master.test.js:2317 | `defenderClientWithFixtures` | | | | | unread |
+| IM-1542 | test/inventory-master.test.js:2393 | `sync` | | | | | unread |
+| IM-1543 | test/inventory-master.test.js:2728 | `startInventoryApp` | | | | | unread |
+| IM-1544 | test/inventory-master.test.js:2751 | `testConnection` | | | | | unread |
+| IM-1545 | test/inventory-master.test.js:2755 | `fetchEnabledComputers` | | | | | unread |
+| IM-1546 | test/inventory-master.test.js:2821 | `probe` | | | | | unread |
+| IM-1547 | test/inventory-master.test.js:2827 | `sync` | | | | | unread |
+| IM-1548 | test/inventory-master.test.js:2963 | `probe` | | | | | unread |
+| IM-1549 | test/inventory-master.test.js:2966 | `sync` | | | | | unread |
+| IM-1550 | test/inventory-master.test.js:3077 | `sync` | | | | | unread |
+| IM-1551 | test/inventory-master.test.js:3472 | `send` | | | | | unread |
+| IM-1552 | test/inventory-master.test.js:3543 | `fakeGreenboneSession` | | | | | unread |
+| IM-1553 | test/inventory-master.test.js:3547 | `send` | | | | | unread |
+| IM-1554 | test/inventory-master.test.js:3570 | `connect` | | | | | unread |
+| IM-1555 | test/inventory-master.test.js:3583 | `connect` | | | | | unread |
+| IM-1556 | test/inventory-master.test.js:3604 | `connect` | | | | | unread |
+| IM-1557 | test/inventory-master.test.js:3616 | `connect` | | | | | unread |
+| IM-1558 | test/inventory-master.test.js:3624 | `connect` | | | | | unread |
+| IM-1559 | test/inventory-master.test.js:3654 | `connect` | | | | | unread |
+| IM-1560 | test/inventory-master.test.js:3667 | `connect` | | | | | unread |
+| IM-1561 | test/inventory-master.test.js:3682 | `connect` | | | | | unread |
+| IM-1562 | test/inventory-master.test.js:3691 | `connect` | | | | | unread |
+| IM-1563 | test/inventory-master.test.js:3711 | `fakeSshClient` | | | | | unread |
+| IM-1564 | test/inventory-master.test.js:3796 | `ClientFactory` | | | | | unread |
+| IM-1565 | test/inventory-master.test.js:3815 | `ClientFactory` | | | | | unread |
+| IM-1566 | test/inventory-master.test.js:3890 | `connect` | | | | | unread |
+| IM-1567 | test/inventory-master.test.js:3902 | `fakeGreenboneProvider` | | | | | unread |
+| IM-1568 | test/inventory-master.test.js:3906 | `testConnection` | | | | | unread |
+| IM-1569 | test/inventory-master.test.js:3911 | `sync` | | | | | unread |
+| IM-1570 | test/inventory-master.test.js:4200 | `stripComments` | | | | | unread |
+| IM-1571 | test/inventory-master.test.js:4430 | `probe` | | | | | unread |
+| IM-1572 | test/inventory-master.test.js:4458 | `probe` | | | | | unread |
+| IM-1573 | test/inventory-master.test.js:4466 | `sync` | | | | | unread |
+| IM-1574 | test/inventory-master.test.js:4547 | `file` | | | | | unread |
+| IM-1575 | test/inventory-master.test.js:4599 | `file` | | | | | unread |
+| IM-1576 | test/inventory-master.test.js:4669 | `file` | | | | | unread |
+| IM-1577 | test/inventory-master.test.js:4726 | `file` | | | | | unread |
+| IM-1578 | test/inventory-master.test.js:4775 | `file` | | | | | unread |
+| IM-1579 | test/inventory-master.test.js:4812 | `file` | | | | | unread |
+| IM-1580 | test/inventory-master.test.js:4849 | `file` | | | | | unread |
+| IM-1581 | test/inventory-master.test.js:4850 | `requestFor` | | | | | unread |
+| IM-1582 | test/inventory-master.test.js:4855 | `generate` | | | | | unread |
+| IM-1583 | test/inventory-master.test.js:5045 | `file` | | | | | unread |
+| IM-1584 | test/inventory-master.test.js:5097 | `file` | | | | | unread |
+| IM-1585 | test/inventory-master.test.js:5183 | `file` | | | | | unread |
+| IM-1586 | test/inventory-master.test.js:5225 | `file` | | | | | unread |
+| IM-1587 | test/inventory-master.test.js:5287 | `file` | | | | | unread |
+| IM-1588 | test/inventory-master.test.js:5312 | `uploadAndGenerateFixture` | | | | | unread |
+| IM-1589 | test/inventory-master.test.js:5328 | `byName` | | | | | unread |
+| IM-1590 | test/inventory-master.test.js:5344 | `waitJobDone` | | | | | unread |
+| IM-1591 | test/inventory-master.test.js:5367 | `sync` | | | | | unread |
+| IM-1592 | test/inventory-master.test.js:5402 | `file` | | | | | unread |
+| IM-1593 | test/inventory-master.test.js:5434 | `sync` | | | | | unread |
+| IM-1594 | test/inventory-master.test.js:5463 | `file` | | | | | unread |
+| IM-1595 | test/inventory-master.test.js:5562 | `byName` | | | | | unread |
+| IM-1596 | test/inventory-master.test.js:5702 | `byName` | | | | | unread |
+| IM-1597 | test/inventory-master.test.js:6304 | `walk` | | | | | unread |
+| IM-1598 | test/inventory-master.test.js:6334 | `walk` | | | | | unread |
+| IM-1599 | test/inventory-master.test.js:7176 | `buildSophosNoiseScenario` | | | | | unread |
+| IM-1600 | test/inventory-master.test.js:7271 | `buildVANoiseScenario` | | | | | unread |
+| IM-1601 | test/inventory-master.test.js:7444 | `value` | | | | | unread |
+| IM-1602 | test/inventory-master.test.js:7598 | `names` | | | | | unread |
+| IM-1603 | test/inventory-master.test.js:7772 | `buildCard` | | | | | unread |
+| IM-1604 | test/inventory-master.test.js:7840 | `vmSliceRequiredHelpers` | | | | | unread |
+| IM-1605 | test/inventory-master.test.js:7860 | `vmSliceCollectCoveragePolicy` | | | | | unread |
+| IM-1606 | test/inventory-master.test.js:7952 | `runProgress` | | | | | unread |
+| IM-1607 | test/inventory-master.test.js:8231 | `makeFakeRequiredCard` | | | | | unread |
+| IM-1608 | test/inventory-master.test.js:8244 | `makeFakeRequiredGroup` | | | | | unread |
+| IM-1609 | test/inventory-master.test.js:8272 | `querySelector` | | | | | unread |
+| IM-1610 | test/inventory-master.test.js:8278 | `querySelectorAll` | | | | | unread |
+| IM-1611 | test/inventory-master.test.js:8292 | `noteComplete` | | | | | unread |
+| IM-1612 | test/inventory-master.test.js:8532 | `$` | | | | | unread |
+| IM-1613 | test/inventory-master.test.js:8533 | `hide` | | | | | unread |
+| IM-1614 | test/inventory-master.test.js:8534 | `escHtml` | | | | | unread |
+| IM-1615 | test/inventory-master.test.js:8535 | `sourceStatusFor` | | | | | unread |
+| IM-1616 | test/inventory-master.test.js:8559 | `buildHarness` | | | | | unread |
+| IM-1617 | test/inventory-master.test.js:8565 | `$` | | | | | unread |
+| IM-1618 | test/inventory-master.test.js:8566 | `hide` | | | | | unread |
+| IM-1619 | test/inventory-master.test.js:8567 | `escHtml` | | | | | unread |
+| IM-1620 | test/inventory-master.test.js:8569 | `sourceStatusFor` | | | | | unread |
+| IM-1621 | test/inventory-master.test.js:8884 | `llRecordFixtures` | | | | | unread |
+| IM-1622 | test/inventory-master.test.js:9109 | `sync` | | | | | unread |
+| IM-1623 | test/inventory-master.test.js:9141 | `file` | | | | | unread |
+| IM-1624 | test/inventory-master.test.js:9200 | `file` | | | | | unread |
+| IM-1625 | test/inventory-master.test.js:9410 | `fetchEnabledComputers` | | | | | unread |
+| IM-1626 | test/inventory-master.test.js:9460 | `fetchEnabledComputers` | | | | | unread |
+| IM-1627 | test/inventory-master.test.js:9513 | `file` | | | | | unread |
+| IM-1628 | test/inventory-master.test.js:9625 | `file` | | | | | unread |
+| IM-1629 | test/inventory-master.test.js:9727 | `file` | | | | | unread |
+| IM-1630 | test/inventory-master.test.js:9793 | `file` | | | | | unread |
+| IM-1631 | test/inventory-master.test.js:9835 | `createInventoryModalVm` | | | | | unread |
+| IM-1632 | test/inventory-master.test.js:9845 | `toggle` | | | | | unread |
+| IM-1633 | test/inventory-master.test.js:9869 | `dispatch` | | | | | unread |
+| IM-1634 | test/inventory-master.test.js:9874 | `querySelectorAll` | | | | | unread |
+| IM-1635 | test/inventory-master.test.js:10134 | `file` | | | | | unread |
+| IM-1636 | test/inventory-master.test.js:10171 | `coverageMapping` | | | | | unread |
+| IM-1637 | test/inventory-master.test.js:10187 | `buildManualUploadFormData` | | | | | unread |
+| IM-1638 | test/inventory-master.test.js:10201 | `uploadManualDevicesAndBuildAssignments` | | | | | unread |
+| IM-1639 | test/inventory-master.test.js:10204 | `file` | | | | | unread |
+| IM-1640 | test/inventory-master.test.js:10212 | `saveGreenboneLiveConfigAndPassword` | | | | | unread |
+| IM-1641 | test/inventory-note-lifecycle.test.js:11 | `daysAgo` | | | | | unread |
+| IM-1642 | test/inventory-note-lifecycle.test.js:19 | `itemWithNote` | | | | | unread |
+| IM-1643 | test/inventory-note-lifecycle.test.js:53 | `mk` | | | | | unread |
+| IM-1644 | test/inventory-phase11-ux-hardening.test.js:17 | `block` | | | | | unread |
+| IM-1645 | test/inventory-phase11c-ui-unification.test.js:18 | `block` | | | | | unread |
+| IM-1646 | test/inventory-phase11d-admin-safe-landing.test.js:22 | `evaluateAdminState` | | | | | unread |
+| IM-1647 | test/inventory-phase11d-admin-safe-landing.test.js:59 | `querySelectorAll` | | | | | unread |
+| IM-1648 | test/inventory-release-7019.test.js:15 | `useTemporaryStore` | | | | | unread |
+| IM-1649 | test/inventory-release-7019.test.js:21 | `insertFinding` | | | | | unread |
+| IM-1650 | test/inventory-release-7019.test.js:32 | `startApp` | | | | | unread |
+| IM-1651 | test/inventory-release-7019.test.js:42 | `scenario` | | | | | unread |
+| IM-1652 | test/inventory-release-7019.test.js:48 | `post` | | | | | unread |
+| IM-1653 | test/inventory-vulnerability-analytics-phase14.test.js:15 | `tempDb` | | | | | unread |
+| IM-1654 | test/inventory-vulnerability-analytics-phase14.test.js:20 | `resetStores` | | | | | unread |
+| IM-1655 | test/inventory-vulnerability-analytics-phase14.test.js:26 | `cleanupStores` | | | | | unread |
+| IM-1656 | test/inventory-vulnerability-analytics-phase14.test.js:32 | `coverageAsset` | | | | | unread |
+| IM-1657 | test/inventory-vulnerability-analytics-phase14.test.js:53 | `saveCoverageRun` | | | | | unread |
+| IM-1658 | test/inventory-vulnerability-analytics-phase14.test.js:70 | `insertFinding` | | | | | unread |
+| IM-1659 | test/inventory-vulnerability-analytics-phase14.test.js:122 | `insertEvent` | | | | | unread |
+| IM-1660 | test/inventory-vulnerability-assignment-phase9.test.js:20 | `insertFinding` | | | | | unread |
+| IM-1661 | test/inventory-vulnerability-assignment-phase9.test.js:35 | `useTemporaryStore` | | | | | unread |
+| IM-1662 | test/inventory-vulnerability-assignment-phase9.test.js:151 | `startApp` | | | | | unread |
+| IM-1663 | test/inventory-vulnerability-assignment-phase9.test.js:172 | `request` | | | | | unread |
+| IM-1664 | test/inventory-vulnerability-coverage-phase4c.test.js:9 | `makeAsset` | | | | | unread |
+| IM-1665 | test/inventory-vulnerability-coverage-phase4c.test.js:21 | `makeTask` | | | | | unread |
+| IM-1666 | test/inventory-vulnerability-coverage-phase4c.test.js:32 | `makeTarget` | | | | | unread |
+| IM-1667 | test/inventory-vulnerability-coverage-phase4c.test.js:42 | `makeReport` | | | | | unread |
+| IM-1668 | test/inventory-vulnerability-coverage-phase4c.test.js:56 | `makeSnapshot` | | | | | unread |
+| IM-1669 | test/inventory-vulnerability-coverage-phase4c.test.js:67 | `makeMapping` | | | | | unread |
+| IM-1670 | test/inventory-vulnerability-coverage-phase4c.test.js:78 | `masterRowFor` | | | | | unread |
+| IM-1671 | test/inventory-vulnerability-coverage-phase4c.test.js:81 | `debugRowFor` | | | | | unread |
+| IM-1672 | test/inventory-vulnerability-coverage-phase4c.test.js:85 | `serverAsset` | | | | | unread |
+| IM-1673 | test/inventory-vulnerability-coverage-phase4c.test.js:96 | `networkRow` | | | | | unread |
+| IM-1674 | test/inventory-vulnerability-coverage-phase4c.test.js:100 | `mappings` | | | | | unread |
+| IM-1675 | test/inventory-vulnerability-coverage-phase4d.test.js:9 | `asset` | | | | | unread |
+| IM-1676 | test/inventory-vulnerability-coverage-phase4d.test.js:21 | `task` | | | | | unread |
+| IM-1677 | test/inventory-vulnerability-coverage-phase4d.test.js:32 | `target` | | | | | unread |
+| IM-1678 | test/inventory-vulnerability-coverage-phase4d.test.js:42 | `report` | | | | | unread |
+| IM-1679 | test/inventory-vulnerability-coverage-phase4d.test.js:56 | `snapshot` | | | | | unread |
+| IM-1680 | test/inventory-vulnerability-coverage-phase4d.test.js:68 | `mapping` | | | | | unread |
+| IM-1681 | test/inventory-vulnerability-coverage-phase4d.test.js:79 | `result` | | | | | unread |
+| IM-1682 | test/inventory-vulnerability-coverage-workspace.test.js:44 | `makeStubEl` | | | | | unread |
+| IM-1683 | test/inventory-vulnerability-coverage-workspace.test.js:50 | `toggle` | | | | | unread |
+| IM-1684 | test/inventory-vulnerability-coverage-workspace.test.js:72 | `buildCovContext` | | | | | unread |
+| IM-1685 | test/inventory-vulnerability-coverage-workspace.test.js:91 | `escHtml` | | | | | unread |
+| IM-1686 | test/inventory-vulnerability-coverage-workspace.test.js:97 | `sourceHealthState` | | | | | unread |
+| IM-1687 | test/inventory-vulnerability-coverage-workspace.test.js:121 | `runIn` | | | | | unread |
+| IM-1688 | test/inventory-vulnerability-coverage-workspace.test.js:132 | `makeScannedFindingsAsset` | | | | | unread |
+| IM-1689 | test/inventory-vulnerability-coverage-workspace.test.js:150 | `makeNotTargetedAsset` | | | | | unread |
+| IM-1690 | test/inventory-vulnerability-coverage-workspace.test.js:163 | `makeNotReachedAsset` | | | | | unread |
+| IM-1691 | test/inventory-vulnerability-coverage-workspace.test.js:177 | `makeMatchReviewAmbiguousAsset` | | | | | unread |
+| IM-1692 | test/inventory-vulnerability-coverage-workspace.test.js:192 | `makeScanIncompleteAsset` | | | | | unread |
+| IM-1693 | test/inventory-vulnerability-coverage-workspace.test.js:206 | `makeCleanAsset` | | | | | unread |
+| IM-1694 | test/inventory-vulnerability-coverage-workspace.test.js:222 | `makeEvaluation` | | | | | unread |
+| IM-1695 | test/inventory-vulnerability-coverage-workspace.test.js:669 | `makeWorkspaceEls` | | | | | unread |
+| IM-1696 | test/inventory-vulnerability-coverage.test.js:26 | `fixtureResultUuid` | | | | | unread |
+| IM-1697 | test/inventory-vulnerability-coverage.test.js:32 | `classificationResult` | | | | | unread |
+| IM-1698 | test/inventory-vulnerability-coverage.test.js:38 | `makeAsset` | | | | | unread |
+| IM-1699 | test/inventory-vulnerability-coverage.test.js:50 | `makeTask` | | | | | unread |
+| IM-1700 | test/inventory-vulnerability-coverage.test.js:63 | `makeTarget` | | | | | unread |
+| IM-1701 | test/inventory-vulnerability-coverage.test.js:74 | `makeReport` | | | | | unread |
+| IM-1702 | test/inventory-vulnerability-coverage.test.js:88 | `makeSnapshot` | | | | | unread |
+| IM-1703 | test/inventory-vulnerability-coverage.test.js:104 | `makeMapping` | | | | | unread |
+| IM-1704 | test/inventory-vulnerability-coverage.test.js:116 | `masterRowFor` | | | | | unread |
+| IM-1705 | test/inventory-vulnerability-coverage.test.js:119 | `debugRowFor` | | | | | unread |
+| IM-1706 | test/inventory-vulnerability-coverage.test.js:837 | `evaluate` | | | | | unread |
+| IM-1707 | test/inventory-vulnerability-coverage.test.js:1223 | `makeLogResults` | | | | | unread |
+| IM-1708 | test/inventory-vulnerability-exception-policy.test.js:13 | `asset` | | | | | unread |
+| IM-1709 | test/inventory-vulnerability-final-audit.test.js:15 | `seedFinding` | | | | | unread |
+| IM-1710 | test/inventory-vulnerability-lifecycle-phase5.test.js:13 | `asset` | | | | | unread |
+| IM-1711 | test/inventory-vulnerability-lifecycle-phase5.test.js:24 | `evaluation` | | | | | unread |
+| IM-1712 | test/inventory-vulnerability-lifecycle.test.js:18 | `hash` | | | | | unread |
+| IM-1713 | test/inventory-vulnerability-lifecycle.test.js:24 | `renderData` | | | | | unread |
+| IM-1714 | test/inventory-vulnerability-lifecycle.test.js:26 | `assertPreserved` | | | | | unread |
+| IM-1715 | test/inventory-vulnerability-lifecycle.test.js:32 | `insertFinding` | | | | | unread |
+| IM-1716 | test/inventory-vulnerability-network-projection.test.js:15 | `asset` | | | | | unread |
+| IM-1717 | test/inventory-vulnerability-network-projection.test.js:31 | `evaluation` | | | | | unread |
+| IM-1718 | test/inventory-vulnerability-notes-reporting.test.js:43 | `perAssetRow` | | | | | unread |
+| IM-1719 | test/inventory-vulnerability-notes-reporting.test.js:59 | `coverageEvaluation` | | | | | unread |
+| IM-1720 | test/inventory-vulnerability-notes-reporting.test.js:73 | `fixtureFilePaths` | | | | | unread |
+| IM-1721 | test/inventory-vulnerability-notes-reporting.test.js:82 | `fixtureSourceOpts` | | | | | unread |
+| IM-1722 | test/inventory-vulnerability-notes-reporting.test.js:97 | `writeAndReopenWorkbook` | | | | | unread |
+| IM-1723 | test/inventory-vulnerability-operations-phase10.test.js:18 | `useTemporaryStore` | | | | | unread |
+| IM-1724 | test/inventory-vulnerability-operations-phase10.test.js:24 | `insertFinding` | | | | | unread |
+| IM-1725 | test/inventory-vulnerability-operations-phase10.test.js:152 | `startApp` | | | | | unread |
+| IM-1726 | test/inventory-vulnerability-operations-phase10.test.js:160 | `post` | | | | | unread |
+| IM-1727 | test/inventory-vulnerability-operations-phase10.test.js:212 | `masterRowFor` | | | | | unread |
+| IM-1728 | test/inventory-vulnerability-operations-phase10.test.js:219 | `debugRowFor` | | | | | unread |
+| IM-1729 | test/inventory-vulnerability-policy-automation-phase11.test.js:23 | `useTemporaryStore` | | | | | unread |
+| IM-1730 | test/inventory-vulnerability-policy-automation-phase11.test.js:30 | `insertFinding` | | | | | unread |
+| IM-1731 | test/inventory-vulnerability-policy-automation-phase11.test.js:39 | `policyInput` | | | | | unread |
+| IM-1732 | test/inventory-vulnerability-policy-automation-phase11.test.js:43 | `createAndEnable` | | | | | unread |
+| IM-1733 | test/inventory-vulnerability-policy-automation-phase11.test.js:90 | `make` | | | | | unread |
+| IM-1734 | test/inventory-vulnerability-policy-automation-phase11.test.js:187 | `startApp` | | | | | unread |
+| IM-1735 | test/inventory-vulnerability-policy-automation-phase11.test.js:193 | `request` | | | | | unread |
+| IM-1736 | test/inventory-vulnerability-workbook-metadata.test.js:17 | `sourceRun` | | | | | unread |
+| IM-1737 | test/inventory-vulnerability-workbook-metadata.test.js:21 | `coverage` | | | | | unread |
