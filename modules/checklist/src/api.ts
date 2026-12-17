@@ -10,8 +10,9 @@ import { and, asc, desc, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm'
 import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { manifest } from './manifest.js';
+import { renderArchive } from './report.js';
 import {
-  type Answer, count, type Compliance, type Draft, type DraftInput, draftSchema, MAX_UPLOAD_BYTES_PER_PERSON, MAX_UPLOADS_PER_PERSON, PAGE_SIZE,
+  type Answer, type ArchiveInput, archiveSchema, count, type Compliance, type Draft, type DraftInput, draftSchema, MAX_UPLOAD_BYTES_PER_PERSON, MAX_UPLOADS_PER_PERSON, PAGE_SIZE,
   refusal, type Row, type Settings, settingsSchema, SETTINGS_KEY, type SubmissionDetail, type SubmissionInput, type SubmissionList,
   type SubmissionRow, submissionSchema, type Template, type TemplateInput, templateSchema, type UploadedFile, type VersionSummary,
 } from './model.js';
@@ -133,6 +134,16 @@ class ChecklistController {
   }
 
   // ---- Drafts ----
+
+  /** What a source reads right now, so the person sees what a send would record. Reading may take a new check, so it is a POST. */
+  @Post('evidence/:source')
+  @Permission('checklist.run')
+  async preview(@Param('source') source: string, @Session() session: CurrentSession): Promise<Evidence> {
+    const found = this.sources.find((entry) => entry.id === source);
+    if (!found) throw new NotFoundException({ error: 'not_found' });
+    return found.capture({ db: this.db, orgId: session.orgId, secrets: this.secrets }, session.email)
+      .catch((): Evidence => ({ status: 'unverified', summary: 'This could not be read, so it was not verified.', lines: [], at: new Date().toISOString() }));
+  }
 
   @Get('templates/:id/draft')
   @Permission('checklist.run')
@@ -365,6 +376,43 @@ class ChecklistController {
       .header('content-disposition', `${kind === 'pdf' ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(file.name)}`)
       .header('cache-control', 'private, max-age=3600')
       .send(file.content);
+  }
+
+  /**
+   * Hands over a ZIP of the sends up to a date (their reports and an index) and then deletes them. The ZIP is built
+   * before anything is deleted, and the deletion is one step, so a failure leaves the history as it was.
+   */
+  @Post('history/archive')
+  @Permission('checklist.manage')
+  async archive(@Body(new Validate(archiveSchema)) input: ArchiveInput, @Session() session: CurrentSession, @RequestId() requestId: string, @Res() reply: Reply) {
+    const where = and(
+      eq(submissions.orgId, session.orgId), sql`${submissions.localDate} <= ${input.before}`,
+      input.templateId ? eq(submissions.templateId, input.templateId) : undefined,
+    );
+    const rows = await this.db.select().from(submissions).where(where).orderBy(asc(submissions.at));
+    if (!rows.length) throw new NotFoundException({ error: 'nothing_to_archive' });
+    const reports = await this.db.select().from(files).where(and(eq(files.orgId, session.orgId), inArray(files.id, rows.flatMap((row) => (row.pdfFileId ? [row.pdfFileId] : [])))));
+    const byId = new Map(reports.map((file) => [file.id, file]));
+    const entries: { name: string; content: Buffer }[] = [{
+      name: 'index.json',
+      content: Buffer.from(JSON.stringify(rows.map((row) => ({
+        id: row.id, at: row.at.toISOString(), localDate: row.localDate, template: row.templateName, version: row.templateVersion,
+        responsible: row.responsible, answers: row.answers, evidence: row.evidence,
+      })), null, 2)),
+    }];
+    for (const row of rows) {
+      const pdf = row.pdfFileId ? byId.get(row.pdfFileId) : undefined;
+      if (pdf) entries.push({ name: `${row.localDate}-${row.templateName}-${row.id.slice(0, 8)}.pdf`, content: pdf.content });
+    }
+    const content = await renderArchive(entries);
+    await this.db.delete(submissions).where(and(inArray(submissions.id, rows.map((row) => row.id)), eq(submissions.orgId, session.orgId)));
+    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'checklist.history.archived', detail: { before: input.before, templateId: input.templateId ?? null, checklists: rows.length }, requestId });
+    reply
+      .header('content-type', 'application/zip')
+      .header('content-disposition', `attachment; filename="checklist-history-until-${input.before}.zip"`)
+      .header('cache-control', 'no-store')
+      .header('x-archived', String(rows.length))
+      .send(content);
   }
 
   @Get('compliance')

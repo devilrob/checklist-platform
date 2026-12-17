@@ -1,11 +1,42 @@
-import { api, Button, Field, Page, Select, Table } from '@platform/ui';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { api, Button, Card, Confirm, download, Field, Notice, Page, Select, Table } from '@platform/ui';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SubmissionList, Template } from '../model.js';
 import { Badge, Problem, Tabs, when } from './common.js';
 
 type Filters = Partial<Record<'q' | 'from' | 'to' | 'template' | 'problems' | 'page', string>>;
+
+/** Only for those who manage the checklists: a ZIP of the history up to a day is handed over, then it is deleted. */
+function Archive() {
+  const { t } = useTranslation();
+  const queries = useQueryClient();
+  const templates = useQuery({ queryKey: ['checklist', 'templates'], queryFn: () => api<Template[]>('GET', '/api/checklist/templates') });
+  const [before, setBefore] = useState('');
+  const [templateId, setTemplateId] = useState('');
+  const run = useMutation({
+    mutationFn: () => download('/api/checklist/history/archive', { before, confirm: true, ...(templateId && { templateId }) }),
+    onSettled: () => queries.invalidateQueries({ queryKey: ['checklist'] }),
+  });
+  return (
+    <Card title={t('checklist.archive')}>
+      <p className="text-sm opacity-80">{t('checklist.archiveHint')}</p>
+      <div className="grid items-end gap-2 sm:grid-cols-3">
+        <Field label={t('checklist.archiveBefore')} type="date" value={before} onChange={(event) => setBefore(event.target.value)} />
+        <Select label={t('checklist.template')} value={templateId} onChange={(event) => setTemplateId(event.target.value)}>
+          <option value="">{t('checklist.any')}</option>
+          {templates.data?.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}
+        </Select>
+        {before ? (
+          <Confirm trigger={t('checklist.archiveRun')} title={t('checklist.archiveConfirm', { date: before })} confirm={t('checklist.archiveRun')} cancel={t('checklist.cancel')} onConfirm={() => run.mutate()} />
+        ) : <Button variant="secondary" disabled>{t('checklist.archiveRun')}</Button>}
+      </div>
+      <Problem error={run.error} />
+      {run.isSuccess && <Notice tone="success">{t('checklist.archived', { count: Number(run.data.get('x-archived') ?? 0) })}</Notice>}
+    </Card>
+  );
+}
 
 export function HistoryPage({ permissions }: { permissions: string[] }) {
   const { t, i18n } = useTranslation();
@@ -75,6 +106,7 @@ export function HistoryPage({ permissions }: { permissions: string[] }) {
           </div>
         </>
       )}
+      {permissions.includes('checklist.manage') && <Archive />}
     </Page>
   );
 }
