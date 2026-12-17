@@ -473,236 +473,236 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | PL-370 | core/updateCenter/version.js:79 | `readCurrentVersion`: versión actual: manda package.json; VERSION.json (generado por CI) da build, commit, rama y fecha solo si coincide la versión — versión y compilación visibles en la pantalla de sistema | improve | eng | apps/api/src/version.ts |  | decided |
 | PL-371 | core/updateCenter/version.js:102 | `currentVersionContract`: campos currentVersion, build, commit, rama, fecha y origen para la interfaz — versión y compilación visibles en la pantalla de sistema | improve | eng | apps/api/src/version.ts |  | decided |
 | PL-372 | core/updateCenter/version.js:114 | `isNewerVersion`: indica si la versión más nueva es mayor — sobra con isNewer | drop | eng |  |  | dropped |
-| PL-373 | routes/auth.js:21 | `friendlyAdError`: traduce los códigos de error de AD (usuario no existe, contraseña inválida, cuenta deshabilitada, bloqueada, expirada, etc.) a mensajes | improve | | | | read |
-| PL-374 | routes/auth.js:38 | `loadAdConfig`: lee la configuración global de AD | drop | | | | read |
-| PL-375 | routes/auth.js:42 | `escapeFilter`: escapa caracteres especiales de un filtro LDAP | moved | | | | read |
-| PL-376 | routes/auth.js:48 | `validateWithAD`: valida con AD: bind del usuario por UPN (10 s), exige grupo autorizado configurado, busca con la cuenta de servicio la pertenencia a cada grupo y devuelve el rol del primer grupo coincidente (rol 'fill' si el grupo no lo indica) | improve | | | | read |
-| PL-377 | routes/auth.js:101 | `ensureDataDir`: crea la carpeta data | drop | | | | read |
-| PL-378 | routes/auth.js:102 | `getUsers`: lee data/users.json (falla si está corrupto) | improve | | | | read |
-| PL-379 | routes/auth.js:107 | `saveUsers`: guarda data/users.json ordenado por usuario (reescribe todo el archivo) | improve | | | | read |
-| PL-380 | routes/auth.js:109 | `validationError`: responde 400 con detalles de validación y requestId | keep | | | | read |
-| PL-381 | routes/auth.js:110 | `userHas2FA`: una cuenta tiene 2FA si está activo y tiene secreto | keep | | | | read |
-| PL-382 | routes/auth.js:113 | `checkAuthLimit`: consulta el límite de intentos por IP y usuario | keep | | | | read |
-| PL-383 | routes/auth.js:114 | `registerAuthFailure`: registra un fallo de acceso | keep | | | | read |
-| PL-384 | routes/auth.js:115 | `clearAuthFailures`: borra los fallos tras un acceso correcto | keep | | | | read |
-| PL-385 | routes/auth.js:117 | `authError`: responde un error JSON con requestId | keep | | | | read |
-| PL-386 | routes/auth.js:121 | `logSecurityEvent`: registra eventos de seguridad con IP, contexto (normal u onboarding) y usuario | keep | | | | read |
-| PL-387 | routes/auth.js:140 | `saveSession`: guarda la sesión como promesa | drop | | | | read |
-| PL-388 | routes/auth.js:147 | `requireLocalAdmin`: exige grupo admin en la sesión para usuarios locales | improve | | | | read |
-| PL-389 | routes/auth.js:154 | `GET /mode`: informa el modo (ad o local), nombre del proyecto y si no hay usuarios aún | improve | | | | read |
-| PL-390 | routes/auth.js:166 | `GET /me`: devuelve el usuario de la sesión | keep | | | | read |
-| PL-391 | routes/auth.js:167 | `POST /logout`: cierra la sesión (destruye la sesión) | keep | | | | read |
-| PL-392 | routes/auth.js:168 | `POST /local/logout`: segundo punto de cierre de sesión local, duplicado | drop | | | | read |
-| PL-393 | routes/auth.js:287 | `GET /onboarding/state`: devuelve el estado de onboarding sin caché | keep | | | | read |
-| PL-394 | routes/auth.js:325 | `POST /onboarding/finalize`: termina el onboarding: comprueba que no queden pasos (cambio de contraseña, 2FA obligatorio), registra y abre la sesión normal | improve | | | | read |
-| PL-395 | routes/auth.js:348 | `accountFor`: busca la cuenta de un segundo factor: usuarios locales o inscripciones de cuentas AD | improve | | | | read |
-| PL-396 | routes/auth.js:359 | `saveTwoFA`: guarda el 2FA de una cuenta AD en su tabla propia | improve | | | | read |
-| PL-397 | routes/auth.js:368 | `saveTwoFA`: guarda el 2FA de una cuenta local con el secreto sellado | improve | | | | read |
-| PL-398 | routes/auth.js:375 | `currentAccount`: cuenta de la sesión normal o del onboarding pendiente | improve | | | | read |
-| PL-399 | routes/auth.js:383 | `getAuthUserFor2FA`: usuario que actúa en 2FA (sesión o onboarding) | drop | | | | read |
-| PL-400 | routes/auth.js:391 | `build2faSetupResponse`: arma el código QR de inscripción con el emisor del proyecto y una vista parcial del secreto | improve | | | | read |
-| PL-401 | routes/auth.js:405 | `passwordMatches`: comprueba la contraseña (AD o bcrypt local) | keep | | | | read |
-| PL-402 | routes/auth.js:412 | `reauthenticated`: pide de nuevo contraseña y, si ya hay 2FA, el código actual antes de cambiar el segundo factor; respeta el límite de intentos | keep | | | | read |
-| PL-403 | routes/auth.js:428 | `POST /2fa/setup`: inicia inscripción de 2FA: exige reautenticar con sesión abierta, o que el onboarding la pida; guarda un secreto nuevo en la sesión | improve | | | | read |
-| PL-404 | routes/auth.js:444 | `POST /2fa/enable`: activa el 2FA verificando el código contra el secreto de la sesión (ventana 10 min, con límite de intentos); la política requerir 2FA es del administrador | improve | | | | read |
-| PL-405 | routes/auth.js:484 | `POST /2fa/disable`: desactiva el 2FA tras reautenticar; si el administrador lo exige, se rechaza | improve | | | | read |
-| PL-406 | routes/auth.js:505 | `GET /local/users`: lista los usuarios locales (solo admin) | moved | | | | read |
-| PL-407 | routes/admin.js:35 | `ensureArray`: convierte a arreglo | drop | | | | read |
-| PL-408 | routes/admin.js:36 | `toBool`: convierte a booleano | drop | | | | read |
-| PL-409 | routes/admin.js:37 | `pick`: selecciona campos de un objeto | drop | | | | read |
-| PL-410 | routes/admin.js:38 | `normalizeLibreNmsUrl`: normaliza la URL de LibreNMS (agrega http:// si falta) | improve | | | | read |
-| PL-411 | routes/admin.js:44 | `clearLibreNmsCache`: limpia la caché de LibreNMS cuando cambian URL, token, TLS o certificado | improve | | | | read |
-| PL-412 | routes/admin.js:53 | `getConfig`: lee la configuración de data/config.json con valores por defecto: proyecto, asunto, SMTP (descifrando contraseña), logos, remitente, destinatario, URL pública, inactividad y LibreNMS | improve | | | | read |
-| PL-413 | routes/admin.js:78 | `saveConfig`: guarda la configuración: cifra contraseña SMTP y token LibreNMS solo si vienen no vacíos, limpia textos, normaliza puertos y booleanos, mantiene la verificación TLS previa | improve | | | | read |
-| PL-414 | routes/admin.js:81 | `libreNms`: resume LibreNMS para detectar cambios | drop | | | | read |
-| PL-415 | routes/admin.js:129 | `audit`: registra una auditoría con nombres de campos, nunca valores | keep | | | | read |
-| PL-416 | routes/admin.js:134 | `readUsersRaw`: lee data/users.json | improve | | | | read |
-| PL-417 | routes/admin.js:138 | `writeUsersRaw`: escribe data/users.json | improve | | | | read |
-| PL-418 | routes/admin.js:141 | `usersView`: vista de usuarios: nombre, correo, grupos (refill pasa a fill), debe cambiar contraseña, exige 2FA y 2FA activo | improve | | | | read |
-| PL-419 | routes/admin.js:158 | `maskCfg`: quita secretos (contraseña SMTP, contraseña AD, token LibreNMS) de la respuesta | keep | | | | read |
-| PL-420 | routes/admin.js:169 | `getAdAuthConfig`: lee la configuración de AD: activo, controlador, puerto, seguridad, certificado, base, bind, grupos autorizados y exigir 2FA | improve | | | | read |
-| PL-421 | routes/admin.js:186 | `certificateError`: valida que el certificado de CA sea PEM X.509 | keep | | | | read |
-| PL-422 | routes/admin.js:193 | `adSettingsError`: valida opción de seguridad (ldaps, starttls o ninguna) y certificado | keep | | | | read |
-| PL-423 | routes/admin.js:198 | `saveAdAuthConfig`: guarda la configuración de AD: cifra la contraseña de bind, limpia textos y grupos (rol admin, fill o viewer) | improve | | | | read |
-| PL-424 | routes/admin.js:224 | `GET /`: GET configuración general (admin) sin secretos | improve | | | | read |
-| PL-425 | routes/admin.js:229 | `POST /`: POST guarda configuración general (lista blanca de campos): valida inactividad 1..máx y certificado, audita campos | improve | | | | read |
-| PL-426 | routes/admin.js:253 | `POST /smtp-test`: POST prueba el SMTP (apretón de manos o verificación) | improve | | | | read |
-| PL-427 | routes/admin.js:275 | `POST /smtp-send`: POST envía un correo de prueba a una dirección | improve | | | | read |
-| PL-428 | routes/admin.js:305 | `GET /ad-auth`: GET configuración de AD | improve | | | | read |
-| PL-429 | routes/admin.js:310 | `POST /ad-auth`: POST guarda configuración de AD con auditoría; avisa si la seguridad es ninguna | improve | | | | read |
-| PL-430 | routes/admin.js:326 | `POST /ad-auth/test`: POST prueba el bind a AD con la contraseña escrita o la guardada; la guardada solo va al destino guardado | improve | | | | read |
-| PL-431 | routes/admin.js:340 | `field`: toma un campo de la prueba o de lo guardado | drop | | | | read |
-| PL-432 | routes/admin.js:343 | `target`: firma el destino (URL, TLS, STARTTLS, usuario) para comparar con el guardado | keep | | | | read |
-| PL-433 | routes/admin.js:364 | `GET /ad-2fa`: GET inscripciones 2FA de cuentas AD | improve | | | | read |
-| PL-434 | routes/admin.js:369 | `POST /ad-2fa/:username/reset`: POST el administrador restablece el 2FA de una cuenta AD (auditado) | improve | | | | read |
-| PL-435 | routes/admin.js:381 | `isAdminRecord`: indica si un usuario tiene el grupo admin | drop | | | | read |
-| PL-436 | routes/admin.js:385 | `lockoutReason`: impide dejar la aplicación sin ningún administrador, y deja la cuenta local admin con rol admin mientras AD está activo | keep | | | | read |
-| PL-437 | routes/admin.js:389 | `isBuiltIn`: detecta el administrador integrado | drop | | | | read |
-| PL-438 | routes/admin.js:395 | `GET /local-users`: GET lista de usuarios locales | improve | | | | read |
-| PL-439 | routes/admin.js:401 | `POST /local-users`: POST crea o actualiza usuario local: grupos admin, fill o viewer, contraseña fuerte (bcrypt 10), exige cambio de contraseña y 2FA por defecto en usuarios nuevos; evita quedarse sin admin; audita | improve | | | | read |
-| PL-440 | routes/admin.js:457 | `DELETE /local-users/:username`: DELETE borra un usuario local si no es el último administrador; audita (no revoca sus sesiones) | improve | | | | read |
-| PL-441 | routes/admin.js:473 | `POST /local-users/:username/reset-2fa`: POST restablece el 2FA de un usuario local y vuelve a exigirlo | improve | | | | read |
-| PL-442 | routes/admin.js:500 | `GET /system-info`: GET información del sistema: versión, build, commit, rama, fecha, soporte de reinicio, Node, plataforma, arquitectura, tiempo activo y memoria | improve | | | | read |
-| PL-443 | routes/admin.js:527 | `POST /restart`: POST reinicia el servicio (termina el proceso en 2 s si hay administrador de servicio); audita | improve | | | | read |
-| PL-444 | routes/admin.js:537 | `GET /operations`: GET ajustes y estado de copias diarias y alertas por correo | improve | | | | read |
-| PL-445 | routes/admin.js:542 | `POST /operations`: POST guarda esos ajustes y audita | improve | | | | read |
-| PL-446 | routes/admin.js:553 | `GET /backups`: GET lista los zip de data/backups con tamaño y fecha deducida del nombre | improve | | | | read |
-| PL-447 | routes/admin.js:565 | `createdAt`: fecha deducida del nombre de la copia | drop | | | | read |
-| PL-448 | routes/admin.js:575 | `POST /backup`: POST crea una copia comprimida y audita | improve | | | | read |
-| PL-449 | routes/admin.js:594 | `POST /restore/:name`: POST restaura una copia: antes guarda una copia de seguridad pre-restore, restaura, cierra todas las sesiones, registra y audita; si falla algo, avisa | improve | | | | read |
-| PL-450 | routes/admin.js:631 | `DELETE /backup/:name`: DELETE borra una copia (solo nombre .zip sin ruta); audita | improve | | | | read |
-| PL-451 | routes/admin.js:652 | `GET /modules`: GET módulos con estado en vivo | improve | | | | read |
-| PL-452 | routes/admin.js:656 | `PUT /modules/:id`: PUT enciende o apaga un módulo (solo apagar surte efecto en vivo); audita | improve | | | | read |
-| PL-453 | routes/admin.js:675 | `DELETE /modules/:id/override`: DELETE quita el apagado guardado de un módulo; audita | improve | | | | read |
-| PL-454 | routes/adminUpdates.js:21 | `actorName`: nombre de quien actúa para registrar | drop | | | | read |
-| PL-455 | routes/adminUpdates.js:50 | `errorResponse`: traduce errores del Update Center a código HTTP (configuración 400/409, firma 409, almacén dañado 500, resto 502) | improve | | | | read |
-| PL-456 | routes/adminUpdates.js:59 | `rollbackVersion`: indica a qué versión volvería una reversión, para avisar antes | keep | | | | read |
-| PL-457 | routes/adminUpdates.js:65 | `GET /updates/status`: GET estado: versión actual, ajustes públicos, última comprobación e instalación, si hay una en curso, si hay instalación atascada, y versión de reversión (sin efectos de escritura) | improve | | | | read |
-| PL-458 | routes/adminUpdates.js:93 | `POST /updates/settings`: POST guarda ajustes (administrador de servicio, nombre, raíz, disposición); el origen no se puede cambiar aquí | improve | | | | read |
-| PL-459 | routes/adminUpdates.js:103 | `POST /updates/token`: POST guarda el token de GitHub | improve | | | | read |
-| PL-460 | routes/adminUpdates.js:113 | `POST /updates/token/clear`: POST borra el token | keep | | | | read |
-| PL-461 | routes/adminUpdates.js:123 | `POST /updates/check`: POST comprueba la última versión del manifiesto y firma | improve | | | | read |
-| PL-462 | routes/adminUpdates.js:140 | `POST /updates/download`: POST descarga la versión: exige manifiesto con URL y SHA256 de la comprobación | improve | | | | read |
-| PL-463 | routes/adminUpdates.js:154 | `POST /updates/install`: POST instala: espera a confirmar que el actualizador arrancó antes de responder 200 | improve | | | | read |
-| PL-464 | routes/adminUpdates.js:176 | `POST /updates/rollback`: POST revierte con la misma confirmación | improve | | | | read |
-| PL-465 | routes/adminUpdates.js:193 | `POST /updates/reconcile`: POST marca como fallidas las instalaciones atascadas (solo reparación del historial) | improve | | | | read |
-| PL-466 | routes/adminUpdates.js:207 | `GET /updates/history`: GET lista el historial | keep | | | | read |
-| PL-467 | routes/adminUpdates.js:215 | `POST /updates/history/cleanup`: POST limpia historial por 30, 90, 180 días o todo, con opción de borrar logs | improve | | | | read |
-| PL-468 | routes/adminUpdates.js:244 | `GET /updates/logs/:id`: GET texto del log de una actualización | keep | | | | read |
-| PL-469 | routes/config.js:17 | `GET /public`: GET /api/config/public (sin sesión): nombre del proyecto, asunto de correo, logo, versión, minutos de inactividad, nombre de la aplicación, módulos activos y si AD está activo; alimenta el menú del navegador | improve | | | | read |
-| PL-470 | utils/logger.js:20 | `ensure`: crea la carpeta logs | drop | | | | read |
-| PL-471 | utils/logger.js:24 | `rotateSyncIfNeeded`: rota un archivo de log al pasar de 50 MB conservando 5 archivos (por entorno) | platform | | | | read |
-| PL-472 | utils/logger.js:37 | `logError`: escribe un error en error.log y en consola | improve | | | | read |
-| PL-473 | utils/logger.js:45 | `normalizeError`: resume un error: mensaje, código y pila | keep | | | | read |
-| PL-474 | utils/logger.js:54 | `sanitizeLogData`: sanea datos para el log: oculta claves con password, pass, secret, token, cookie, authorization, csrf o session; maneja ciclos y errores | keep | | | | read |
-| PL-475 | utils/logger.js:73 | `sanitizeUrlForLog`: sanea una URL: quita parámetros sensibles y deja solo los de una lista (page, limit, status, type, moduleid, action, outcome, since, compact), valor máx. 80 caracteres | keep | | | | read |
-| PL-476 | utils/logger.js:94 | `sanitizeRouteForLog`: ruta saneada de una petición | keep | | | | read |
-| PL-477 | utils/logger.js:98 | `appendJsonLine`: agrega una línea JSON a un archivo con rotación | improve | | | | read |
-| PL-478 | utils/logger.js:104 | `logEvent`: registra un evento (hora, nivel, evento, datos saneados) en app.log y en consola | improve | | | | read |
-| PL-479 | utils/logger.js:117 | `createModuleLogger`: crea un registrador por módulo con niveles debug, info, warn, error | keep | | | | read |
-| PL-480 | utils/logger.js:118 | `write`: escribe con el módulo como dato | drop | | | | read |
-| PL-481 | utils/logger.js:129 | `getRequestAuthContext`: contexto de autenticación de una petición: autenticado, onboarding o anónimo, con usuario | keep | | | | read |
-| PL-482 | utils/logger.js:154 | `logRequest`: registra un evento de petición con requestId, correlationId, ruta, método, usuario, contexto e IP | keep | | | | read |
-| PL-483 | utils/logger.js:169 | `logAuthEvent`: registra un evento de autenticación en auth.log | keep | | | | read |
-| PL-484 | utils/crypto.js:9 | `derive`: deriva una clave de 32 bytes con SHA-256 | improve | | | | read |
-| PL-485 | utils/crypto.js:11 | `getKeys`: toma las claves: APP_SECRET_KEY (mínimo 32 caracteres) primero y SESSION_SECRET como respaldo; falla si no hay ninguna | improve | | | | read |
-| PL-486 | utils/crypto.js:19 | `encrypt`: cifra con AES-256-GCM (iv 12, etiqueta 16) en base64; un valor vacío da null | improve | | | | read |
-| PL-487 | utils/crypto.js:29 | `decrypt`: descifra probando cada clave; devuelve null si ninguna sirve | improve | | | | read |
-| PL-488 | utils/password.js:8 | `isStrongPassword`: valida contraseña fuerte: mínimo 12 (PASSWORD_MIN_LEN), mayúscula, minúscula, número, símbolo, sin el usuario, no común, sin secuencias (1234, abcd, qwerty, asdf, zxcv, password) y sin tres caracteres iguales seguidos; mensajes en español | improve | | | | read |
-| PL-489 | utils/totpSecret.js:12 | `sealStoredSecrets`: cifra los secretos 2FA guardados en claro al arrancar y devuelve cuántos cambió | drop | | | | read |
-| PL-490 | utils/sealedValue.js:10 | `isSealed`: indica si un valor ya está sellado (prefijo enc:v1:) | platform | | | | read |
-| PL-491 | utils/sealedValue.js:11 | `seal`: sella un valor con el cifrado de la aplicación; si ya está sellado lo deja | platform | | | | read |
-| PL-492 | utils/sealedValue.js:13 | `open`: abre un valor sellado; si no se puede leer queda vacío; un valor viejo sin sellar se devuelve igual | platform | | | | read |
-| PL-493 | utils/db.js:56 | `nowMs`: hora actual en milisegundos | drop | | | | read |
-| PL-494 | utils/db.js:58 | `kvGet`: lee un valor JSON por clave de la tabla kv_json | drop | | | | read |
-| PL-495 | utils/db.js:64 | `kvSet`: guarda un valor JSON por clave (inserta o actualiza con fecha) | drop | | | | read |
-| PL-496 | utils/dataUtil.js:22 | `ensureDirFor`: crea la carpeta del archivo | drop | | | | read |
-| PL-497 | utils/dataUtil.js:27 | `isDataJson`: decide si un archivo es uno de los JSON de data (config, users, kb, kb_files, ips, heartbeat, heartbeat_log, history) que se redirigen a SQLite | drop | | | | read |
-| PL-498 | utils/dataUtil.js:34 | `keyFor`: clave kv de un archivo | drop | | | | read |
-| PL-499 | utils/dataUtil.js:39 | `readPhysicalJson`: lee un JSON del disco; si está corrupto falla con INVALID_JSON | drop | | | | read |
-| PL-500 | utils/dataUtil.js:53 | `bootstrapKvFromPhysical`: la primera lectura copia el archivo físico a la base | drop | | | | read |
-| PL-501 | utils/dataUtil.js:63 | `shouldThrowOnCorrupt`: decide si un error de JSON corrupto debe lanzarse | drop | | | | read |
-| PL-502 | utils/dataUtil.js:68 | `readJsonSafe`: lee un JSON seguro: los archivos de data salen de SQLite (con arranque desde el archivo físico), el resto del disco; si falla devuelve el valor por defecto salvo que se pida lanzar | drop | | | | read |
-| PL-503 | utils/dataUtil.js:96 | `writeJson`: escribe un JSON: los de data en SQLite, el resto en disco | drop | | | | read |
-| PL-504 | utils/dataUtil.js:113 | `updateDataJson`: actualización atómica de un JSON de data dentro de una transacción inmediata | drop | | | | read |
-| PL-505 | utils/validators.js:9 | `sanitizeString`: quita todo HTML de un texto y lo recorta | improve | | | | read |
-| PL-506 | utils/validators.js:14 | `plainText`: texto plano: cambia caracteres de control por espacios, recorta y limita el largo; los textos se guardan tal cual y se escapan al mostrar | keep | | | | read |
-| PL-507 | utils/validators.js:21 | `handleValidation`: responde 400 con detalles si falla la validación | improve | | | | read |
-| PL-508 | utils/clientIp.js:7 | `normalizeClientIp`: normaliza una IP: primer valor de una lista, IPv4 con puerto, IPv6 entre corchetes; si no es válida devuelve 'unknown' | keep | | | | read |
-| PL-509 | utils/clientIp.js:24 | `getClientIp`: IP del cliente desde req.ip o el socket | keep | | | | read |
-| PL-510 | utils/idleMinutes.js:6 | `isIdleMinutes`: valida minutos de inactividad (entero 1..480) | keep | | | | read |
-| PL-511 | utils/idleMinutes.js:9 | `resolveIdleMinutes`: minutos que aplica el navegador: lo elegido (15 por defecto) sin pasar del límite del servidor SESSION_IDLE_MINUTES | improve | | | | read |
-| PL-512 | utils/auth.js:4 | `normalizeGroup`: normaliza un grupo (minúsculas; refill pasa a fill) | improve | | | | read |
-| PL-513 | utils/auth.js:10 | `normalizeGroups`: normaliza una lista de grupos sin repetidos | improve | | | | read |
-| PL-514 | utils/auth.js:15 | `publicUser`: vista pública de un usuario sin hash, 2FA ni claves; con nombre visible, correo y grupos | keep | | | | read |
-| PL-515 | utils/auth.js:33 | `sessionUser`: usuario de sesión: una sesión de AD conserva la identidad y el rol que dio el directorio | improve | | | | read |
-| PL-516 | utils/auth.js:42 | `setSessionUser`: asigna el usuario a la sesión y borra el 2FA pendiente | keep | | | | read |
-| PL-517 | utils/auth.js:51 | `regenerateSessionUser`: regenera la sesión en un acceso nuevo y guarda solo lo recién autenticado | keep | | | | read |
-| PL-518 | utils/auth.js:71 | `getAuthenticatedUser`: usuario autenticado de la petición | keep | | | | read |
-| PL-519 | utils/auth.js:75 | `hasOnboardingSession`: indica si hay un onboarding en curso | keep | | | | read |
-| PL-520 | utils/auth.js:79 | `hasAnyGroup`: indica si el usuario tiene alguno de los grupos pedidos | improve | | | | read |
-| PL-521 | utils/auth.js:86 | `requireLocalAuth`: exige sesión (401 si no) | keep | | | | read |
-| PL-522 | utils/mailUtil.js:10 | `normalizeSmtpConfig`: normaliza la configuración SMTP (acepta claves con o sin prefijo smtp; autofirmados por ajuste o por SMTP_TLS_REJECT_UNAUTH) | improve | | | | read |
-| PL-523 | utils/mailUtil.js:35 | `buildTransportOptions`: arma las opciones de transporte: STARTTLS si no es seguro, tiempos 15, 15 y 20 s, TLS, depuración por entorno, nombre EHLO y pool por entorno | improve | | | | read |
-| PL-524 | utils/mailUtil.js:64 | `createTransporter`: crea el transporte de nodemailer | drop | | | | read |
-| PL-525 | utils/mailUtil.js:68 | `verifySmtp`: verifica el SMTP con 5 s de límite y registra | improve | | | | read |
-| PL-526 | utils/mailUtil.js:92 | `normalizeFrom`: si el remitente preferido no coincide con el dominio del usuario SMTP, usa el usuario como From y mueve el preferido a Reply-To | keep | | | | read |
-| PL-527 | utils/mailUtil.js:109 | `sendMail`: envía el correo con sobre alineado al usuario SMTP; éxito si hay aceptados o respuesta 2xx; devuelve aceptados, rechazados, respuesta y sobre | improve | | | | read |
-| PL-528 | utils/emailAttachmentPolicy.js:5 | `bytesHuman`: formatea bytes legibles | drop | | | | read |
-| PL-529 | utils/emailAttachmentPolicy.js:13 | `makeHttpError`: crea un error con estado HTTP y código | keep | | | | read |
-| PL-530 | utils/emailAttachmentPolicy.js:21 | `isControlledHttpError`: indica si un error es controlado (estado 4xx o 5xx con código) | keep | | | | read |
-| PL-531 | utils/emailAttachmentPolicy.js:25 | `toErrorPayload`: arma la respuesta de error con código, mensaje, motivos, tamaños, resumen e id de inspección | keep | | | | read |
-| PL-532 | utils/emailAttachmentPolicy.js:44 | `buildAttachmentPolicyDecision`: decide si los adjuntos caben: presupuesto de 25 MB por adjunto y total, tamaño MIME estimado con factor 1,37, adjuntos vacíos rechazados; devuelve permitido, motivos y tamaños | improve | | | | read |
-| PL-533 | utils/emailAttachmentPolicy.js:84 | `makeAttachmentLimitExceededError`: error ATTACHMENT_LIMIT_EXCEEDED (400) | keep | | | | read |
-| PL-534 | utils/emailAttachmentPolicy.js:88 | `makeSmtpAttachmentRejectedError`: error SMTP_ATTACHMENT_REJECTED (400) | keep | | | | read |
-| PL-535 | utils/emailAttachmentPolicy.js:92 | `isPolicyError`: detecta que el servidor SMTP rechazó por política o tamaño (554, 5.1.x, message size, too large) | keep | | | | read |
-| PL-536 | utils/emailAttachmentPolicy.js:97 | `logBusinessWarn`: escribe un aviso de negocio en consola | drop | | | | read |
-| PL-537 | utils/attachmentPolicy.js:10 | `bytesHuman`: formatea bytes legibles | drop | | | | read |
-| PL-538 | utils/attachmentPolicy.js:18 | `inspectFile`: revisa un archivo: nombre, existencia, tamaño y error | keep | | | | read |
-| PL-539 | utils/attachmentPolicy.js:42 | `estimateMimeMessageBytes`: estima el tamaño del correo MIME: bytes por 1,37 más 256 KB fijos | improve | | | | read |
-| PL-540 | utils/attachmentPolicy.js:47 | `evaluateAttachments`: evalúa adjuntos: faltan o están vacíos los requeridos, un adjunto grande, total sobre el presupuesto (24 MB) y tamaño MIME sobre el límite SMTP; devuelve si se puede adjuntar y motivos | improve | | | | read |
-| PL-541 | server/secure-uploads.js:19 | `sanitizeFile`: valida un nombre de archivo: solo el nombre base sin rutas y con caracteres de nombre habituales | keep | | | | read |
-| PL-542 | server/secure-uploads.js:28 | `sendFile`: envía el archivo: 404 si no existe; PDF en línea y el resto como descarga (o dl=1); nosniff y sin caché | improve | | | | read |
-| PL-543 | server/secure-uploads.js:44 | `handler`: resuelve el directorio permitido (pdfs, zips, kb y extras) y el archivo; rechaza lo demás | improve | | | | read |
-| PL-544 | server/secure-uploads.js:63 | `GET /:dir/:file`: GET /api/uploads/:dir/:file entrega un archivo de la carpeta de subidas con sesión | improve | | | | read |
-| PL-545 | server/secure-uploads.js:64 | `GET /:dir/:dir2/:file`: GET variante con directorio duplicado por error (pdfs/pdfs/archivo) | drop | | | | read |
-| PL-546 | scripts/build-release-zip.js:49 | `sha256Hex`: SHA256 de un buffer | drop | | | | read |
-| PL-547 | scripts/build-release-zip.js:53 | `listTrackedFiles`: lista los archivos versionados en git de una referencia | platform | | | | read |
-| PL-548 | scripts/build-release-zip.js:63 | `isExcludedPath`: decide si una ruta se excluye de la versión por segmento (.git, node_modules, data, uploads, logs, backups, releases, current, daemon, .env, bases de datos) | platform | | | | read |
-| PL-549 | scripts/build-release-zip.js:73 | `selectReleaseFiles`: separa archivos incluidos y excluidos | platform | | | | read |
-| PL-550 | scripts/build-release-zip.js:85 | `buildReleaseZipBuffer`: arma en memoria el zip de la versión desde git y verifica con el mismo escáner del Update Center que no lleve datos operativos | platform | | | | read |
-| PL-551 | scripts/build-release-zip.js:109 | `main`: línea de comandos: --ref y --out; escribe el zip y muestra cantidad y SHA256 | platform | | | | read |
-| PL-552 | scripts/generate-release-key.js:11 | `generate`: crea el par de claves Ed25519 de firma de versiones: la privada se escribe fuera del repositorio con permisos 600 y nunca se imprime; muestra la pública para el .env del servidor | platform | | | | read |
-| PL-553 | scripts/generate-version.js:16 | `safeExec`: ejecuta un comando de git sin fallar | drop | | | | read |
-| PL-554 | scripts/generate-version.js:20 | `main`: genera VERSION.json con versión (de package.json), build, commit, rama y fecha, solo en CI | platform | | | | read |
-| PL-555 | scripts/recover-admin.js:13 | `recoverAdmin`: recuperación por consola: devuelve el rol admin a una cuenta local existente sin crear cuentas ni tocar contraseñas o 2FA | platform | | | | read |
-| PL-556 | scripts/run-node-tests.js:12 | `walk`: busca los *.test.js bajo test y los ejecuta con node --test dentro de una copia desechable | drop | | | | read |
-| PL-557 | scripts/smoke_system.js:13 | `delay`: espera | drop | | | | read |
-| PL-558 | scripts/smoke_system.js:17 | `request`: petición con 3 reintentos y límite de tiempo | platform | | | | read |
-| PL-559 | scripts/smoke_system.js:39 | `withBaseUrl`: levanta el servidor en un puerto libre (o usa BASE_URL) para la prueba | platform | | | | read |
-| PL-560 | scripts/smoke_system.js:63 | `assertStatus`: compara un estado HTTP con lo esperado | drop | | | | read |
-| PL-561 | scripts/smoke_system.js:68 | `main`: comprobaciones: /health, /healthz, /readyz con módulos, rutas de sistema denegadas sin sesión, login.html, cliente de API y panel protegido | platform | | | | read |
-| PL-562 | scripts/smoke_system.js:71 | `check`: una comprobación individual | drop | | | | read |
-| PL-563 | scripts/test-sandbox.js:19 | `isPrivatePath`: decide qué rutas son privadas (datos, secretos, certificados, journals) para no copiarlas al entorno de prueba | platform | | | | read |
-| PL-564 | scripts/test-sandbox.js:28 | `sandboxEnv`: arma el entorno de prueba sin variables que apunten a sistemas reales (AD, Graph, SMTP, LibreNMS, Sophos, etc.) y con la lectura de directorio apagada | platform | | | | read |
-| PL-565 | scripts/test-sandbox.js:41 | `gitList`: lista archivos de git | drop | | | | read |
-| PL-566 | scripts/test-sandbox.js:47 | `copyFile`: copia un archivo creando carpetas | drop | | | | read |
-| PL-567 | scripts/test-sandbox.js:54 | `copyCheckout`: clona el repositorio y superpone el árbol de trabajo sin datos ni secretos | platform | | | | read |
-| PL-568 | scripts/test-sandbox.js:69 | `copyInstallation`: copia una instalación sin git dejando datos y secretos | drop | | | | read |
-| PL-569 | scripts/test-sandbox.js:81 | `createSandbox`: crea la carpeta temporal desechable | platform | | | | read |
-| PL-570 | scripts/test-sandbox.js:89 | `removeSandbox`: borra la copia temporal | platform | | | | read |
-| PL-571 | scripts/test-sandbox.js:98 | `runInSandbox`: ejecuta node dentro de la copia y devuelve el código de salida | platform | | | | read |
-| PL-572 | scripts/test-sandbox.js:115 | `isSandboxed`: indica si el proceso ya corre dentro de la copia | drop | | | | read |
-| PL-573 | scripts/update-release-manifests.js:11 | `required`: exige un campo no vacío | drop | | | | read |
-| PL-574 | scripts/update-release-manifests.js:17 | `safeManifestFileName`: nombre seguro del manifiesto por versión | platform | | | | read |
-| PL-575 | scripts/update-release-manifests.js:21 | `githubAssetApiUrl`: URL de la API de activos de GitHub | platform | | | | read |
-| PL-576 | scripts/update-release-manifests.js:25 | `buildManifest`: arma el manifiesto: app, canal, versión, commit, rama, fecha, ejecución de CI, URL del artefacto, SHA256 de 64 hex y resultado de pruebas | platform | | | | read |
-| PL-577 | scripts/update-release-manifests.js:56 | `writeReleaseManifests`: escribe el manifiesto de la versión y latest.manifest.json | platform | | | | read |
-| PL-578 | scripts/update-release-manifests.js:66 | `main`: firma el manifiesto si hay clave de firma (si no, avisa que no está firmado) y escribe manifest.json | platform | | | | read |
-| PL-579 | scripts/updater/backup-data.js:13 | `main`: copia de datos antes de actualizar: guarda las bases (sin sesiones) y los JSON en data/backups con el actualizador parado; no toca las subidas | platform | | | | read |
-| PL-580 | scripts/updater/backup-data.js:15 | `option`: lee una opción de la línea de comandos | drop | | | | read |
-| PL-590 | tools/create-local-admin.mjs:14 | `readUsers`: lee data/users.json | drop | | | | read |
-| PL-591 | tools/create-local-admin.mjs:24 | `writeUsers`: escribe data/users.json | drop | | | | read |
-| PL-592 | tools/create-local-admin.mjs:29 | `main`: crea o actualiza una cuenta local con rol admin y 2FA desactivado, contraseña recibida por línea de comandos (queda en el historial de la consola) | platform | | | | read |
-| PL-593 | tools/migrate-to-sqlite.mjs:30 | `exists`: comprueba si existe un archivo | drop | | | | read |
-| PL-594 | tools/prune.mjs:26 | `hasArg`: indica si hay un argumento | drop | | | | read |
-| PL-595 | tools/prune.mjs:30 | `getArgValue`: lee el valor de un argumento | drop | | | | read |
-| PL-596 | tools/prune.mjs:60 | `ts`: marca de tiempo para la carpeta de papelera | drop | | | | read |
-| PL-597 | tools/prune.mjs:62 | `pad`: rellena con cero | drop | | | | read |
-| PL-598 | tools/prune.mjs:66 | `norm`: normaliza una ruta con barras | drop | | | | read |
-| PL-599 | tools/prune.mjs:71 | `exists`: comprueba si existe una ruta | drop | | | | read |
-| PL-600 | tools/prune.mjs:77 | `matchSimpleGlob`: compara una ruta contra un patrón simple (**, *, ?) | drop | | | | read |
-| PL-601 | tools/prune.mjs:79 | `esc`: escapa caracteres de expresión regular | drop | | | | read |
-| PL-602 | tools/prune.mjs:97 | `isExcluded`: decide si una ruta está excluida | drop | | | | read |
-| PL-603 | tools/prune.mjs:105 | `mkdirp`: crea carpetas | drop | | | | read |
-| PL-604 | tools/prune.mjs:109 | `hardRemove`: borra de forma definitiva un archivo o carpeta | drop | | | | read |
-| PL-605 | tools/prune.mjs:122 | `copyFile`: copia un archivo | drop | | | | read |
-| PL-606 | tools/prune.mjs:127 | `copyDir`: copia una carpeta | drop | | | | read |
+| PL-373 | routes/auth.js:21 | `friendlyAdError`: traduce los códigos de error de AD (usuario no existe, contraseña inválida, cuenta deshabilitada, bloqueada, expirada, etc.) a mensajes — el inicio de sesión con Active Directory aún no existe en V8 (ver PL-044); los grupos del directorio se asignan a grupos de permisos (ADR 0018) | improve | eng |  |  | decided |
+| PL-374 | routes/auth.js:38 | `loadAdConfig`: lee la configuración global de AD — sobra en V8 | drop | eng |  |  | dropped |
+| PL-375 | routes/auth.js:42 | `escapeFilter`: escapa caracteres especiales de un filtro LDAP — escapar filtros LDAP en el inicio de sesión con AD | keep | eng |  |  | decided |
+| PL-376 | routes/auth.js:48 | `validateWithAD`: valida con AD: bind del usuario por UPN (10 s), exige grupo autorizado configurado, busca con la cuenta de servicio la pertenencia a cada grupo y devuelve el rol del primer grupo coincidente (rol 'fill' si el grupo no lo indica) — el inicio de sesión con Active Directory aún no existe en V8 (ver PL-044); los grupos del directorio se asignan a grupos de permisos (ADR 0018) | improve | eng |  |  | decided |
+| PL-377 | routes/auth.js:101 | `ensureDataDir`: crea la carpeta data — sobra en V8 | drop | eng |  |  | dropped |
+| PL-378 | routes/auth.js:102 | `getUsers`: lee data/users.json (falla si está corrupto) — V8 guarda en tablas de PostgreSQL, no en archivos JSON o SQLite | drop | eng |  |  | dropped |
+| PL-379 | routes/auth.js:107 | `saveUsers`: guarda data/users.json ordenado por usuario (reescribe todo el archivo) — V8 guarda en tablas de PostgreSQL, no en archivos JSON o SQLite | drop | eng |  |  | dropped |
+| PL-380 | routes/auth.js:109 | `validationError`: responde 400 con detalles de validación y requestId — 400 con detalles de validación (Zod) | keep | eng | packages/core/src/nest.ts:56 |  | implemented |
+| PL-381 | routes/auth.js:110 | `userHas2FA`: una cuenta tiene 2FA si está activo y tiene secreto — V8 aún no tiene TOTP; se construye con secreto sellado en SecretStore y pantallas de alta, reautenticación y restablecimiento | improve | eng |  |  | decided |
+| PL-382 | routes/auth.js:113 | `checkAuthLimit`: consulta el límite de intentos por IP y usuario — ver PL-112 a PL-115 | improve | eng | apps/api/src/controllers/auth.ts:31 |  | decided |
+| PL-383 | routes/auth.js:114 | `registerAuthFailure`: registra un fallo de acceso — ver PL-112 a PL-115 | improve | eng | apps/api/src/controllers/auth.ts:31 |  | decided |
+| PL-384 | routes/auth.js:115 | `clearAuthFailures`: borra los fallos tras un acceso correcto — ver PL-112 a PL-115 | improve | eng | apps/api/src/controllers/auth.ts:31 |  | decided |
+| PL-385 | routes/auth.js:117 | `authError`: responde un error JSON con requestId — errores con código y requestId | keep | eng | apps/api/src/errors.ts:8 |  | implemented |
+| PL-386 | routes/auth.js:121 | `logSecurityEvent`: registra eventos de seguridad con IP, contexto (normal u onboarding) y usuario — inicios y fallos de sesión van a la auditoría | keep | eng | apps/api/src/controllers/auth.ts:41 |  | implemented |
+| PL-387 | routes/auth.js:140 | `saveSession`: guarda la sesión como promesa — sobra en V8 | drop | eng |  |  | dropped |
+| PL-388 | routes/auth.js:147 | `requireLocalAdmin`: exige grupo admin en la sesión para usuarios locales — se pide un permiso, no el grupo admin | drop | eng |  |  | dropped |
+| PL-389 | routes/auth.js:154 | `GET /mode`: informa el modo (ad o local), nombre del proyecto y si no hay usuarios aún — V8 informa si falta el alta inicial; falta indicar si el inicio con AD está activo | improve | eng | apps/api/src/controllers/setup.ts:14 |  | decided |
+| PL-390 | routes/auth.js:166 | `GET /me`: devuelve el usuario de la sesión — usuario de la sesión | keep | eng | apps/api/src/controllers/auth.ts:66 |  | implemented |
+| PL-391 | routes/auth.js:167 | `POST /logout`: cierra la sesión (destruye la sesión) — cierre de sesión | keep | eng | apps/api/src/controllers/auth.ts:88 |  | implemented |
+| PL-392 | routes/auth.js:168 | `POST /local/logout`: segundo punto de cierre de sesión local, duplicado — sobra en V8 | drop | eng |  |  | dropped |
+| PL-393 | routes/auth.js:287 | `GET /onboarding/state`: devuelve el estado de onboarding sin caché — V8 ya obliga a cambiar la contraseña (me.mustChangePassword); falta el paso de 2FA | improve | eng | apps/api/src/controllers/auth.ts:66 |  | decided |
+| PL-394 | routes/auth.js:325 | `POST /onboarding/finalize`: termina el onboarding: comprueba que no queden pasos (cambio de contraseña, 2FA obligatorio), registra y abre la sesión normal — V8 ya obliga a cambiar la contraseña (me.mustChangePassword); falta el paso de 2FA | improve | eng | apps/api/src/controllers/auth.ts:66 |  | decided |
+| PL-395 | routes/auth.js:348 | `accountFor`: busca la cuenta de un segundo factor: usuarios locales o inscripciones de cuentas AD — V8 aún no tiene TOTP; se construye con secreto sellado en SecretStore y pantallas de alta, reautenticación y restablecimiento | improve | eng |  |  | decided |
+| PL-396 | routes/auth.js:359 | `saveTwoFA`: guarda el 2FA de una cuenta AD en su tabla propia — V8 aún no tiene TOTP; se construye con secreto sellado en SecretStore y pantallas de alta, reautenticación y restablecimiento | improve | eng |  |  | decided |
+| PL-397 | routes/auth.js:368 | `saveTwoFA`: guarda el 2FA de una cuenta local con el secreto sellado — V8 aún no tiene TOTP; se construye con secreto sellado en SecretStore y pantallas de alta, reautenticación y restablecimiento | improve | eng |  |  | decided |
+| PL-398 | routes/auth.js:375 | `currentAccount`: cuenta de la sesión normal o del onboarding pendiente — V8 aún no tiene TOTP; se construye con secreto sellado en SecretStore y pantallas de alta, reautenticación y restablecimiento | improve | eng |  |  | decided |
+| PL-399 | routes/auth.js:383 | `getAuthUserFor2FA`: usuario que actúa en 2FA (sesión o onboarding) — sobra en V8 | drop | eng |  |  | dropped |
+| PL-400 | routes/auth.js:391 | `build2faSetupResponse`: arma el código QR de inscripción con el emisor del proyecto y una vista parcial del secreto — V8 aún no tiene TOTP; se construye con secreto sellado en SecretStore y pantallas de alta, reautenticación y restablecimiento | improve | eng |  |  | decided |
+| PL-401 | routes/auth.js:405 | `passwordMatches`: comprueba la contraseña (AD o bcrypt local) — argon2id en lugar de bcrypt; la parte de AD llega con PL-373 | keep | eng | packages/core/src/password.ts:7 |  | implemented |
+| PL-402 | routes/auth.js:412 | `reauthenticated`: pide de nuevo contraseña y, si ya hay 2FA, el código actual antes de cambiar el segundo factor; respeta el límite de intentos — V8 pide la contraseña actual al cambiarla; falta pedir también el código para cambiar el 2FA | improve | eng | apps/api/src/controllers/auth.ts:98 |  | decided |
+| PL-403 | routes/auth.js:428 | `POST /2fa/setup`: inicia inscripción de 2FA: exige reautenticar con sesión abierta, o que el onboarding la pida; guarda un secreto nuevo en la sesión — V8 aún no tiene TOTP; se construye con secreto sellado en SecretStore y pantallas de alta, reautenticación y restablecimiento | improve | eng |  |  | decided |
+| PL-404 | routes/auth.js:444 | `POST /2fa/enable`: activa el 2FA verificando el código contra el secreto de la sesión (ventana 10 min, con límite de intentos); la política requerir 2FA es del administrador — V8 aún no tiene TOTP; se construye con secreto sellado en SecretStore y pantallas de alta, reautenticación y restablecimiento | improve | eng |  |  | decided |
+| PL-405 | routes/auth.js:484 | `POST /2fa/disable`: desactiva el 2FA tras reautenticar; si el administrador lo exige, se rechaza — V8 aún no tiene TOTP; se construye con secreto sellado en SecretStore y pantallas de alta, reautenticación y restablecimiento | improve | eng |  |  | decided |
+| PL-406 | routes/auth.js:505 | `GET /local/users`: lista los usuarios locales (solo admin) — lista de usuarios de la organización | keep | eng | apps/api/src/controllers/users.ts:16 |  | implemented |
+| PL-407 | routes/admin.js:35 | `ensureArray`: convierte a arreglo — sobra en V8 | drop | eng |  |  | dropped |
+| PL-408 | routes/admin.js:36 | `toBool`: convierte a booleano — sobra en V8 | drop | eng |  |  | dropped |
+| PL-409 | routes/admin.js:37 | `pick`: selecciona campos de un objeto — sobra en V8 | drop | eng |  |  | dropped |
+| PL-410 | routes/admin.js:38 | `normalizeLibreNmsUrl`: normaliza la URL de LibreNMS (agrega http:// si falta) — pasa al libro de Network Watch; la URL y el certificado de LibreNMS son ajustes de ese módulo | moved | eng |  |  | decided |
+| PL-411 | routes/admin.js:44 | `clearLibreNmsCache`: limpia la caché de LibreNMS cuando cambian URL, token, TLS o certificado — pasa al libro de Network Watch; la URL y el certificado de LibreNMS son ajustes de ese módulo | moved | eng |  |  | decided |
+| PL-412 | routes/admin.js:53 | `getConfig`: lee la configuración de data/config.json con valores por defecto: proyecto, asunto, SMTP (descifrando contraseña), logos, remitente, destinatario, URL pública, inactividad y LibreNMS — V8 ya guarda empresa y correo por organización con secretos cifrados; LibreNMS pasa al módulo de red | improve | eng | apps/api/src/controllers/settings.ts:23 |  | decided |
+| PL-413 | routes/admin.js:78 | `saveConfig`: guarda la configuración: cifra contraseña SMTP y token LibreNMS solo si vienen no vacíos, limpia textos, normaliza puertos y booleanos, mantiene la verificación TLS previa — V8 ya guarda empresa y correo por organización con secretos cifrados; LibreNMS pasa al módulo de red | improve | eng | apps/api/src/controllers/settings.ts:23 |  | decided |
+| PL-414 | routes/admin.js:81 | `libreNms`: resume LibreNMS para detectar cambios — sobra | drop | eng |  |  | dropped |
+| PL-415 | routes/admin.js:129 | `audit`: registra una auditoría con nombres de campos, nunca valores — la auditoría guarda nombres de campos, nunca valores | keep | eng | packages/core/src/audit.ts:13 |  | implemented |
+| PL-416 | routes/admin.js:134 | `readUsersRaw`: lee data/users.json — V8 guarda en tablas de PostgreSQL, no en archivos JSON o SQLite | drop | eng |  |  | dropped |
+| PL-417 | routes/admin.js:138 | `writeUsersRaw`: escribe data/users.json — V8 guarda en tablas de PostgreSQL, no en archivos JSON o SQLite | drop | eng |  |  | dropped |
+| PL-418 | routes/admin.js:141 | `usersView`: vista de usuarios: nombre, correo, grupos (refill pasa a fill), debe cambiar contraseña, exige 2FA y 2FA activo — vista de usuarios sin secretos | keep | eng | apps/api/src/controllers/users.ts:16 |  | implemented |
+| PL-419 | routes/admin.js:158 | `maskCfg`: quita secretos (contraseña SMTP, contraseña AD, token LibreNMS) de la respuesta — las respuestas nunca llevan secretos | keep | eng | apps/api/src/controllers/settings.ts:38 |  | implemented |
+| PL-420 | routes/admin.js:169 | `getAdAuthConfig`: lee la configuración de AD: activo, controlador, puerto, seguridad, certificado, base, bind, grupos autorizados y exigir 2FA — el inicio de sesión con Active Directory aún no existe en V8 (ver PL-044); ajustes por organización: controlador, seguridad, certificado de CA, cuenta de enlace y grupos | improve | eng |  |  | decided |
+| PL-421 | routes/admin.js:186 | `certificateError`: valida que el certificado de CA sea PEM X.509 — el inicio de sesión con Active Directory aún no existe en V8 (ver PL-044); ajustes por organización: controlador, seguridad, certificado de CA, cuenta de enlace y grupos | improve | eng |  |  | decided |
+| PL-422 | routes/admin.js:193 | `adSettingsError`: valida opción de seguridad (ldaps, starttls o ninguna) y certificado — el inicio de sesión con Active Directory aún no existe en V8 (ver PL-044); ajustes por organización: controlador, seguridad, certificado de CA, cuenta de enlace y grupos | improve | eng |  |  | decided |
+| PL-423 | routes/admin.js:198 | `saveAdAuthConfig`: guarda la configuración de AD: cifra la contraseña de bind, limpia textos y grupos (rol admin, fill o viewer) — el inicio de sesión con Active Directory aún no existe en V8 (ver PL-044); ajustes por organización: controlador, seguridad, certificado de CA, cuenta de enlace y grupos | improve | eng |  |  | decided |
+| PL-424 | routes/admin.js:224 | `GET /`: GET configuración general (admin) sin secretos — ajustes de la empresa | keep | eng | apps/api/src/controllers/settings.ts:23 |  | implemented |
+| PL-425 | routes/admin.js:229 | `POST /`: POST guarda configuración general (lista blanca de campos): valida inactividad 1..máx y certificado, audita campos — V8 guarda los ajustes de empresa; falta el tiempo de inactividad por organización (hoy fijo en 1 hora) | improve | eng | apps/api/src/controllers/settings.ts:30 |  | decided |
+| PL-426 | routes/admin.js:253 | `POST /smtp-test`: POST prueba el SMTP (apretón de manos o verificación) — prueba de conexión y correo de prueba | keep | eng | apps/api/src/controllers/settings.ts:85 |  | implemented |
+| PL-427 | routes/admin.js:275 | `POST /smtp-send`: POST envía un correo de prueba a una dirección — prueba de conexión y correo de prueba | keep | eng | apps/api/src/controllers/settings.ts:85 |  | implemented |
+| PL-428 | routes/admin.js:305 | `GET /ad-auth`: GET configuración de AD — el inicio de sesión con Active Directory aún no existe en V8 (ver PL-044); ajustes por organización: controlador, seguridad, certificado de CA, cuenta de enlace y grupos | improve | eng |  |  | decided |
+| PL-429 | routes/admin.js:310 | `POST /ad-auth`: POST guarda configuración de AD con auditoría; avisa si la seguridad es ninguna — el inicio de sesión con Active Directory aún no existe en V8 (ver PL-044); ajustes por organización: controlador, seguridad, certificado de CA, cuenta de enlace y grupos | improve | eng |  |  | decided |
+| PL-430 | routes/admin.js:326 | `POST /ad-auth/test`: POST prueba el bind a AD con la contraseña escrita o la guardada; la guardada solo va al destino guardado — el inicio de sesión con Active Directory aún no existe en V8 (ver PL-044); ajustes por organización: controlador, seguridad, certificado de CA, cuenta de enlace y grupos | improve | eng |  |  | decided |
+| PL-431 | routes/admin.js:340 | `field`: toma un campo de la prueba o de lo guardado — sobra en V8 | drop | eng |  |  | dropped |
+| PL-432 | routes/admin.js:343 | `target`: firma el destino (URL, TLS, STARTTLS, usuario) para comparar con el guardado — el inicio de sesión con Active Directory aún no existe en V8 (ver PL-044); ajustes por organización: controlador, seguridad, certificado de CA, cuenta de enlace y grupos | improve | eng |  |  | decided |
+| PL-433 | routes/admin.js:364 | `GET /ad-2fa`: GET inscripciones 2FA de cuentas AD — restablecer el autenticador de una cuenta: V8 aún no tiene TOTP; se construye con secreto sellado en SecretStore y pantallas de alta, reautenticación y restablecimiento | improve | eng |  |  | decided |
+| PL-434 | routes/admin.js:369 | `POST /ad-2fa/:username/reset`: POST el administrador restablece el 2FA de una cuenta AD (auditado) — restablecer el autenticador de una cuenta: V8 aún no tiene TOTP; se construye con secreto sellado en SecretStore y pantallas de alta, reautenticación y restablecimiento | improve | eng |  |  | decided |
+| PL-435 | routes/admin.js:381 | `isAdminRecord`: indica si un usuario tiene el grupo admin — se pide un permiso, no el grupo admin | drop | eng |  |  | dropped |
+| PL-436 | routes/admin.js:385 | `lockoutReason`: impide dejar la aplicación sin ningún administrador, y deja la cuenta local admin con rol admin mientras AD está activo — no se puede quitar al último administrador | keep | eng | apps/api/src/controllers/users.ts:64 |  | implemented |
+| PL-437 | routes/admin.js:389 | `isBuiltIn`: detecta el administrador integrado — se pide un permiso, no el grupo admin | drop | eng |  |  | dropped |
+| PL-438 | routes/admin.js:395 | `GET /local-users`: GET lista de usuarios locales — lista de usuarios de la organización | keep | eng | apps/api/src/controllers/users.ts:16 |  | implemented |
+| PL-439 | routes/admin.js:401 | `POST /local-users`: POST crea o actualiza usuario local: grupos admin, fill o viewer, contraseña fuerte (bcrypt 10), exige cambio de contraseña y 2FA por defecto en usuarios nuevos; evita quedarse sin admin; audita — V8 crea usuarios con contraseña de 12 o más y cambio obligatorio; falta elegir grupos y exigir 2FA | improve | eng | apps/api/src/controllers/users.ts:23 |  | decided |
+| PL-440 | routes/admin.js:457 | `DELETE /local-users/:username`: DELETE borra un usuario local si no es el último administrador; audita (no revoca sus sesiones) — V8 desactiva al usuario y cierra sus sesiones (V7 no las cerraba) | improve | eng | apps/api/src/controllers/users.ts:72 |  | decided |
+| PL-441 | routes/admin.js:473 | `POST /local-users/:username/reset-2fa`: POST restablece el 2FA de un usuario local y vuelve a exigirlo — restablecer el 2FA de un usuario: V8 aún no tiene TOTP; se construye con secreto sellado en SecretStore y pantallas de alta, reautenticación y restablecimiento | improve | eng |  |  | decided |
+| PL-442 | routes/admin.js:500 | `GET /system-info`: GET información del sistema: versión, build, commit, rama, fecha, soporte de reinicio, Node, plataforma, arquitectura, tiempo activo y memoria — versión y estado del sistema; faltan Node, memoria y tiempo activo | improve | eng | apps/api/src/controllers/system.ts:17 |  | decided |
+| PL-443 | routes/admin.js:527 | `POST /restart`: POST reinicia el servicio (termina el proceso en 2 s si hay administrador de servicio); audita — reiniciar el servicio desde la pantalla de sistema (ver PL-236) | improve | eng |  |  | decided |
+| PL-444 | routes/admin.js:537 | `GET /operations`: GET ajustes y estado de copias diarias y alertas por correo — ver PL-209 | improve | eng |  |  | decided |
+| PL-445 | routes/admin.js:542 | `POST /operations`: POST guarda esos ajustes y audita — ver PL-209 | improve | eng |  |  | decided |
+| PL-446 | routes/admin.js:553 | `GET /backups`: GET lista los zip de data/backups con tamaño y fecha deducida del nombre — V8 lista y crea copias de la base; falta ver, crear y borrar desde la pantalla con auditoría | improve | eng | packages/ops/src/backup.ts:48 |  | decided |
+| PL-447 | routes/admin.js:565 | `createdAt`: fecha deducida del nombre de la copia — sobra en V8 | drop | eng |  |  | dropped |
+| PL-448 | routes/admin.js:575 | `POST /backup`: POST crea una copia comprimida y audita — V8 lista y crea copias de la base; falta ver, crear y borrar desde la pantalla con auditoría | improve | eng | packages/ops/src/backup.ts:48 |  | decided |
+| PL-449 | routes/admin.js:594 | `POST /restore/:name`: POST restaura una copia: antes guarda una copia de seguridad pre-restore, restaura, cierra todas las sesiones, registra y audita; si falla algo, avisa — restaurar guardando antes una copia de seguridad y cerrando todas las sesiones | improve | eng | packages/ops/src/backup.ts:72 |  | decided |
+| PL-450 | routes/admin.js:631 | `DELETE /backup/:name`: DELETE borra una copia (solo nombre .zip sin ruta); audita — V8 lista y crea copias de la base; falta ver, crear y borrar desde la pantalla con auditoría | improve | eng | packages/ops/src/backup.ts:48 |  | decided |
+| PL-451 | routes/admin.js:652 | `GET /modules`: GET módulos con estado en vivo — módulos con su estado, activar y apagar con auditoría | keep | eng | apps/api/src/controllers/settings.ts:99 |  | implemented |
+| PL-452 | routes/admin.js:656 | `PUT /modules/:id`: PUT enciende o apaga un módulo (solo apagar surte efecto en vivo); audita — módulos con su estado, activar y apagar con auditoría | keep | eng | apps/api/src/controllers/settings.ts:99 |  | implemented |
+| PL-453 | routes/admin.js:675 | `DELETE /modules/:id/override`: DELETE quita el apagado guardado de un módulo; audita — sin variables de entorno no hay apagado que quitar; el interruptor es el único estado | drop | eng |  |  | dropped |
+| PL-454 | routes/adminUpdates.js:21 | `actorName`: nombre de quien actúa para registrar — sobra en V8 | drop | eng |  |  | dropped |
+| PL-455 | routes/adminUpdates.js:50 | `errorResponse`: traduce errores del Update Center a código HTTP (configuración 400/409, firma 409, almacén dañado 500, resto 502) — errores del actualizador con código claro | keep | eng | apps/api/src/errors.ts:8 |  | decided |
+| PL-456 | routes/adminUpdates.js:59 | `rollbackVersion`: indica a qué versión volvería una reversión, para avisar antes — avisar a qué versión volvería la reversión | improve | eng | apps/api/src/controllers/system.ts:31 |  | decided |
+| PL-457 | routes/adminUpdates.js:65 | `GET /updates/status`: GET estado: versión actual, ajustes públicos, última comprobación e instalación, si hay una en curso, si hay instalación atascada, y versión de reversión (sin efectos de escritura) — estado de actualización | keep | eng | apps/api/src/controllers/system.ts:31 |  | implemented |
+| PL-458 | routes/adminUpdates.js:93 | `POST /updates/settings`: POST guarda ajustes (administrador de servicio, nombre, raíz, disposición); el origen no se puede cambiar aquí — ajustes y token de actualización solo en el .env del servidor | drop | eng |  |  | dropped |
+| PL-459 | routes/adminUpdates.js:103 | `POST /updates/token`: POST guarda el token de GitHub — ajustes y token de actualización solo en el .env del servidor | drop | eng |  |  | dropped |
+| PL-460 | routes/adminUpdates.js:113 | `POST /updates/token/clear`: POST borra el token — ajustes y token de actualización solo en el .env del servidor | drop | eng |  |  | dropped |
+| PL-461 | routes/adminUpdates.js:123 | `POST /updates/check`: POST comprueba la última versión del manifiesto y firma — comprobar actualización ahora | keep | eng | apps/api/src/controllers/system.ts:60 |  | implemented |
+| PL-462 | routes/adminUpdates.js:140 | `POST /updates/download`: POST descarga la versión: exige manifiesto con URL y SHA256 de la comprobación — V8 no descarga en dos pasos: el actualizador baja y verifica al instalar | drop | eng |  |  | dropped |
+| PL-463 | routes/adminUpdates.js:154 | `POST /updates/install`: POST instala: espera a confirmar que el actualizador arrancó antes de responder 200 — instalar pide al actualizador y responde 202 | keep | eng | apps/api/src/controllers/system.ts:47 |  | implemented |
+| PL-464 | routes/adminUpdates.js:176 | `POST /updates/rollback`: POST revierte con la misma confirmación — ver PL-296 | improve | eng | packages/ops/src/installation.ts:193 |  | decided |
+| PL-465 | routes/adminUpdates.js:193 | `POST /updates/reconcile`: POST marca como fallidas las instalaciones atascadas (solo reparación del historial) — historial, registros y limpieza (ver PL-350) | improve | eng |  |  | decided |
+| PL-466 | routes/adminUpdates.js:207 | `GET /updates/history`: GET lista el historial — historial, registros y limpieza (ver PL-350) | improve | eng |  |  | decided |
+| PL-467 | routes/adminUpdates.js:215 | `POST /updates/history/cleanup`: POST limpia historial por 30, 90, 180 días o todo, con opción de borrar logs — historial, registros y limpieza (ver PL-350) | improve | eng |  |  | decided |
+| PL-468 | routes/adminUpdates.js:244 | `GET /updates/logs/:id`: GET texto del log de una actualización — historial, registros y limpieza (ver PL-350) | improve | eng |  |  | decided |
+| PL-469 | routes/config.js:17 | `GET /public`: GET /api/config/public (sin sesión): nombre del proyecto, asunto de correo, logo, versión, minutos de inactividad, nombre de la aplicación, módulos activos y si AD está activo; alimenta el menú del navegador — nombre, módulos y minutos de inactividad llegan con me; la pantalla de acceso usa el estado de alta | keep | eng | apps/api/src/controllers/auth.ts:66 |  | implemented |
+| PL-470 | utils/logger.js:20 | `ensure`: crea la carpeta logs — sobra en V8 | drop | eng |  |  | dropped |
+| PL-471 | utils/logger.js:24 | `rotateSyncIfNeeded`: rota un archivo de log al pasar de 50 MB conservando 5 archivos (por entorno) — V8 escribe un registro JSON por salida estándar (pino); no rota archivos propios | drop | eng |  |  | dropped |
+| PL-472 | utils/logger.js:37 | `logError`: escribe un error en error.log y en consola — errores con mensaje, código y pila en el registro | keep | eng | packages/core/src/logger.ts:5 |  | implemented |
+| PL-473 | utils/logger.js:45 | `normalizeError`: resume un error: mensaje, código y pila — errores con mensaje, código y pila en el registro | keep | eng | packages/core/src/logger.ts:5 |  | implemented |
+| PL-474 | utils/logger.js:54 | `sanitizeLogData`: sanea datos para el log: oculta claves con password, pass, secret, token, cookie, authorization, csrf o session; maneja ciclos y errores — se ocultan contraseñas, cookies y token CSRF | keep | eng | packages/core/src/logger.ts:8 |  | implemented |
+| PL-475 | utils/logger.js:73 | `sanitizeUrlForLog`: sanea una URL: quita parámetros sensibles y deja solo los de una lista (page, limit, status, type, moduleid, action, outcome, since, compact), valor máx. 80 caracteres — V8 registra la ruta sin parámetros de consulta, que es lo más seguro | improve | eng | apps/api/src/app.ts:80 |  | decided |
+| PL-476 | utils/logger.js:94 | `sanitizeRouteForLog`: ruta saneada de una petición — V8 registra la ruta sin parámetros de consulta, que es lo más seguro | improve | eng | apps/api/src/app.ts:80 |  | decided |
+| PL-477 | utils/logger.js:98 | `appendJsonLine`: agrega una línea JSON a un archivo con rotación — V8 escribe un registro JSON por salida estándar (pino); no rota archivos propios | drop | eng |  |  | dropped |
+| PL-478 | utils/logger.js:104 | `logEvent`: registra un evento (hora, nivel, evento, datos saneados) en app.log y en consola — V8 escribe un registro JSON por salida estándar (pino); no rota archivos propios | drop | eng |  |  | dropped |
+| PL-479 | utils/logger.js:117 | `createModuleLogger`: crea un registrador por módulo con niveles debug, info, warn, error — registro hijo por módulo | keep | eng | packages/core/src/logger.ts:5 |  | implemented |
+| PL-480 | utils/logger.js:118 | `write`: escribe con el módulo como dato — sobra en V8 | drop | eng |  |  | dropped |
+| PL-481 | utils/logger.js:129 | `getRequestAuthContext`: contexto de autenticación de una petición: autenticado, onboarding o anónimo, con usuario — cada petición se registra con requestId; los eventos de acceso van a la auditoría | keep | eng | apps/api/src/app.ts:80 |  | implemented |
+| PL-482 | utils/logger.js:154 | `logRequest`: registra un evento de petición con requestId, correlationId, ruta, método, usuario, contexto e IP — cada petición se registra con requestId; los eventos de acceso van a la auditoría | keep | eng | apps/api/src/app.ts:80 |  | implemented |
+| PL-483 | utils/logger.js:169 | `logAuthEvent`: registra un evento de autenticación en auth.log — cada petición se registra con requestId; los eventos de acceso van a la auditoría | keep | eng | apps/api/src/app.ts:80 |  | implemented |
+| PL-484 | utils/crypto.js:9 | `derive`: deriva una clave de 32 bytes con SHA-256 — AES-256-GCM con clave maestra y clave anterior para rotarla | keep | eng | packages/core/src/secrets.ts:19 |  | implemented |
+| PL-485 | utils/crypto.js:11 | `getKeys`: toma las claves: APP_SECRET_KEY (mínimo 32 caracteres) primero y SESSION_SECRET como respaldo; falla si no hay ninguna — AES-256-GCM con clave maestra y clave anterior para rotarla | keep | eng | packages/core/src/secrets.ts:19 |  | implemented |
+| PL-486 | utils/crypto.js:19 | `encrypt`: cifra con AES-256-GCM (iv 12, etiqueta 16) en base64; un valor vacío da null — AES-256-GCM con clave maestra y clave anterior para rotarla | keep | eng | packages/core/src/secrets.ts:19 |  | implemented |
+| PL-487 | utils/crypto.js:29 | `decrypt`: descifra probando cada clave; devuelve null si ninguna sirve — AES-256-GCM con clave maestra y clave anterior para rotarla | keep | eng | packages/core/src/secrets.ts:19 |  | implemented |
+| PL-488 | utils/password.js:8 | `isStrongPassword`: valida contraseña fuerte: mínimo 12 (PASSWORD_MIN_LEN), mayúscula, minúscula, número, símbolo, sin el usuario, no común, sin secuencias (1234, abcd, qwerty, asdf, zxcv, password) y sin tres caracteres iguales seguidos; mensajes en español — V8 exige 12 caracteres; faltan las reglas de mayúscula, número, símbolo y contraseñas comunes | improve | eng | packages/contracts/src/index.ts:32 |  | decided |
+| PL-489 | utils/totpSecret.js:12 | `sealStoredSecrets`: cifra los secretos 2FA guardados en claro al arrancar y devuelve cuántos cambió — ver PL-043 | drop | eng |  |  | dropped |
+| PL-490 | utils/sealedValue.js:10 | `isSealed`: indica si un valor ya está sellado (prefijo enc:v1:) — valores cifrados con versión en el texto | keep | eng | packages/core/src/secrets.ts:19 |  | implemented |
+| PL-491 | utils/sealedValue.js:11 | `seal`: sella un valor con el cifrado de la aplicación; si ya está sellado lo deja — valores cifrados con versión en el texto | keep | eng | packages/core/src/secrets.ts:19 |  | implemented |
+| PL-492 | utils/sealedValue.js:13 | `open`: abre un valor sellado; si no se puede leer queda vacío; un valor viejo sin sellar se devuelve igual — valores cifrados con versión en el texto | keep | eng | packages/core/src/secrets.ts:19 |  | implemented |
+| PL-493 | utils/db.js:56 | `nowMs`: hora actual en milisegundos — sobra en V8 | drop | eng |  |  | dropped |
+| PL-494 | utils/db.js:58 | `kvGet`: lee un valor JSON por clave de la tabla kv_json — sobra en V8 | drop | eng |  |  | dropped |
+| PL-495 | utils/db.js:64 | `kvSet`: guarda un valor JSON por clave (inserta o actualiza con fecha) — sobra en V8 | drop | eng |  |  | dropped |
+| PL-496 | utils/dataUtil.js:22 | `ensureDirFor`: crea la carpeta del archivo — sobra en V8 | drop | eng |  |  | dropped |
+| PL-497 | utils/dataUtil.js:27 | `isDataJson`: decide si un archivo es uno de los JSON de data (config, users, kb, kb_files, ips, heartbeat, heartbeat_log, history) que se redirigen a SQLite — sobra en V8 | drop | eng |  |  | dropped |
+| PL-498 | utils/dataUtil.js:34 | `keyFor`: clave kv de un archivo — sobra en V8 | drop | eng |  |  | dropped |
+| PL-499 | utils/dataUtil.js:39 | `readPhysicalJson`: lee un JSON del disco; si está corrupto falla con INVALID_JSON — sobra en V8 | drop | eng |  |  | dropped |
+| PL-500 | utils/dataUtil.js:53 | `bootstrapKvFromPhysical`: la primera lectura copia el archivo físico a la base — sobra en V8 | drop | eng |  |  | dropped |
+| PL-501 | utils/dataUtil.js:63 | `shouldThrowOnCorrupt`: decide si un error de JSON corrupto debe lanzarse — sobra en V8 | drop | eng |  |  | dropped |
+| PL-502 | utils/dataUtil.js:68 | `readJsonSafe`: lee un JSON seguro: los archivos de data salen de SQLite (con arranque desde el archivo físico), el resto del disco; si falla devuelve el valor por defecto salvo que se pida lanzar — sobra en V8 | drop | eng |  |  | dropped |
+| PL-503 | utils/dataUtil.js:96 | `writeJson`: escribe un JSON: los de data en SQLite, el resto en disco — sobra en V8 | drop | eng |  |  | dropped |
+| PL-504 | utils/dataUtil.js:113 | `updateDataJson`: actualización atómica de un JSON de data dentro de una transacción inmediata — sobra en V8 | drop | eng |  |  | dropped |
+| PL-505 | utils/validators.js:9 | `sanitizeString`: quita todo HTML de un texto y lo recorta — Zod recorta y limita los textos; se escapan al mostrar | keep | eng | packages/core/src/nest.ts:56 |  | implemented |
+| PL-506 | utils/validators.js:14 | `plainText`: texto plano: cambia caracteres de control por espacios, recorta y limita el largo; los textos se guardan tal cual y se escapan al mostrar — Zod recorta y limita los textos; se escapan al mostrar | keep | eng | packages/core/src/nest.ts:56 |  | implemented |
+| PL-507 | utils/validators.js:21 | `handleValidation`: responde 400 con detalles si falla la validación — 400 con detalles | keep | eng | packages/core/src/nest.ts:56 |  | implemented |
+| PL-508 | utils/clientIp.js:7 | `normalizeClientIp`: normaliza una IP: primer valor de una lista, IPv4 con puerto, IPv6 entre corchetes; si no es válida devuelve 'unknown' — IP real detrás del proxy de confianza | keep | eng | apps/api/src/app.ts:66 |  | implemented |
+| PL-509 | utils/clientIp.js:24 | `getClientIp`: IP del cliente desde req.ip o el socket — IP real detrás del proxy de confianza | keep | eng | apps/api/src/app.ts:66 |  | implemented |
+| PL-510 | utils/idleMinutes.js:6 | `isIdleMinutes`: valida minutos de inactividad (entero 1..480) — V8 tiene 60 minutos fijos de inactividad en el servidor; falta que sea ajuste de la organización | improve | eng | apps/api/src/sessions.ts:9 |  | decided |
+| PL-511 | utils/idleMinutes.js:9 | `resolveIdleMinutes`: minutos que aplica el navegador: lo elegido (15 por defecto) sin pasar del límite del servidor SESSION_IDLE_MINUTES — V8 tiene 60 minutos fijos de inactividad en el servidor; falta que sea ajuste de la organización | improve | eng | apps/api/src/sessions.ts:9 |  | decided |
+| PL-512 | utils/auth.js:4 | `normalizeGroup`: normaliza un grupo (minúsculas; refill pasa a fill) — los grupos de V8 son grupos de permisos (ADR 0018); no hay normalización de nombres | drop | eng |  |  | dropped |
+| PL-513 | utils/auth.js:10 | `normalizeGroups`: normaliza una lista de grupos sin repetidos — los grupos de V8 son grupos de permisos (ADR 0018); no hay normalización de nombres | drop | eng |  |  | dropped |
+| PL-514 | utils/auth.js:15 | `publicUser`: vista pública de un usuario sin hash, 2FA ni claves; con nombre visible, correo y grupos — vista pública del usuario sin hash | keep | eng | apps/api/src/controllers/auth.ts:66 |  | implemented |
+| PL-515 | utils/auth.js:33 | `sessionUser`: usuario de sesión: una sesión de AD conserva la identidad y el rol que dio el directorio — el inicio de sesión con Active Directory aún no existe en V8 (ver PL-044): la sesión de AD conserva su identidad y recibe sus grupos | improve | eng |  |  | decided |
+| PL-516 | utils/auth.js:42 | `setSessionUser`: asigna el usuario a la sesión y borra el 2FA pendiente — cada inicio de sesión crea una sesión nueva con token nuevo | keep | eng | apps/api/src/sessions.ts:12 |  | implemented |
+| PL-517 | utils/auth.js:51 | `regenerateSessionUser`: regenera la sesión en un acceso nuevo y guarda solo lo recién autenticado — cada inicio de sesión crea una sesión nueva con token nuevo | keep | eng | apps/api/src/sessions.ts:12 |  | implemented |
+| PL-518 | utils/auth.js:71 | `getAuthenticatedUser`: usuario autenticado de la petición — usuario de la petición y 401 sin sesión | keep | eng | apps/api/src/guard.ts:35 |  | implemented |
+| PL-519 | utils/auth.js:75 | `hasOnboardingSession`: indica si hay un onboarding en curso — usuario de la petición y 401 sin sesión | keep | eng | apps/api/src/guard.ts:35 |  | implemented |
+| PL-520 | utils/auth.js:79 | `hasAnyGroup`: indica si el usuario tiene alguno de los grupos pedidos — los grupos de V8 son grupos de permisos (ADR 0018); no hay normalización de nombres | drop | eng |  |  | dropped |
+| PL-521 | utils/auth.js:86 | `requireLocalAuth`: exige sesión (401 si no) — usuario de la petición y 401 sin sesión | keep | eng | apps/api/src/guard.ts:35 |  | implemented |
+| PL-522 | utils/mailUtil.js:10 | `normalizeSmtpConfig`: normaliza la configuración SMTP (acepta claves con o sin prefijo smtp; autofirmados por ajuste o por SMTP_TLS_REJECT_UNAUTH) — envío con tiempos máximos y aceptados y rechazados; el alineado del From con el usuario SMTP queda en PL-526 | keep | eng | packages/mailer/src/index.ts:26 |  | implemented |
+| PL-523 | utils/mailUtil.js:35 | `buildTransportOptions`: arma las opciones de transporte: STARTTLS si no es seguro, tiempos 15, 15 y 20 s, TLS, depuración por entorno, nombre EHLO y pool por entorno — envío con tiempos máximos y aceptados y rechazados; el alineado del From con el usuario SMTP queda en PL-526 | keep | eng | packages/mailer/src/index.ts:26 |  | implemented |
+| PL-524 | utils/mailUtil.js:64 | `createTransporter`: crea el transporte de nodemailer — sobra en V8 | drop | eng |  |  | dropped |
+| PL-525 | utils/mailUtil.js:68 | `verifySmtp`: verifica el SMTP con 5 s de límite y registra — envío con tiempos máximos y aceptados y rechazados; el alineado del From con el usuario SMTP queda en PL-526 | keep | eng | packages/mailer/src/index.ts:26 |  | implemented |
+| PL-526 | utils/mailUtil.js:92 | `normalizeFrom`: si el remitente preferido no coincide con el dominio del usuario SMTP, usa el usuario como From y mueve el preferido a Reply-To — si el remitente no coincide con el dominio del usuario SMTP, usar el usuario y poner el otro en Reply-To; V8 no lo hace | improve | eng | packages/mailer/src/index.ts:26 |  | decided |
+| PL-527 | utils/mailUtil.js:109 | `sendMail`: envía el correo con sobre alineado al usuario SMTP; éxito si hay aceptados o respuesta 2xx; devuelve aceptados, rechazados, respuesta y sobre — envío con tiempos máximos y aceptados y rechazados; el alineado del From con el usuario SMTP queda en PL-526 | keep | eng | packages/mailer/src/index.ts:26 |  | implemented |
+| PL-528 | utils/emailAttachmentPolicy.js:5 | `bytesHuman`: formatea bytes legibles — sobra en V8 | drop | eng |  |  | dropped |
+| PL-529 | utils/emailAttachmentPolicy.js:13 | `makeHttpError`: crea un error con estado HTTP y código — política de adjuntos única (V7 tiene dos): presupuesto de 25 MB por adjunto y en total, con tamaño MIME estimado, y rechazo claro; V8 no la tiene en el mailer | improve | eng |  |  | decided |
+| PL-530 | utils/emailAttachmentPolicy.js:21 | `isControlledHttpError`: indica si un error es controlado (estado 4xx o 5xx con código) — política de adjuntos única (V7 tiene dos): presupuesto de 25 MB por adjunto y en total, con tamaño MIME estimado, y rechazo claro; V8 no la tiene en el mailer | improve | eng |  |  | decided |
+| PL-531 | utils/emailAttachmentPolicy.js:25 | `toErrorPayload`: arma la respuesta de error con código, mensaje, motivos, tamaños, resumen e id de inspección — política de adjuntos única (V7 tiene dos): presupuesto de 25 MB por adjunto y en total, con tamaño MIME estimado, y rechazo claro; V8 no la tiene en el mailer | improve | eng |  |  | decided |
+| PL-532 | utils/emailAttachmentPolicy.js:44 | `buildAttachmentPolicyDecision`: decide si los adjuntos caben: presupuesto de 25 MB por adjunto y total, tamaño MIME estimado con factor 1,37, adjuntos vacíos rechazados; devuelve permitido, motivos y tamaños — política de adjuntos única (V7 tiene dos): presupuesto de 25 MB por adjunto y en total, con tamaño MIME estimado, y rechazo claro; V8 no la tiene en el mailer | improve | eng |  |  | decided |
+| PL-533 | utils/emailAttachmentPolicy.js:84 | `makeAttachmentLimitExceededError`: error ATTACHMENT_LIMIT_EXCEEDED (400) — política de adjuntos única (V7 tiene dos): presupuesto de 25 MB por adjunto y en total, con tamaño MIME estimado, y rechazo claro; V8 no la tiene en el mailer | improve | eng |  |  | decided |
+| PL-534 | utils/emailAttachmentPolicy.js:88 | `makeSmtpAttachmentRejectedError`: error SMTP_ATTACHMENT_REJECTED (400) — política de adjuntos única (V7 tiene dos): presupuesto de 25 MB por adjunto y en total, con tamaño MIME estimado, y rechazo claro; V8 no la tiene en el mailer | improve | eng |  |  | decided |
+| PL-535 | utils/emailAttachmentPolicy.js:92 | `isPolicyError`: detecta que el servidor SMTP rechazó por política o tamaño (554, 5.1.x, message size, too large) — política de adjuntos única (V7 tiene dos): presupuesto de 25 MB por adjunto y en total, con tamaño MIME estimado, y rechazo claro; V8 no la tiene en el mailer | improve | eng |  |  | decided |
+| PL-536 | utils/emailAttachmentPolicy.js:97 | `logBusinessWarn`: escribe un aviso de negocio en consola — sobra en V8 | drop | eng |  |  | dropped |
+| PL-537 | utils/attachmentPolicy.js:10 | `bytesHuman`: formatea bytes legibles — sobra en V8 | drop | eng |  |  | dropped |
+| PL-538 | utils/attachmentPolicy.js:18 | `inspectFile`: revisa un archivo: nombre, existencia, tamaño y error — política de adjuntos única (V7 tiene dos): presupuesto de 25 MB por adjunto y en total, con tamaño MIME estimado, y rechazo claro; V8 no la tiene en el mailer | improve | eng |  |  | decided |
+| PL-539 | utils/attachmentPolicy.js:42 | `estimateMimeMessageBytes`: estima el tamaño del correo MIME: bytes por 1,37 más 256 KB fijos — política de adjuntos única (V7 tiene dos): presupuesto de 25 MB por adjunto y en total, con tamaño MIME estimado, y rechazo claro; V8 no la tiene en el mailer | improve | eng |  |  | decided |
+| PL-540 | utils/attachmentPolicy.js:47 | `evaluateAttachments`: evalúa adjuntos: faltan o están vacíos los requeridos, un adjunto grande, total sobre el presupuesto (24 MB) y tamaño MIME sobre el límite SMTP; devuelve si se puede adjuntar y motivos — política de adjuntos única (V7 tiene dos): presupuesto de 25 MB por adjunto y en total, con tamaño MIME estimado, y rechazo claro; V8 no la tiene en el mailer | improve | eng |  |  | decided |
+| PL-541 | server/secure-uploads.js:19 | `sanitizeFile`: valida un nombre de archivo: solo el nombre base sin rutas y con caracteres de nombre habituales — V8 comprueba tipo y contenido de los archivos; las descargas se sirven por rutas de cada módulo con su permiso | improve | eng | packages/core/src/file-types.ts:37 |  | decided |
+| PL-542 | server/secure-uploads.js:28 | `sendFile`: envía el archivo: 404 si no existe; PDF en línea y el resto como descarga (o dl=1); nosniff y sin caché — descarga de archivos con sesión, PDF en línea y el resto como descarga, nosniff y sin caché | improve | eng |  |  | decided |
+| PL-543 | server/secure-uploads.js:44 | `handler`: resuelve el directorio permitido (pdfs, zips, kb y extras) y el archivo; rechaza lo demás — V8 comprueba tipo y contenido de los archivos; las descargas se sirven por rutas de cada módulo con su permiso | improve | eng | packages/core/src/file-types.ts:37 |  | decided |
+| PL-544 | server/secure-uploads.js:63 | `GET /:dir/:file`: GET /api/uploads/:dir/:file entrega un archivo de la carpeta de subidas con sesión — descarga de archivos con sesión, PDF en línea y el resto como descarga, nosniff y sin caché | improve | eng |  |  | decided |
+| PL-545 | server/secure-uploads.js:64 | `GET /:dir/:dir2/:file`: GET variante con directorio duplicado por error (pdfs/pdfs/archivo) — ruta duplicada por error | drop | eng |  |  | dropped |
+| PL-546 | scripts/build-release-zip.js:49 | `sha256Hex`: SHA256 de un buffer — la versión se arma en tools/release excluyendo datos | platform | eng | tools/release/lib.mjs:26 |  | decided |
+| PL-547 | scripts/build-release-zip.js:53 | `listTrackedFiles`: lista los archivos versionados en git de una referencia — tools/release/build.mjs arma y firma el paquete | platform | eng | tools/release/lib.mjs:26 |  | decided |
+| PL-548 | scripts/build-release-zip.js:63 | `isExcludedPath`: decide si una ruta se excluye de la versión por segmento (.git, node_modules, data, uploads, logs, backups, releases, current, daemon, .env, bases de datos) — la versión se arma en tools/release excluyendo datos | platform | eng | tools/release/lib.mjs:26 |  | decided |
+| PL-549 | scripts/build-release-zip.js:73 | `selectReleaseFiles`: separa archivos incluidos y excluidos — tools/release/build.mjs arma y firma el paquete | platform | eng | tools/release/lib.mjs:26 |  | decided |
+| PL-550 | scripts/build-release-zip.js:85 | `buildReleaseZipBuffer`: arma en memoria el zip de la versión desde git y verifica con el mismo escáner del Update Center que no lleve datos operativos — la versión se arma en tools/release excluyendo datos | platform | eng | tools/release/lib.mjs:26 |  | decided |
+| PL-551 | scripts/build-release-zip.js:109 | `main`: línea de comandos: --ref y --out; escribe el zip y muestra cantidad y SHA256 — tools/release/build.mjs arma y firma el paquete | platform | eng | tools/release/lib.mjs:26 |  | decided |
+| PL-552 | scripts/generate-release-key.js:11 | `generate`: crea el par de claves Ed25519 de firma de versiones: la privada se escribe fuera del repositorio con permisos 600 y nunca se imprime; muestra la pública para el .env del servidor — par de claves Ed25519 fuera del repositorio | platform | eng | tools/release/keygen.mjs:12 |  | decided |
+| PL-553 | scripts/generate-version.js:16 | `safeExec`: ejecuta un comando de git sin fallar — sobra | drop | eng |  |  | dropped |
+| PL-554 | scripts/generate-version.js:20 | `main`: genera VERSION.json con versión (de package.json), build, commit, rama y fecha, solo en CI — la versión viaja en el paquete | platform | eng | apps/api/src/version.ts |  | decided |
+| PL-555 | scripts/recover-admin.js:13 | `recoverAdmin`: recuperación por consola: devuelve el rol admin a una cuenta local existente sin crear cuentas ni tocar contraseñas o 2FA — recuperar el acceso de administrador por consola, sin crear cuentas ni tocar contraseñas; V8 no tiene esta herramienta | improve | eng |  |  | decided |
+| PL-556 | scripts/run-node-tests.js:12 | `walk`: busca los *.test.js bajo test y los ejecuta con node --test dentro de una copia desechable — sobra en V8 | drop | eng |  |  | dropped |
+| PL-557 | scripts/smoke_system.js:13 | `delay`: espera — sobra en V8 | drop | eng |  |  | dropped |
+| PL-558 | scripts/smoke_system.js:17 | `request`: petición con 3 reintentos y límite de tiempo — la comprobación de salud tras instalar la hace el instalador; las pruebas e2e cubren las pantallas | platform | eng | tools/release/Install.ps1 |  | decided |
+| PL-559 | scripts/smoke_system.js:39 | `withBaseUrl`: levanta el servidor en un puerto libre (o usa BASE_URL) para la prueba — la comprobación de salud tras instalar la hace el instalador; las pruebas e2e cubren las pantallas | platform | eng | tools/release/Install.ps1 |  | decided |
+| PL-560 | scripts/smoke_system.js:63 | `assertStatus`: compara un estado HTTP con lo esperado — sobra en V8 | drop | eng |  |  | dropped |
+| PL-561 | scripts/smoke_system.js:68 | `main`: comprobaciones: /health, /healthz, /readyz con módulos, rutas de sistema denegadas sin sesión, login.html, cliente de API y panel protegido — la comprobación de salud tras instalar la hace el instalador; las pruebas e2e cubren las pantallas | platform | eng | tools/release/Install.ps1 |  | decided |
+| PL-562 | scripts/smoke_system.js:71 | `check`: una comprobación individual — sobra en V8 | drop | eng |  |  | dropped |
+| PL-563 | scripts/test-sandbox.js:19 | `isPrivatePath`: decide qué rutas son privadas (datos, secretos, certificados, journals) para no copiarlas al entorno de prueba — V8 prueba con PostgreSQL embebido y servicios falsos, nunca contra sistemas reales | drop | eng |  |  | dropped |
+| PL-564 | scripts/test-sandbox.js:28 | `sandboxEnv`: arma el entorno de prueba sin variables que apunten a sistemas reales (AD, Graph, SMTP, LibreNMS, Sophos, etc.) y con la lectura de directorio apagada — V8 prueba con PostgreSQL embebido y servicios falsos, nunca contra sistemas reales | drop | eng |  |  | dropped |
+| PL-565 | scripts/test-sandbox.js:41 | `gitList`: lista archivos de git — sobra en V8 | drop | eng |  |  | dropped |
+| PL-566 | scripts/test-sandbox.js:47 | `copyFile`: copia un archivo creando carpetas — sobra en V8 | drop | eng |  |  | dropped |
+| PL-567 | scripts/test-sandbox.js:54 | `copyCheckout`: clona el repositorio y superpone el árbol de trabajo sin datos ni secretos — V8 prueba con PostgreSQL embebido y servicios falsos, nunca contra sistemas reales | drop | eng |  |  | dropped |
+| PL-568 | scripts/test-sandbox.js:69 | `copyInstallation`: copia una instalación sin git dejando datos y secretos — sobra en V8 | drop | eng |  |  | dropped |
+| PL-569 | scripts/test-sandbox.js:81 | `createSandbox`: crea la carpeta temporal desechable — V8 prueba con PostgreSQL embebido y servicios falsos, nunca contra sistemas reales | drop | eng |  |  | dropped |
+| PL-570 | scripts/test-sandbox.js:89 | `removeSandbox`: borra la copia temporal — V8 prueba con PostgreSQL embebido y servicios falsos, nunca contra sistemas reales | drop | eng |  |  | dropped |
+| PL-571 | scripts/test-sandbox.js:98 | `runInSandbox`: ejecuta node dentro de la copia y devuelve el código de salida — V8 prueba con PostgreSQL embebido y servicios falsos, nunca contra sistemas reales | drop | eng |  |  | dropped |
+| PL-572 | scripts/test-sandbox.js:115 | `isSandboxed`: indica si el proceso ya corre dentro de la copia — sobra en V8 | drop | eng |  |  | dropped |
+| PL-573 | scripts/update-release-manifests.js:11 | `required`: exige un campo no vacío — sobra en V8 | drop | eng |  |  | dropped |
+| PL-574 | scripts/update-release-manifests.js:17 | `safeManifestFileName`: nombre seguro del manifiesto por versión — manifiesto firmado de cada versión | platform | eng | tools/release/lib.mjs:26 |  | decided |
+| PL-575 | scripts/update-release-manifests.js:21 | `githubAssetApiUrl`: URL de la API de activos de GitHub — manifiesto firmado de cada versión | platform | eng | tools/release/lib.mjs:26 |  | decided |
+| PL-576 | scripts/update-release-manifests.js:25 | `buildManifest`: arma el manifiesto: app, canal, versión, commit, rama, fecha, ejecución de CI, URL del artefacto, SHA256 de 64 hex y resultado de pruebas — manifiesto firmado de cada versión | platform | eng | tools/release/lib.mjs:26 |  | decided |
+| PL-577 | scripts/update-release-manifests.js:56 | `writeReleaseManifests`: escribe el manifiesto de la versión y latest.manifest.json — tools/release/build.mjs arma y firma el paquete | platform | eng | tools/release/lib.mjs:26 |  | decided |
+| PL-578 | scripts/update-release-manifests.js:66 | `main`: firma el manifiesto si hay clave de firma (si no, avisa que no está firmado) y escribe manifest.json — tools/release/build.mjs arma y firma el paquete | platform | eng | tools/release/lib.mjs:26 |  | decided |
+| PL-579 | scripts/updater/backup-data.js:13 | `main`: copia de datos antes de actualizar: guarda las bases (sin sesiones) y los JSON en data/backups con el actualizador parado; no toca las subidas — copia antes de actualizar con el servicio parado (V8 lo hace en installation.update) | improve | eng | packages/ops/src/backup.ts:26 |  | decided |
+| PL-580 | scripts/updater/backup-data.js:15 | `option`: lee una opción de la línea de comandos — sobra en V8 | drop | eng |  |  | dropped |
+| PL-590 | tools/create-local-admin.mjs:14 | `readUsers`: lee data/users.json — herramientas de V7 de archivos JSON o limpieza; V8 no las usa | drop | eng |  |  | dropped |
+| PL-591 | tools/create-local-admin.mjs:24 | `writeUsers`: escribe data/users.json — herramientas de V7 de archivos JSON o limpieza; V8 no las usa | drop | eng |  |  | dropped |
+| PL-592 | tools/create-local-admin.mjs:29 | `main`: crea o actualiza una cuenta local con rol admin y 2FA desactivado, contraseña recibida por línea de comandos (queda en el historial de la consola) — crear un administrador por consola con contraseña pedida sin eco; V8 tiene el alta inicial con código de configuración | improve | eng |  |  | decided |
+| PL-593 | tools/migrate-to-sqlite.mjs:30 | `exists`: comprueba si existe un archivo — herramientas de V7 de archivos JSON o limpieza; V8 no las usa | drop | eng |  |  | dropped |
+| PL-594 | tools/prune.mjs:26 | `hasArg`: indica si hay un argumento — herramientas de V7 de archivos JSON o limpieza; V8 no las usa | drop | eng |  |  | dropped |
+| PL-595 | tools/prune.mjs:30 | `getArgValue`: lee el valor de un argumento — herramientas de V7 de archivos JSON o limpieza; V8 no las usa | drop | eng |  |  | dropped |
+| PL-596 | tools/prune.mjs:60 | `ts`: marca de tiempo para la carpeta de papelera — herramientas de V7 de archivos JSON o limpieza; V8 no las usa | drop | eng |  |  | dropped |
+| PL-597 | tools/prune.mjs:62 | `pad`: rellena con cero — herramientas de V7 de archivos JSON o limpieza; V8 no las usa | drop | eng |  |  | dropped |
+| PL-598 | tools/prune.mjs:66 | `norm`: normaliza una ruta con barras — herramientas de V7 de archivos JSON o limpieza; V8 no las usa | drop | eng |  |  | dropped |
+| PL-599 | tools/prune.mjs:71 | `exists`: comprueba si existe una ruta — herramientas de V7 de archivos JSON o limpieza; V8 no las usa | drop | eng |  |  | dropped |
+| PL-600 | tools/prune.mjs:77 | `matchSimpleGlob`: compara una ruta contra un patrón simple (**, *, ?) — herramientas de V7 de archivos JSON o limpieza; V8 no las usa | drop | eng |  |  | dropped |
+| PL-601 | tools/prune.mjs:79 | `esc`: escapa caracteres de expresión regular — herramientas de V7 de archivos JSON o limpieza; V8 no las usa | drop | eng |  |  | dropped |
+| PL-602 | tools/prune.mjs:97 | `isExcluded`: decide si una ruta está excluida — herramientas de V7 de archivos JSON o limpieza; V8 no las usa | drop | eng |  |  | dropped |
+| PL-603 | tools/prune.mjs:105 | `mkdirp`: crea carpetas — herramientas de V7 de archivos JSON o limpieza; V8 no las usa | drop | eng |  |  | dropped |
+| PL-604 | tools/prune.mjs:109 | `hardRemove`: borra de forma definitiva un archivo o carpeta — herramientas de V7 de archivos JSON o limpieza; V8 no las usa | drop | eng |  |  | dropped |
+| PL-605 | tools/prune.mjs:122 | `copyFile`: copia un archivo — herramientas de V7 de archivos JSON o limpieza; V8 no las usa | drop | eng |  |  | dropped |
+| PL-606 | tools/prune.mjs:127 | `copyDir`: copia una carpeta — herramientas de V7 de archivos JSON o limpieza; V8 no las usa | drop | eng |  |  | dropped |
 | PL-607 | tools/prune.mjs:144 | `moveOrCopy`: mueve a la papelera o copia y borra entre volúmenes | drop | | | | read |
 | PL-608 | tools/prune.mjs:165 | `walk`: recorre el árbol sin entrar en carpetas excluidas | drop | | | | read |
 | PL-609 | tools/prune.mjs:182 | `loadConfig`: lee prune.config.json (patrones, rutas explícitas, papelera y exclusiones base) | drop | | | | read |
-| PL-610 | tools/prune.mjs:212 | `main`: limpieza de archivos no usados: simulación por defecto, --apply mueve a .trash, --hard borra; guarda un reporte | drop | | | | read |
-| PL-611 | tools/prune.mjs:246 | `human`: tamaño legible | drop | | | | read |
+| PL-610 | tools/prune.mjs:212 | `main`: limpieza de archivos no usados: simulación por defecto, --apply mueve a .trash, --hard borra; guarda un reporte — herramientas de V7 de archivos JSON o limpieza; V8 no las usa | drop | eng |  |  | dropped |
+| PL-611 | tools/prune.mjs:246 | `human`: tamaño legible — herramientas de V7 de archivos JSON o limpieza; V8 no las usa | drop | eng |  |  | dropped |
 | PL-612 | public/app.js:7 | `closeSession`: cierra la sesión solo cuando el servidor confirma el cierre y manda a login | improve | | | | read |
 | PL-613 | public/app.js:16 | `startIdleLogout`: avisa a mitad del tiempo inactivo y cierra la sesión al vencer, con reintento cada 10 s si el servidor no confirma | keep | | | | read |
 | PL-614 | public/app.js:20 | `hide`: quita el aviso de inactividad | drop | | | | read |
