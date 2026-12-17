@@ -4,14 +4,29 @@ import { type CurrentSession, DB, JOBS, Permission, RequestId, RequiresModule, S
 import type { Db } from '@platform/db';
 import { type Jobs, LONG_JOB } from '@platform/jobs';
 import { z } from 'zod';
-import { CONNECTOR_SCHEMAS, type ConnectorAnswer, type ConnectorKey, CONNECTORS, SECRET_BOUND_TO, secretName, settingKey, slotsOf, statusKey } from './connector-model.js';
+import { X509Certificate } from 'node:crypto';
+import { CONNECTOR_SCHEMAS, MAX_KEY_BYTES, type ConnectorAnswer, type ConnectorKey, CONNECTORS, SECRET_BOUND_TO, secretName, settingKey, slotsOf, statusKey } from './connector-model.js';
 import { ConnectorError } from './connectors/http.js';
 import { manifest } from './manifest.js';
 import { lookupDevice, testConnector } from './sync.js';
 import { readConnector, readConnectorStatus } from './store.js';
 
 /** An empty value forgets the secret. A key has several lines; nothing else does. */
-const secretSchema = z.object({ value: z.string().max(20_000).regex(/^[^\0]*$/) });
+const secretSchema = z.object({ value: z.string().max(MAX_KEY_BYTES).regex(/^[^\0]*$/) });
+
+const PEM_BLOCK = /-----BEGIN CERTIFICATE-----[A-Za-z0-9+/=\r\n ]+-----END CERTIFICATE-----/g;
+/** Only certificates in PEM blocks, each one readable: checked when it is saved, not when a read fails. */
+export function validCa(pem: string): boolean {
+  if (!pem) return true;
+  const blocks = pem.match(PEM_BLOCK) ?? [];
+  if (!blocks.length || pem.replace(PEM_BLOCK, '').trim() !== '') return false;
+  try {
+    for (const block of blocks) new X509Certificate(block);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export const connectorParam = z.enum(CONNECTORS);
 const sourceOf = (value: string): ConnectorKey => {
@@ -46,6 +61,7 @@ export class ConnectorsController {
     const parsed = CONNECTOR_SCHEMAS[source].safeParse(body);
     if (!parsed.success) throw new BadRequestException({ error: 'invalid_input' });
     const input = parsed.data as Record<string, unknown> & { enabled: boolean };
+    if ('trustedCa' in input && !validCa(String(input.trustedCa))) throw new BadRequestException({ error: 'invalid_ca' });
     const before = await readConnector(this.db, session.orgId, source) as Record<string, unknown>;
     if ((SECRET_BOUND_TO[source] as string[]).some((field) => before[field] !== input[field])) {
       for (const slot of slotsOf(source)) await this.secrets.remove(session.orgId, secretName(source, slot));

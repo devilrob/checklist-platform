@@ -2,6 +2,9 @@ import { z } from 'zod';
 import { SOURCES, type SourceKey } from './model.js';
 
 /** The inventory sources, and the vulnerability scanner. */
+/** A trusted certificate authority, in PEM form: at most 256 KB. A private key for SSH may be 64 KB. */
+export const MAX_CA_BYTES = 256 * 1024;
+export const MAX_KEY_BYTES = 64 * 1024;
 export const CONNECTORS = [...SOURCES, 'greenbone'] as const;
 export type ConnectorKey = SourceKey | 'greenbone';
 
@@ -56,7 +59,7 @@ export const CONNECTOR_SCHEMAS = {
   manageEngine: z.object({
     enabled: z.boolean(), baseUrl: origin, verifyTls: z.boolean(),
     /** The certificate of a private authority, in PEM form. */
-    trustedCa: z.string().trim().max(20_000),
+    trustedCa: z.string().trim().max(MAX_CA_BYTES),
   }),
   greenbone: z.object({
     enabled: z.boolean(),
@@ -67,7 +70,7 @@ export const CONNECTOR_SCHEMAS = {
     port: z.number().int().min(1).max(65535),
     /** The Greenbone (GMP) user. */
     username: text(200),
-    verifyTls: z.boolean(), trustedCa: z.string().trim().max(20_000),
+    verifyTls: z.boolean(), trustedCa: z.string().trim().max(MAX_CA_BYTES),
     sshPort: z.number().int().min(1).max(65535), sshUsername: text(100), sshAuth: z.enum(['password', 'key']),
     /** The key the server must present, as `ssh-keygen -l` shows it (SHA256:…) or as 64 hex digits. */
     hostKey: z.string().trim().max(100).regex(/^$|^(SHA256:)?[A-Za-z0-9+/]{43}=?$|^[0-9a-fA-F]{64}$/, 'invalid_key'),

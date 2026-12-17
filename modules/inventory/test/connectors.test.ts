@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import type { connect } from 'node:tls';
 import { describe, expect, it } from 'vitest';
 import { CONNECTOR_DEFAULTS, CONNECTOR_SCHEMAS } from '../src/connector-model.js';
+import { validCa } from '../src/connectors-api.js';
 import { answerComplete, connectGmp, type GmpConnect, readGreenbone, testGreenbone } from '../src/connectors/greenbone.js';
 import { connectSsh, hostKeyHex, hostKeyText } from '../src/connectors/greenbone-ssh.js';
 import { ConnectorError, type Http, type HttpRequest } from '../src/connectors/http.js';
@@ -376,5 +377,27 @@ describe('the Greenbone test', () => {
   it('needs the Linux account secret over SSH', async () => {
     const open: GmpConnect = async () => { throw new Error('must not connect'); };
     expect(await failure(testGreenbone({ ...CONNECTOR_DEFAULTS.greenbone, transport: 'ssh', host: 's', username: 'g', sshUsername: 'r' }, { password: 'p', ssh: '', passphrase: '' }, open))).toContain('is missing');
+  });
+});
+
+describe('a trusted certificate authority', () => {
+  // A public test certificate: it holds no private key.
+  const CA = `-----BEGIN CERTIFICATE-----
+MIIBZTCCAQqgAwIBAgIUEhcwCOgevy2CTm+zwNHVajHsey0wCgYIKoZIzj0EAwIw
+FzEVMBMGA1UEAwwMZXhhbXBsZS50ZXN0MCAXDTI2MTIxNzE5NDIzOVoYDzIxMjYx
+MTIzMTk0MjM5WjAXMRUwEwYDVQQDDAxleGFtcGxlLnRlc3QwWTATBgcqhkjOPQIB
+BggqhkjOPQMBBwNCAAQ2DypoLuxDRFWFKRwBcuX9B1sZHP5EmTljddf0Bv/6jMLL
+WQf/KO/BUvGiKQ5Kv9P9LgxQvn1DIbct2rOthgjsozIwMDAdBgNVHQ4EFgQU6zOt
+N3IeQCevzXJKsm0A1F4/CV4wDwYDVR0TAQH/BAUwAwEB/zAKBggqhkjOPQQDAgNJ
+ADBGAiEA4mWxxunXu7Nrz0T2BEopH1tF1HVcGLQQckrIqSJMoDoCIQCBOuRwdVp/
+pNqyOfNrfeq0/LIIp9RPNMWPfM43UFEpEg==
+-----END CERTIFICATE-----`;
+  it('is kept only if it is certificates in PEM blocks and each one reads', () => {
+    expect(validCa('')).toBe(true);
+    expect(validCa(CA)).toBe(true);
+    expect(validCa(`${CA}\n${CA}`)).toBe(true);
+    expect(validCa('not a certificate')).toBe(false);
+    expect(validCa(`${CA}\nextra words`)).toBe(false);
+    expect(validCa('-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----')).toBe(false);
   });
 });
