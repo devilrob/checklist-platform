@@ -11,11 +11,11 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | kb/backend/kb.routes.js | 38 | 1-38 | read |
 | kb/backend/kb.service.js | 323 | 1-323 | read |
 | kb/backend/kb.storage.js | 167 | 1-167 | read |
-| public/kb/kb.js | 964 | | unread |
-| public/kb/kb.templates.html | 138 | | unread |
-| public/kb/kb.css | 504 | | unread |
-| test/kb.test.js | 930 | | unread |
-| test/v7-lot11-kb.test.js | 215 | | unread |
+| public/kb/kb.js | 964 | 1-964 | read |
+| public/kb/kb.templates.html | 138 | 1-138 | read |
+| public/kb/kb.css | 504 | 1-504 | read |
+| test/kb.test.js | 930 | 1-930 | read |
+| test/v7-lot11-kb.test.js | 215 | 1-215 | read |
 
 ## Functions
 
@@ -23,7 +23,7 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 |---|---|---|---|---|---|---|---|
 | KB-001 | kb/backend/kb.attachments.js:32 | `extensionOf`: saca la extensión en minúsculas del nombre | keep | eng | packages/core/src/file-types.ts:32 |  | implemented |
 | KB-002 | kb/backend/kb.attachments.js:36 | `contentMatchesType`: comprueba que los primeros bytes correspondan a la extensión (imágenes, PDF, Office, zip, OLE; los de texto no se comprueban) | keep | eng | packages/core/src/file-types.ts:37 |  | implemented |
-| KB-003 | kb/backend/kb.attachments.js:46 | `storedBytes`: suma los bytes guardados en la carpeta de archivos para la cuota de 2 GB (KB_MAX_TOTAL_BYTES) y rechaza con 413 storage_quota_exceeded; V8 no tiene cuota | improve | ask |  |  | read |
+| KB-003 | kb/backend/kb.attachments.js:46 | `storedBytes`: suma los bytes guardados para la cuota de 2 GB (KB_MAX_UPLOAD y KB_MAX_TOTAL_BYTES) y rechaza con 413 storage_quota_exceeded; V8 no tiene cuota: se agrega una cuota por organización ajustable | improve | eng |  |  | decided |
 | KB-004 | kb/backend/kb.attachments.js:52 | `rejection`: crea un error con estado y código para el middleware de multer; NestJS ya lanza excepciones con código | drop | eng |  |  | dropped |
 | KB-005 | kb/backend/kb.attachments.js:78 | `sha256File`: calcula el SHA-256 del archivo para evitar duplicados | keep | eng | modules/knowledge-base/src/store.ts:18 |  | implemented |
 | KB-006 | kb/backend/kb.attachments.js:88 | `removeUploaded`: borra del disco lo subido si falla la validación; V8 recibe el archivo en memoria y no escribe nada si lo rechaza | drop | eng |  |  | dropped |
@@ -77,7 +77,7 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | KB-054 | kb/backend/kb.storage.js:51 | `kbAttachmentUrl`: URL de descarga del archivo | keep | eng | modules/knowledge-base/src/article.ts:114 |  | implemented |
 | KB-055 | kb/backend/kb.storage.js:55 | `normalizeAttachment`: normaliza adjuntos guardados dentro del JSON del artículo; V8 los guarda en una tabla | drop | eng |  |  | dropped |
 | KB-056 | kb/backend/kb.storage.js:68 | `normalizeAttachments`: normaliza adjuntos guardados dentro del JSON del artículo; V8 los guarda en una tabla | drop | eng |  |  | dropped |
-| KB-057 | kb/backend/kb.storage.js:72 | `normalizeMetadata`: normaliza metadatos: categoría y subcategoría en texto libre, dueño, sistema, gravedad, prioridad (Low a Urgent), fecha de revisión y estado de revisión escrito a mano; V8 usa categorías y sistemas administrados, gravedad y revisión por meses con vencimiento calculado, sin prioridad ni dueño aparte | improve | ask |  |  | read |
+| KB-057 | kb/backend/kb.storage.js:72 | `normalizeMetadata`: normaliza metadatos: categoría y subcategoría en texto libre, sistema, gravedad, prioridad (nunca visible en la pantalla), dueño (lo pone el servidor), fecha de revisión y estado de revisión (Current, Needs Review, Expired) escritos a mano; V8 usa categorías y sistemas administrados, gravedad, y revisión por meses con vencimiento calculado y botón Marcar revisado; la prioridad se elimina y la fecha y el estado de revisión manuales se reemplazan | improve | ask |  |  | read |
 | KB-058 | kb/backend/kb.storage.js:88 | `readableTitle`: decodifica títulos viejos guardados como HTML escapado; V8 lo hace solo al importar | keep | eng | modules/knowledge-base/src/import.ts:46 |  | implemented |
 | KB-059 | kb/backend/kb.storage.js:94 | `trashArticle`: guarda una copia del artículo borrado para poder recuperarlo a mano; V8 tiene papelera con restaurar y eliminar para siempre | keep | eng | modules/knowledge-base/src/api.ts:298 |  | implemented |
 | KB-060 | kb/backend/kb.storage.js:102 | `normalizeArticle`: ayudante interno de V7 para JSON o textos; en V8 lo hacen Zod y PostgreSQL | drop | eng |  |  | dropped |
@@ -88,75 +88,93 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | KB-065 | kb/backend/kb.storage.js:124 | `writeFileIndex`: ayudante interno de V7 para JSON o textos; en V8 lo hacen Zod y PostgreSQL | drop | eng |  |  | dropped |
 | KB-066 | kb/backend/kb.storage.js:126 | `isFileReferenced`: dice si otro artículo usa un archivo | keep | eng | modules/knowledge-base/src/api.ts:485 |  | implemented |
 | KB-067 | kb/backend/kb.storage.js:133 | `findRefsOf`: lista los artículos que usan un archivo | keep | eng | modules/knowledge-base/src/api.ts:441 |  | implemented |
-| KB-068 | public/kb/kb.js:19 | `renderKB` | | | | | unread |
-| KB-069 | public/kb/kb.js:34 | `kbMarkdownFallback` | | | | | unread |
-| KB-070 | public/kb/kb.js:42 | `kbMarkdownGlobals` | | | | | unread |
-| KB-071 | public/kb/kb.js:49 | `kbMarkdownToHtml` | | | | | unread |
-| KB-072 | public/kb/kb.js:69 | `dedupeCaseInsensitiveSorted` | | | | | unread |
-| KB-073 | public/kb/kb.js:93 | `__renderKBImpl` | | | | | unread |
-| KB-074 | public/kb/kb.js:154 | `kbSearch` | | | | | unread |
-| KB-075 | public/kb/kb.js:163 | `kbGet` | | | | | unread |
-| KB-076 | public/kb/kb.js:164 | `kbCreate` | | | | | unread |
-| KB-077 | public/kb/kb.js:168 | `kbUpdate` | | | | | unread |
-| KB-078 | public/kb/kb.js:173 | `kbDelete` | | | | | unread |
-| KB-079 | public/kb/kb.js:177 | `kbListAll` | | | | | unread |
-| KB-080 | public/kb/kb.js:180 | `uploadAttachments` | | | | | unread |
-| KB-081 | public/kb/kb.js:186 | `kbFileDelete` | | | | | unread |
-| KB-082 | public/kb/kb.js:196 | `kbFileDisplayRename` | | | | | unread |
-| KB-083 | public/kb/kb.js:202 | `kbFilesList` | | | | | unread |
-| KB-084 | public/kb/kb.js:205 | `kbAttachExisting` | | | | | unread |
-| KB-085 | public/kb/kb.js:212 | `mdToHtml` | | | | | unread |
-| KB-086 | public/kb/kb.js:214 | `slugClass` | | | | | unread |
-| KB-087 | public/kb/kb.js:217 | `metaPill` | | | | | unread |
-| KB-088 | public/kb/kb.js:224 | `tagPill` | | | | | unread |
-| KB-089 | public/kb/kb.js:228 | `formatDateInput` | | | | | unread |
-| KB-090 | public/kb/kb.js:234 | `dateInputMs` | | | | | unread |
-| KB-091 | public/kb/kb.js:239 | `formatDay` | | | | | unread |
-| KB-092 | public/kb/kb.js:243 | `setSelectOptions` | | | | | unread |
-| KB-093 | public/kb/kb.js:259 | `setDatalistOptions` | | | | | unread |
-| KB-094 | public/kb/kb.js:273 | `populateMetadataDatalists` | | | | | unread |
-| KB-095 | public/kb/kb.js:279 | `showKbModal` | | | | | unread |
-| KB-096 | public/kb/kb.js:311 | `close` | | | | | unread |
-| KB-097 | public/kb/kb.js:318 | `fail` | | | | | unread |
-| KB-098 | public/kb/kb.js:323 | `submit` | | | | | unread |
-| KB-099 | public/kb/kb.js:340 | `onKey` | | | | | unread |
-| KB-100 | public/kb/kb.js:351 | `showKbConfirm` | | | | | unread |
-| KB-101 | public/kb/kb.js:352 | `showKbPrompt` | | | | | unread |
-| KB-102 | public/kb/kb.js:355 | `discardUploads` | | | | | unread |
-| KB-103 | public/kb/kb.js:359 | `discardPendingUploads` | | | | | unread |
-| KB-104 | public/kb/kb.js:365 | `focusKbView` | | | | | unread |
-| KB-105 | public/kb/kb.js:367 | `scrollPanel` | | | | | unread |
-| KB-106 | public/kb/kb.js:380 | `renderEmptyState` | | | | | unread |
-| KB-107 | public/kb/kb.js:395 | `loadTags` | | | | | unread |
-| KB-108 | public/kb/kb.js:432 | `renderList` | | | | | unread |
-| KB-109 | public/kb/kb.js:485 | `showArticle` | | | | | unread |
-| KB-110 | public/kb/kb.js:574 | `openFilesModal` | | | | | unread |
-| KB-111 | public/kb/kb.js:586 | `sizeFmt` | | | | | unread |
-| KB-112 | public/kb/kb.js:588 | `renderRows` | | | | | unread |
-| KB-113 | public/kb/kb.js:663 | `refresh` | | | | | unread |
-| KB-114 | public/kb/kb.js:681 | `openEditor` | | | | | unread |
-| KB-115 | public/kb/kb.js:773 | `openFilesModal` | | | | | unread |
-| KB-116 | public/kb/kb.js:792 | `renderAttachPreviews` | | | | | unread |
-| KB-117 | public/kb/kb.js:905 | `saved` | | | | | unread |
-| KB-118 | public/kb/kb.js:913 | `failed` | | | | | unread |
-| KB-119 | public/kb/kb.js:944 | `openLightbox` | | | | | unread |
-| KB-120 | public/kb/kb.js:948 | `close` | | | | | unread |
-| KB-121 | test/kb.test.js:23 | `loadServerApp` | | | | | unread |
-| KB-122 | test/kb.test.js:31 | `wrapWithUser` | | | | | unread |
-| KB-123 | test/kb.test.js:42 | `withServer` | | | | | unread |
-| KB-124 | test/kb.test.js:49 | `cookieFrom` | | | | | unread |
-| KB-125 | test/kb.test.js:54 | `csrfFor` | | | | | unread |
-| KB-126 | test/kb.test.js:218 | `createOne` | | | | | unread |
-| KB-127 | test/kb.test.js:808 | `norm` | | | | | unread |
-| KB-128 | test/kb.test.js:858 | `loadKbMarkdownContext` | | | | | unread |
-| KB-129 | test/kb.test.js:866 | `fetch` | | | | | unread |
-| KB-130 | test/kb.test.js:868 | `then` | | | | | unread |
-| KB-131 | test/kb.test.js:870 | `then` | | | | | unread |
-| KB-132 | test/kb.test.js:900 | `parse` | | | | | unread |
-| KB-133 | test/kb.test.js:908 | `sanitize` | | | | | unread |
-| KB-134 | test/v7-lot11-kb.test.js:16 | `read` | | | | | unread |
-| KB-135 | test/v7-lot11-kb.test.js:20 | `loadServerApp` | | | | | unread |
-| KB-136 | test/v7-lot11-kb.test.js:28 | `withKb` | | | | | unread |
-| KB-137 | test/v7-lot11-kb.test.js:40 | `call` | | | | | unread |
-| KB-138 | test/v7-lot11-kb.test.js:57 | `files` | | | | | unread |
-| KB-139 | test/v7-lot11-kb.test.js:63 | `upload` | | | | | unread |
+| KB-068 | public/kb/kb.js:19 | `renderKB`: pinta la pantalla de KB cuando se abre la pestaña, tras cargar las plantillas HTML | keep | eng | modules/knowledge-base/src/web/list.tsx:10 |  | implemented |
+| KB-069 | public/kb/kb.js:34 | `kbMarkdownFallback`: respaldo de Markdown sin librerías cargadas; React importa react-markdown en el paquete | drop | eng |  |  | dropped |
+| KB-070 | public/kb/kb.js:42 | `kbMarkdownGlobals`: respaldo de Markdown sin librerías cargadas; React importa react-markdown en el paquete | drop | eng |  |  | dropped |
+| KB-071 | public/kb/kb.js:49 | `kbMarkdownToHtml`: convierte Markdown a HTML y lo sanea (solo etiquetas básicas, enlaces http, mailto y tel, sin atributos de datos); V8 no admite HTML crudo, lo muestra como texto | keep | eng | modules/knowledge-base/src/web/common.tsx:33 |  | implemented |
+| KB-072 | public/kb/kb.js:69 | `dedupeCaseInsensitiveSorted`: quita repetidos sin distinguir mayúsculas de las sugerencias de categoría y sistema; en V8 son listas administradas | drop | eng |  |  | dropped |
+| KB-073 | public/kb/kb.js:93 | `__renderKBImpl`: arma la pantalla: lista con filtros a la izquierda y detalle a la derecha, botón Nuevo solo para administradores; V8 usa páginas para lista, artículo, editor y administración | keep | eng | modules/knowledge-base/src/web/list.tsx:10 |  | implemented |
+| KB-074 | public/kb/kb.js:154 | `kbSearch`: pide la búsqueda con texto, etiqueta, categoría, subcategoría y estado de revisión | keep | eng | modules/knowledge-base/src/web/list.tsx:10 |  | implemented |
+| KB-075 | public/kb/kb.js:163 | `kbGet`: pide un artículo | keep | eng | modules/knowledge-base/src/web/view.tsx:33 |  | implemented |
+| KB-076 | public/kb/kb.js:164 | `kbCreate`: crea o actualiza un artículo; el 409 abre el aviso de que alguien más guardó | keep | eng | modules/knowledge-base/src/web/editor.tsx:155 |  | implemented |
+| KB-077 | public/kb/kb.js:168 | `kbUpdate`: crea o actualiza un artículo; el 409 abre el aviso de que alguien más guardó | keep | eng | modules/knowledge-base/src/web/editor.tsx:155 |  | implemented |
+| KB-078 | public/kb/kb.js:173 | `kbDelete`: borra un artículo, con opción de borrar sus archivos sin uso | keep | eng | modules/knowledge-base/src/web/view.tsx:73 |  | implemented |
+| KB-079 | public/kb/kb.js:177 | `kbListAll`: pide todos los artículos para llenar los filtros; V8 devuelve las etiquetas con la lista y las categorías son administradas | drop | eng |  |  | dropped |
+| KB-080 | public/kb/kb.js:180 | `uploadAttachments`: sube archivos con FormData y CSRF | keep | eng | modules/knowledge-base/src/web/editor.tsx:92 |  | implemented |
+| KB-081 | public/kb/kb.js:186 | `kbFileDelete`: borra un archivo, forzado si hace falta | keep | eng | modules/knowledge-base/src/web/manage.tsx:91 |  | implemented |
+| KB-082 | public/kb/kb.js:196 | `kbFileDisplayRename`: renombra el nombre visible de un archivo | keep | eng | modules/knowledge-base/src/web/editor.tsx:92 |  | implemented |
+| KB-083 | public/kb/kb.js:202 | `kbFilesList`: pide la biblioteca de archivos | keep | eng | modules/knowledge-base/src/web/editor.tsx:98 |  | implemented |
+| KB-084 | public/kb/kb.js:205 | `kbAttachExisting`: adjunta un archivo existente | keep | eng | modules/knowledge-base/src/web/editor.tsx:92 |  | implemented |
+| KB-085 | public/kb/kb.js:212 | `mdToHtml`: convierte Markdown a HTML saneado | keep | eng | modules/knowledge-base/src/web/common.tsx:33 |  | implemented |
+| KB-086 | public/kb/kb.js:214 | `slugClass`: convierte un valor en clase CSS para colorear etiquetas | drop | eng |  |  | dropped |
+| KB-087 | public/kb/kb.js:217 | `metaPill`: etiquetas de metadatos y de etiqueta con el nombre y el valor | keep | eng | modules/knowledge-base/src/web/common.tsx:67 |  | implemented |
+| KB-088 | public/kb/kb.js:224 | `tagPill`: etiquetas de metadatos y de etiqueta con el nombre y el valor | keep | eng | modules/knowledge-base/src/web/common.tsx:67 |  | implemented |
+| KB-089 | public/kb/kb.js:228 | `formatDateInput`: convierte fechas entre milisegundos y el campo de fecha; V8 guarda el día como texto | drop | eng |  |  | dropped |
+| KB-090 | public/kb/kb.js:234 | `dateInputMs`: convierte fechas entre milisegundos y el campo de fecha; V8 guarda el día como texto | drop | eng |  |  | dropped |
+| KB-091 | public/kb/kb.js:239 | `formatDay`: muestra la fecha de revisión en formato local | keep | eng | modules/knowledge-base/src/web/view.tsx:33 |  | implemented |
+| KB-092 | public/kb/kb.js:243 | `setSelectOptions`: llenan listas desplegables con valores ya usados; V8 usa categorías y sistemas administrados | drop | eng |  |  | dropped |
+| KB-093 | public/kb/kb.js:259 | `setDatalistOptions`: llenan listas desplegables con valores ya usados; V8 usa categorías y sistemas administrados | drop | eng |  |  | dropped |
+| KB-094 | public/kb/kb.js:273 | `populateMetadataDatalists`: llenan listas desplegables con valores ya usados; V8 usa categorías y sistemas administrados | drop | eng |  |  | dropped |
+| KB-095 | public/kb/kb.js:279 | `showKbModal`: diálogo modal con título, mensaje, casilla, texto de confirmación, error y Escape; V8 usa el componente Confirm | keep | eng | packages/ui/src/components.tsx:97 |  | implemented |
+| KB-096 | public/kb/kb.js:311 | `close`: diálogo modal con título, mensaje, casilla, texto de confirmación, error y Escape; V8 usa el componente Confirm | keep | eng | packages/ui/src/components.tsx:97 |  | implemented |
+| KB-097 | public/kb/kb.js:318 | `fail`: diálogo modal con título, mensaje, casilla, texto de confirmación, error y Escape; V8 usa el componente Confirm | keep | eng | packages/ui/src/components.tsx:97 |  | implemented |
+| KB-098 | public/kb/kb.js:323 | `submit`: diálogo modal con título, mensaje, casilla, texto de confirmación, error y Escape; V8 usa el componente Confirm | keep | eng | packages/ui/src/components.tsx:97 |  | implemented |
+| KB-099 | public/kb/kb.js:340 | `onKey`: diálogo modal con título, mensaje, casilla, texto de confirmación, error y Escape; V8 usa el componente Confirm | keep | eng | packages/ui/src/components.tsx:97 |  | implemented |
+| KB-100 | public/kb/kb.js:351 | `showKbConfirm`: diálogo de confirmación | keep | eng | packages/ui/src/components.tsx:97 |  | implemented |
+| KB-101 | public/kb/kb.js:352 | `showKbPrompt`: diálogo que pide un texto, usado para renombrar; V8 lo edita en el propio formulario | drop | eng |  |  | dropped |
+| KB-102 | public/kb/kb.js:355 | `discardUploads`: borra los archivos subidos y no guardados al cancelar; V8 los elimina solos una semana después si ningún artículo ni versión los usa | keep | eng | modules/knowledge-base/src/store.ts:64 |  | implemented |
+| KB-103 | public/kb/kb.js:359 | `discardPendingUploads`: borra los archivos subidos y no guardados al cancelar; V8 los elimina solos una semana después si ningún artículo ni versión los usa | keep | eng | modules/knowledge-base/src/store.ts:64 |  | implemented |
+| KB-104 | public/kb/kb.js:365 | `focusKbView`: desplaza la pantalla al detalle; V8 abre cada cosa en su propia página | drop | eng |  |  | dropped |
+| KB-105 | public/kb/kb.js:367 | `scrollPanel`: desplaza la pantalla al detalle; V8 abre cada cosa en su propia página | drop | eng |  |  | dropped |
+| KB-106 | public/kb/kb.js:380 | `renderEmptyState`: texto cuando no hay artículos o ninguno coincide | keep | eng | modules/knowledge-base/src/web/list.tsx:67 |  | implemented |
+| KB-107 | public/kb/kb.js:395 | `loadTags`: llena los filtros de etiqueta, categoría, subcategoría y revisión desde todos los artículos; V8 devuelve las etiquetas con la lista y las categorías vienen de la administración | keep | eng | modules/knowledge-base/src/api.ts:122 |  | implemented |
+| KB-108 | public/kb/kb.js:432 | `renderList`: lista con tarjetas, 10 por página, anterior y siguiente; V8 muestra 20 por página con orden por fecha, relevancia o vistas | keep | eng | modules/knowledge-base/src/web/list.tsx:85 |  | implemented |
+| KB-109 | public/kb/kb.js:485 | `showArticle`: muestra el artículo: título, metadatos, etiquetas, imágenes, descargas, problema, solución y notas; V8 añade historial de versiones, votos de utilidad y contador de vistas | keep | eng | modules/knowledge-base/src/web/view.tsx:33 |  | implemented |
+| KB-110 | public/kb/kb.js:574 | `openFilesModal`: ventana de archivos de KB con búsqueda, adjuntar, renombrar y borrar | keep | eng | modules/knowledge-base/src/web/editor.tsx:92 |  | implemented |
+| KB-111 | public/kb/kb.js:586 | `sizeFmt`: formatea el tamaño del archivo | keep | eng | modules/knowledge-base/src/web/manage.tsx:91 |  | implemented |
+| KB-112 | public/kb/kb.js:588 | `renderRows`: pinta la tabla de archivos con nombre, nombre visible, tamaño, tipo y usos | keep | eng | modules/knowledge-base/src/web/manage.tsx:91 |  | implemented |
+| KB-113 | public/kb/kb.js:663 | `refresh`: recarga la lista de archivos; TanStack Query la actualiza | drop | eng |  |  | dropped |
+| KB-114 | public/kb/kb.js:681 | `openEditor`: abre el editor con barra (negrita, H1, código, vista previa), campos, metadatos y adjuntos; V8 añade cursiva, lista y enlace y vista previa en paralelo | keep | eng | modules/knowledge-base/src/web/editor.tsx:155 |  | implemented |
+| KB-115 | public/kb/kb.js:773 | `openFilesModal`: ventana de archivos de KB con búsqueda, adjuntar, renombrar y borrar | keep | eng | modules/knowledge-base/src/web/editor.tsx:92 |  | implemented |
+| KB-116 | public/kb/kb.js:792 | `renderAttachPreviews`: vista previa de adjuntos con quitar, renombrar y borrar archivo | keep | eng | modules/knowledge-base/src/web/editor.tsx:92 |  | implemented |
+| KB-117 | public/kb/kb.js:905 | `saved`: avisos de guardado y de error al guardar | keep | eng | modules/knowledge-base/src/web/editor.tsx:205 |  | implemented |
+| KB-118 | public/kb/kb.js:913 | `failed`: avisos de guardado y de error al guardar | keep | eng | modules/knowledge-base/src/web/editor.tsx:205 |  | implemented |
+| KB-119 | public/kb/kb.js:944 | `openLightbox`: ampliar una imagen del artículo en una ventana con Escape; V8 no tiene ampliación | improve | eng |  |  | decided |
+| KB-120 | public/kb/kb.js:948 | `close`: ampliar una imagen del artículo en una ventana con Escape; V8 no tiene ampliación | improve | eng |  |  | decided |
+| KB-121 | test/kb.test.js:23 | `loadServerApp`: prueba de V7: se lee para sacar el comportamiento que protegía, ver filas nuevas | drop | eng |  |  | dropped |
+| KB-122 | test/kb.test.js:31 | `wrapWithUser`: prueba de V7: se lee para sacar el comportamiento que protegía, ver filas nuevas | drop | eng |  |  | dropped |
+| KB-123 | test/kb.test.js:42 | `withServer`: prueba de V7: se lee para sacar el comportamiento que protegía, ver filas nuevas | drop | eng |  |  | dropped |
+| KB-124 | test/kb.test.js:49 | `cookieFrom`: prueba de V7: se lee para sacar el comportamiento que protegía, ver filas nuevas | drop | eng |  |  | dropped |
+| KB-125 | test/kb.test.js:54 | `csrfFor`: prueba de V7: se lee para sacar el comportamiento que protegía, ver filas nuevas | drop | eng |  |  | dropped |
+| KB-126 | test/kb.test.js:218 | `createOne`: prueba de V7: se lee para sacar el comportamiento que protegía, ver filas nuevas | drop | eng |  |  | dropped |
+| KB-127 | test/kb.test.js:808 | `norm`: prueba de V7: se lee para sacar el comportamiento que protegía, ver filas nuevas | drop | eng |  |  | dropped |
+| KB-128 | test/kb.test.js:858 | `loadKbMarkdownContext`: prueba de V7: se lee para sacar el comportamiento que protegía, ver filas nuevas | drop | eng |  |  | dropped |
+| KB-129 | test/kb.test.js:866 | `fetch`: prueba de V7: se lee para sacar el comportamiento que protegía, ver filas nuevas | drop | eng |  |  | dropped |
+| KB-130 | test/kb.test.js:868 | `then`: prueba de V7: se lee para sacar el comportamiento que protegía, ver filas nuevas | drop | eng |  |  | dropped |
+| KB-131 | test/kb.test.js:870 | `then`: prueba de V7: se lee para sacar el comportamiento que protegía, ver filas nuevas | drop | eng |  |  | dropped |
+| KB-132 | test/kb.test.js:900 | `parse`: prueba de V7: se lee para sacar el comportamiento que protegía, ver filas nuevas | drop | eng |  |  | dropped |
+| KB-133 | test/kb.test.js:908 | `sanitize`: prueba de V7: se lee para sacar el comportamiento que protegía, ver filas nuevas | drop | eng |  |  | dropped |
+| KB-134 | test/v7-lot11-kb.test.js:16 | `read`: prueba de V7: se lee para sacar el comportamiento que protegía, ver filas nuevas | drop | eng |  |  | dropped |
+| KB-135 | test/v7-lot11-kb.test.js:20 | `loadServerApp`: prueba de V7: se lee para sacar el comportamiento que protegía, ver filas nuevas | drop | eng |  |  | dropped |
+| KB-136 | test/v7-lot11-kb.test.js:28 | `withKb`: prueba de V7: se lee para sacar el comportamiento que protegía, ver filas nuevas | drop | eng |  |  | dropped |
+| KB-137 | test/v7-lot11-kb.test.js:40 | `call`: prueba de V7: se lee para sacar el comportamiento que protegía, ver filas nuevas | drop | eng |  |  | dropped |
+| KB-138 | test/v7-lot11-kb.test.js:57 | `files`: prueba de V7: se lee para sacar el comportamiento que protegía, ver filas nuevas | drop | eng |  |  | dropped |
+| KB-139 | test/v7-lot11-kb.test.js:63 | `upload`: prueba de V7: se lee para sacar el comportamiento que protegía, ver filas nuevas | drop | eng |  |  | dropped |
+| KB-140 | test/kb.test.js:63 | permisos de lectura: fill, viewer y admin leen lista y búsqueda; solo admin crea, edita, borra y gestiona archivos (403 para los demás, 401 sin sesión); V8 reparte kb.read, kb.write, kb.publish y kb.admin por grupos | improve | eng | modules/knowledge-base/src/api.ts:82 |  | decided |
+| KB-141 | test/v7-lot11-kb.test.js:68 | guardado parcial: PUT con solo algunos campos conserva el resto; V8 reemplaza el artículo completo con todos los campos | drop | eng |  |  | dropped |
+| KB-142 | test/v7-lot11-kb.test.js:75 | títulos viejos guardados con HTML escapado se decodifican una sola vez al leerlos; V8 lo hace al importar | keep | eng | modules/knowledge-base/src/import.ts:46 |  | implemented |
+| KB-143 | test/v7-lot11-kb.test.js:80 | paginación con valores no numéricos (page=abc) sigue listando; V8 usa 0 por defecto | keep | eng | modules/knowledge-base/src/api.ts:84 |  | implemented |
+| KB-144 | test/v7-lot11-kb.test.js:87 | la búsqueda exige todas las palabras en cualquier campo y trata operadores como texto | keep | eng | modules/knowledge-base/src/api.ts:84 |  | implemented |
+| KB-145 | test/v7-lot11-kb.test.js:97 | un lector solo recibe archivos de KB (no PDF ni ZIP de otros módulos) y los nombres con paréntesis se descargan; V8 sirve cada archivo por id solo si pertenece a un artículo visible | keep | eng | modules/knowledge-base/src/api.ts:465 |  | implemented |
+| KB-146 | test/v7-lot11-kb.test.js:109 | un archivo perdido del disco se repone al subir el mismo contenido; V8 guarda el contenido en la base y entra en la copia de seguridad | drop | eng |  |  | dropped |
+| KB-147 | test/v7-lot11-kb.test.js:118 | adjuntar el mismo archivo dos veces: 409 already_attached; V8 lo ignora sin error | keep | eng | modules/knowledge-base/src/store.ts:29 |  | implemented |
+| KB-148 | test/v7-lot11-kb.test.js:122 | una subida rechazada (tipo o contenido) no deja nada en disco; V8 no escribe en disco | keep | eng | modules/knowledge-base/src/api.ts:431 |  | implemented |
+| KB-149 | test/kb.test.js:497 | la auditoría de KB no incluye el cuerpo de los artículos, solo título y estado, y marca éxito o fallo | keep | eng | modules/knowledge-base/src/api.ts:356 |  | implemented |
+| KB-150 | test/v7-lot11-kb.test.js:158 | un fallo al guardar queda auditado con el requestId; V8 devuelve el requestId pero no audita el fallo | improve | eng |  |  | decided |
+| KB-151 | test/kb.test.js:560 | 404 al leer, editar o borrar un id que no existe | keep | eng | modules/knowledge-base/src/api.ts:131 |  | implemented |
+| KB-152 | test/kb.test.js:74 | toda mutación exige token CSRF | keep | eng | apps/api/src/guard.ts:39 |  | implemented |
+| KB-153 | test/kb.test.js:858 | Markdown y sanitizador son locales, sin CDN; se prueba que HTML crudo y javascript: no se ejecutan | keep | eng | modules/knowledge-base/src/web/common.tsx:33 |  | implemented |
+| KB-154 | test/v7-lot11-kb.test.js:195 | la fecha de revisión conserva su día en cualquier zona horaria | keep | eng | modules/knowledge-base/src/store.ts:76 |  | implemented |
+| KB-155 | public/kb/kb.css:200 | las etiquetas de metadatos no recortan valores largos, llevan descripción emergente y colorean severidad crítica, alta y revisión vencida | improve | eng | modules/knowledge-base/src/web/common.tsx:67 |  | decided |
+| KB-156 | public/kb/kb.css:1 | diseño a dos columnas (lista y detalle) que pasa a una columna en pantallas pequeñas, con tarjetas, tema oscuro y bloques de código | improve | eng | modules/knowledge-base/src/web/list.tsx:39 |  | decided |
+| KB-157 | public/kb/kb.css:430 | estado vacío con icono y botón Crear artículo para quien puede escribir; V8 solo muestra un texto | improve | eng | modules/knowledge-base/src/web/list.tsx:67 |  | decided |
