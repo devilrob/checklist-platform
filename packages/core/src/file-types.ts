@@ -4,12 +4,19 @@ const OLE = ['d0cf11e0'];
 const TEXT = 'text/plain';
 const office = (kind: string) => `application/vnd.openxmlformats-officedocument.${kind}`;
 
-const TYPES: Record<string, { mime: string; starts?: string[] }> = {
+/** `starts` are hex prefixes at `offset` bytes (0 unless said). */
+const TYPES: Record<string, { mime: string; starts?: string[]; offset?: number }> = {
   png: { mime: 'image/png', starts: ['89504e47'] },
   jpg: { mime: 'image/jpeg', starts: ['ffd8ff'] },
   jpeg: { mime: 'image/jpeg', starts: ['ffd8ff'] },
   gif: { mime: 'image/gif', starts: ['47494638'] },
   webp: { mime: 'image/webp', starts: ['52494646'] },
+  // Phone photos: an ISO media file says `ftyp` after its four size bytes.
+  heic: { mime: 'image/heic', starts: ['66747970'], offset: 4 },
+  heif: { mime: 'image/heif', starts: ['66747970'], offset: 4 },
+  // A web page saved as one file; it is only ever downloaded, never shown as a page.
+  mht: { mime: 'message/rfc822' },
+  mhtml: { mime: 'message/rfc822' },
   bmp: { mime: 'image/bmp', starts: ['424d'] },
   pdf: { mime: 'application/pdf', starts: ['25504446'] },
   zip: { mime: 'application/zip', starts: ZIP },
@@ -37,7 +44,7 @@ export const mimeFor = (name: string) => TYPES[extensionOf(name)]?.mime ?? 'appl
 export function refusal(name: string, content: Buffer): 'file_type_not_allowed' | 'file_content_mismatch' | null {
   const type = TYPES[extensionOf(name)];
   if (!type) return 'file_type_not_allowed';
-  const head = content.subarray(0, 8).toString('hex');
+  const head = content.subarray(type.offset ?? 0, (type.offset ?? 0) + 8).toString('hex');
   if (type.starts && !type.starts.some((start) => head.startsWith(start))) return 'file_content_mismatch';
   return null;
 }

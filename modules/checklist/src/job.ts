@@ -30,7 +30,7 @@ async function buildReport(context: TaskContext, id: string): Promise<boolean> {
     const [org] = await db.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, orgId));
     const settings = await readSettings(db, orgId);
     const pdf = await renderPdf({
-      organization: org?.name ?? '', title: settings.subjectPrefix, templateName: claimed.templateName, templateVersion: claimed.templateVersion,
+      id, organization: org?.name ?? '', title: settings.subjectPrefix, templateName: claimed.templateName, templateVersion: claimed.templateVersion,
       responsible: claimed.responsible, at: claimed.at, answers: claimed.answers, evidence: claimed.evidence,
       fileNames: evidenceFiles.map((file) => file.name), imported: claimed.imported,
     });

@@ -151,6 +151,11 @@ describe('drafts and evidence files', () => {
   it('accepts files by their content, not their name, and belongs to who uploaded it', async () => {
     expect((await operator.upload('/api/checklist/files', 'tool.exe', PNG)).body.error).toBe('file_type_not_allowed');
     expect((await operator.upload('/api/checklist/files', 'fake.png', Buffer.from('plain text'))).body.error).toBe('file_content_mismatch');
+    // Phone photos and saved web pages are accepted by what they are.
+    const heic = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypheic'), Buffer.alloc(8)]);
+    expect((await operator.upload('/api/checklist/files', 'photo.heic', heic)).status).toBe(201);
+    expect((await operator.upload('/api/checklist/files', 'fake.heic', Buffer.from('plain text'))).body.error).toBe('file_content_mismatch');
+    expect((await operator.upload('/api/checklist/files', 'page.mhtml', Buffer.from('MIME-Version: 1.0\r\n'))).status).toBe(201);
     const file = (await operator.upload('/api/checklist/files', 'mine.png', PNG)).body;
     expect((await operator.download(`/api/checklist/files/${file.id}`)).status).toBe(200);
     expect((await other.download(`/api/checklist/files/${file.id}`)).status).toBe(404);
@@ -251,12 +256,22 @@ describe('sending', () => {
 
 describe('sources', () => {
   it('asks for a note when LibreNMS is not connected, and says so in the record', async () => {
-    const made = await create({ name: 'Unverified', rows: [rowOf('A'), rowOf('Switches', { kind: 'source', source: 'network' })] });
+    const made = await create({ name: 'Unverified', rows: [rowOf('A'), rowOf('Switches', { kind: 'source', source: 'network', required: true })] });
     expect((await send(operator, made, [{ status: 'ok' }, {}])).body).toMatchObject({ error: 'source_note_required', rowId: made.rows[1].id });
+    // An optional source row is recorded as not verified without asking for a note.
+    const optional = await create({ name: 'Unverified optional', rows: [rowOf('A'), rowOf('Switches', { kind: 'source', source: 'network' })] });
+    expect((await send(operator, optional, [{ status: 'ok' }, {}])).status).toBe(201);
     const result = await send(operator, made, [{ status: 'ok' }, { note: 'Checked the console by hand' }]);
     const saved = await detail(result.body.id);
     expect(saved.evidence.network).toMatchObject({ status: 'unverified', lines: [] });
     expect(saved.evidence.network.summary).toContain('not verified');
+  });
+
+  it('shows what a source reads now, before anything is sent', async () => {
+    expect((await operator.call('POST', '/api/checklist/evidence/nothing')).status).toBe(404);
+    const reading = (await operator.call('POST', '/api/checklist/evidence/network')).body;
+    expect(reading).toMatchObject({ status: expect.stringMatching(/ok|attention|unverified/), lines: expect.any(Array) });
+    expect((await viewer.call('POST', '/api/checklist/evidence/network')).status).toBe(403);
   });
 
   it('records what LibreNMS said when it was sent, and keeps it', async () => {
@@ -388,6 +403,23 @@ describe('history', () => {
   });
 });
 
+describe('archiving the history', () => {
+  it('hands over a ZIP of the sends up to a day and then deletes them', async () => {
+    const made = await create({ name: 'Archivable', rows: [rowOf('Doors')] });
+    await send(operator, made, [{ status: 'ok' }]);
+    const before = (await admin.call('GET', `/api/checklist/submissions?template=${made.id}`)).body.total;
+    expect(before).toBe(1);
+    expect((await operator.call('POST', '/api/checklist/history/archive', { before: today(), confirm: true })).status).toBe(403);
+    expect((await admin.call('POST', '/api/checklist/history/archive', { before: today() })).status).toBe(400);
+    expect((await admin.call('POST', '/api/checklist/history/archive', { before: '2001-01-01', confirm: true })).body.error).toBe('nothing_to_archive');
+    const archive = await admin.download('/api/checklist/history/archive', { before: today(), templateId: made.id, confirm: true });
+    expect(archive.status).toBe(201);
+    expect(archive.headers['x-archived']).toBe('1');
+    expect(archive.content.subarray(0, 2).toString()).toBe('PK');
+    expect((await admin.call('GET', `/api/checklist/submissions?template=${made.id}`)).body.total).toBe(0);
+  });
+});
+
 describe('compliance and notices', () => {
   const stateOf = async (id: string, day: string) => {
     const result = (await viewer.call('GET', `/api/checklist/compliance?month=${day.slice(0, 7)}`)).body;
@@ -470,7 +502,8 @@ describe('import from V7', () => {
     await writeFile(join(folder, 'uploads', 'zips', 'one.zip'), 'PK imported');
     await writeFile(join(folder, 'form.json'), JSON.stringify([
       { label: 'Check backups', estimado: 10, link: 'https://example.com/backups', inputType: 'manual' },
-      { label: 'Check all switches and firewall are online', estimado: 10, link: '', inputType: 'librenms_network_watch' },
+      // V7 read this row as the network reading even without a type.
+      { label: 'Check all switches and firewall are online', estimado: 10, link: '' },
     ]));
     const stamp = new Date(Date.now() - 5 * 86_400_000).toISOString();
     const v7 = new DatabaseSync(join(folder, 'main-app.sqlite'));
