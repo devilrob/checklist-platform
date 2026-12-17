@@ -28,16 +28,17 @@ stay in English so the tool can read them.
 
 ## Statuses of a row
 
-`unread` → `read` → `decided` → `implemented` → `tested`, or `dropped`.
+`unread` → `read` → `decided` → `implemented` → `tested`, or `dropped`, or `moved`.
 
 | Status | Means | The tool requires |
 |---|---|---|
 | unread | Found by the scan, code not read yet | |
 | read | The code was read and "What it does" is filled in | text beyond the name |
-| decided | Decision chosen **and approved by the owner** | Decision = keep, improve, drop or platform; Approved = yes |
+| decided | Decision chosen. Approved = `yes` (the owner said so) or `eng` (the engineer's call, reason in the row) | Decision = keep, improve, drop or platform; Approved = yes or eng |
 | implemented | V8 code exists | the V8 location |
 | tested | A test named with the row id passes | the test name |
 | dropped | Owner decided to drop it | Decision = drop, Approved = yes |
+| moved | The behaviour belongs to another module or to the platform: it was copied as a row of that ledger | Decision = moved, Approved = yes, V8 = that ledger and row id |
 
 A file is `read` only when its **Read ranges** cover line 1 to the last line with no gap (for example `1-400,401-812`).
 
@@ -93,7 +94,13 @@ For each row propose a Decision with a one-line reason, using these questions:
 
 Fill Decision, leave Approved empty, and keep Status `read`. Do not touch code.
 
-### 5. Ask the owner
+### 5. Contrast with V8, decide, and ask only what changes the product
+
+First contrast every row with the code of V8: search it, **read** the V8 file, and write `path:line` in the V8 cell. Never
+write that something exists in V8 from memory; the tool refuses a V8 cell whose file or line does not exist. Then decide as
+the engineer: Approved = `eng` with the reason in the row. Only when the row adds, removes or changes something the user
+sees or loses, put Approved = `ask` and bring it to the owner, in Spanish, in batches of at most 40. Everything below this
+paragraph about owner approval applies to `ask` rows only.
 
 Present the rows in batches of at most 40, in Spanish: id, what V7 does, your recommendation and why, and what changes for the
 user. The owner answers; only then set Approved = yes and Status = `decided` (or `dropped`). A row the owner did not answer
@@ -112,7 +119,7 @@ Only rows that are `decided`. Work in small batches; for each:
 
 All of these, with their output pasted in the pull request:
 
-1. `node tools/ledger.mjs check <ledger> --done` passes (every file read, every row tested or dropped).
+1. `node tools/ledger.mjs check <ledger> --done` passes (every file read, every row tested, dropped or moved).
 2. `pnpm check` passes.
 3. A test that two organizations never see each other's data, and that a user without the permission is refused.
 4. `modules/<module>/README.md` lists what is open and, in its own section, **what was not tried against anything real**.
@@ -131,6 +138,6 @@ Merge only after the owner says yes. Publishing a release is a separate decision
 
 - Declare a module or a connector done because tests pass; done is the `--done` check plus the owner's yes.
 - Read a file in part, or skim a file and write rows from the function names.
-- Decide for the owner, change a decision already approved, or implement a row that is not `decided`.
+- Mark `eng` on a row that adds, removes or changes what the user sees or loses (those are `ask`), change a decision already approved, or implement a row that is not `decided`.
 - Hardcode one company's name, domain, host or prefix, or bring V7 data into the repository.
 - Contact a real system (directory, mail, a provider) while developing; use fakes, and say so in the README.
