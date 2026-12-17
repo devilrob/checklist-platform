@@ -6,110 +6,110 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 
 | File | Lines | Read ranges | State |
 |---|---|---|---|
-| create-user-hybrid/backend/README.md | 113 | | unread |
-| create-user-hybrid/backend/db.js | 152 | | unread |
-| create-user-hybrid/backend/middleware/stepUp.js | 182 | | unread |
-| create-user-hybrid/backend/migrations/001_init.sql | 87 | | unread |
-| create-user-hybrid/backend/module.js | 236 | | unread |
-| create-user-hybrid/backend/routes/ad.js | 15 | | unread |
-| create-user-hybrid/backend/routes/audit.js | 32 | | unread |
-| create-user-hybrid/backend/routes/auth.js | 112 | | unread |
-| create-user-hybrid/backend/routes/cloud.js | 53 | | unread |
-| create-user-hybrid/backend/routes/health.js | 61 | | unread |
-| create-user-hybrid/backend/routes/membership-review.js | 285 | | unread |
-| create-user-hybrid/backend/routes/membership-writes.js | 211 | | unread |
-| create-user-hybrid/backend/routes/pending-cloud.js | 33 | | unread |
-| create-user-hybrid/backend/routes/stepup.js | 195 | | unread |
-| create-user-hybrid/backend/routes/users.js | 184 | | unread |
-| create-user-hybrid/backend/scripts/add-ad-group-membership.ps1 | 33 | | unread |
-| create-user-hybrid/backend/scripts/apply-cloud-item.ps1 | 323 | | unread |
-| create-user-hybrid/backend/scripts/create-ad-user.ps1 | 74 | | unread |
-| create-user-hybrid/backend/scripts/get-ad-group-protection.ps1 | 19 | | unread |
-| create-user-hybrid/backend/scripts/get-ad-membership-state.ps1 | 52 | | unread |
-| create-user-hybrid/backend/scripts/get-ad-ous.ps1 | 11 | | unread |
-| create-user-hybrid/backend/scripts/get-ad-user.ps1 | 169 | | unread |
-| create-user-hybrid/backend/scripts/get-ad-users.ps1 | 40 | | unread |
-| create-user-hybrid/backend/scripts/get-membership-exchange-recipient-readiness.ps1 | 51 | | unread |
-| create-user-hybrid/backend/scripts/probe-exchange-readiness.ps1 | 218 | | unread |
-| create-user-hybrid/backend/scripts/remove-ad-group-membership.ps1 | 22 | | unread |
-| create-user-hybrid/backend/scripts/search-ad-groups.ps1 | 19 | | unread |
-| create-user-hybrid/backend/scripts/sync-shared-mailbox-catalog.ps1 | 54 | | unread |
-| create-user-hybrid/backend/scripts/sync-shared-mailbox-permissions.ps1 | 455 | | unread |
-| create-user-hybrid/backend/scripts/test-ad-credential.ps1 | 16 | | unread |
-| create-user-hybrid/backend/services/adAuthService.js | 9 | | unread |
-| create-user-hybrid/backend/services/adGroupService.js | 9 | | unread |
-| create-user-hybrid/backend/services/adLoginThrottle.js | 75 | | unread |
-| create-user-hybrid/backend/services/adService.js | 661 | | unread |
-| create-user-hybrid/backend/services/adUserService.js | 14 | | unread |
-| create-user-hybrid/backend/services/auditService.js | 256 | | unread |
-| create-user-hybrid/backend/services/cloudService.js | 1188 | | unread |
-| create-user-hybrid/backend/services/cloudWorkerService.js | 14 | | unread |
-| create-user-hybrid/backend/services/exchangeMembershipAdapter.js | 557 | | unread |
-| create-user-hybrid/backend/services/exchangeOnlineService.js | 5 | | unread |
-| create-user-hybrid/backend/services/exchangeService.js | 10 | | unread |
-| create-user-hybrid/backend/services/graphService.js | 288 | | unread |
-| create-user-hybrid/backend/services/membershipGuardService.js | 187 | | unread |
-| create-user-hybrid/backend/services/membershipReadinessService.js | 83 | | unread |
-| create-user-hybrid/backend/services/membershipReviewService.js | 449 | | unread |
-| create-user-hybrid/backend/services/membershipWritePolicy.js | 99 | | unread |
-| create-user-hybrid/backend/services/membershipWriteService.js | 293 | | unread |
-| create-user-hybrid/backend/services/microsoftAuthService.js | 447 | | unread |
-| create-user-hybrid/backend/services/msalScopes.js | 47 | | unread |
-| create-user-hybrid/backend/services/pendingCloudService.js | 162 | | unread |
-| create-user-hybrid/backend/services/powershellService.js | 137 | | unread |
-| create-user-hybrid/backend/services/privilegedGroupService.js | 159 | | unread |
-| create-user-hybrid/backend/services/provisioningService.js | 500 | | unread |
-| create-user-hybrid/backend/services/sharedMailboxCatalogService.js | 175 | | unread |
-| create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js | 321 | | unread |
-| create-user-hybrid/backend/services/stepUpService.js | 413 | | unread |
-| create-user-hybrid/backend/services/validationService.js | 249 | | unread |
-| create-user-hybrid/backend/worker.js | 405 | | unread |
-| public/create-user-hybrid/css/create-user-hybrid.css | 648 | | unread |
-| public/create-user-hybrid/js/create-user-hybrid.js | 2619 | | unread |
-| public/create-user-hybrid/js/membership-review-workspace.js | 1035 | | unread |
-| public/create-user-hybrid/js/provisioning-plan-model.js | 190 | | unread |
-| test/create-user-hybrid/apply-cloud-item-boolean-state.test.js | 206 | | unread |
-| test/create-user-hybrid/credential-reset-behaviour.test.js | 323 | | unread |
-| test/create-user-hybrid/enterprise-contract.test.js | 76 | | unread |
-| test/create-user-hybrid/exchange-legacy-characterization.test.js | 129 | | unread |
-| test/create-user-hybrid/exchange-membership-adapter.test.js | 284 | | unread |
-| test/create-user-hybrid/exchange-readiness-production-gates.test.js | 74 | | unread |
-| test/create-user-hybrid/frontend.test.js | 470 | | unread |
-| test/create-user-hybrid/graph-error-classification.test.js | 70 | | unread |
-| test/create-user-hybrid/lot1-writes-and-privileges.test.js | 189 | | unread |
-| test/create-user-hybrid/lot8-queue-identity-and-sync.test.js | 201 | | unread |
-| test/create-user-hybrid/membership-review-classification.test.js | 269 | | unread |
-| test/create-user-hybrid/membership-review-license-readiness.test.js | 84 | | unread |
-| test/create-user-hybrid/membership-review-mount.test.js | 125 | | unread |
-| test/create-user-hybrid/membership-review-phase8c.test.js | 169 | | unread |
-| test/create-user-hybrid/membership-review-phase8d.test.js | 249 | | unread |
-| test/create-user-hybrid/membership-review-phase8e.test.js | 213 | | unread |
-| test/create-user-hybrid/membership-review-phase8f.test.js | 94 | | unread |
-| test/create-user-hybrid/membership-review-phasea-semantics.test.js | 65 | | unread |
-| test/create-user-hybrid/membership-review-release-scope.test.js | 130 | | unread |
-| test/create-user-hybrid/membership-review-routes.test.js | 414 | | unread |
-| test/create-user-hybrid/membership-review-ux-phase8b.test.js | 65 | | unread |
-| test/create-user-hybrid/membership-review-write-readiness-ui.test.js | 271 | | unread |
-| test/create-user-hybrid/membership-write-policy.test.js | 337 | | unread |
-| test/create-user-hybrid/membership-writes.test.js | 401 | | unread |
-| test/create-user-hybrid/microsoft-reauth.test.js | 168 | | unread |
-| test/create-user-hybrid/pending-detail-persistence.test.js | 267 | | unread |
-| test/create-user-hybrid/phase8f2-production-audit.test.js | 66 | | unread |
-| test/create-user-hybrid/powershell.test.js | 58 | | unread |
-| test/create-user-hybrid/review-fixes-round3.test.js | 133 | | unread |
-| test/create-user-hybrid/review-fixes.test.js | 118 | | unread |
-| test/create-user-hybrid/routes-audit.test.js | 1868 | | unread |
-| test/create-user-hybrid/security-reset.test.js | 77 | | unread |
-| test/create-user-hybrid/sensitive-input.test.js | 101 | | unread |
-| test/create-user-hybrid/stepup-foundation.test.js | 338 | | unread |
-| test/create-user-hybrid/stepup-middleware.test.js | 227 | | unread |
-| test/create-user-hybrid/stepup-mount.test.js | 271 | | unread |
-| test/create-user-hybrid/stepup-ui.test.js | 57 | | unread |
-| test/create-user-hybrid/worker-app-only.test.js | 421 | | unread |
-| test/create-user-hybrid/worker-auth-classification.test.js | 184 | | unread |
-| test/create-user-hybrid/worker-exchange-authority-regression.test.js | 179 | | unread |
-| test/create-user-hybrid/worker-recommendations-scopes.test.js | 1112 | | unread |
-| public/create-user-hybrid/dashboard.html | 545 | | unread |
+| create-user-hybrid/backend/README.md | 113 | 1-113 | read |
+| create-user-hybrid/backend/db.js | 152 | 1-152 | read |
+| create-user-hybrid/backend/middleware/stepUp.js | 182 | 1-182 | read |
+| create-user-hybrid/backend/migrations/001_init.sql | 87 | 1-87 | read |
+| create-user-hybrid/backend/module.js | 236 | 1-236 | read |
+| create-user-hybrid/backend/routes/ad.js | 15 | 1-15 | read |
+| create-user-hybrid/backend/routes/audit.js | 32 | 1-32 | read |
+| create-user-hybrid/backend/routes/auth.js | 112 | 1-112 | read |
+| create-user-hybrid/backend/routes/cloud.js | 53 | 1-53 | read |
+| create-user-hybrid/backend/routes/health.js | 61 | 1-61 | read |
+| create-user-hybrid/backend/routes/membership-review.js | 285 | 1-285 | read |
+| create-user-hybrid/backend/routes/membership-writes.js | 211 | 1-211 | read |
+| create-user-hybrid/backend/routes/pending-cloud.js | 33 | 1-33 | read |
+| create-user-hybrid/backend/routes/stepup.js | 195 | 1-195 | read |
+| create-user-hybrid/backend/routes/users.js | 184 | 1-184 | read |
+| create-user-hybrid/backend/scripts/add-ad-group-membership.ps1 | 33 | 1-33 | read |
+| create-user-hybrid/backend/scripts/apply-cloud-item.ps1 | 323 | 1-323 | read |
+| create-user-hybrid/backend/scripts/create-ad-user.ps1 | 74 | 1-74 | read |
+| create-user-hybrid/backend/scripts/get-ad-group-protection.ps1 | 19 | 1-19 | read |
+| create-user-hybrid/backend/scripts/get-ad-membership-state.ps1 | 52 | 1-52 | read |
+| create-user-hybrid/backend/scripts/get-ad-ous.ps1 | 11 | 1-11 | read |
+| create-user-hybrid/backend/scripts/get-ad-user.ps1 | 169 | 1-169 | read |
+| create-user-hybrid/backend/scripts/get-ad-users.ps1 | 40 | 1-40 | read |
+| create-user-hybrid/backend/scripts/get-membership-exchange-recipient-readiness.ps1 | 51 | 1-51 | read |
+| create-user-hybrid/backend/scripts/probe-exchange-readiness.ps1 | 218 | 1-218 | read |
+| create-user-hybrid/backend/scripts/remove-ad-group-membership.ps1 | 22 | 1-22 | read |
+| create-user-hybrid/backend/scripts/search-ad-groups.ps1 | 19 | 1-19 | read |
+| create-user-hybrid/backend/scripts/sync-shared-mailbox-catalog.ps1 | 54 | 1-54 | read |
+| create-user-hybrid/backend/scripts/sync-shared-mailbox-permissions.ps1 | 455 | 1-455 | read |
+| create-user-hybrid/backend/scripts/test-ad-credential.ps1 | 16 | 1-16 | read |
+| create-user-hybrid/backend/services/adAuthService.js | 9 | 1-9 | read |
+| create-user-hybrid/backend/services/adGroupService.js | 9 | 1-9 | read |
+| create-user-hybrid/backend/services/adLoginThrottle.js | 75 | 1-75 | read |
+| create-user-hybrid/backend/services/adService.js | 661 | 1-661 | read |
+| create-user-hybrid/backend/services/adUserService.js | 14 | 1-14 | read |
+| create-user-hybrid/backend/services/auditService.js | 256 | 1-256 | read |
+| create-user-hybrid/backend/services/cloudService.js | 1188 | 1-1188 | read |
+| create-user-hybrid/backend/services/cloudWorkerService.js | 14 | 1-14 | read |
+| create-user-hybrid/backend/services/exchangeMembershipAdapter.js | 557 | 1-557 | read |
+| create-user-hybrid/backend/services/exchangeOnlineService.js | 5 | 1-5 | read |
+| create-user-hybrid/backend/services/exchangeService.js | 10 | 1-10 | read |
+| create-user-hybrid/backend/services/graphService.js | 288 | 1-288 | read |
+| create-user-hybrid/backend/services/membershipGuardService.js | 187 | 1-187 | read |
+| create-user-hybrid/backend/services/membershipReadinessService.js | 83 | 1-83 | read |
+| create-user-hybrid/backend/services/membershipReviewService.js | 449 | 1-449 | read |
+| create-user-hybrid/backend/services/membershipWritePolicy.js | 99 | 1-99 | read |
+| create-user-hybrid/backend/services/membershipWriteService.js | 293 | 1-293 | read |
+| create-user-hybrid/backend/services/microsoftAuthService.js | 447 | 1-447 | read |
+| create-user-hybrid/backend/services/msalScopes.js | 47 | 1-47 | read |
+| create-user-hybrid/backend/services/pendingCloudService.js | 162 | 1-162 | read |
+| create-user-hybrid/backend/services/powershellService.js | 137 | 1-137 | read |
+| create-user-hybrid/backend/services/privilegedGroupService.js | 159 | 1-159 | read |
+| create-user-hybrid/backend/services/provisioningService.js | 500 | 1-500 | read |
+| create-user-hybrid/backend/services/sharedMailboxCatalogService.js | 175 | 1-175 | read |
+| create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js | 321 | 1-321 | read |
+| create-user-hybrid/backend/services/stepUpService.js | 413 | 1-413 | read |
+| create-user-hybrid/backend/services/validationService.js | 249 | 1-249 | read |
+| create-user-hybrid/backend/worker.js | 405 | 1-405 | read |
+| public/create-user-hybrid/css/create-user-hybrid.css | 648 | 1-648 | read |
+| public/create-user-hybrid/js/create-user-hybrid.js | 2619 | 1-2619 | read |
+| public/create-user-hybrid/js/membership-review-workspace.js | 1035 | 1-1035 | read |
+| public/create-user-hybrid/js/provisioning-plan-model.js | 190 | 1-190 | read |
+| test/create-user-hybrid/apply-cloud-item-boolean-state.test.js | 206 | 1-206 | read |
+| test/create-user-hybrid/credential-reset-behaviour.test.js | 323 | 1-323 | read |
+| test/create-user-hybrid/enterprise-contract.test.js | 76 | 1-76 | read |
+| test/create-user-hybrid/exchange-legacy-characterization.test.js | 129 | 1-129 | read |
+| test/create-user-hybrid/exchange-membership-adapter.test.js | 284 | 1-284 | read |
+| test/create-user-hybrid/exchange-readiness-production-gates.test.js | 74 | 1-74 | read |
+| test/create-user-hybrid/frontend.test.js | 470 | 1-470 | read |
+| test/create-user-hybrid/graph-error-classification.test.js | 70 | 1-70 | read |
+| test/create-user-hybrid/lot1-writes-and-privileges.test.js | 189 | 1-189 | read |
+| test/create-user-hybrid/lot8-queue-identity-and-sync.test.js | 201 | 1-201 | read |
+| test/create-user-hybrid/membership-review-classification.test.js | 269 | 1-269 | read |
+| test/create-user-hybrid/membership-review-license-readiness.test.js | 84 | 1-84 | read |
+| test/create-user-hybrid/membership-review-mount.test.js | 125 | 1-125 | read |
+| test/create-user-hybrid/membership-review-phase8c.test.js | 169 | 1-169 | read |
+| test/create-user-hybrid/membership-review-phase8d.test.js | 249 | 1-249 | read |
+| test/create-user-hybrid/membership-review-phase8e.test.js | 213 | 1-213 | read |
+| test/create-user-hybrid/membership-review-phase8f.test.js | 94 | 1-94 | read |
+| test/create-user-hybrid/membership-review-phasea-semantics.test.js | 65 | 1-65 | read |
+| test/create-user-hybrid/membership-review-release-scope.test.js | 130 | 1-130 | read |
+| test/create-user-hybrid/membership-review-routes.test.js | 414 | 1-414 | read |
+| test/create-user-hybrid/membership-review-ux-phase8b.test.js | 65 | 1-65 | read |
+| test/create-user-hybrid/membership-review-write-readiness-ui.test.js | 271 | 1-271 | read |
+| test/create-user-hybrid/membership-write-policy.test.js | 337 | 1-337 | read |
+| test/create-user-hybrid/membership-writes.test.js | 401 | 1-401 | read |
+| test/create-user-hybrid/microsoft-reauth.test.js | 168 | 1-168 | read |
+| test/create-user-hybrid/pending-detail-persistence.test.js | 267 | 1-267 | read |
+| test/create-user-hybrid/phase8f2-production-audit.test.js | 66 | 1-66 | read |
+| test/create-user-hybrid/powershell.test.js | 58 | 1-58 | read |
+| test/create-user-hybrid/review-fixes-round3.test.js | 133 | 1-133 | read |
+| test/create-user-hybrid/review-fixes.test.js | 118 | 1-118 | read |
+| test/create-user-hybrid/routes-audit.test.js | 1868 | 1-1868 | read |
+| test/create-user-hybrid/security-reset.test.js | 77 | 1-77 | read |
+| test/create-user-hybrid/sensitive-input.test.js | 101 | 1-101 | read |
+| test/create-user-hybrid/stepup-foundation.test.js | 338 | 1-338 | read |
+| test/create-user-hybrid/stepup-middleware.test.js | 227 | 1-227 | read |
+| test/create-user-hybrid/stepup-mount.test.js | 271 | 1-271 | read |
+| test/create-user-hybrid/stepup-ui.test.js | 57 | 1-57 | read |
+| test/create-user-hybrid/worker-app-only.test.js | 421 | 1-421 | read |
+| test/create-user-hybrid/worker-auth-classification.test.js | 184 | 1-184 | read |
+| test/create-user-hybrid/worker-exchange-authority-regression.test.js | 179 | 1-179 | read |
+| test/create-user-hybrid/worker-recommendations-scopes.test.js | 1112 | 1-1112 | read |
+| public/create-user-hybrid/dashboard.html | 545 | 1-545 | read |
 
 ## Functions
 
@@ -212,12 +212,12 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | CU-095 | create-user-hybrid/backend/routes/users.js:175 | `GET /privileged-groups`: lista autorizada de grupos privilegiados: ver, comprobar y reemplazar con confirmación | improve | eng | modules/provisioning/src/api.ts:177 |  | implemented |
 | CU-096 | create-user-hybrid/backend/routes/users.js:176 | `POST /privileged-groups/check`: lista autorizada de grupos privilegiados: ver, comprobar y reemplazar con confirmación | improve | eng | modules/provisioning/src/api.ts:177 |  | implemented |
 | CU-097 | create-user-hybrid/backend/routes/users.js:180 | `PUT /privileged-groups`: lista autorizada de grupos privilegiados: ver, comprobar y reemplazar con confirmación | improve | eng | modules/provisioning/src/api.ts:177 |  | implemented |
-| CU-098 | create-user-hybrid/backend/scripts/sync-shared-mailbox-permissions.ps1:95 | `foreach` | | | | | unread |
-| CU-099 | create-user-hybrid/backend/scripts/sync-shared-mailbox-permissions.ps1:133 | `foreach` | | | | | unread |
-| CU-100 | create-user-hybrid/backend/scripts/sync-shared-mailbox-permissions.ps1:185 | `foreach` | | | | | unread |
-| CU-101 | create-user-hybrid/backend/scripts/sync-shared-mailbox-permissions.ps1:310 | `foreach` | | | | | unread |
-| CU-102 | create-user-hybrid/backend/scripts/sync-shared-mailbox-permissions.ps1:374 | `foreach` | | | | | unread |
-| CU-103 | create-user-hybrid/backend/scripts/sync-shared-mailbox-permissions.ps1:422 | `foreach` | | | | | unread |
+| CU-098 | create-user-hybrid/backend/scripts/sync-shared-mailbox-permissions.ps1:95 | `foreach`: lee el acceso total de cada buzón sin heredados ni propios y guarda el fallo de lectura de cada buzón | improve | eng | packages/directory/src/scripts.ts:175 |  | implemented |
+| CU-099 | create-user-hybrid/backend/scripts/sync-shared-mailbox-permissions.ps1:133 | `foreach`: lee quién puede enviar en nombre y convierte cada delegado a su dirección; V8 conserva el nombre y marca la lectura como fallida si no pudo convertirlo | improve | eng | packages/directory/src/scripts.ts:175 |  | implemented |
+| CU-100 | create-user-hybrid/backend/scripts/sync-shared-mailbox-permissions.ps1:185 | `foreach`: prueba por cada buzón varias identidades (dirección, identificador, alias) y los dos comandos de "enviar como" y se queda con la mejor; V8 usa el comando rápido si existe y si no el otro, con la identidad del buzón | improve | eng | packages/directory/src/scripts.ts:175 |  | implemented |
+| CU-101 | create-user-hybrid/backend/scripts/sync-shared-mailbox-permissions.ps1:310 | `foreach`: descarta de "enviar como" lo vacío, propio, heredado y denegado y cuenta los motivos; V8 igual sin el conteo de motivos | improve | eng | packages/directory/src/scripts.ts:175 |  | implemented |
+| CU-102 | create-user-hybrid/backend/scripts/sync-shared-mailbox-permissions.ps1:374 | `foreach`: escritura de diagnóstico a un archivo, con detalle por fila en modo de depuración | drop | eng |  |  | dropped |
+| CU-103 | create-user-hybrid/backend/scripts/sync-shared-mailbox-permissions.ps1:422 | `foreach`: si todas las lecturas de acceso total fallan, falla toda la sincronización; si solo algunas, el resultado queda parcial | improve | eng | packages/directory/src/scripts.ts:175 |  | implemented |
 | CU-104 | create-user-hybrid/backend/services/adAuthService.js:5 | `status`: puente de estado de AD de V7 | drop | eng |  |  | dropped |
 | CU-105 | create-user-hybrid/backend/services/adLoginThrottle.js:12 | `canonicalAccount`: límite de intentos de la cuenta de administrador de AD por operador y cuenta; V8 cuenta todos los intentos de comprobación de credencial y bloquea a partir del sexto en 15 minutos | improve | eng | modules/provisioning/src/reauth.ts:12 |  | implemented |
 | CU-106 | create-user-hybrid/backend/services/adLoginThrottle.js:15 | `keyFor`: límite de intentos de la cuenta de administrador de AD por operador y cuenta; V8 cuenta todos los intentos de comprobación de credencial y bloquea a partir del sexto en 15 minutos | improve | eng | modules/provisioning/src/reauth.ts:12 |  | implemented |
@@ -610,376 +610,396 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | CU-493 | create-user-hybrid/backend/worker.js:356 | `start`: el trabajador arranca solo, cada 5 minutos, y muestra su estado; V8 usa la tarea frecuente de la plataforma y su estado en Salud | improve | eng | modules/provisioning/src/tasks.ts:11 |  | implemented |
 | CU-494 | create-user-hybrid/backend/worker.js:385 | `stop`: el trabajador arranca solo, cada 5 minutos, y muestra su estado; V8 usa la tarea frecuente de la plataforma y su estado en Salud | improve | eng | modules/provisioning/src/tasks.ts:11 |  | implemented |
 | CU-495 | create-user-hybrid/backend/worker.js:391 | `status`: el trabajador arranca solo, cada 5 minutos, y muestra su estado; V8 usa la tarea frecuente de la plataforma y su estado en Salud | improve | eng | modules/provisioning/src/tasks.ts:11 |  | implemented |
-| CU-496 | public/create-user-hybrid/js/create-user-hybrid.js:51 | `$` | | | | | unread |
-| CU-497 | public/create-user-hybrid/js/create-user-hybrid.js:52 | `$$` | | | | | unread |
-| CU-498 | public/create-user-hybrid/js/create-user-hybrid.js:54 | `toast` | | | | | unread |
-| CU-499 | public/create-user-hybrid/js/create-user-hybrid.js:62 | `setButtonLoading` | | | | | unread |
-| CU-500 | public/create-user-hybrid/js/create-user-hybrid.js:82 | `statusTarget` | | | | | unread |
-| CU-501 | public/create-user-hybrid/js/create-user-hybrid.js:95 | `setActionStatus` | | | | | unread |
-| CU-502 | public/create-user-hybrid/js/create-user-hybrid.js:105 | `withButtonLoading` | | | | | unread |
-| CU-503 | public/create-user-hybrid/js/create-user-hybrid.js:118 | `api` | | | | | unread |
-| CU-504 | public/create-user-hybrid/js/create-user-hybrid.js:135 | `esc` | | | | | unread |
-| CU-505 | public/create-user-hybrid/js/create-user-hybrid.js:139 | `table` | | | | | unread |
-| CU-506 | public/create-user-hybrid/js/create-user-hybrid.js:144 | `setView` | | | | | unread |
-| CU-507 | public/create-user-hybrid/js/create-user-hybrid.js:163 | `formJson` | | | | | unread |
-| CU-508 | public/create-user-hybrid/js/create-user-hybrid.js:165 | `healthItems` | | | | | unread |
-| CU-509 | public/create-user-hybrid/js/create-user-hybrid.js:179 | `exchangeReadinessItems` | | | | | unread |
-| CU-510 | public/create-user-hybrid/js/create-user-hybrid.js:199 | `loadHealth` | | | | | unread |
-| CU-511 | public/create-user-hybrid/js/create-user-hybrid.js:220 | `reconcileStepUpIdentity` | | | | | unread |
-| CU-512 | public/create-user-hybrid/js/create-user-hybrid.js:231 | `showLogin` | | | | | unread |
-| CU-513 | public/create-user-hybrid/js/create-user-hybrid.js:238 | `showApp` | | | | | unread |
-| CU-514 | public/create-user-hybrid/js/create-user-hybrid.js:244 | `adLogin` | | | | | unread |
-| CU-515 | public/create-user-hybrid/js/create-user-hybrid.js:269 | `microsoftLogin` | | | | | unread |
-| CU-516 | public/create-user-hybrid/js/create-user-hybrid.js:289 | `onConnected` | | | | | unread |
-| CU-517 | public/create-user-hybrid/js/create-user-hybrid.js:297 | `finalCheck` | | | | | unread |
-| CU-518 | public/create-user-hybrid/js/create-user-hybrid.js:338 | `microsoftPopupProgress` | | | | | unread |
-| CU-519 | public/create-user-hybrid/js/create-user-hybrid.js:345 | `logout` | | | | | unread |
-| CU-520 | public/create-user-hybrid/js/create-user-hybrid.js:354 | `adLogout` | | | | | unread |
-| CU-521 | public/create-user-hybrid/js/create-user-hybrid.js:364 | `progressiveUsers` | | | | | unread |
-| CU-522 | public/create-user-hybrid/js/create-user-hybrid.js:371 | `loadScopes` | | | | | unread |
-| CU-523 | public/create-user-hybrid/js/create-user-hybrid.js:378 | `loadOUs` | | | | | unread |
-| CU-524 | public/create-user-hybrid/js/create-user-hybrid.js:385 | `refreshScopeLists` | | | | | unread |
-| CU-525 | public/create-user-hybrid/js/create-user-hybrid.js:395 | `copyText` | | | | | unread |
-| CU-526 | public/create-user-hybrid/js/create-user-hybrid.js:404 | `showCredentialModal` | | | | | unread |
-| CU-527 | public/create-user-hybrid/js/create-user-hybrid.js:424 | `cleanupAndReset` | | | | | unread |
-| CU-528 | public/create-user-hybrid/js/create-user-hybrid.js:441 | `handleBackdrop` | | | | | unread |
-| CU-529 | public/create-user-hybrid/js/create-user-hybrid.js:445 | `handleKeydown` | | | | | unread |
-| CU-530 | public/create-user-hybrid/js/create-user-hybrid.js:467 | `showAdPasswordModal` | | | | | unread |
-| CU-531 | public/create-user-hybrid/js/create-user-hybrid.js:494 | `clearAndClose` | | | | | unread |
-| CU-532 | public/create-user-hybrid/js/create-user-hybrid.js:501 | `handleConfirm` | | | | | unread |
-| CU-533 | public/create-user-hybrid/js/create-user-hybrid.js:514 | `handleCancel` | | | | | unread |
-| CU-534 | public/create-user-hybrid/js/create-user-hybrid.js:516 | `handleKeydown` | | | | | unread |
-| CU-535 | public/create-user-hybrid/js/create-user-hybrid.js:524 | `handleBackdrop` | | | | | unread |
-| CU-536 | public/create-user-hybrid/js/create-user-hybrid.js:528 | `handleToggle` | | | | | unread |
-| CU-537 | public/create-user-hybrid/js/create-user-hybrid.js:535 | `cleanup` | | | | | unread |
-| CU-538 | public/create-user-hybrid/js/create-user-hybrid.js:560 | `resetAdAttributeState` | | | | | unread |
-| CU-539 | public/create-user-hybrid/js/create-user-hybrid.js:576 | `handleTemplateSelected` | | | | | unread |
-| CU-540 | public/create-user-hybrid/js/create-user-hybrid.js:598 | `handleIdentityChanged` | | | | | unread |
-| CU-541 | public/create-user-hybrid/js/create-user-hybrid.js:604 | `handleAttributeChanged` | | | | | unread |
-| CU-542 | public/create-user-hybrid/js/create-user-hybrid.js:617 | `resolveProvisioningValues` | | | | | unread |
-| CU-543 | public/create-user-hybrid/js/create-user-hybrid.js:620 | `resolve` | | | | | unread |
-| CU-544 | public/create-user-hybrid/js/create-user-hybrid.js:637 | `updateFieldBadge` | | | | | unread |
-| CU-545 | public/create-user-hybrid/js/create-user-hybrid.js:656 | `updateFieldBadges` | | | | | unread |
-| CU-546 | public/create-user-hybrid/js/create-user-hybrid.js:660 | `canResolveAdAttributes` | | | | | unread |
-| CU-547 | public/create-user-hybrid/js/create-user-hybrid.js:667 | `updateAdAttributesSummary` | | | | | unread |
-| CU-548 | public/create-user-hybrid/js/create-user-hybrid.js:679 | `shouldAutoExpandAdAttributes` | | | | | unread |
-| CU-549 | public/create-user-hybrid/js/create-user-hybrid.js:687 | `setAdAttributesOpen` | | | | | unread |
-| CU-550 | public/create-user-hybrid/js/create-user-hybrid.js:696 | `updateAdAttributesDisclosure` | | | | | unread |
-| CU-551 | public/create-user-hybrid/js/create-user-hybrid.js:703 | `resolveAdAttributesFromTemplateIfReady` | | | | | unread |
-| CU-552 | public/create-user-hybrid/js/create-user-hybrid.js:722 | `updateGeneratedAccountPreview` | | | | | unread |
-| CU-553 | public/create-user-hybrid/js/create-user-hybrid.js:728 | `set` | | | | | unread |
-| CU-554 | public/create-user-hybrid/js/create-user-hybrid.js:770 | `resetGeneratedAccountPreview` | | | | | unread |
-| CU-555 | public/create-user-hybrid/js/create-user-hybrid.js:790 | `buildPreviewPayload` | | | | | unread |
-| CU-556 | public/create-user-hybrid/js/create-user-hybrid.js:810 | `buildCreatePayload` | | | | | unread |
-| CU-557 | public/create-user-hybrid/js/create-user-hybrid.js:819 | `requiredMissing` | | | | | unread |
-| CU-558 | public/create-user-hybrid/js/create-user-hybrid.js:830 | `requiredForCreate` | | | | | unread |
-| CU-559 | public/create-user-hybrid/js/create-user-hybrid.js:837 | `setPlanStatus` | | | | | unread |
-| CU-560 | public/create-user-hybrid/js/create-user-hybrid.js:845 | `schedulePreview` | | | | | unread |
-| CU-561 | public/create-user-hybrid/js/create-user-hybrid.js:873 | `manualCloudStatusText` | | | | | unread |
-| CU-562 | public/create-user-hybrid/js/create-user-hybrid.js:889 | `runProvisioningPreview` | | | | | unread |
-| CU-563 | public/create-user-hybrid/js/create-user-hybrid.js:978 | `cloudKey` | | | | | unread |
-| CU-564 | public/create-user-hybrid/js/create-user-hybrid.js:982 | `planEdits` | | | | | unread |
-| CU-565 | public/create-user-hybrid/js/create-user-hybrid.js:988 | `createBlocked` | | | | | unread |
-| CU-566 | public/create-user-hybrid/js/create-user-hybrid.js:994 | `updateCreateGate` | | | | | unread |
-| CU-567 | public/create-user-hybrid/js/create-user-hybrid.js:1001 | `privilegedConfirmation` | | | | | unread |
-| CU-568 | public/create-user-hybrid/js/create-user-hybrid.js:1008 | `privilegedBlocked` | | | | | unread |
-| CU-569 | public/create-user-hybrid/js/create-user-hybrid.js:1018 | `clearPrivilegedInputs` | | | | | unread |
-| CU-570 | public/create-user-hybrid/js/create-user-hybrid.js:1023 | `renderPrivilegedBox` | | | | | unread |
-| CU-571 | public/create-user-hybrid/js/create-user-hybrid.js:1030 | `names` | | | | | unread |
-| CU-572 | public/create-user-hybrid/js/create-user-hybrid.js:1043 | `refreshPrivileged` | | | | | unread |
-| CU-573 | public/create-user-hybrid/js/create-user-hybrid.js:1070 | `sharedMailboxGroupKey` | | | | | unread |
-| CU-574 | public/create-user-hybrid/js/create-user-hybrid.js:1074 | `isSharedMailboxWarning` | | | | | unread |
-| CU-575 | public/create-user-hybrid/js/create-user-hybrid.js:1079 | `warningText` | | | | | unread |
-| CU-576 | public/create-user-hybrid/js/create-user-hybrid.js:1083 | `mergeWarnings` | | | | | unread |
-| CU-577 | public/create-user-hybrid/js/create-user-hybrid.js:1094 | `templateIdentityHints` | | | | | unread |
-| CU-578 | public/create-user-hybrid/js/create-user-hybrid.js:1104 | `loadSharedMailboxPreview` | | | | | unread |
-| CU-579 | public/create-user-hybrid/js/create-user-hybrid.js:1138 | `stopSharedMailboxPolling` | | | | | unread |
-| CU-580 | public/create-user-hybrid/js/create-user-hybrid.js:1144 | `shouldPollSharedMailbox` | | | | | unread |
-| CU-581 | public/create-user-hybrid/js/create-user-hybrid.js:1150 | `updateSharedMailboxPolling` | | | | | unread |
-| CU-582 | public/create-user-hybrid/js/create-user-hybrid.js:1159 | `sharedMailboxStatusHtml` | | | | | unread |
-| CU-583 | public/create-user-hybrid/js/create-user-hybrid.js:1212 | `compactDecisionBadges` | | | | | unread |
-| CU-584 | public/create-user-hybrid/js/create-user-hybrid.js:1226 | `compactAdItem` | | | | | unread |
-| CU-585 | public/create-user-hybrid/js/create-user-hybrid.js:1235 | `compactCloudItem` | | | | | unread |
-| CU-586 | public/create-user-hybrid/js/create-user-hybrid.js:1245 | `compactSharedMailboxGroup` | | | | | unread |
-| CU-587 | public/create-user-hybrid/js/create-user-hybrid.js:1256 | `buildCollapsibleSection` | | | | | unread |
-| CU-588 | public/create-user-hybrid/js/create-user-hybrid.js:1262 | `buildCloudSectionsByType` | | | | | unread |
-| CU-589 | public/create-user-hybrid/js/create-user-hybrid.js:1267 | `isShared` | | | | | unread |
-| CU-590 | public/create-user-hybrid/js/create-user-hybrid.js:1296 | `bindCollapsibles` | | | | | unread |
-| CU-591 | public/create-user-hybrid/js/create-user-hybrid.js:1311 | `bindRemoveButtons` | | | | | unread |
-| CU-592 | public/create-user-hybrid/js/create-user-hybrid.js:1332 | `bindAdAddControls` | | | | | unread |
-| CU-593 | public/create-user-hybrid/js/create-user-hybrid.js:1368 | `bindCloudAddControls` | | | | | unread |
-| CU-594 | public/create-user-hybrid/js/create-user-hybrid.js:1412 | `renderPlan` | | | | | unread |
-| CU-595 | public/create-user-hybrid/js/create-user-hybrid.js:1476 | `initCreateUserWorkflow` | | | | | unread |
-| CU-596 | public/create-user-hybrid/js/create-user-hybrid.js:1539 | `createUser` | | | | | unread |
-| CU-597 | public/create-user-hybrid/js/create-user-hybrid.js:1565 | `resetAfterSuccess` | | | | | unread |
-| CU-598 | public/create-user-hybrid/js/create-user-hybrid.js:1608 | `renderPrivilegedList` | | | | | unread |
-| CU-599 | public/create-user-hybrid/js/create-user-hybrid.js:1626 | `loadPrivilegedList` | | | | | unread |
-| CU-600 | public/create-user-hybrid/js/create-user-hybrid.js:1636 | `bindPrivilegedList` | | | | | unread |
-| CU-601 | public/create-user-hybrid/js/create-user-hybrid.js:1676 | `cloudTypeLabel` | | | | | unread |
-| CU-602 | public/create-user-hybrid/js/create-user-hybrid.js:1681 | `permissionLabel` | | | | | unread |
-| CU-603 | public/create-user-hybrid/js/create-user-hybrid.js:1690 | `renderTaskView` | | | | | unread |
-| CU-604 | public/create-user-hybrid/js/create-user-hybrid.js:1698 | `memberRow` | | | | | unread |
-| CU-605 | public/create-user-hybrid/js/create-user-hybrid.js:1765 | `pendingBlockingCondition` | | | | | unread |
-| CU-606 | public/create-user-hybrid/js/create-user-hybrid.js:1784 | `pendingDiagnostics` | | | | | unread |
-| CU-607 | public/create-user-hybrid/js/create-user-hybrid.js:1804 | `isPendingActive` | | | | | unread |
-| CU-608 | public/create-user-hybrid/js/create-user-hybrid.js:1805 | `isPendingCompleted` | | | | | unread |
-| CU-609 | public/create-user-hybrid/js/create-user-hybrid.js:1806 | `isPendingFailed` | | | | | unread |
-| CU-610 | public/create-user-hybrid/js/create-user-hybrid.js:1808 | `pendingTasksHaveActiveStatus` | | | | | unread |
-| CU-611 | public/create-user-hybrid/js/create-user-hybrid.js:1815 | `stopPendingPolling` | | | | | unread |
-| CU-612 | public/create-user-hybrid/js/create-user-hybrid.js:1820 | `updatePendingPolling` | | | | | unread |
-| CU-613 | public/create-user-hybrid/js/create-user-hybrid.js:1847 | `pendingActionButtons` | | | | | unread |
-| CU-614 | public/create-user-hybrid/js/create-user-hybrid.js:1877 | `clearStepUpPassword` | | | | | unread |
-| CU-615 | public/create-user-hybrid/js/create-user-hybrid.js:1883 | `discardStepUpGrant` | | | | | unread |
-| CU-616 | public/create-user-hybrid/js/create-user-hybrid.js:1887 | `setStepUpError` | | | | | unread |
-| CU-617 | public/create-user-hybrid/js/create-user-hybrid.js:1894 | `closeStepUp` | | | | | unread |
-| CU-618 | public/create-user-hybrid/js/create-user-hybrid.js:1912 | `requestStepUp` | | | | | unread |
-| CU-619 | public/create-user-hybrid/js/create-user-hybrid.js:1947 | `applyGrant` | | | | | unread |
-| CU-620 | public/create-user-hybrid/js/create-user-hybrid.js:1953 | `submitAdStepUp` | | | | | unread |
-| CU-621 | public/create-user-hybrid/js/create-user-hybrid.js:1979 | `requestAdStepUpDirect` | | | | | unread |
-| CU-622 | public/create-user-hybrid/js/create-user-hybrid.js:1999 | `startMicrosoftStepUp` | | | | | unread |
-| CU-623 | public/create-user-hybrid/js/create-user-hybrid.js:2035 | `wireStepUp` | | | | | unread |
-| CU-624 | public/create-user-hybrid/js/create-user-hybrid.js:2063 | `initMembershipReview` | | | | | unread |
-| CU-625 | public/create-user-hybrid/js/create-user-hybrid.js:2096 | `pendingDrawerEls` | | | | | unread |
-| CU-626 | public/create-user-hybrid/js/create-user-hybrid.js:2104 | `renderPendingDetail` | | | | | unread |
-| CU-627 | public/create-user-hybrid/js/create-user-hybrid.js:2130 | `openPendingDetail` | | | | | unread |
-| CU-628 | public/create-user-hybrid/js/create-user-hybrid.js:2153 | `closePendingDetail` | | | | | unread |
-| CU-629 | public/create-user-hybrid/js/create-user-hybrid.js:2165 | `wirePendingDrawer` | | | | | unread |
-| CU-630 | public/create-user-hybrid/js/create-user-hybrid.js:2177 | `renderPendingList` | | | | | unread |
-| CU-631 | public/create-user-hybrid/js/create-user-hybrid.js:2188 | `fBtn` | | | | | unread |
-| CU-632 | public/create-user-hybrid/js/create-user-hybrid.js:2192 | `taskBadge` | | | | | unread |
-| CU-633 | public/create-user-hybrid/js/create-user-hybrid.js:2196 | `taskProgress` | | | | | unread |
-| CU-634 | public/create-user-hybrid/js/create-user-hybrid.js:2203 | `taskDetail` | | | | | unread |
-| CU-635 | public/create-user-hybrid/js/create-user-hybrid.js:2251 | `loadPendingCloudTasks` | | | | | unread |
-| CU-636 | public/create-user-hybrid/js/create-user-hybrid.js:2264 | `activityLabel` | | | | | unread |
-| CU-637 | public/create-user-hybrid/js/create-user-hybrid.js:2268 | `resultBadgeClass` | | | | | unread |
-| CU-638 | public/create-user-hybrid/js/create-user-hybrid.js:2276 | `normalizeActor` | | | | | unread |
-| CU-639 | public/create-user-hybrid/js/create-user-hybrid.js:2281 | `activityDetailHtml` | | | | | unread |
-| CU-640 | public/create-user-hybrid/js/create-user-hybrid.js:2309 | `renderOperatorActivity` | | | | | unread |
-| CU-641 | public/create-user-hybrid/js/create-user-hybrid.js:2323 | `renderSessionTimeline` | | | | | unread |
-| CU-642 | public/create-user-hybrid/js/create-user-hybrid.js:2345 | `renderCloudActions` | | | | | unread |
-| CU-643 | public/create-user-hybrid/js/create-user-hybrid.js:2358 | `renderSystemTrace` | | | | | unread |
-| CU-644 | public/create-user-hybrid/js/create-user-hybrid.js:2359 | `applyFilters` | | | | | unread |
-| CU-645 | public/create-user-hybrid/js/create-user-hybrid.js:2384 | `loadActivitySummary` | | | | | unread |
-| CU-646 | public/create-user-hybrid/js/create-user-hybrid.js:2389 | `fmtTime` | | | | | unread |
-| CU-647 | public/create-user-hybrid/js/create-user-hybrid.js:2413 | `loadActivity` | | | | | unread |
-| CU-648 | public/create-user-hybrid/js/create-user-hybrid.js:2468 | `bootstrap` | | | | | unread |
-| CU-649 | public/create-user-hybrid/js/membership-review-workspace.js:8 | `$` | | | | | unread |
-| CU-650 | public/create-user-hybrid/js/membership-review-workspace.js:9 | `$$` | | | | | unread |
-| CU-651 | public/create-user-hybrid/js/membership-review-workspace.js:10 | `esc` | | | | | unread |
-| CU-652 | public/create-user-hybrid/js/membership-review-workspace.js:42 | `setStatus` | | | | | unread |
-| CU-653 | public/create-user-hybrid/js/membership-review-workspace.js:49 | `focusable` | | | | | unread |
-| CU-654 | public/create-user-hybrid/js/membership-review-workspace.js:54 | `trapFocus` | | | | | unread |
-| CU-655 | public/create-user-hybrid/js/membership-review-workspace.js:64 | `allMemberships` | | | | | unread |
-| CU-656 | public/create-user-hybrid/js/membership-review-workspace.js:74 | `membershipTargetId` | | | | | unread |
-| CU-657 | public/create-user-hybrid/js/membership-review-workspace.js:81 | `resourceTypeOf` | | | | | unread |
-| CU-658 | public/create-user-hybrid/js/membership-review-workspace.js:82 | `discoverySourceOf` | | | | | unread |
-| CU-659 | public/create-user-hybrid/js/membership-review-workspace.js:83 | `writeAuthorityOf` | | | | | unread |
-| CU-660 | public/create-user-hybrid/js/membership-review-workspace.js:86 | `relationshipOf` | | | | | unread |
-| CU-661 | public/create-user-hybrid/js/membership-review-workspace.js:96 | `manualWritesAllowed` | | | | | unread |
-| CU-662 | public/create-user-hybrid/js/membership-review-workspace.js:100 | `actionReadinessExplanation` | | | | | unread |
-| CU-663 | public/create-user-hybrid/js/membership-review-workspace.js:121 | `canOfferRemove` | | | | | unread |
-| CU-664 | public/create-user-hybrid/js/membership-review-workspace.js:133 | `readOnlyReason` | | | | | unread |
-| CU-665 | public/create-user-hybrid/js/membership-review-workspace.js:160 | `renderPolicyStatus` | | | | | unread |
-| CU-666 | public/create-user-hybrid/js/membership-review-workspace.js:179 | `sourceCounts` | | | | | unread |
-| CU-667 | public/create-user-hybrid/js/membership-review-workspace.js:188 | `renderUser` | | | | | unread |
-| CU-668 | public/create-user-hybrid/js/membership-review-workspace.js:230 | `renderSourceWarnings` | | | | | unread |
-| CU-669 | public/create-user-hybrid/js/membership-review-workspace.js:242 | `renderSummary` | | | | | unread |
-| CU-670 | public/create-user-hybrid/js/membership-review-workspace.js:258 | `tabMatches` | | | | | unread |
-| CU-671 | public/create-user-hybrid/js/membership-review-workspace.js:264 | `filteredMemberships` | | | | | unread |
-| CU-672 | public/create-user-hybrid/js/membership-review-workspace.js:281 | `compactStatus` | | | | | unread |
-| CU-673 | public/create-user-hybrid/js/membership-review-workspace.js:288 | `categoryPagination` | | | | | unread |
-| CU-674 | public/create-user-hybrid/js/membership-review-workspace.js:300 | `membershipRow` | | | | | unread |
-| CU-675 | public/create-user-hybrid/js/membership-review-workspace.js:312 | `sharedMailboxRow` | | | | | unread |
-| CU-676 | public/create-user-hybrid/js/membership-review-workspace.js:323 | `renderMemberships` | | | | | unread |
-| CU-677 | public/create-user-hybrid/js/membership-review-workspace.js:352 | `open` | | | | | unread |
-| CU-678 | public/create-user-hybrid/js/membership-review-workspace.js:385 | `renderWorkspace` | | | | | unread |
-| CU-679 | public/create-user-hybrid/js/membership-review-workspace.js:400 | `findMembership` | | | | | unread |
-| CU-680 | public/create-user-hybrid/js/membership-review-workspace.js:404 | `selectUser` | | | | | unread |
-| CU-681 | public/create-user-hybrid/js/membership-review-workspace.js:433 | `changeUser` | | | | | unread |
-| CU-682 | public/create-user-hybrid/js/membership-review-workspace.js:447 | `searchUsers` | | | | | unread |
-| CU-683 | public/create-user-hybrid/js/membership-review-workspace.js:463 | `detailRows` | | | | | unread |
-| CU-684 | public/create-user-hybrid/js/membership-review-workspace.js:468 | `renderDetail` | | | | | unread |
-| CU-685 | public/create-user-hybrid/js/membership-review-workspace.js:518 | `openDetail` | | | | | unread |
-| CU-686 | public/create-user-hybrid/js/membership-review-workspace.js:529 | `openUserDetail` | | | | | unread |
-| CU-687 | public/create-user-hybrid/js/membership-review-workspace.js:555 | `closeDetail` | | | | | unread |
-| CU-688 | public/create-user-hybrid/js/membership-review-workspace.js:563 | `operationContext` | | | | | unread |
-| CU-689 | public/create-user-hybrid/js/membership-review-workspace.js:578 | `previewUrl` | | | | | unread |
-| CU-690 | public/create-user-hybrid/js/membership-review-workspace.js:584 | `authorizeAndExecute` | | | | | unread |
-| CU-691 | public/create-user-hybrid/js/membership-review-workspace.js:661 | `removeContextHtml` | | | | | unread |
-| CU-692 | public/create-user-hybrid/js/membership-review-workspace.js:673 | `clearRemoveCredentials` | | | | | unread |
-| CU-693 | public/create-user-hybrid/js/membership-review-workspace.js:680 | `resetRemoveForm` | | | | | unread |
-| CU-694 | public/create-user-hybrid/js/membership-review-workspace.js:693 | `syncRemoveAdCredentialGate` | | | | | unread |
-| CU-695 | public/create-user-hybrid/js/membership-review-workspace.js:700 | `openRemove` | | | | | unread |
-| CU-696 | public/create-user-hybrid/js/membership-review-workspace.js:715 | `removeFocusFallback` | | | | | unread |
-| CU-697 | public/create-user-hybrid/js/membership-review-workspace.js:721 | `closeRemove` | | | | | unread |
-| CU-698 | public/create-user-hybrid/js/membership-review-workspace.js:733 | `refreshSelectedMembershipContext` | | | | | unread |
-| CU-699 | public/create-user-hybrid/js/membership-review-workspace.js:751 | `confirmRemove` | | | | | unread |
-| CU-700 | public/create-user-hybrid/js/membership-review-workspace.js:818 | `configureExchangeAdd` | | | | | unread |
-| CU-701 | public/create-user-hybrid/js/membership-review-workspace.js:826 | `configureAdGraphSourceAvailability` | | | | | unread |
-| CU-702 | public/create-user-hybrid/js/membership-review-workspace.js:835 | `selectEnabledAddSource` | | | | | unread |
-| CU-703 | public/create-user-hybrid/js/membership-review-workspace.js:844 | `openAdd` | | | | | unread |
-| CU-704 | public/create-user-hybrid/js/membership-review-workspace.js:864 | `closeAdd` | | | | | unread |
-| CU-705 | public/create-user-hybrid/js/membership-review-workspace.js:874 | `updateAddPermission` | | | | | unread |
-| CU-706 | public/create-user-hybrid/js/membership-review-workspace.js:880 | `clearAddCredentials` | | | | | unread |
-| CU-707 | public/create-user-hybrid/js/membership-review-workspace.js:887 | `searchResources` | | | | | unread |
-| CU-708 | public/create-user-hybrid/js/membership-review-workspace.js:919 | `confirmAdd` | | | | | unread |
-| CU-709 | public/create-user-hybrid/js/membership-review-workspace.js:973 | `wireDialog` | | | | | unread |
-| CU-710 | public/create-user-hybrid/js/membership-review-workspace.js:982 | `init` | | | | | unread |
-| CU-711 | public/create-user-hybrid/js/provisioning-plan-model.js:19 | `escapeHtml` | | | | | unread |
-| CU-712 | public/create-user-hybrid/js/provisioning-plan-model.js:25 | `sharedMailboxKey` | | | | | unread |
-| CU-713 | public/create-user-hybrid/js/provisioning-plan-model.js:30 | `membershipKey` | | | | | unread |
-| CU-714 | public/create-user-hybrid/js/provisioning-plan-model.js:40 | `createPlanEdits` | | | | | unread |
-| CU-715 | public/create-user-hybrid/js/provisioning-plan-model.js:47 | `isMailbox` | | | | | unread |
-| CU-716 | public/create-user-hybrid/js/provisioning-plan-model.js:49 | `add` | | | | | unread |
-| CU-717 | public/create-user-hybrid/js/provisioning-plan-model.js:55 | `remove` | | | | | unread |
-| CU-718 | public/create-user-hybrid/js/provisioning-plan-model.js:60 | `removeMailbox` | | | | | unread |
-| CU-719 | public/create-user-hybrid/js/provisioning-plan-model.js:64 | `clearRemovals` | | | | | unread |
-| CU-720 | public/create-user-hybrid/js/provisioning-plan-model.js:67 | `apply` | | | | | unread |
-| CU-721 | public/create-user-hybrid/js/provisioning-plan-model.js:81 | `permissionLabel` | | | | | unread |
-| CU-722 | public/create-user-hybrid/js/provisioning-plan-model.js:89 | `permissionBadges` | | | | | unread |
-| CU-723 | public/create-user-hybrid/js/provisioning-plan-model.js:94 | `categoryForMembership` | | | | | unread |
-| CU-724 | public/create-user-hybrid/js/provisioning-plan-model.js:109 | `tabForMembership` | | | | | unread |
-| CU-725 | public/create-user-hybrid/js/provisioning-plan-model.js:116 | `groupMemberships` | | | | | unread |
-| CU-726 | public/create-user-hybrid/js/provisioning-plan-model.js:126 | `groupSharedMailboxes` | | | | | unread |
-| CU-727 | public/create-user-hybrid/js/provisioning-plan-model.js:136 | `categoryForPlanItem` | | | | | unread |
-| CU-728 | public/create-user-hybrid/js/provisioning-plan-model.js:147 | `consistencyCounts` | | | | | unread |
-| CU-729 | public/create-user-hybrid/js/provisioning-plan-model.js:148 | `countRows` | | | | | unread |
-| CU-730 | public/create-user-hybrid/js/provisioning-plan-model.js:173 | `buildAccordion` | | | | | unread |
-| CU-731 | test/create-user-hybrid/apply-cloud-item-boolean-state.test.js:19 | `psLiteral` | | | | | unread |
-| CU-732 | test/create-user-hybrid/apply-cloud-item-boolean-state.test.js:23 | `fullAccessRow` | | | | | unread |
-| CU-733 | test/create-user-hybrid/apply-cloud-item-boolean-state.test.js:33 | `runFullAccessFixture` | | | | | unread |
-| CU-734 | test/create-user-hybrid/apply-cloud-item-boolean-state.test.js:80 | `workerContext` | | | | | unread |
-| CU-735 | test/create-user-hybrid/apply-cloud-item-boolean-state.test.js:91 | `psResultFromFixture` | | | | | unread |
-| CU-736 | test/create-user-hybrid/credential-reset-behaviour.test.js:44 | `extractFunction` | | | | | unread |
-| CU-737 | test/create-user-hybrid/credential-reset-behaviour.test.js:57 | `makeElement` | | | | | unread |
-| CU-738 | test/create-user-hybrid/credential-reset-behaviour.test.js:74 | `addEventListener` | | | | | unread |
-| CU-739 | test/create-user-hybrid/credential-reset-behaviour.test.js:81 | `__dispatch` | | | | | unread |
-| CU-740 | test/create-user-hybrid/credential-reset-behaviour.test.js:87 | `makeDom` | | | | | unread |
-| CU-741 | test/create-user-hybrid/credential-reset-behaviour.test.js:96 | `addEventListener` | | | | | unread |
-| CU-742 | test/create-user-hybrid/credential-reset-behaviour.test.js:101 | `__dispatch` | | | | | unread |
-| CU-743 | test/create-user-hybrid/credential-reset-behaviour.test.js:115 | `loadCredentialModal` | | | | | unread |
-| CU-744 | test/create-user-hybrid/credential-reset-behaviour.test.js:246 | `loadResolveProvisioningValues` | | | | | unread |
-| CU-745 | test/create-user-hybrid/enterprise-contract.test.js:22 | `app` | | | | | unread |
-| CU-746 | test/create-user-hybrid/enterprise-contract.test.js:35 | `withServer` | | | | | unread |
-| CU-747 | test/create-user-hybrid/exchange-legacy-characterization.test.js:31 | `makeTask` | | | | | unread |
-| CU-748 | test/create-user-hybrid/exchange-legacy-characterization.test.js:35 | `withPowerShell` | | | | | unread |
-| CU-749 | test/create-user-hybrid/exchange-membership-adapter.test.js:31 | `setFlags` | | | | | unread |
-| CU-750 | test/create-user-hybrid/exchange-membership-adapter.test.js:32 | `setManualIdentity` | | | | | unread |
-| CU-751 | test/create-user-hybrid/exchange-membership-adapter.test.js:33 | `setWorkerIdentity` | | | | | unread |
-| CU-752 | test/create-user-hybrid/exchange-membership-adapter.test.js:39 | `context` | | | | | unread |
-| CU-753 | test/create-user-hybrid/exchange-membership-adapter.test.js:43 | `state` | | | | | unread |
-| CU-754 | test/create-user-hybrid/exchange-readiness-production-gates.test.js:10 | `read` | | | | | unread |
-| CU-755 | test/create-user-hybrid/lot1-writes-and-privileges.test.js:32 | `setup` | | | | | unread |
-| CU-756 | test/create-user-hybrid/lot1-writes-and-privileges.test.js:57 | `request` | | | | | unread |
-| CU-757 | test/create-user-hybrid/lot1-writes-and-privileges.test.js:58 | `account` | | | | | unread |
-| CU-758 | test/create-user-hybrid/lot1-writes-and-privileges.test.js:62 | `confirmation` | | | | | unread |
-| CU-759 | test/create-user-hybrid/lot1-writes-and-privileges.test.js:64 | `authorizeGroups` | | | | | unread |
-| CU-760 | test/create-user-hybrid/lot1-writes-and-privileges.test.js:70 | `attempt` | | | | | unread |
-| CU-761 | test/create-user-hybrid/lot1-writes-and-privileges.test.js:176 | `failOn` | | | | | unread |
-| CU-762 | test/create-user-hybrid/lot1-writes-and-privileges.test.js:177 | `attempt` | | | | | unread |
-| CU-763 | test/create-user-hybrid/lot8-queue-identity-and-sync.test.js:31 | `read` | | | | | unread |
-| CU-764 | test/create-user-hybrid/lot8-queue-identity-and-sync.test.js:33 | `withEnv` | | | | | unread |
-| CU-765 | test/create-user-hybrid/lot8-queue-identity-and-sync.test.js:35 | `apply` | | | | | unread |
-| CU-766 | test/create-user-hybrid/lot8-queue-identity-and-sync.test.js:44 | `replace` | | | | | unread |
-| CU-767 | test/create-user-hybrid/lot8-queue-identity-and-sync.test.js:52 | `newAccount` | | | | | unread |
-| CU-768 | test/create-user-hybrid/lot8-queue-identity-and-sync.test.js:127 | `url` | | | | | unread |
-| CU-769 | test/create-user-hybrid/lot8-queue-identity-and-sync.test.js:148 | `row` | | | | | unread |
-| CU-770 | test/create-user-hybrid/lot8-queue-identity-and-sync.test.js:176 | `warned` | | | | | unread |
-| CU-771 | test/create-user-hybrid/membership-review-classification.test.js:25 | `adCtx` | | | | | unread |
-| CU-772 | test/create-user-hybrid/membership-review-classification.test.js:107 | `graphCtx` | | | | | unread |
-| CU-773 | test/create-user-hybrid/membership-review-license-readiness.test.js:10 | `read` | | | | | unread |
-| CU-774 | test/create-user-hybrid/membership-review-mount.test.js:34 | `makeApp` | | | | | unread |
-| CU-775 | test/create-user-hybrid/membership-review-mount.test.js:48 | `withServer` | | | | | unread |
-| CU-776 | test/create-user-hybrid/membership-review-mount.test.js:55 | `get` | | | | | unread |
-| CU-777 | test/create-user-hybrid/membership-review-phase8c.test.js:11 | `read` | | | | | unread |
-| CU-778 | test/create-user-hybrid/membership-review-phase8c.test.js:24 | `loadModel` | | | | | unread |
-| CU-779 | test/create-user-hybrid/membership-review-phase8d.test.js:11 | `read` | | | | | unread |
-| CU-780 | test/create-user-hybrid/membership-review-phase8d.test.js:16 | `group` | | | | | unread |
-| CU-781 | test/create-user-hybrid/membership-review-phase8d.test.js:121 | `makeWorkspaceHarness` | | | | | unread |
-| CU-782 | test/create-user-hybrid/membership-review-phase8d.test.js:168 | `submit` | | | | | unread |
-| CU-783 | test/create-user-hybrid/membership-review-phase8e.test.js:11 | `read` | | | | | unread |
-| CU-784 | test/create-user-hybrid/membership-review-phase8e.test.js:17 | `directContext` | | | | | unread |
-| CU-785 | test/create-user-hybrid/membership-review-phase8e.test.js:18 | `richAd` | | | | | unread |
-| CU-786 | test/create-user-hybrid/membership-review-phase8e.test.js:24 | `graphGroup` | | | | | unread |
-| CU-787 | test/create-user-hybrid/membership-review-phase8f.test.js:10 | `read` | | | | | unread |
-| CU-788 | test/create-user-hybrid/membership-review-phasea-semantics.test.js:12 | `read` | | | | | unread |
-| CU-789 | test/create-user-hybrid/membership-review-release-scope.test.js:12 | `read` | | | | | unread |
-| CU-790 | test/create-user-hybrid/membership-review-release-scope.test.js:33 | `app` | | | | | unread |
-| CU-791 | test/create-user-hybrid/membership-review-release-scope.test.js:41 | `asyncRoute` | | | | | unread |
-| CU-792 | test/create-user-hybrid/membership-review-release-scope.test.js:47 | `withServer` | | | | | unread |
-| CU-793 | test/create-user-hybrid/membership-review-routes.test.js:22 | `asyncRoute` | | | | | unread |
-| CU-794 | test/create-user-hybrid/membership-review-routes.test.js:24 | `buildApp` | | | | | unread |
-| CU-795 | test/create-user-hybrid/membership-review-routes.test.js:28 | `requireAdmin` | | | | | unread |
-| CU-796 | test/create-user-hybrid/membership-review-routes.test.js:34 | `withServer` | | | | | unread |
-| CU-797 | test/create-user-hybrid/membership-review-routes.test.js:41 | `get` | | | | | unread |
-| CU-798 | test/create-user-hybrid/membership-review-write-readiness-ui.test.js:26 | `read` | | | | | unread |
-| CU-799 | test/create-user-hybrid/membership-review-write-readiness-ui.test.js:30 | `directContext` | | | | | unread |
-| CU-800 | test/create-user-hybrid/membership-review-write-readiness-ui.test.js:31 | `richAd` | | | | | unread |
-| CU-801 | test/create-user-hybrid/membership-review-write-readiness-ui.test.js:37 | `graphGroup` | | | | | unread |
-| CU-802 | test/create-user-hybrid/membership-review-write-readiness-ui.test.js:43 | `loadWorkspace` | | | | | unread |
-| CU-803 | test/create-user-hybrid/membership-review-write-readiness-ui.test.js:55 | `uiElement` | | | | | unread |
-| CU-804 | test/create-user-hybrid/membership-review-write-readiness-ui.test.js:62 | `adMembership` | | | | | unread |
-| CU-805 | test/create-user-hybrid/membership-review-write-readiness-ui.test.js:66 | `graphMembership` | | | | | unread |
-| CU-806 | test/create-user-hybrid/membership-review-write-readiness-ui.test.js:70 | `exchangeDlMembership` | | | | | unread |
-| CU-807 | test/create-user-hybrid/membership-review-write-readiness-ui.test.js:74 | `readyExchangeReadiness` | | | | | unread |
-| CU-808 | test/create-user-hybrid/membership-write-policy.test.js:31 | `restoreEnv` | | | | | unread |
-| CU-809 | test/create-user-hybrid/membership-write-policy.test.js:37 | `clearAll` | | | | | unread |
-| CU-810 | test/create-user-hybrid/membership-write-policy.test.js:38 | `set` | | | | | unread |
-| CU-811 | test/create-user-hybrid/membership-write-policy.test.js:42 | `deniedReason` | | | | | unread |
-| CU-812 | test/create-user-hybrid/membership-write-policy.test.js:290 | `makeApp` | | | | | unread |
-| CU-813 | test/create-user-hybrid/membership-write-policy.test.js:298 | `withServer` | | | | | unread |
-| CU-814 | test/create-user-hybrid/membership-writes.test.js:25 | `makeApp` | | | | | unread |
-| CU-815 | test/create-user-hybrid/membership-writes.test.js:34 | `withServer` | | | | | unread |
-| CU-816 | test/create-user-hybrid/membership-writes.test.js:41 | `issueAdGrant` | | | | | unread |
-| CU-817 | test/create-user-hybrid/membership-writes.test.js:50 | `writeBody` | | | | | unread |
-| CU-818 | test/create-user-hybrid/microsoft-reauth.test.js:26 | `makeApp` | | | | | unread |
-| CU-819 | test/create-user-hybrid/microsoft-reauth.test.js:43 | `withServer` | | | | | unread |
-| CU-820 | test/create-user-hybrid/microsoft-reauth.test.js:50 | `request` | | | | | unread |
-| CU-821 | test/create-user-hybrid/microsoft-reauth.test.js:71 | `jwt` | | | | | unread |
-| CU-822 | test/create-user-hybrid/microsoft-reauth.test.js:75 | `oauthFetch` | | | | | unread |
-| CU-823 | test/create-user-hybrid/microsoft-reauth.test.js:90 | `countGrants` | | | | | unread |
-| CU-824 | test/create-user-hybrid/pending-detail-persistence.test.js:30 | `extractFunction` | | | | | unread |
-| CU-825 | test/create-user-hybrid/pending-detail-persistence.test.js:48 | `makeEl` | | | | | unread |
-| CU-826 | test/create-user-hybrid/pending-detail-persistence.test.js:64 | `querySelector` | | | | | unread |
-| CU-827 | test/create-user-hybrid/pending-detail-persistence.test.js:83 | `makeSandbox` | | | | | unread |
-| CU-828 | test/create-user-hybrid/phase8f2-production-audit.test.js:10 | `read` | | | | | unread |
-| CU-829 | test/create-user-hybrid/review-fixes-round3.test.js:9 | `svc` | | | | | unread |
-| CU-830 | test/create-user-hybrid/review-fixes-round3.test.js:28 | `attempt` | | | | | unread |
-| CU-831 | test/create-user-hybrid/review-fixes.test.js:13 | `fmt` | | | | | unread |
-| CU-832 | test/create-user-hybrid/review-fixes.test.js:52 | `fail` | | | | | unread |
-| CU-833 | test/create-user-hybrid/routes-audit.test.js:51 | `makeApp` | | | | | unread |
-| CU-834 | test/create-user-hybrid/routes-audit.test.js:62 | `GET /create-user-hybrid/api/csrf` | | | | | unread |
-| CU-835 | test/create-user-hybrid/routes-audit.test.js:76 | `withServer` | | | | | unread |
-| CU-836 | test/create-user-hybrid/routes-audit.test.js:83 | `cookieFrom` | | | | | unread |
-| CU-837 | test/create-user-hybrid/routes-audit.test.js:87 | `csrf` | | | | | unread |
-| CU-838 | test/create-user-hybrid/routes-audit.test.js:122 | `GET /session-dump` | | | | | unread |
-| CU-839 | test/create-user-hybrid/routes-audit.test.js:1790 | `attempt` | | | | | unread |
-| CU-840 | test/create-user-hybrid/routes-audit.test.js:1816 | `peer` | | | | | unread |
-| CU-841 | test/create-user-hybrid/security-reset.test.js:15 | `readSource` | | | | | unread |
-| CU-842 | test/create-user-hybrid/stepup-foundation.test.js:19 | `reqFor` | | | | | unread |
-| CU-843 | test/create-user-hybrid/stepup-foundation.test.js:23 | `baseGrantInput` | | | | | unread |
-| CU-844 | test/create-user-hybrid/stepup-foundation.test.js:36 | `expectationFor` | | | | | unread |
-| CU-845 | test/create-user-hybrid/stepup-middleware.test.js:22 | `buildApp` | | | | | unread |
-| CU-846 | test/create-user-hybrid/stepup-middleware.test.js:28 | `POST /sensitive` | | | | | unread |
-| CU-847 | test/create-user-hybrid/stepup-middleware.test.js:33 | `POST /locked` | | | | | unread |
-| CU-848 | test/create-user-hybrid/stepup-middleware.test.js:37 | `POST /idempotent` | | | | | unread |
-| CU-849 | test/create-user-hybrid/stepup-middleware.test.js:45 | `withServer` | | | | | unread |
-| CU-850 | test/create-user-hybrid/stepup-middleware.test.js:52 | `post` | | | | | unread |
-| CU-851 | test/create-user-hybrid/stepup-middleware.test.js:57 | `grantFor` | | | | | unread |
-| CU-852 | test/create-user-hybrid/stepup-mount.test.js:39 | `grantCount` | | | | | unread |
-| CU-853 | test/create-user-hybrid/stepup-mount.test.js:43 | `makeApp` | | | | | unread |
-| CU-854 | test/create-user-hybrid/stepup-mount.test.js:59 | `withServer` | | | | | unread |
-| CU-855 | test/create-user-hybrid/stepup-mount.test.js:66 | `post` | | | | | unread |
-| CU-856 | test/create-user-hybrid/stepup-mount.test.js:69 | `get` | | | | | unread |
-| CU-857 | test/create-user-hybrid/worker-app-only.test.js:39 | `makeGraphTask` | | | | | unread |
-| CU-858 | test/create-user-hybrid/worker-app-only.test.js:61 | `withAppOnlyConfigured` | | | | | unread |
-| CU-859 | test/create-user-hybrid/worker-app-only.test.js:67 | `withAppOnlyUnavailable` | | | | | unread |
-| CU-860 | test/create-user-hybrid/worker-auth-classification.test.js:48 | `makeGraphTask` | | | | | unread |
-| CU-861 | test/create-user-hybrid/worker-auth-classification.test.js:58 | `signedInAdmin` | | | | | unread |
-| CU-862 | test/create-user-hybrid/worker-auth-classification.test.js:62 | `withLicensedGraphUser` | | | | | unread |
-| CU-863 | test/create-user-hybrid/worker-exchange-authority-regression.test.js:60 | `makeExchangeTask` | | | | | unread |
-| CU-864 | test/create-user-hybrid/worker-exchange-authority-regression.test.js:72 | `mockAuthorityRejection` | | | | | unread |
-| CU-865 | test/create-user-hybrid/worker-exchange-authority-regression.test.js:81 | `runWorkerAgainstAuthorityRejection` | | | | | unread |
-| CU-866 | test/create-user-hybrid/worker-recommendations-scopes.test.js:30 | `app` | | | | | unread |
-| CU-867 | test/create-user-hybrid/worker-recommendations-scopes.test.js:43 | `withServer` | | | | | unread |
-| CU-868 | test/create-user-hybrid/worker-recommendations-scopes.test.js:1005 | `clearRedirectEnv` | | | | | unread |
+| CU-496 | public/create-user-hybrid/js/create-user-hybrid.js:51 | `$`: atajos para buscar elementos de la página; React no los necesita | drop | eng |  |  | dropped |
+| CU-497 | public/create-user-hybrid/js/create-user-hybrid.js:52 | `$$`: atajos para buscar elementos de la página; React no los necesita | drop | eng |  |  | dropped |
+| CU-498 | public/create-user-hybrid/js/create-user-hybrid.js:54 | `toast`: avisos, botones con "trabajando…" y mensajes de estado en la pantalla | improve | eng | modules/provisioning/src/web/common.tsx:1 |  | implemented |
+| CU-499 | public/create-user-hybrid/js/create-user-hybrid.js:62 | `setButtonLoading`: avisos, botones con "trabajando…" y mensajes de estado en la pantalla | improve | eng | modules/provisioning/src/web/common.tsx:1 |  | implemented |
+| CU-500 | public/create-user-hybrid/js/create-user-hybrid.js:82 | `statusTarget`: avisos, botones con "trabajando…" y mensajes de estado en la pantalla | improve | eng | modules/provisioning/src/web/common.tsx:1 |  | implemented |
+| CU-501 | public/create-user-hybrid/js/create-user-hybrid.js:95 | `setActionStatus`: avisos, botones con "trabajando…" y mensajes de estado en la pantalla | improve | eng | modules/provisioning/src/web/common.tsx:1 |  | implemented |
+| CU-502 | public/create-user-hybrid/js/create-user-hybrid.js:105 | `withButtonLoading`: avisos, botones con "trabajando…" y mensajes de estado en la pantalla | improve | eng | modules/provisioning/src/web/common.tsx:1 |  | implemented |
+| CU-503 | public/create-user-hybrid/js/create-user-hybrid.js:118 | `api`: llamada a la API con el token de seguridad; V8 usa el cliente de la plataforma | improve | eng | modules/provisioning/src/web/new.tsx:65 |  | implemented |
+| CU-504 | public/create-user-hybrid/js/create-user-hybrid.js:135 | `esc`: escape de HTML y tabla armada a mano; React y el componente de tabla de la plataforma lo hacen | drop | eng |  |  | dropped |
+| CU-505 | public/create-user-hybrid/js/create-user-hybrid.js:139 | `table`: escape de HTML y tabla armada a mano; React y el componente de tabla de la plataforma lo hacen | drop | eng |  |  | dropped |
+| CU-506 | public/create-user-hybrid/js/create-user-hybrid.js:144 | `setView`: cambio de pestaña dentro del módulo (Crear, Pendientes, Revisión, Actividad, Ajustes); V8 usa pestañas con permisos | improve | eng | modules/provisioning/src/web/common.tsx:1 |  | implemented |
+| CU-507 | public/create-user-hybrid/js/create-user-hybrid.js:163 | `formJson`: lee el formulario a un objeto | drop | eng |  |  | dropped |
+| CU-508 | public/create-user-hybrid/js/create-user-hybrid.js:165 | `healthItems`: estado de salud: Microsoft, AD, modo simulación, buzones y Exchange solo lectura; V8 tiene su página de Salud con comprobar y probar Exchange | improve | eng | modules/provisioning/src/web/health.tsx:1 |  | implemented |
+| CU-509 | public/create-user-hybrid/js/create-user-hybrid.js:179 | `exchangeReadinessItems`: estado de salud: Microsoft, AD, modo simulación, buzones y Exchange solo lectura; V8 tiene su página de Salud con comprobar y probar Exchange | improve | eng | modules/provisioning/src/web/health.tsx:1 |  | implemented |
+| CU-510 | public/create-user-hybrid/js/create-user-hybrid.js:199 | `loadHealth`: estado de salud: Microsoft, AD, modo simulación, buzones y Exchange solo lectura; V8 tiene su página de Salud con comprobar y probar Exchange | improve | eng | modules/provisioning/src/web/health.tsx:1 |  | implemented |
+| CU-511 | public/create-user-hybrid/js/create-user-hybrid.js:220 | `reconcileStepUpIdentity`: descarta la autorización si cambia la persona; V8 pide la contraseña en cada cambio | drop | eng |  |  | dropped |
+| CU-512 | public/create-user-hybrid/js/create-user-hybrid.js:231 | `showLogin`: pantalla de inicio de sesión del módulo y barra con quién entró; V8 usa el inicio de sesión de la plataforma | drop | eng |  |  | dropped |
+| CU-513 | public/create-user-hybrid/js/create-user-hybrid.js:238 | `showApp`: pantalla de inicio de sesión del módulo y barra con quién entró; V8 usa el inicio de sesión de la plataforma | drop | eng |  |  | dropped |
+| CU-514 | public/create-user-hybrid/js/create-user-hybrid.js:244 | `adLogin`: inicio de sesión con la cuenta de administrador de AD del operador y su sesión del módulo; V8 usa el usuario de la plataforma y pide la credencial de AD solo al crear (ADR 0010) | drop | eng |  |  | dropped |
+| CU-515 | public/create-user-hybrid/js/create-user-hybrid.js:269 | `microsoftLogin`: inicio de sesión de Microsoft en ventana emergente con espera; V8 usa la conexión de aplicación | drop | eng |  |  | dropped |
+| CU-516 | public/create-user-hybrid/js/create-user-hybrid.js:289 | `onConnected`: inicio de sesión de Microsoft en ventana emergente con espera; V8 usa la conexión de aplicación | drop | eng |  |  | dropped |
+| CU-517 | public/create-user-hybrid/js/create-user-hybrid.js:297 | `finalCheck`: inicio de sesión de Microsoft en ventana emergente con espera; V8 usa la conexión de aplicación | drop | eng |  |  | dropped |
+| CU-518 | public/create-user-hybrid/js/create-user-hybrid.js:338 | `microsoftPopupProgress`: inicio de sesión de Microsoft en ventana emergente con espera; V8 usa la conexión de aplicación | drop | eng |  |  | dropped |
+| CU-519 | public/create-user-hybrid/js/create-user-hybrid.js:345 | `logout`: cierre de sesión de Microsoft y de AD del módulo | drop | eng |  |  | dropped |
+| CU-520 | public/create-user-hybrid/js/create-user-hybrid.js:354 | `adLogout`: cierre de sesión de Microsoft y de AD del módulo | drop | eng |  |  | dropped |
+| CU-521 | public/create-user-hybrid/js/create-user-hybrid.js:364 | `progressiveUsers`: búsqueda de usuarios por texto para copiar de uno existente | improve | eng | modules/provisioning/src/web/new.tsx:66 |  | implemented |
+| CU-522 | public/create-user-hybrid/js/create-user-hybrid.js:371 | `loadScopes`: listas de departamentos, oficinas, cargos y unidades organizativas; V8 las pide según el departamento y la oficina elegidos | improve | eng | modules/provisioning/src/web/new.tsx:101 |  | implemented |
+| CU-523 | public/create-user-hybrid/js/create-user-hybrid.js:378 | `loadOUs`: listas de departamentos, oficinas, cargos y unidades organizativas; V8 las pide según el departamento y la oficina elegidos | improve | eng | modules/provisioning/src/web/new.tsx:101 |  | implemented |
+| CU-524 | public/create-user-hybrid/js/create-user-hybrid.js:385 | `refreshScopeLists`: listas de departamentos, oficinas, cargos y unidades organizativas; V8 las pide según el departamento y la oficina elegidos | improve | eng | modules/provisioning/src/web/new.tsx:101 |  | implemented |
+| CU-525 | public/create-user-hybrid/js/create-user-hybrid.js:395 | `copyText`: copiar el usuario y la contraseña temporal | improve | eng | modules/provisioning/src/web/detail.tsx:45 |  | implemented |
+| CU-526 | public/create-user-hybrid/js/create-user-hybrid.js:404 | `showCredentialModal`: ventana con el usuario y la contraseña temporal una sola vez; V8 muestra la contraseña en el detalle de la solicitud una sola vez y la borra | improve | eng | modules/provisioning/src/web/detail.tsx:45 |  | implemented |
+| CU-527 | public/create-user-hybrid/js/create-user-hybrid.js:424 | `cleanupAndReset`: ventana con el usuario y la contraseña temporal una sola vez; V8 muestra la contraseña en el detalle de la solicitud una sola vez y la borra | improve | eng | modules/provisioning/src/web/detail.tsx:45 |  | implemented |
+| CU-528 | public/create-user-hybrid/js/create-user-hybrid.js:441 | `handleBackdrop`: ventana con el usuario y la contraseña temporal una sola vez; V8 muestra la contraseña en el detalle de la solicitud una sola vez y la borra | improve | eng | modules/provisioning/src/web/detail.tsx:45 |  | implemented |
+| CU-529 | public/create-user-hybrid/js/create-user-hybrid.js:445 | `handleKeydown`: ventana con el usuario y la contraseña temporal una sola vez; V8 muestra la contraseña en el detalle de la solicitud una sola vez y la borra | improve | eng | modules/provisioning/src/web/detail.tsx:45 |  | implemented |
+| CU-530 | public/create-user-hybrid/js/create-user-hybrid.js:467 | `showAdPasswordModal`: ventana que pide de nuevo la contraseña de administrador de AD para crear; V8 la pide en el formulario con el usuario | improve | eng | modules/provisioning/src/web/new.tsx:44 |  | implemented |
+| CU-531 | public/create-user-hybrid/js/create-user-hybrid.js:494 | `clearAndClose`: ventana que pide de nuevo la contraseña de administrador de AD para crear; V8 la pide en el formulario con el usuario | improve | eng | modules/provisioning/src/web/new.tsx:44 |  | implemented |
+| CU-532 | public/create-user-hybrid/js/create-user-hybrid.js:501 | `handleConfirm`: ventana que pide de nuevo la contraseña de administrador de AD para crear; V8 la pide en el formulario con el usuario | improve | eng | modules/provisioning/src/web/new.tsx:44 |  | implemented |
+| CU-533 | public/create-user-hybrid/js/create-user-hybrid.js:514 | `handleCancel`: ventana que pide de nuevo la contraseña de administrador de AD para crear; V8 la pide en el formulario con el usuario | improve | eng | modules/provisioning/src/web/new.tsx:44 |  | implemented |
+| CU-534 | public/create-user-hybrid/js/create-user-hybrid.js:516 | `handleKeydown`: ventana que pide de nuevo la contraseña de administrador de AD para crear; V8 la pide en el formulario con el usuario | improve | eng | modules/provisioning/src/web/new.tsx:44 |  | implemented |
+| CU-535 | public/create-user-hybrid/js/create-user-hybrid.js:524 | `handleBackdrop`: ventana que pide de nuevo la contraseña de administrador de AD para crear; V8 la pide en el formulario con el usuario | improve | eng | modules/provisioning/src/web/new.tsx:44 |  | implemented |
+| CU-536 | public/create-user-hybrid/js/create-user-hybrid.js:528 | `handleToggle`: ventana que pide de nuevo la contraseña de administrador de AD para crear; V8 la pide en el formulario con el usuario | improve | eng | modules/provisioning/src/web/new.tsx:44 |  | implemented |
+| CU-537 | public/create-user-hybrid/js/create-user-hybrid.js:535 | `cleanup`: ventana que pide de nuevo la contraseña de administrador de AD para crear; V8 la pide en el formulario con el usuario | improve | eng | modules/provisioning/src/web/new.tsx:44 |  | implemented |
+| CU-538 | public/create-user-hybrid/js/create-user-hybrid.js:560 | `resetAdAttributeState`: los atributos heredados del usuario copiado se pueden cambiar y se marcan "heredado" o "cambiado"; V8 copia el rol y deja editar | improve | eng | modules/provisioning/src/web/new.tsx:201 |  | implemented |
+| CU-539 | public/create-user-hybrid/js/create-user-hybrid.js:576 | `handleTemplateSelected`: los atributos heredados del usuario copiado se pueden cambiar y se marcan "heredado" o "cambiado"; V8 copia el rol y deja editar | improve | eng | modules/provisioning/src/web/new.tsx:201 |  | implemented |
+| CU-540 | public/create-user-hybrid/js/create-user-hybrid.js:598 | `handleIdentityChanged`: los atributos heredados del usuario copiado se pueden cambiar y se marcan "heredado" o "cambiado"; V8 copia el rol y deja editar | improve | eng | modules/provisioning/src/web/new.tsx:201 |  | implemented |
+| CU-541 | public/create-user-hybrid/js/create-user-hybrid.js:604 | `handleAttributeChanged`: los atributos heredados del usuario copiado se pueden cambiar y se marcan "heredado" o "cambiado"; V8 copia el rol y deja editar | improve | eng | modules/provisioning/src/web/new.tsx:201 |  | implemented |
+| CU-542 | public/create-user-hybrid/js/create-user-hybrid.js:617 | `resolveProvisioningValues`: los atributos heredados del usuario copiado se pueden cambiar y se marcan "heredado" o "cambiado"; V8 copia el rol y deja editar | improve | eng | modules/provisioning/src/web/new.tsx:201 |  | implemented |
+| CU-543 | public/create-user-hybrid/js/create-user-hybrid.js:620 | `resolve`: atributos del plan que se resuelven al elegir la plantilla (departamento, oficina, cargo, empresa, OU) | improve | eng | modules/provisioning/src/web/new.tsx:201 |  | implemented |
+| CU-544 | public/create-user-hybrid/js/create-user-hybrid.js:637 | `updateFieldBadge`: atributos del plan que se resuelven al elegir la plantilla (departamento, oficina, cargo, empresa, OU) | improve | eng | modules/provisioning/src/web/new.tsx:201 |  | implemented |
+| CU-545 | public/create-user-hybrid/js/create-user-hybrid.js:656 | `updateFieldBadges`: atributos del plan que se resuelven al elegir la plantilla (departamento, oficina, cargo, empresa, OU) | improve | eng | modules/provisioning/src/web/new.tsx:201 |  | implemented |
+| CU-546 | public/create-user-hybrid/js/create-user-hybrid.js:660 | `canResolveAdAttributes`: atributos del plan que se resuelven al elegir la plantilla (departamento, oficina, cargo, empresa, OU) | improve | eng | modules/provisioning/src/web/new.tsx:201 |  | implemented |
+| CU-547 | public/create-user-hybrid/js/create-user-hybrid.js:667 | `updateAdAttributesSummary`: atributos del plan que se resuelven al elegir la plantilla (departamento, oficina, cargo, empresa, OU) | improve | eng | modules/provisioning/src/web/new.tsx:201 |  | implemented |
+| CU-548 | public/create-user-hybrid/js/create-user-hybrid.js:679 | `shouldAutoExpandAdAttributes`: atributos del plan que se resuelven al elegir la plantilla (departamento, oficina, cargo, empresa, OU) | improve | eng | modules/provisioning/src/web/new.tsx:201 |  | implemented |
+| CU-549 | public/create-user-hybrid/js/create-user-hybrid.js:687 | `setAdAttributesOpen`: atributos del plan que se resuelven al elegir la plantilla (departamento, oficina, cargo, empresa, OU) | improve | eng | modules/provisioning/src/web/new.tsx:201 |  | implemented |
+| CU-550 | public/create-user-hybrid/js/create-user-hybrid.js:696 | `updateAdAttributesDisclosure`: atributos del plan que se resuelven al elegir la plantilla (departamento, oficina, cargo, empresa, OU) | improve | eng | modules/provisioning/src/web/new.tsx:201 |  | implemented |
+| CU-551 | public/create-user-hybrid/js/create-user-hybrid.js:703 | `resolveAdAttributesFromTemplateIfReady`: atributos del plan que se resuelven al elegir la plantilla (departamento, oficina, cargo, empresa, OU) | improve | eng | modules/provisioning/src/web/new.tsx:201 |  | implemented |
+| CU-552 | public/create-user-hybrid/js/create-user-hybrid.js:722 | `updateGeneratedAccountPreview`: vista previa de la cuenta (nombre, usuario, UPN, contraseña automática, OU); V8 la muestra al revisar el plan | improve | eng | modules/provisioning/src/web/new.tsx:90 |  | implemented |
+| CU-553 | public/create-user-hybrid/js/create-user-hybrid.js:728 | `set`: vista previa de la cuenta (nombre, usuario, UPN, contraseña automática, OU); V8 la muestra al revisar el plan | improve | eng | modules/provisioning/src/web/new.tsx:90 |  | implemented |
+| CU-554 | public/create-user-hybrid/js/create-user-hybrid.js:770 | `resetGeneratedAccountPreview`: vista previa de la cuenta (nombre, usuario, UPN, contraseña automática, OU); V8 la muestra al revisar el plan | improve | eng | modules/provisioning/src/web/new.tsx:90 |  | implemented |
+| CU-555 | public/create-user-hybrid/js/create-user-hybrid.js:790 | `buildPreviewPayload`: arma los datos de la vista previa y de la creación | improve | eng | modules/provisioning/src/web/new.tsx:49 |  | implemented |
+| CU-556 | public/create-user-hybrid/js/create-user-hybrid.js:810 | `buildCreatePayload`: arma los datos de la vista previa y de la creación | improve | eng | modules/provisioning/src/web/new.tsx:49 |  | implemented |
+| CU-557 | public/create-user-hybrid/js/create-user-hybrid.js:819 | `requiredMissing`: campos obligatorios: nombre y apellido, y departamento; oficina y cargo para crear sin plantilla | improve | eng | modules/provisioning/src/web/new.tsx:201 |  | implemented |
+| CU-558 | public/create-user-hybrid/js/create-user-hybrid.js:830 | `requiredForCreate`: campos obligatorios: nombre y apellido, y departamento; oficina y cargo para crear sin plantilla | improve | eng | modules/provisioning/src/web/new.tsx:201 |  | implemented |
+| CU-559 | public/create-user-hybrid/js/create-user-hybrid.js:837 | `setPlanStatus`: el plan se arma solo al escribir con una espera de 650 ms; V8 lo arma con el botón "Revisar plan" y no guarda lo viejo | improve | eng | modules/provisioning/src/web/new.tsx:90 |  | implemented |
+| CU-560 | public/create-user-hybrid/js/create-user-hybrid.js:845 | `schedulePreview`: el plan se arma solo al escribir con una espera de 650 ms; V8 lo arma con el botón "Revisar plan" y no guarda lo viejo | improve | eng | modules/provisioning/src/web/new.tsx:90 |  | implemented |
+| CU-561 | public/create-user-hybrid/js/create-user-hybrid.js:873 | `manualCloudStatusText`: texto de recomendaciones de la nube por usuarios similares con su alcance (exacto, departamento y oficina, departamento) | improve | eng | modules/provisioning/src/web/new.tsx:106 |  | implemented |
+| CU-562 | public/create-user-hybrid/js/create-user-hybrid.js:889 | `runProvisioningPreview`: pide el plan, vuelve a pedirlo si el formulario cambió y carga los buzones aparte; V8 pide todo junto y compara la versión del plan | improve | eng | modules/provisioning/src/web/new.tsx:90 |  | implemented |
+| CU-563 | public/create-user-hybrid/js/create-user-hybrid.js:978 | `cloudKey`: llave y ediciones del plan | improve | eng | modules/provisioning/src/web/new.tsx:163 |  | implemented |
+| CU-564 | public/create-user-hybrid/js/create-user-hybrid.js:982 | `planEdits`: llave y ediciones del plan | improve | eng | modules/provisioning/src/web/new.tsx:163 |  | implemented |
+| CU-565 | public/create-user-hybrid/js/create-user-hybrid.js:988 | `createBlocked`: el botón de crear se activa solo con un plan correcto, igual al formulario y con lo privilegiado resuelto; V8 pide revisar el plan y falla si cambió | improve | eng | modules/provisioning/src/web/new.tsx:91 |  | implemented |
+| CU-566 | public/create-user-hybrid/js/create-user-hybrid.js:994 | `updateCreateGate`: el botón de crear se activa solo con un plan correcto, igual al formulario y con lo privilegiado resuelto; V8 pide revisar el plan y falla si cambió | improve | eng | modules/provisioning/src/web/new.tsx:91 |  | implemented |
+| CU-567 | public/create-user-hybrid/js/create-user-hybrid.js:1001 | `privilegedConfirmation`: grupos privilegiados: se avisa, se rechazan los no autorizados y se pide motivo; V8 pide la contraseña de la persona en vez de un código de dos pasos (CU-385) | improve | eng | modules/provisioning/src/web/new.tsx:44 |  | implemented |
+| CU-568 | public/create-user-hybrid/js/create-user-hybrid.js:1008 | `privilegedBlocked`: grupos privilegiados: se avisa, se rechazan los no autorizados y se pide motivo; V8 pide la contraseña de la persona en vez de un código de dos pasos (CU-385) | improve | eng | modules/provisioning/src/web/new.tsx:44 |  | implemented |
+| CU-569 | public/create-user-hybrid/js/create-user-hybrid.js:1018 | `clearPrivilegedInputs`: grupos privilegiados: se avisa, se rechazan los no autorizados y se pide motivo; V8 pide la contraseña de la persona en vez de un código de dos pasos (CU-385) | improve | eng | modules/provisioning/src/web/new.tsx:44 |  | implemented |
+| CU-570 | public/create-user-hybrid/js/create-user-hybrid.js:1023 | `renderPrivilegedBox`: grupos privilegiados: se avisa, se rechazan los no autorizados y se pide motivo; V8 pide la contraseña de la persona en vez de un código de dos pasos (CU-385) | improve | eng | modules/provisioning/src/web/new.tsx:44 |  | implemented |
+| CU-571 | public/create-user-hybrid/js/create-user-hybrid.js:1030 | `names`: grupos privilegiados: se avisa, se rechazan los no autorizados y se pide motivo; V8 pide la contraseña de la persona en vez de un código de dos pasos (CU-385) | improve | eng | modules/provisioning/src/web/new.tsx:44 |  | implemented |
+| CU-572 | public/create-user-hybrid/js/create-user-hybrid.js:1043 | `refreshPrivileged`: grupos privilegiados: se avisa, se rechazan los no autorizados y se pide motivo; V8 pide la contraseña de la persona en vez de un código de dos pasos (CU-385) | improve | eng | modules/provisioning/src/web/new.tsx:44 |  | implemented |
+| CU-573 | public/create-user-hybrid/js/create-user-hybrid.js:1070 | `sharedMailboxGroupKey`: aviso de buzones y claves de identidad de la plantilla | improve | eng | modules/provisioning/src/web/new.tsx:106 |  | implemented |
+| CU-574 | public/create-user-hybrid/js/create-user-hybrid.js:1074 | `isSharedMailboxWarning`: aviso de buzones y claves de identidad de la plantilla | improve | eng | modules/provisioning/src/web/new.tsx:106 |  | implemented |
+| CU-575 | public/create-user-hybrid/js/create-user-hybrid.js:1079 | `warningText`: aviso de buzones y claves de identidad de la plantilla | improve | eng | modules/provisioning/src/web/new.tsx:106 |  | implemented |
+| CU-576 | public/create-user-hybrid/js/create-user-hybrid.js:1083 | `mergeWarnings`: aviso de buzones y claves de identidad de la plantilla | improve | eng | modules/provisioning/src/web/new.tsx:106 |  | implemented |
+| CU-577 | public/create-user-hybrid/js/create-user-hybrid.js:1094 | `templateIdentityHints`: aviso de buzones y claves de identidad de la plantilla | improve | eng | modules/provisioning/src/web/new.tsx:106 |  | implemented |
+| CU-578 | public/create-user-hybrid/js/create-user-hybrid.js:1104 | `loadSharedMailboxPreview`: los buzones compartidos de la plantilla se cargan aparte y se consulta cada 5 segundos hasta que la caché esté lista, con su estado (fresca, vieja, atascada, sincronizando); V8 los lee de la caché y muestra su estado y hora | improve | eng | modules/provisioning/src/web/new.tsx:369 |  | implemented |
+| CU-579 | public/create-user-hybrid/js/create-user-hybrid.js:1138 | `stopSharedMailboxPolling`: los buzones compartidos de la plantilla se cargan aparte y se consulta cada 5 segundos hasta que la caché esté lista, con su estado (fresca, vieja, atascada, sincronizando); V8 los lee de la caché y muestra su estado y hora | improve | eng | modules/provisioning/src/web/new.tsx:369 |  | implemented |
+| CU-580 | public/create-user-hybrid/js/create-user-hybrid.js:1144 | `shouldPollSharedMailbox`: los buzones compartidos de la plantilla se cargan aparte y se consulta cada 5 segundos hasta que la caché esté lista, con su estado (fresca, vieja, atascada, sincronizando); V8 los lee de la caché y muestra su estado y hora | improve | eng | modules/provisioning/src/web/new.tsx:369 |  | implemented |
+| CU-581 | public/create-user-hybrid/js/create-user-hybrid.js:1150 | `updateSharedMailboxPolling`: los buzones compartidos de la plantilla se cargan aparte y se consulta cada 5 segundos hasta que la caché esté lista, con su estado (fresca, vieja, atascada, sincronizando); V8 los lee de la caché y muestra su estado y hora | improve | eng | modules/provisioning/src/web/new.tsx:369 |  | implemented |
+| CU-582 | public/create-user-hybrid/js/create-user-hybrid.js:1159 | `sharedMailboxStatusHtml`: los buzones compartidos de la plantilla se cargan aparte y se consulta cada 5 segundos hasta que la caché esté lista, con su estado (fresca, vieja, atascada, sincronizando); V8 los lee de la caché y muestra su estado y hora | improve | eng | modules/provisioning/src/web/new.tsx:369 |  | implemented |
+| CU-583 | public/create-user-hybrid/js/create-user-hybrid.js:1212 | `compactDecisionBadges`: lista compacta de elementos con etiquetas "requerido", "sugerido" y porcentaje, y secciones plegables; V8 muestra casillas por tipo con el porcentaje | improve | eng | modules/provisioning/src/web/new.tsx:346 |  | implemented |
+| CU-584 | public/create-user-hybrid/js/create-user-hybrid.js:1226 | `compactAdItem`: lista compacta de elementos con etiquetas "requerido", "sugerido" y porcentaje, y secciones plegables; V8 muestra casillas por tipo con el porcentaje | improve | eng | modules/provisioning/src/web/new.tsx:346 |  | implemented |
+| CU-585 | public/create-user-hybrid/js/create-user-hybrid.js:1235 | `compactCloudItem`: lista compacta de elementos con etiquetas "requerido", "sugerido" y porcentaje, y secciones plegables; V8 muestra casillas por tipo con el porcentaje | improve | eng | modules/provisioning/src/web/new.tsx:346 |  | implemented |
+| CU-586 | public/create-user-hybrid/js/create-user-hybrid.js:1245 | `compactSharedMailboxGroup`: lista compacta de elementos con etiquetas "requerido", "sugerido" y porcentaje, y secciones plegables; V8 muestra casillas por tipo con el porcentaje | improve | eng | modules/provisioning/src/web/new.tsx:346 |  | implemented |
+| CU-587 | public/create-user-hybrid/js/create-user-hybrid.js:1256 | `buildCollapsibleSection`: lista compacta de elementos con etiquetas "requerido", "sugerido" y porcentaje, y secciones plegables; V8 muestra casillas por tipo con el porcentaje | improve | eng | modules/provisioning/src/web/new.tsx:346 |  | implemented |
+| CU-588 | public/create-user-hybrid/js/create-user-hybrid.js:1262 | `buildCloudSectionsByType`: lista de elementos de la nube separados por tipo; los de baja confianza ("solo evidencia") van en una sección aparte plegada; V8 los oculta y esa diferencia es la pregunta CU-394 | keep | eng | modules/provisioning/src/web/new.tsx:346 |  | implemented |
+| CU-589 | public/create-user-hybrid/js/create-user-hybrid.js:1267 | `isShared`: lista de elementos de la nube separados por tipo; los de baja confianza ("solo evidencia") van en una sección aparte plegada; V8 los oculta y esa diferencia es la pregunta CU-394 | keep | eng | modules/provisioning/src/web/new.tsx:346 |  | implemented |
+| CU-590 | public/create-user-hybrid/js/create-user-hybrid.js:1296 | `bindCollapsibles`: abre y cierra secciones del plan | drop | eng |  |  | dropped |
+| CU-591 | public/create-user-hybrid/js/create-user-hybrid.js:1311 | `bindRemoveButtons`: quitar y agregar a mano grupos de AD y de la nube desde búsqueda; V8 agrega solo lo encontrado por la búsqueda (no acepta un nombre escrito a mano ni los dinámicos) | improve | eng | modules/provisioning/src/web/new.tsx:173 |  | implemented |
+| CU-592 | public/create-user-hybrid/js/create-user-hybrid.js:1332 | `bindAdAddControls`: quitar y agregar a mano grupos de AD y de la nube desde búsqueda; V8 agrega solo lo encontrado por la búsqueda (no acepta un nombre escrito a mano ni los dinámicos) | improve | eng | modules/provisioning/src/web/new.tsx:173 |  | implemented |
+| CU-593 | public/create-user-hybrid/js/create-user-hybrid.js:1368 | `bindCloudAddControls`: quitar y agregar a mano grupos de AD y de la nube desde búsqueda; V8 agrega solo lo encontrado por la búsqueda (no acepta un nombre escrito a mano ni los dinámicos) | improve | eng | modules/provisioning/src/web/new.tsx:173 |  | implemented |
+| CU-594 | public/create-user-hybrid/js/create-user-hybrid.js:1412 | `renderPlan`: muestra el plan con resumen, advertencias, grupos de AD, de la nube y buzones | improve | eng | modules/provisioning/src/web/new.tsx:201 |  | implemented |
+| CU-595 | public/create-user-hybrid/js/create-user-hybrid.js:1476 | `initCreateUserWorkflow`: reinicia el formulario después de crear | improve | eng | modules/provisioning/src/web/new.tsx:48 |  | implemented |
+| CU-596 | public/create-user-hybrid/js/create-user-hybrid.js:1539 | `createUser`: crea el usuario con el plan, el motivo y la contraseña; en simulación no crea nada y lo dice; si algo falla queda parcial con el motivo | improve | eng | modules/provisioning/src/web/new.tsx:91 |  | implemented |
+| CU-597 | public/create-user-hybrid/js/create-user-hybrid.js:1565 | `resetAfterSuccess`: crea el usuario con el plan, el motivo y la contraseña; en simulación no crea nada y lo dice; si algo falla queda parcial con el motivo | improve | eng | modules/provisioning/src/web/new.tsx:91 |  | implemented |
+| CU-598 | public/create-user-hybrid/js/create-user-hybrid.js:1608 | `renderPrivilegedList`: lista de grupos privilegiados que se pueden asignar, con alta y baja y motivo; V8 la guarda con motivo y contraseña | improve | eng | modules/provisioning/src/web/settings.tsx:104 |  | implemented |
+| CU-599 | public/create-user-hybrid/js/create-user-hybrid.js:1626 | `loadPrivilegedList`: lista de grupos privilegiados que se pueden asignar, con alta y baja y motivo; V8 la guarda con motivo y contraseña | improve | eng | modules/provisioning/src/web/settings.tsx:104 |  | implemented |
+| CU-600 | public/create-user-hybrid/js/create-user-hybrid.js:1636 | `bindPrivilegedList`: lista de grupos privilegiados que se pueden asignar, con alta y baja y motivo; V8 la guarda con motivo y contraseña | improve | eng | modules/provisioning/src/web/settings.tsx:104 |  | implemented |
+| CU-601 | public/create-user-hybrid/js/create-user-hybrid.js:1676 | `cloudTypeLabel`: nombre del tipo de grupo y del permiso | improve | eng | modules/provisioning/src/web/texts.ts:60 |  | implemented |
+| CU-602 | public/create-user-hybrid/js/create-user-hybrid.js:1681 | `permissionLabel`: nombre del tipo de grupo y del permiso | improve | eng | modules/provisioning/src/web/texts.ts:60 |  | implemented |
+| CU-603 | public/create-user-hybrid/js/create-user-hybrid.js:1690 | `renderTaskView`: detalle de una tarea con resumen, aplicados, ya miembro, fallidos y esperando por elemento; V8 muestra cada elemento con su estado, intentos y error | improve | eng | modules/provisioning/src/web/detail.tsx:69 |  | implemented |
+| CU-604 | public/create-user-hybrid/js/create-user-hybrid.js:1698 | `memberRow`: detalle de una tarea con resumen, aplicados, ya miembro, fallidos y esperando por elemento; V8 muestra cada elemento con su estado, intentos y error | improve | eng | modules/provisioning/src/web/detail.tsx:69 |  | implemented |
+| CU-605 | public/create-user-hybrid/js/create-user-hybrid.js:1765 | `pendingBlockingCondition`: qué espera una tarea (sincronización, licencia, buzón, inicio de sesión, permisos de Exchange, límite de intentos) con su explicación; V8 muestra el motivo de cada tarea | improve | eng | modules/provisioning/src/web/detail.tsx:69 |  | implemented |
+| CU-606 | public/create-user-hybrid/js/create-user-hybrid.js:1784 | `pendingDiagnostics`: diagnóstico técnico de la tarea (heartbeat, modo de autenticación, normalizado) | drop | eng |  |  | dropped |
+| CU-607 | public/create-user-hybrid/js/create-user-hybrid.js:1804 | `isPendingActive`: estados activo, terminado y fallido de una tarea | improve | eng | modules/provisioning/src/web/detail.tsx:73 |  | implemented |
+| CU-608 | public/create-user-hybrid/js/create-user-hybrid.js:1805 | `isPendingCompleted`: estados activo, terminado y fallido de una tarea | improve | eng | modules/provisioning/src/web/detail.tsx:73 |  | implemented |
+| CU-609 | public/create-user-hybrid/js/create-user-hybrid.js:1806 | `isPendingFailed`: estados activo, terminado y fallido de una tarea | improve | eng | modules/provisioning/src/web/detail.tsx:73 |  | implemented |
+| CU-610 | public/create-user-hybrid/js/create-user-hybrid.js:1808 | `pendingTasksHaveActiveStatus`: estados activo, terminado y fallido de una tarea | improve | eng | modules/provisioning/src/web/detail.tsx:73 |  | implemented |
+| CU-611 | public/create-user-hybrid/js/create-user-hybrid.js:1815 | `stopPendingPolling`: actualiza la lista cada 5 segundos si hay tareas activas y cada 60 si no; V8 actualiza el detalle mientras se crea | improve | eng | modules/provisioning/src/web/detail.tsx:19 |  | implemented |
+| CU-612 | public/create-user-hybrid/js/create-user-hybrid.js:1820 | `updatePendingPolling`: actualiza la lista cada 5 segundos si hay tareas activas y cada 60 si no; V8 actualiza el detalle mientras se crea | improve | eng | modules/provisioning/src/web/detail.tsx:19 |  | implemented |
+| CU-613 | public/create-user-hybrid/js/create-user-hybrid.js:1847 | `pendingActionButtons`: botones Ver, Reintentar y Cancelar de una tarea; V8 reintenta y cancela desde el detalle | improve | eng | modules/provisioning/src/web/detail.tsx:77 |  | implemented |
+| CU-614 | public/create-user-hybrid/js/create-user-hybrid.js:1877 | `clearStepUpPassword`: ventana de confirmación de identidad por operación (concesión de AD o Microsoft); V8 pide la contraseña de la persona en cada cambio | drop | eng |  |  | dropped |
+| CU-615 | public/create-user-hybrid/js/create-user-hybrid.js:1883 | `discardStepUpGrant`: ventana de confirmación de identidad por operación (concesión de AD o Microsoft); V8 pide la contraseña de la persona en cada cambio | drop | eng |  |  | dropped |
+| CU-616 | public/create-user-hybrid/js/create-user-hybrid.js:1887 | `setStepUpError`: ventana de confirmación de identidad por operación (concesión de AD o Microsoft); V8 pide la contraseña de la persona en cada cambio | drop | eng |  |  | dropped |
+| CU-617 | public/create-user-hybrid/js/create-user-hybrid.js:1894 | `closeStepUp`: ventana de confirmación de identidad por operación (concesión de AD o Microsoft); V8 pide la contraseña de la persona en cada cambio | drop | eng |  |  | dropped |
+| CU-618 | public/create-user-hybrid/js/create-user-hybrid.js:1912 | `requestStepUp`: pide y aplica la concesión | drop | eng |  |  | dropped |
+| CU-619 | public/create-user-hybrid/js/create-user-hybrid.js:1947 | `applyGrant`: pide y aplica la concesión | drop | eng |  |  | dropped |
+| CU-620 | public/create-user-hybrid/js/create-user-hybrid.js:1953 | `submitAdStepUp`: concesión de AD y de Microsoft con reautenticación por ventana emergente; V8 pide la contraseña de la plataforma | drop | eng |  |  | dropped |
+| CU-621 | public/create-user-hybrid/js/create-user-hybrid.js:1979 | `requestAdStepUpDirect`: concesión de AD y de Microsoft con reautenticación por ventana emergente; V8 pide la contraseña de la plataforma | drop | eng |  |  | dropped |
+| CU-622 | public/create-user-hybrid/js/create-user-hybrid.js:1999 | `startMicrosoftStepUp`: concesión de AD y de Microsoft con reautenticación por ventana emergente; V8 pide la contraseña de la plataforma | drop | eng |  |  | dropped |
+| CU-623 | public/create-user-hybrid/js/create-user-hybrid.js:2035 | `wireStepUp`: concesión de AD y de Microsoft con reautenticación por ventana emergente; V8 pide la contraseña de la plataforma | drop | eng |  |  | dropped |
+| CU-624 | public/create-user-hybrid/js/create-user-hybrid.js:2063 | `initMembershipReview`: abre la revisión de membresías | improve | eng | modules/provisioning/src/membership-api.ts:80 |  | implemented |
+| CU-625 | public/create-user-hybrid/js/create-user-hybrid.js:2096 | `pendingDrawerEls`: panel lateral con el detalle de una tarea, que no se cierra al actualizar; V8 es una página de detalle | improve | eng | modules/provisioning/src/web/detail.tsx:1 |  | implemented |
+| CU-626 | public/create-user-hybrid/js/create-user-hybrid.js:2104 | `renderPendingDetail`: panel lateral con el detalle de una tarea, que no se cierra al actualizar; V8 es una página de detalle | improve | eng | modules/provisioning/src/web/detail.tsx:1 |  | implemented |
+| CU-627 | public/create-user-hybrid/js/create-user-hybrid.js:2130 | `openPendingDetail`: panel lateral con el detalle de una tarea, que no se cierra al actualizar; V8 es una página de detalle | improve | eng | modules/provisioning/src/web/detail.tsx:1 |  | implemented |
+| CU-628 | public/create-user-hybrid/js/create-user-hybrid.js:2153 | `closePendingDetail`: panel lateral con el detalle de una tarea, que no se cierra al actualizar; V8 es una página de detalle | improve | eng | modules/provisioning/src/web/detail.tsx:1 |  | implemented |
+| CU-629 | public/create-user-hybrid/js/create-user-hybrid.js:2165 | `wirePendingDrawer`: panel lateral con el detalle de una tarea, que no se cierra al actualizar; V8 es una página de detalle | improve | eng | modules/provisioning/src/web/detail.tsx:1 |  | implemented |
+| CU-630 | public/create-user-hybrid/js/create-user-hybrid.js:2177 | `renderPendingList`: lista de tareas con filtro por estado (todas, activas, terminadas, fallidas), conteos, mensaje y reintento; V8 lista las solicitudes con su estado y abre el detalle con las tareas | improve | eng | modules/provisioning/src/web/list.tsx:23 |  | implemented |
+| CU-631 | public/create-user-hybrid/js/create-user-hybrid.js:2188 | `fBtn`: lista de tareas con filtro por estado (todas, activas, terminadas, fallidas), conteos, mensaje y reintento; V8 lista las solicitudes con su estado y abre el detalle con las tareas | improve | eng | modules/provisioning/src/web/list.tsx:23 |  | implemented |
+| CU-632 | public/create-user-hybrid/js/create-user-hybrid.js:2192 | `taskBadge`: lista de tareas con filtro por estado (todas, activas, terminadas, fallidas), conteos, mensaje y reintento; V8 lista las solicitudes con su estado y abre el detalle con las tareas | improve | eng | modules/provisioning/src/web/list.tsx:23 |  | implemented |
+| CU-633 | public/create-user-hybrid/js/create-user-hybrid.js:2196 | `taskProgress`: lista de tareas con filtro por estado (todas, activas, terminadas, fallidas), conteos, mensaje y reintento; V8 lista las solicitudes con su estado y abre el detalle con las tareas | improve | eng | modules/provisioning/src/web/list.tsx:23 |  | implemented |
+| CU-634 | public/create-user-hybrid/js/create-user-hybrid.js:2203 | `taskDetail`: lista de tareas con filtro por estado (todas, activas, terminadas, fallidas), conteos, mensaje y reintento; V8 lista las solicitudes con su estado y abre el detalle con las tareas | improve | eng | modules/provisioning/src/web/list.tsx:23 |  | implemented |
+| CU-635 | public/create-user-hybrid/js/create-user-hybrid.js:2251 | `loadPendingCloudTasks`: lee las tareas pendientes | improve | eng | modules/provisioning/src/web/list.tsx:1 |  | implemented |
+| CU-636 | public/create-user-hybrid/js/create-user-hybrid.js:2264 | `activityLabel`: nombre legible de la acción de auditoría, color del resultado y detalle (flujo, proveedor, recurso, aplicado, verificado, identificador) | improve | eng | modules/provisioning/src/web/activity.tsx:43 |  | implemented |
+| CU-637 | public/create-user-hybrid/js/create-user-hybrid.js:2268 | `resultBadgeClass`: nombre legible de la acción de auditoría, color del resultado y detalle (flujo, proveedor, recurso, aplicado, verificado, identificador) | improve | eng | modules/provisioning/src/web/activity.tsx:43 |  | implemented |
+| CU-638 | public/create-user-hybrid/js/create-user-hybrid.js:2276 | `normalizeActor`: nombre legible de la acción de auditoría, color del resultado y detalle (flujo, proveedor, recurso, aplicado, verificado, identificador) | improve | eng | modules/provisioning/src/web/activity.tsx:43 |  | implemented |
+| CU-639 | public/create-user-hybrid/js/create-user-hybrid.js:2281 | `activityDetailHtml`: nombre legible de la acción de auditoría, color del resultado y detalle (flujo, proveedor, recurso, aplicado, verificado, identificador) | improve | eng | modules/provisioning/src/web/activity.tsx:43 |  | implemented |
+| CU-640 | public/create-user-hybrid/js/create-user-hybrid.js:2309 | `renderOperatorActivity`: actividad del operador, sesiones y acciones de la nube; V8 muestra una lista de actividad con fecha, quién, acción y resultado | improve | eng | modules/provisioning/src/web/activity.tsx:43 |  | implemented |
+| CU-641 | public/create-user-hybrid/js/create-user-hybrid.js:2323 | `renderSessionTimeline`: actividad del operador, sesiones y acciones de la nube; V8 muestra una lista de actividad con fecha, quién, acción y resultado | improve | eng | modules/provisioning/src/web/activity.tsx:43 |  | implemented |
+| CU-642 | public/create-user-hybrid/js/create-user-hybrid.js:2345 | `renderCloudActions`: actividad del operador, sesiones y acciones de la nube; V8 muestra una lista de actividad con fecha, quién, acción y resultado | improve | eng | modules/provisioning/src/web/activity.tsx:43 |  | implemented |
+| CU-643 | public/create-user-hybrid/js/create-user-hybrid.js:2358 | `renderSystemTrace`: rastro del sistema con filtros por evento, persona, objetivo y resultado, y casilla para ver los eventos de bajo nivel; V8 solo tiene la lista de actividad sin filtros. Propongo agregar filtros por evento, persona y resultado a Actividad | improve | ask | modules/provisioning/src/web/activity.tsx:43 |  | read |
+| CU-644 | public/create-user-hybrid/js/create-user-hybrid.js:2359 | `applyFilters`: rastro del sistema con filtros por evento, persona, objetivo y resultado, y casilla para ver los eventos de bajo nivel; V8 solo tiene la lista de actividad sin filtros. Propongo agregar filtros por evento, persona y resultado a Actividad | improve | ask | modules/provisioning/src/web/activity.tsx:43 |  | read |
+| CU-645 | public/create-user-hybrid/js/create-user-hybrid.js:2384 | `loadActivitySummary`: tarjetas de resumen (operador activo, última conexión a AD y a Microsoft, tareas pendientes, última sesión); V8 muestra el estado en Salud | drop | eng |  |  | dropped |
+| CU-646 | public/create-user-hybrid/js/create-user-hybrid.js:2389 | `fmtTime`: tarjetas de resumen (operador activo, última conexión a AD y a Microsoft, tareas pendientes, última sesión); V8 muestra el estado en Salud | drop | eng |  |  | dropped |
+| CU-647 | public/create-user-hybrid/js/create-user-hybrid.js:2413 | `loadActivity`: carga las pestañas de actividad | improve | eng | modules/provisioning/src/web/activity.tsx:1 |  | implemented |
+| CU-648 | public/create-user-hybrid/js/create-user-hybrid.js:2468 | `bootstrap`: al abrir carga salud, listas y tareas | improve | eng | modules/provisioning/src/web/health.tsx:1 |  | implemented |
+| CU-649 | public/create-user-hybrid/js/membership-review-workspace.js:8 | `$`: atajos y escape de HTML; React lo hace | drop | eng |  |  | dropped |
+| CU-650 | public/create-user-hybrid/js/membership-review-workspace.js:9 | `$$`: atajos y escape de HTML; React lo hace | drop | eng |  |  | dropped |
+| CU-651 | public/create-user-hybrid/js/membership-review-workspace.js:10 | `esc`: atajos y escape de HTML; React lo hace | drop | eng |  |  | dropped |
+| CU-652 | public/create-user-hybrid/js/membership-review-workspace.js:42 | `setStatus`: mensajes de estado y control del foco dentro de las ventanas; V8 usa los componentes accesibles de la plataforma | improve | eng | modules/provisioning/src/web/membership.tsx:98 |  | implemented |
+| CU-653 | public/create-user-hybrid/js/membership-review-workspace.js:49 | `focusable`: mensajes de estado y control del foco dentro de las ventanas; V8 usa los componentes accesibles de la plataforma | improve | eng | modules/provisioning/src/web/membership.tsx:98 |  | implemented |
+| CU-654 | public/create-user-hybrid/js/membership-review-workspace.js:54 | `trapFocus`: mensajes de estado y control del foco dentro de las ventanas; V8 usa los componentes accesibles de la plataforma | improve | eng | modules/provisioning/src/web/membership.tsx:98 |  | implemented |
+| CU-655 | public/create-user-hybrid/js/membership-review-workspace.js:64 | `allMemberships`: junta todas las membresías de AD y de la nube | improve | eng | modules/provisioning/src/web/membership.tsx:69 |  | implemented |
+| CU-656 | public/create-user-hybrid/js/membership-review-workspace.js:74 | `membershipTargetId`: identificador del usuario según la fuente (SAM para AD, UPN para la nube) | improve | eng | modules/provisioning/src/membership-api.ts:107 |  | implemented |
+| CU-657 | public/create-user-hybrid/js/membership-review-workspace.js:81 | `resourceTypeOf`: tipo de recurso, fuente de lectura, quién manda sobre el recurso y relación directa o heredada de una membresía | improve | eng | modules/provisioning/src/membership.ts:12 |  | implemented |
+| CU-658 | public/create-user-hybrid/js/membership-review-workspace.js:82 | `discoverySourceOf`: tipo de recurso, fuente de lectura, quién manda sobre el recurso y relación directa o heredada de una membresía | improve | eng | modules/provisioning/src/membership.ts:12 |  | implemented |
+| CU-659 | public/create-user-hybrid/js/membership-review-workspace.js:83 | `writeAuthorityOf`: tipo de recurso, fuente de lectura, quién manda sobre el recurso y relación directa o heredada de una membresía | improve | eng | modules/provisioning/src/membership.ts:12 |  | implemented |
+| CU-660 | public/create-user-hybrid/js/membership-review-workspace.js:86 | `relationshipOf`: tipo de recurso, fuente de lectura, quién manda sobre el recurso y relación directa o heredada de una membresía | improve | eng | modules/provisioning/src/membership.ts:12 |  | implemented |
+| CU-661 | public/create-user-hybrid/js/membership-review-workspace.js:96 | `manualWritesAllowed`: si la escritura está permitida para AD y la nube; V8 la muestra en la respuesta de la revisión y en un aviso | improve | eng | modules/provisioning/src/web/membership.tsx:111 |  | implemented |
+| CU-662 | public/create-user-hybrid/js/membership-review-workspace.js:100 | `actionReadinessExplanation`: explicación de si la membresía se puede cambiar según la licencia y la preparación de Exchange; V8 muestra el motivo de bloqueo | improve | eng | modules/provisioning/src/membership.ts:8 |  | implemented |
+| CU-663 | public/create-user-hybrid/js/membership-review-workspace.js:121 | `canOfferRemove`: se ofrece quitar solo si es directa, no protegida, de tipo permitido, con metadatos completos y con la escritura encendida | improve | eng | modules/provisioning/src/membership.ts:101 |  | implemented |
+| CU-664 | public/create-user-hybrid/js/membership-review-workspace.js:133 | `readOnlyReason`: explica por qué es de solo lectura (heredada, dinámica, protegida, sincronizada, Exchange, política apagada) | improve | eng | modules/provisioning/src/membership.ts:8 |  | implemented |
+| CU-665 | public/create-user-hybrid/js/membership-review-workspace.js:160 | `renderPolicyStatus`: aviso de que las escrituras están apagadas | improve | eng | modules/provisioning/src/web/membership.tsx:111 |  | implemented |
+| CU-666 | public/create-user-hybrid/js/membership-review-workspace.js:179 | `sourceCounts`: conteos por fuente y quitables | improve | eng | modules/provisioning/src/web/membership.tsx:114 |  | implemented |
+| CU-667 | public/create-user-hybrid/js/membership-review-workspace.js:188 | `renderUser`: tarjeta del usuario con departamento, oficina, cargo y estado; V8 agrega el estado en la nube | improve | eng | modules/provisioning/src/web/membership.tsx:91 |  | implemented |
+| CU-668 | public/create-user-hybrid/js/membership-review-workspace.js:230 | `renderSourceWarnings`: aviso por fuente no disponible; Exchange no disponible no es evidencia de que no tenga permisos | improve | eng | modules/provisioning/src/membership-api.ts:60 |  | implemented |
+| CU-669 | public/create-user-hybrid/js/membership-review-workspace.js:242 | `renderSummary`: resumen con total, directos, heredados, AD, nube, Exchange, quitables y solo lectura | improve | eng | modules/provisioning/src/web/membership.tsx:114 |  | implemented |
+| CU-670 | public/create-user-hybrid/js/membership-review-workspace.js:258 | `tabMatches`: pestañas internas Resumen, AD, Microsoft 365, Exchange y Solo lectura; V8 muestra AD y nube en dos tablas | drop | eng |  |  | dropped |
+| CU-671 | public/create-user-hybrid/js/membership-review-workspace.js:264 | `filteredMemberships`: filtro de la lista: por nombre, tipo o autoridad, y por "directas, heredadas, protegidas, quitables, solo lectura" o por categoría; V8 filtra solo por nombre. Propongo agregar el filtro "mostrar" (todas, directas, heredadas, protegidas, quitables) | improve | ask | modules/provisioning/src/web/membership.tsx:113 |  | read |
+| CU-672 | public/create-user-hybrid/js/membership-review-workspace.js:281 | `compactStatus`: etiqueta "quitable", "protegida", "dinámica" o "solo lectura" de cada fila con el motivo; V8 muestra "se puede quitar" y el motivo | improve | eng | modules/provisioning/src/web/membership.tsx:16 |  | implemented |
+| CU-673 | public/create-user-hybrid/js/membership-review-workspace.js:288 | `categoryPagination`: paginación de 10 o 20 filas por categoría; V8 muestra todas las filas | improve | eng | modules/provisioning/src/web/membership.tsx:16 |  | implemented |
+| CU-674 | public/create-user-hybrid/js/membership-review-workspace.js:300 | `membershipRow`: fila de membresía con tipo, relación y botón quitar o "¿Por qué?"; en buzones un botón por permiso; V8 muestra la fila con su botón | improve | eng | modules/provisioning/src/web/membership.tsx:16 |  | implemented |
+| CU-675 | public/create-user-hybrid/js/membership-review-workspace.js:312 | `sharedMailboxRow`: fila de membresía con tipo, relación y botón quitar o "¿Por qué?"; en buzones un botón por permiso; V8 muestra la fila con su botón | improve | eng | modules/provisioning/src/web/membership.tsx:16 |  | implemented |
+| CU-676 | public/create-user-hybrid/js/membership-review-workspace.js:323 | `renderMemberships`: muestra las membresías por categoría plegable con paginación | improve | eng | modules/provisioning/src/web/membership.tsx:116 |  | implemented |
+| CU-677 | public/create-user-hybrid/js/membership-review-workspace.js:352 | `open`: muestra las membresías por categoría plegable con paginación | improve | eng | modules/provisioning/src/web/membership.tsx:116 |  | implemented |
+| CU-678 | public/create-user-hybrid/js/membership-review-workspace.js:385 | `renderWorkspace`: muestra las membresías por categoría plegable con paginación | improve | eng | modules/provisioning/src/web/membership.tsx:116 |  | implemented |
+| CU-679 | public/create-user-hybrid/js/membership-review-workspace.js:400 | `findMembership`: busca una membresía por identificador | improve | eng | modules/provisioning/src/web/membership.tsx:69 |  | implemented |
+| CU-680 | public/create-user-hybrid/js/membership-review-workspace.js:404 | `selectUser`: busca usuarios por nombre, SAM, UPN o correo y abre sus membresías | improve | eng | modules/provisioning/src/membership-api.ts:80 |  | implemented |
+| CU-681 | public/create-user-hybrid/js/membership-review-workspace.js:433 | `changeUser`: busca usuarios por nombre, SAM, UPN o correo y abre sus membresías | improve | eng | modules/provisioning/src/membership-api.ts:80 |  | implemented |
+| CU-682 | public/create-user-hybrid/js/membership-review-workspace.js:447 | `searchUsers`: busca usuarios por nombre, SAM, UPN o correo y abre sus membresías | improve | eng | modules/provisioning/src/membership-api.ts:80 |  | implemented |
+| CU-683 | public/create-user-hybrid/js/membership-review-workspace.js:463 | `detailRows`: panel lateral con el detalle de una membresía (recurso, relación, ruta de herencia, estado de acción, motivo, evidencia y detalles técnicos) y detalle del usuario; V8 muestra los grupos por los que se hereda y el motivo de bloqueo en la fila | improve | eng | modules/provisioning/src/web/membership.tsx:20 |  | implemented |
+| CU-684 | public/create-user-hybrid/js/membership-review-workspace.js:468 | `renderDetail`: panel lateral con el detalle de una membresía (recurso, relación, ruta de herencia, estado de acción, motivo, evidencia y detalles técnicos) y detalle del usuario; V8 muestra los grupos por los que se hereda y el motivo de bloqueo en la fila | improve | eng | modules/provisioning/src/web/membership.tsx:20 |  | implemented |
+| CU-685 | public/create-user-hybrid/js/membership-review-workspace.js:518 | `openDetail`: panel lateral con el detalle de una membresía (recurso, relación, ruta de herencia, estado de acción, motivo, evidencia y detalles técnicos) y detalle del usuario; V8 muestra los grupos por los que se hereda y el motivo de bloqueo en la fila | improve | eng | modules/provisioning/src/web/membership.tsx:20 |  | implemented |
+| CU-686 | public/create-user-hybrid/js/membership-review-workspace.js:529 | `openUserDetail`: panel lateral con el detalle de una membresía (recurso, relación, ruta de herencia, estado de acción, motivo, evidencia y detalles técnicos) y detalle del usuario; V8 muestra los grupos por los que se hereda y el motivo de bloqueo en la fila | improve | eng | modules/provisioning/src/web/membership.tsx:20 |  | implemented |
+| CU-687 | public/create-user-hybrid/js/membership-review-workspace.js:555 | `closeDetail`: panel lateral con el detalle de una membresía (recurso, relación, ruta de herencia, estado de acción, motivo, evidencia y detalles técnicos) y detalle del usuario; V8 muestra los grupos por los que se hereda y el motivo de bloqueo en la fila | improve | eng | modules/provisioning/src/web/membership.tsx:20 |  | implemented |
+| CU-688 | public/create-user-hybrid/js/membership-review-workspace.js:563 | `operationContext`: arma la operación y su vista previa con la huella; V8 manda el cambio con la huella y compara | improve | eng | modules/provisioning/src/membership-api.ts:107 |  | implemented |
+| CU-689 | public/create-user-hybrid/js/membership-review-workspace.js:578 | `previewUrl`: arma la operación y su vista previa con la huella; V8 manda el cambio con la huella y compara | improve | eng | modules/provisioning/src/membership-api.ts:107 |  | implemented |
+| CU-690 | public/create-user-hybrid/js/membership-review-workspace.js:584 | `authorizeAndExecute`: prepara la autorización (concesión de AD o Microsoft) y manda el cambio con llave de repetición, motivo y confirmación; V8 pide la contraseña de la persona y manda el cambio con su identificador | improve | eng | modules/provisioning/src/reauth.ts:24 |  | implemented |
+| CU-691 | public/create-user-hybrid/js/membership-review-workspace.js:661 | `removeContextHtml`: ventana de confirmación para quitar con contexto (antes y después esperado), motivo de al menos 8 caracteres, aceptación del riesgo y credencial de AD; V8 la pide con motivo de 10 caracteres y la contraseña de la persona | improve | eng | modules/provisioning/src/web/membership.tsx:173 |  | implemented |
+| CU-692 | public/create-user-hybrid/js/membership-review-workspace.js:673 | `clearRemoveCredentials`: ventana de confirmación para quitar con contexto (antes y después esperado), motivo de al menos 8 caracteres, aceptación del riesgo y credencial de AD; V8 la pide con motivo de 10 caracteres y la contraseña de la persona | improve | eng | modules/provisioning/src/web/membership.tsx:173 |  | implemented |
+| CU-693 | public/create-user-hybrid/js/membership-review-workspace.js:680 | `resetRemoveForm`: ventana de confirmación para quitar con contexto (antes y después esperado), motivo de al menos 8 caracteres, aceptación del riesgo y credencial de AD; V8 la pide con motivo de 10 caracteres y la contraseña de la persona | improve | eng | modules/provisioning/src/web/membership.tsx:173 |  | implemented |
+| CU-694 | public/create-user-hybrid/js/membership-review-workspace.js:693 | `syncRemoveAdCredentialGate`: ventana de confirmación para quitar con contexto (antes y después esperado), motivo de al menos 8 caracteres, aceptación del riesgo y credencial de AD; V8 la pide con motivo de 10 caracteres y la contraseña de la persona | improve | eng | modules/provisioning/src/web/membership.tsx:173 |  | implemented |
+| CU-695 | public/create-user-hybrid/js/membership-review-workspace.js:700 | `openRemove`: ventana de confirmación para quitar con contexto (antes y después esperado), motivo de al menos 8 caracteres, aceptación del riesgo y credencial de AD; V8 la pide con motivo de 10 caracteres y la contraseña de la persona | improve | eng | modules/provisioning/src/web/membership.tsx:173 |  | implemented |
+| CU-696 | public/create-user-hybrid/js/membership-review-workspace.js:715 | `removeFocusFallback`: ventana de confirmación para quitar con contexto (antes y después esperado), motivo de al menos 8 caracteres, aceptación del riesgo y credencial de AD; V8 la pide con motivo de 10 caracteres y la contraseña de la persona | improve | eng | modules/provisioning/src/web/membership.tsx:173 |  | implemented |
+| CU-697 | public/create-user-hybrid/js/membership-review-workspace.js:721 | `closeRemove`: ventana de confirmación para quitar con contexto (antes y después esperado), motivo de al menos 8 caracteres, aceptación del riesgo y credencial de AD; V8 la pide con motivo de 10 caracteres y la contraseña de la persona | improve | eng | modules/provisioning/src/web/membership.tsx:173 |  | implemented |
+| CU-698 | public/create-user-hybrid/js/membership-review-workspace.js:733 | `refreshSelectedMembershipContext`: ventana de confirmación para quitar con contexto (antes y después esperado), motivo de al menos 8 caracteres, aceptación del riesgo y credencial de AD; V8 la pide con motivo de 10 caracteres y la contraseña de la persona | improve | eng | modules/provisioning/src/web/membership.tsx:173 |  | implemented |
+| CU-699 | public/create-user-hybrid/js/membership-review-workspace.js:751 | `confirmRemove`: quita y confirma leyendo de nuevo; el resultado queda verificado, pendiente o fallido con un identificador de seguimiento | improve | eng | modules/provisioning/src/membership-api.ts:189 |  | implemented |
+| CU-700 | public/create-user-hybrid/js/membership-review-workspace.js:818 | `configureExchangeAdd`: fuente de Exchange para agregar a mano; las escrituras manuales de Exchange no están permitidas | drop | eng |  |  | dropped |
+| CU-701 | public/create-user-hybrid/js/membership-review-workspace.js:826 | `configureAdGraphSourceAvailability`: fuente de Exchange para agregar a mano; las escrituras manuales de Exchange no están permitidas | drop | eng |  |  | dropped |
+| CU-702 | public/create-user-hybrid/js/membership-review-workspace.js:835 | `selectEnabledAddSource`: fuente de Exchange para agregar a mano; las escrituras manuales de Exchange no están permitidas | drop | eng |  |  | dropped |
+| CU-703 | public/create-user-hybrid/js/membership-review-workspace.js:844 | `openAdd`: asistente para agregar una membresía: elegir fuente, buscar el recurso, permiso del buzón, motivo y credencial; V8 busca grupos de AD y de la nube y agrega con motivo y contraseña, sin buzones (CU-066) | improve | eng | modules/provisioning/src/web/membership.tsx:51 |  | implemented |
+| CU-704 | public/create-user-hybrid/js/membership-review-workspace.js:864 | `closeAdd`: asistente para agregar una membresía: elegir fuente, buscar el recurso, permiso del buzón, motivo y credencial; V8 busca grupos de AD y de la nube y agrega con motivo y contraseña, sin buzones (CU-066) | improve | eng | modules/provisioning/src/web/membership.tsx:51 |  | implemented |
+| CU-705 | public/create-user-hybrid/js/membership-review-workspace.js:874 | `updateAddPermission`: asistente para agregar una membresía: elegir fuente, buscar el recurso, permiso del buzón, motivo y credencial; V8 busca grupos de AD y de la nube y agrega con motivo y contraseña, sin buzones (CU-066) | improve | eng | modules/provisioning/src/web/membership.tsx:51 |  | implemented |
+| CU-706 | public/create-user-hybrid/js/membership-review-workspace.js:880 | `clearAddCredentials`: asistente para agregar una membresía: elegir fuente, buscar el recurso, permiso del buzón, motivo y credencial; V8 busca grupos de AD y de la nube y agrega con motivo y contraseña, sin buzones (CU-066) | improve | eng | modules/provisioning/src/web/membership.tsx:51 |  | implemented |
+| CU-707 | public/create-user-hybrid/js/membership-review-workspace.js:887 | `searchResources`: asistente para agregar una membresía: elegir fuente, buscar el recurso, permiso del buzón, motivo y credencial; V8 busca grupos de AD y de la nube y agrega con motivo y contraseña, sin buzones (CU-066) | improve | eng | modules/provisioning/src/web/membership.tsx:51 |  | implemented |
+| CU-708 | public/create-user-hybrid/js/membership-review-workspace.js:919 | `confirmAdd`: asistente para agregar una membresía: elegir fuente, buscar el recurso, permiso del buzón, motivo y credencial; V8 busca grupos de AD y de la nube y agrega con motivo y contraseña, sin buzones (CU-066) | improve | eng | modules/provisioning/src/web/membership.tsx:51 |  | implemented |
+| CU-709 | public/create-user-hybrid/js/membership-review-workspace.js:973 | `wireDialog`: cierre de ventanas con foco atrapado; lo hace la plataforma | drop | eng |  |  | dropped |
+| CU-710 | public/create-user-hybrid/js/membership-review-workspace.js:982 | `init`: abre la pantalla de revisión con la búsqueda de usuarios y el resto de la interfaz | improve | eng | modules/provisioning/src/web/membership.tsx:232 |  | implemented |
+| CU-711 | public/create-user-hybrid/js/provisioning-plan-model.js:19 | `escapeHtml`: escapar texto para HTML; React lo hace solo | drop | eng |  |  | dropped |
+| CU-712 | public/create-user-hybrid/js/provisioning-plan-model.js:25 | `sharedMailboxKey`: llave de un buzón o un elemento de la nube para no repetirlo en el plan | improve | eng | modules/provisioning/src/web/new.tsx:163 |  | implemented |
+| CU-713 | public/create-user-hybrid/js/provisioning-plan-model.js:30 | `membershipKey`: llave de un buzón o un elemento de la nube para no repetirlo en el plan | improve | eng | modules/provisioning/src/web/new.tsx:163 |  | implemented |
+| CU-714 | public/create-user-hybrid/js/provisioning-plan-model.js:40 | `createPlanEdits`: el plan se edita agregando y quitando grupos de AD, grupos de la nube y permisos de buzón, y lo que la persona toca ya no sigue al rol; V8 lo hace con listas elegidas y marcas "rechazados" | improve | eng | modules/provisioning/src/web/new.tsx:187 |  | implemented |
+| CU-715 | public/create-user-hybrid/js/provisioning-plan-model.js:47 | `isMailbox`: el plan se edita agregando y quitando grupos de AD, grupos de la nube y permisos de buzón, y lo que la persona toca ya no sigue al rol; V8 lo hace con listas elegidas y marcas "rechazados" | improve | eng | modules/provisioning/src/web/new.tsx:187 |  | implemented |
+| CU-716 | public/create-user-hybrid/js/provisioning-plan-model.js:49 | `add`: el plan se edita agregando y quitando grupos de AD, grupos de la nube y permisos de buzón, y lo que la persona toca ya no sigue al rol; V8 lo hace con listas elegidas y marcas "rechazados" | improve | eng | modules/provisioning/src/web/new.tsx:187 |  | implemented |
+| CU-717 | public/create-user-hybrid/js/provisioning-plan-model.js:55 | `remove`: el plan se edita agregando y quitando grupos de AD, grupos de la nube y permisos de buzón, y lo que la persona toca ya no sigue al rol; V8 lo hace con listas elegidas y marcas "rechazados" | improve | eng | modules/provisioning/src/web/new.tsx:187 |  | implemented |
+| CU-718 | public/create-user-hybrid/js/provisioning-plan-model.js:60 | `removeMailbox`: el plan se edita agregando y quitando grupos de AD, grupos de la nube y permisos de buzón, y lo que la persona toca ya no sigue al rol; V8 lo hace con listas elegidas y marcas "rechazados" | improve | eng | modules/provisioning/src/web/new.tsx:187 |  | implemented |
+| CU-719 | public/create-user-hybrid/js/provisioning-plan-model.js:64 | `clearRemovals`: el plan se edita agregando y quitando grupos de AD, grupos de la nube y permisos de buzón, y lo que la persona toca ya no sigue al rol; V8 lo hace con listas elegidas y marcas "rechazados" | improve | eng | modules/provisioning/src/web/new.tsx:187 |  | implemented |
+| CU-720 | public/create-user-hybrid/js/provisioning-plan-model.js:67 | `apply`: el plan se edita agregando y quitando grupos de AD, grupos de la nube y permisos de buzón, y lo que la persona toca ya no sigue al rol; V8 lo hace con listas elegidas y marcas "rechazados" | improve | eng | modules/provisioning/src/web/new.tsx:187 |  | implemented |
+| CU-721 | public/create-user-hybrid/js/provisioning-plan-model.js:81 | `permissionLabel`: etiqueta del permiso (acceso total, enviar como, enviar en nombre) | improve | eng | modules/provisioning/src/web/texts.ts:60 |  | implemented |
+| CU-722 | public/create-user-hybrid/js/provisioning-plan-model.js:89 | `permissionBadges`: etiqueta del permiso (acceso total, enviar como, enviar en nombre) | improve | eng | modules/provisioning/src/web/texts.ts:60 |  | implemented |
+| CU-723 | public/create-user-hybrid/js/provisioning-plan-model.js:94 | `categoryForMembership`: categorías para agrupar el plan y la revisión (AD seguridad, AD distribución, protegidos, heredados, Microsoft 365, seguridad de la nube, sincronizados, dinámicos, listas, buzones); V8 separa grupos de AD, de la nube y buzones con el tipo en cada fila | improve | eng | modules/provisioning/src/web/new.tsx:346 |  | implemented |
+| CU-724 | public/create-user-hybrid/js/provisioning-plan-model.js:109 | `tabForMembership`: categorías para agrupar el plan y la revisión (AD seguridad, AD distribución, protegidos, heredados, Microsoft 365, seguridad de la nube, sincronizados, dinámicos, listas, buzones); V8 separa grupos de AD, de la nube y buzones con el tipo en cada fila | improve | eng | modules/provisioning/src/web/new.tsx:346 |  | implemented |
+| CU-725 | public/create-user-hybrid/js/provisioning-plan-model.js:116 | `groupMemberships`: categorías para agrupar el plan y la revisión (AD seguridad, AD distribución, protegidos, heredados, Microsoft 365, seguridad de la nube, sincronizados, dinámicos, listas, buzones); V8 separa grupos de AD, de la nube y buzones con el tipo en cada fila | improve | eng | modules/provisioning/src/web/new.tsx:346 |  | implemented |
+| CU-726 | public/create-user-hybrid/js/provisioning-plan-model.js:126 | `groupSharedMailboxes`: categorías para agrupar el plan y la revisión (AD seguridad, AD distribución, protegidos, heredados, Microsoft 365, seguridad de la nube, sincronizados, dinámicos, listas, buzones); V8 separa grupos de AD, de la nube y buzones con el tipo en cada fila | improve | eng | modules/provisioning/src/web/new.tsx:346 |  | implemented |
+| CU-727 | public/create-user-hybrid/js/provisioning-plan-model.js:136 | `categoryForPlanItem`: categorías para agrupar el plan y la revisión (AD seguridad, AD distribución, protegidos, heredados, Microsoft 365, seguridad de la nube, sincronizados, dinámicos, listas, buzones); V8 separa grupos de AD, de la nube y buzones con el tipo en cada fila | improve | eng | modules/provisioning/src/web/new.tsx:346 |  | implemented |
+| CU-728 | public/create-user-hybrid/js/provisioning-plan-model.js:147 | `consistencyCounts`: conteos de consistencia entre el plan y la revisión | drop | eng |  |  | dropped |
+| CU-729 | public/create-user-hybrid/js/provisioning-plan-model.js:148 | `countRows`: conteos de consistencia entre el plan y la revisión | drop | eng |  |  | dropped |
+| CU-730 | public/create-user-hybrid/js/provisioning-plan-model.js:173 | `buildAccordion`: acordeón de categorías plegable; V8 usa tarjetas por tipo | drop | eng |  |  | dropped |
+| CU-731 | test/create-user-hybrid/apply-cloud-item-boolean-state.test.js:19 | `psLiteral`: ayuda o prueba de V7: permisos de buzón con valores verdadero/falso mal leídos; V8 prueba que agregar permisos de buzón se hace con una conexión y se verifica | improve | eng | apps/api/test/provisioning.test.ts:379 |  | implemented |
+| CU-732 | test/create-user-hybrid/apply-cloud-item-boolean-state.test.js:23 | `fullAccessRow`: ayuda o prueba de V7: permisos de buzón con valores verdadero/falso mal leídos; V8 prueba que agregar permisos de buzón se hace con una conexión y se verifica | improve | eng | apps/api/test/provisioning.test.ts:379 |  | implemented |
+| CU-733 | test/create-user-hybrid/apply-cloud-item-boolean-state.test.js:33 | `runFullAccessFixture`: ayuda o prueba de V7: permisos de buzón con valores verdadero/falso mal leídos; V8 prueba que agregar permisos de buzón se hace con una conexión y se verifica | improve | eng | apps/api/test/provisioning.test.ts:379 |  | implemented |
+| CU-734 | test/create-user-hybrid/apply-cloud-item-boolean-state.test.js:80 | `workerContext`: ayuda o prueba de V7: permisos de buzón con valores verdadero/falso mal leídos; V8 prueba que agregar permisos de buzón se hace con una conexión y se verifica | improve | eng | apps/api/test/provisioning.test.ts:379 |  | implemented |
+| CU-735 | test/create-user-hybrid/apply-cloud-item-boolean-state.test.js:91 | `psResultFromFixture`: ayuda o prueba de V7: permisos de buzón con valores verdadero/falso mal leídos; V8 prueba que agregar permisos de buzón se hace con una conexión y se verifica | improve | eng | apps/api/test/provisioning.test.ts:379 |  | implemented |
+| CU-736 | test/create-user-hybrid/credential-reset-behaviour.test.js:44 | `extractFunction`: prueba de V7 sobre cerrar la ventana de la contraseña temporal y limpiar campos de la pantalla de V7; V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-737 | test/create-user-hybrid/credential-reset-behaviour.test.js:57 | `makeElement`: prueba de V7 sobre cerrar la ventana de la contraseña temporal y limpiar campos de la pantalla de V7; V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-738 | test/create-user-hybrid/credential-reset-behaviour.test.js:74 | `addEventListener`: prueba de V7 sobre cerrar la ventana de la contraseña temporal y limpiar campos de la pantalla de V7; V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-739 | test/create-user-hybrid/credential-reset-behaviour.test.js:81 | `__dispatch`: prueba de V7 sobre cerrar la ventana de la contraseña temporal y limpiar campos de la pantalla de V7; V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-740 | test/create-user-hybrid/credential-reset-behaviour.test.js:87 | `makeDom`: prueba de V7 sobre cerrar la ventana de la contraseña temporal y limpiar campos de la pantalla de V7; V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-741 | test/create-user-hybrid/credential-reset-behaviour.test.js:96 | `addEventListener`: prueba de V7 sobre cerrar la ventana de la contraseña temporal y limpiar campos de la pantalla de V7; V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-742 | test/create-user-hybrid/credential-reset-behaviour.test.js:101 | `__dispatch`: prueba de V7 sobre cerrar la ventana de la contraseña temporal y limpiar campos de la pantalla de V7; V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-743 | test/create-user-hybrid/credential-reset-behaviour.test.js:115 | `loadCredentialModal`: prueba de V7 sobre cerrar la ventana de la contraseña temporal y limpiar campos de la pantalla de V7; V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-744 | test/create-user-hybrid/credential-reset-behaviour.test.js:246 | `loadResolveProvisioningValues`: prueba de V7 sobre cerrar la ventana de la contraseña temporal y limpiar campos de la pantalla de V7; V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-745 | test/create-user-hybrid/enterprise-contract.test.js:22 | `app`: ayuda o prueba de V7: rutas del módulo y CSRF; V8 prueba acceso por rol y ajustes | improve | eng | apps/api/test/provisioning.test.ts:132 |  | implemented |
+| CU-746 | test/create-user-hybrid/enterprise-contract.test.js:35 | `withServer`: ayuda o prueba de V7: rutas del módulo y CSRF; V8 prueba acceso por rol y ajustes | improve | eng | apps/api/test/provisioning.test.ts:132 |  | implemented |
+| CU-747 | test/create-user-hybrid/exchange-legacy-characterization.test.js:31 | `makeTask`: ayuda o prueba de V7: estados del trabajador de Exchange (ya deseado, transitorio, permanente, reinicio); V8 prueba lo que espera, lo que se rinde y lo que se reintenta | improve | eng | apps/api/test/provisioning.test.ts:379 |  | implemented |
+| CU-748 | test/create-user-hybrid/exchange-legacy-characterization.test.js:35 | `withPowerShell`: ayuda o prueba de V7: estados del trabajador de Exchange (ya deseado, transitorio, permanente, reinicio); V8 prueba lo que espera, lo que se rinde y lo que se reintenta | improve | eng | apps/api/test/provisioning.test.ts:379 |  | implemented |
+| CU-749 | test/create-user-hybrid/exchange-membership-adapter.test.js:31 | `setFlags`: ayuda o prueba de V7: indicadores de escritura de Exchange apagados, identidad separada, comprobación de autoridad; V8 no permite escrituras manuales | improve | eng | apps/api/test/provisioning.test.ts:353 |  | implemented |
+| CU-750 | test/create-user-hybrid/exchange-membership-adapter.test.js:32 | `setManualIdentity`: ayuda o prueba de V7: indicadores de escritura de Exchange apagados, identidad separada, comprobación de autoridad; V8 no permite escrituras manuales | improve | eng | apps/api/test/provisioning.test.ts:353 |  | implemented |
+| CU-751 | test/create-user-hybrid/exchange-membership-adapter.test.js:33 | `setWorkerIdentity`: ayuda o prueba de V7: indicadores de escritura de Exchange apagados, identidad separada, comprobación de autoridad; V8 no permite escrituras manuales | improve | eng | apps/api/test/provisioning.test.ts:353 |  | implemented |
+| CU-752 | test/create-user-hybrid/exchange-membership-adapter.test.js:39 | `context`: ayuda o prueba de V7: indicadores de escritura de Exchange apagados, identidad separada, comprobación de autoridad; V8 no permite escrituras manuales | improve | eng | apps/api/test/provisioning.test.ts:353 |  | implemented |
+| CU-753 | test/create-user-hybrid/exchange-membership-adapter.test.js:43 | `state`: ayuda o prueba de V7: indicadores de escritura de Exchange apagados, identidad separada, comprobación de autoridad; V8 no permite escrituras manuales | improve | eng | apps/api/test/provisioning.test.ts:353 |  | implemented |
+| CU-754 | test/create-user-hybrid/exchange-readiness-production-gates.test.js:10 | `read`: prueba de V7 sobre indicadores de preparación de Exchange leídos del código; V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-755 | test/create-user-hybrid/lot1-writes-and-privileges.test.js:32 | `setup`: ayuda o prueba de V7: escrituras y grupos privilegiados: se rechazan los no autorizados, piden motivo y contraseña, y se frenan los intentos | improve | eng | apps/api/test/provisioning.test.ts:413 |  | implemented |
+| CU-756 | test/create-user-hybrid/lot1-writes-and-privileges.test.js:57 | `request`: ayuda o prueba de V7: escrituras y grupos privilegiados: se rechazan los no autorizados, piden motivo y contraseña, y se frenan los intentos | improve | eng | apps/api/test/provisioning.test.ts:413 |  | implemented |
+| CU-757 | test/create-user-hybrid/lot1-writes-and-privileges.test.js:58 | `account`: ayuda o prueba de V7: escrituras y grupos privilegiados: se rechazan los no autorizados, piden motivo y contraseña, y se frenan los intentos | improve | eng | apps/api/test/provisioning.test.ts:413 |  | implemented |
+| CU-758 | test/create-user-hybrid/lot1-writes-and-privileges.test.js:62 | `confirmation`: ayuda o prueba de V7: escrituras y grupos privilegiados: se rechazan los no autorizados, piden motivo y contraseña, y se frenan los intentos | improve | eng | apps/api/test/provisioning.test.ts:413 |  | implemented |
+| CU-759 | test/create-user-hybrid/lot1-writes-and-privileges.test.js:64 | `authorizeGroups`: ayuda o prueba de V7: escrituras y grupos privilegiados: se rechazan los no autorizados, piden motivo y contraseña, y se frenan los intentos | improve | eng | apps/api/test/provisioning.test.ts:413 |  | implemented |
+| CU-760 | test/create-user-hybrid/lot1-writes-and-privileges.test.js:70 | `attempt`: ayuda o prueba de V7: escrituras y grupos privilegiados: se rechazan los no autorizados, piden motivo y contraseña, y se frenan los intentos | improve | eng | apps/api/test/provisioning.test.ts:413 |  | implemented |
+| CU-761 | test/create-user-hybrid/lot1-writes-and-privileges.test.js:176 | `failOn`: ayuda o prueba de V7: escrituras y grupos privilegiados: se rechazan los no autorizados, piden motivo y contraseña, y se frenan los intentos | improve | eng | apps/api/test/provisioning.test.ts:413 |  | implemented |
+| CU-762 | test/create-user-hybrid/lot1-writes-and-privileges.test.js:177 | `attempt`: ayuda o prueba de V7: escrituras y grupos privilegiados: se rechazan los no autorizados, piden motivo y contraseña, y se frenan los intentos | improve | eng | apps/api/test/provisioning.test.ts:413 |  | implemented |
+| CU-763 | test/create-user-hybrid/lot8-queue-identity-and-sync.test.js:31 | `read`: ayuda o prueba de V7: cola, identidad y sincronización: tarea que no se toma dos veces, reintento y buzones atascados | improve | eng | apps/api/test/provisioning.test.ts:910 |  | implemented |
+| CU-764 | test/create-user-hybrid/lot8-queue-identity-and-sync.test.js:33 | `withEnv`: ayuda o prueba de V7: cola, identidad y sincronización: tarea que no se toma dos veces, reintento y buzones atascados | improve | eng | apps/api/test/provisioning.test.ts:910 |  | implemented |
+| CU-765 | test/create-user-hybrid/lot8-queue-identity-and-sync.test.js:35 | `apply`: ayuda o prueba de V7: cola, identidad y sincronización: tarea que no se toma dos veces, reintento y buzones atascados | improve | eng | apps/api/test/provisioning.test.ts:910 |  | implemented |
+| CU-766 | test/create-user-hybrid/lot8-queue-identity-and-sync.test.js:44 | `replace`: ayuda o prueba de V7: cola, identidad y sincronización: tarea que no se toma dos veces, reintento y buzones atascados | improve | eng | apps/api/test/provisioning.test.ts:910 |  | implemented |
+| CU-767 | test/create-user-hybrid/lot8-queue-identity-and-sync.test.js:52 | `newAccount`: ayuda o prueba de V7: cola, identidad y sincronización: tarea que no se toma dos veces, reintento y buzones atascados | improve | eng | apps/api/test/provisioning.test.ts:910 |  | implemented |
+| CU-768 | test/create-user-hybrid/lot8-queue-identity-and-sync.test.js:127 | `url`: ayuda o prueba de V7: cola, identidad y sincronización: tarea que no se toma dos veces, reintento y buzones atascados | improve | eng | apps/api/test/provisioning.test.ts:910 |  | implemented |
+| CU-769 | test/create-user-hybrid/lot8-queue-identity-and-sync.test.js:148 | `row`: ayuda o prueba de V7: cola, identidad y sincronización: tarea que no se toma dos veces, reintento y buzones atascados | improve | eng | apps/api/test/provisioning.test.ts:910 |  | implemented |
+| CU-770 | test/create-user-hybrid/lot8-queue-identity-and-sync.test.js:176 | `warned`: ayuda o prueba de V7: cola, identidad y sincronización: tarea que no se toma dos veces, reintento y buzones atascados | improve | eng | apps/api/test/provisioning.test.ts:910 |  | implemented |
+| CU-771 | test/create-user-hybrid/membership-review-classification.test.js:25 | `adCtx`: ayuda o prueba de V7: clasificación de membresías de AD y Graph (protegida, primaria, anidada) | improve | eng | apps/api/test/membership.test.ts:158 |  | implemented |
+| CU-772 | test/create-user-hybrid/membership-review-classification.test.js:107 | `graphCtx`: ayuda o prueba de V7: clasificación de membresías de AD y Graph (protegida, primaria, anidada) | improve | eng | apps/api/test/membership.test.ts:158 |  | implemented |
+| CU-773 | test/create-user-hybrid/membership-review-license-readiness.test.js:10 | `read`: prueba de V7 sobre preparación de licencia de la revisión leída del código; V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-774 | test/create-user-hybrid/membership-review-mount.test.js:34 | `makeApp`: ayuda o prueba de V7: montaje de la revisión de membresías con permisos | improve | eng | apps/api/test/membership.test.ts:196 |  | implemented |
+| CU-775 | test/create-user-hybrid/membership-review-mount.test.js:48 | `withServer`: ayuda o prueba de V7: montaje de la revisión de membresías con permisos | improve | eng | apps/api/test/membership.test.ts:196 |  | implemented |
+| CU-776 | test/create-user-hybrid/membership-review-mount.test.js:55 | `get`: ayuda o prueba de V7: montaje de la revisión de membresías con permisos | improve | eng | apps/api/test/membership.test.ts:196 |  | implemented |
+| CU-777 | test/create-user-hybrid/membership-review-phase8c.test.js:11 | `read`: prueba de V7 sobre páginas falsas de la revisión de membresías (fases 8c a 8f); V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-778 | test/create-user-hybrid/membership-review-phase8c.test.js:24 | `loadModel`: prueba de V7 sobre páginas falsas de la revisión de membresías (fases 8c a 8f); V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-779 | test/create-user-hybrid/membership-review-phase8d.test.js:11 | `read`: prueba de V7 sobre páginas falsas de la revisión de membresías (fases 8c a 8f); V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-780 | test/create-user-hybrid/membership-review-phase8d.test.js:16 | `group`: prueba de V7 sobre páginas falsas de la revisión de membresías (fases 8c a 8f); V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-781 | test/create-user-hybrid/membership-review-phase8d.test.js:121 | `makeWorkspaceHarness`: prueba de V7 sobre páginas falsas de la revisión de membresías (fases 8c a 8f); V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-782 | test/create-user-hybrid/membership-review-phase8d.test.js:168 | `submit`: prueba de V7 sobre páginas falsas de la revisión de membresías (fases 8c a 8f); V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-783 | test/create-user-hybrid/membership-review-phase8e.test.js:11 | `read`: prueba de V7 sobre páginas falsas de la revisión de membresías (fases 8c a 8f); V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-784 | test/create-user-hybrid/membership-review-phase8e.test.js:17 | `directContext`: prueba de V7 sobre páginas falsas de la revisión de membresías (fases 8c a 8f); V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-785 | test/create-user-hybrid/membership-review-phase8e.test.js:18 | `richAd`: prueba de V7 sobre páginas falsas de la revisión de membresías (fases 8c a 8f); V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-786 | test/create-user-hybrid/membership-review-phase8e.test.js:24 | `graphGroup`: prueba de V7 sobre páginas falsas de la revisión de membresías (fases 8c a 8f); V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-787 | test/create-user-hybrid/membership-review-phase8f.test.js:10 | `read`: prueba de V7 sobre páginas falsas de la revisión de membresías (fases 8c a 8f); V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-788 | test/create-user-hybrid/membership-review-phasea-semantics.test.js:12 | `read`: prueba de V7 sobre semántica de la revisión leída del código; V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-789 | test/create-user-hybrid/membership-review-release-scope.test.js:12 | `read`: ayuda o prueba de V7: alcance de la versión de la revisión: rutas y flujos que existen | improve | eng | apps/api/test/membership.test.ts:196 |  | implemented |
+| CU-790 | test/create-user-hybrid/membership-review-release-scope.test.js:33 | `app`: ayuda o prueba de V7: alcance de la versión de la revisión: rutas y flujos que existen | improve | eng | apps/api/test/membership.test.ts:196 |  | implemented |
+| CU-791 | test/create-user-hybrid/membership-review-release-scope.test.js:41 | `asyncRoute`: ayuda o prueba de V7: alcance de la versión de la revisión: rutas y flujos que existen | improve | eng | apps/api/test/membership.test.ts:196 |  | implemented |
+| CU-792 | test/create-user-hybrid/membership-review-release-scope.test.js:47 | `withServer`: ayuda o prueba de V7: alcance de la versión de la revisión: rutas y flujos que existen | improve | eng | apps/api/test/membership.test.ts:196 |  | implemented |
+| CU-793 | test/create-user-hybrid/membership-review-routes.test.js:22 | `asyncRoute`: ayuda o prueba de V7: rutas de la revisión de membresías: buscar, leer y cambiar | improve | eng | apps/api/test/membership.test.ts:196 |  | implemented |
+| CU-794 | test/create-user-hybrid/membership-review-routes.test.js:24 | `buildApp`: ayuda o prueba de V7: rutas de la revisión de membresías: buscar, leer y cambiar | improve | eng | apps/api/test/membership.test.ts:196 |  | implemented |
+| CU-795 | test/create-user-hybrid/membership-review-routes.test.js:28 | `requireAdmin`: ayuda o prueba de V7: rutas de la revisión de membresías: buscar, leer y cambiar | improve | eng | apps/api/test/membership.test.ts:196 |  | implemented |
+| CU-796 | test/create-user-hybrid/membership-review-routes.test.js:34 | `withServer`: ayuda o prueba de V7: rutas de la revisión de membresías: buscar, leer y cambiar | improve | eng | apps/api/test/membership.test.ts:196 |  | implemented |
+| CU-797 | test/create-user-hybrid/membership-review-routes.test.js:41 | `get`: ayuda o prueba de V7: rutas de la revisión de membresías: buscar, leer y cambiar | improve | eng | apps/api/test/membership.test.ts:196 |  | implemented |
+| CU-798 | test/create-user-hybrid/membership-review-write-readiness-ui.test.js:26 | `read`: prueba de V7 sobre pantalla de preparación de escritura de la revisión; V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-799 | test/create-user-hybrid/membership-review-write-readiness-ui.test.js:30 | `directContext`: prueba de V7 sobre pantalla de preparación de escritura de la revisión; V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-800 | test/create-user-hybrid/membership-review-write-readiness-ui.test.js:31 | `richAd`: prueba de V7 sobre pantalla de preparación de escritura de la revisión; V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-801 | test/create-user-hybrid/membership-review-write-readiness-ui.test.js:37 | `graphGroup`: prueba de V7 sobre pantalla de preparación de escritura de la revisión; V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-802 | test/create-user-hybrid/membership-review-write-readiness-ui.test.js:43 | `loadWorkspace`: prueba de V7 sobre pantalla de preparación de escritura de la revisión; V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-803 | test/create-user-hybrid/membership-review-write-readiness-ui.test.js:55 | `uiElement`: prueba de V7 sobre pantalla de preparación de escritura de la revisión; V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-804 | test/create-user-hybrid/membership-review-write-readiness-ui.test.js:62 | `adMembership`: prueba de V7 sobre pantalla de preparación de escritura de la revisión; V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-805 | test/create-user-hybrid/membership-review-write-readiness-ui.test.js:66 | `graphMembership`: prueba de V7 sobre pantalla de preparación de escritura de la revisión; V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-806 | test/create-user-hybrid/membership-review-write-readiness-ui.test.js:70 | `exchangeDlMembership`: prueba de V7 sobre pantalla de preparación de escritura de la revisión; V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-807 | test/create-user-hybrid/membership-review-write-readiness-ui.test.js:74 | `readyExchangeReadiness`: prueba de V7 sobre pantalla de preparación de escritura de la revisión; V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-808 | test/create-user-hybrid/membership-write-policy.test.js:31 | `restoreEnv`: ayuda o prueba de V7: política de escritura (interruptor global, por directorio, motivos de rechazo) | improve | eng | apps/api/test/membership.test.ts:267 |  | implemented |
+| CU-809 | test/create-user-hybrid/membership-write-policy.test.js:37 | `clearAll`: ayuda o prueba de V7: política de escritura (interruptor global, por directorio, motivos de rechazo) | improve | eng | apps/api/test/membership.test.ts:267 |  | implemented |
+| CU-810 | test/create-user-hybrid/membership-write-policy.test.js:38 | `set`: ayuda o prueba de V7: política de escritura (interruptor global, por directorio, motivos de rechazo) | improve | eng | apps/api/test/membership.test.ts:267 |  | implemented |
+| CU-811 | test/create-user-hybrid/membership-write-policy.test.js:42 | `deniedReason`: ayuda o prueba de V7: política de escritura (interruptor global, por directorio, motivos de rechazo) | improve | eng | apps/api/test/membership.test.ts:267 |  | implemented |
+| CU-812 | test/create-user-hybrid/membership-write-policy.test.js:290 | `makeApp`: ayuda o prueba de V7: política de escritura (interruptor global, por directorio, motivos de rechazo) | improve | eng | apps/api/test/membership.test.ts:267 |  | implemented |
+| CU-813 | test/create-user-hybrid/membership-write-policy.test.js:298 | `withServer`: ayuda o prueba de V7: política de escritura (interruptor global, por directorio, motivos de rechazo) | improve | eng | apps/api/test/membership.test.ts:267 |  | implemented |
+| CU-814 | test/create-user-hybrid/membership-writes.test.js:25 | `makeApp`: ayuda o prueba de V7: escrituras de membresía con concesión, huella y verificación | improve | eng | apps/api/test/membership.test.ts:267 |  | implemented |
+| CU-815 | test/create-user-hybrid/membership-writes.test.js:34 | `withServer`: ayuda o prueba de V7: escrituras de membresía con concesión, huella y verificación | improve | eng | apps/api/test/membership.test.ts:267 |  | implemented |
+| CU-816 | test/create-user-hybrid/membership-writes.test.js:41 | `issueAdGrant`: ayuda o prueba de V7: escrituras de membresía con concesión, huella y verificación | improve | eng | apps/api/test/membership.test.ts:267 |  | implemented |
+| CU-817 | test/create-user-hybrid/membership-writes.test.js:50 | `writeBody`: ayuda o prueba de V7: escrituras de membresía con concesión, huella y verificación | improve | eng | apps/api/test/membership.test.ts:267 |  | implemented |
+| CU-818 | test/create-user-hybrid/microsoft-reauth.test.js:26 | `makeApp`: ayuda o prueba de V7: reautenticación de Microsoft con concesiones; V8 pide la contraseña de la persona | improve | eng | apps/api/test/membership.test.ts:279 |  | implemented |
+| CU-819 | test/create-user-hybrid/microsoft-reauth.test.js:43 | `withServer`: ayuda o prueba de V7: reautenticación de Microsoft con concesiones; V8 pide la contraseña de la persona | improve | eng | apps/api/test/membership.test.ts:279 |  | implemented |
+| CU-820 | test/create-user-hybrid/microsoft-reauth.test.js:50 | `request`: ayuda o prueba de V7: reautenticación de Microsoft con concesiones; V8 pide la contraseña de la persona | improve | eng | apps/api/test/membership.test.ts:279 |  | implemented |
+| CU-821 | test/create-user-hybrid/microsoft-reauth.test.js:71 | `jwt`: ayuda o prueba de V7: reautenticación de Microsoft con concesiones; V8 pide la contraseña de la persona | improve | eng | apps/api/test/membership.test.ts:279 |  | implemented |
+| CU-822 | test/create-user-hybrid/microsoft-reauth.test.js:75 | `oauthFetch`: ayuda o prueba de V7: reautenticación de Microsoft con concesiones; V8 pide la contraseña de la persona | improve | eng | apps/api/test/membership.test.ts:279 |  | implemented |
+| CU-823 | test/create-user-hybrid/microsoft-reauth.test.js:90 | `countGrants`: ayuda o prueba de V7: reautenticación de Microsoft con concesiones; V8 pide la contraseña de la persona | improve | eng | apps/api/test/membership.test.ts:279 |  | implemented |
+| CU-824 | test/create-user-hybrid/pending-detail-persistence.test.js:30 | `extractFunction`: prueba de V7 sobre persistencia del panel de detalle de tareas; V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-825 | test/create-user-hybrid/pending-detail-persistence.test.js:48 | `makeEl`: prueba de V7 sobre persistencia del panel de detalle de tareas; V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-826 | test/create-user-hybrid/pending-detail-persistence.test.js:64 | `querySelector`: prueba de V7 sobre persistencia del panel de detalle de tareas; V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-827 | test/create-user-hybrid/pending-detail-persistence.test.js:83 | `makeSandbox`: prueba de V7 sobre persistencia del panel de detalle de tareas; V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-828 | test/create-user-hybrid/phase8f2-production-audit.test.js:10 | `read`: prueba de V7 sobre auditoría de producción leída del código; V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-829 | test/create-user-hybrid/review-fixes-round3.test.js:9 | `svc`: ayuda o prueba de V7: correcciones de revisión: límite de intentos, contraseña vacía, nombres de 20 caracteres, tarea terminada no se cancela, concesión ligada a recurso | improve | eng | apps/api/test/provisioning.test.ts:488 |  | implemented |
+| CU-830 | test/create-user-hybrid/review-fixes-round3.test.js:28 | `attempt`: ayuda o prueba de V7: correcciones de revisión: límite de intentos, contraseña vacía, nombres de 20 caracteres, tarea terminada no se cancela, concesión ligada a recurso | improve | eng | apps/api/test/provisioning.test.ts:488 |  | implemented |
+| CU-831 | test/create-user-hybrid/review-fixes.test.js:13 | `fmt`: ayuda o prueba de V7: correcciones de revisión: límite de intentos, contraseña vacía, nombres de 20 caracteres, tarea terminada no se cancela, concesión ligada a recurso | improve | eng | apps/api/test/provisioning.test.ts:488 |  | implemented |
+| CU-832 | test/create-user-hybrid/review-fixes.test.js:52 | `fail`: ayuda o prueba de V7: correcciones de revisión: límite de intentos, contraseña vacía, nombres de 20 caracteres, tarea terminada no se cancela, concesión ligada a recurso | improve | eng | apps/api/test/provisioning.test.ts:488 |  | implemented |
+| CU-833 | test/create-user-hybrid/routes-audit.test.js:51 | `makeApp`: ayuda o prueba de V7: rutas: acceso sin sesión, CSRF, vista previa sin escribir, creación en simulación, contraseña solo en la respuesta, secretos fuera de la auditoría, buzones y caché | improve | eng | apps/api/test/provisioning.test.ts:132 |  | implemented |
+| CU-834 | test/create-user-hybrid/routes-audit.test.js:62 | `GET /create-user-hybrid/api/csrf`: ayuda o prueba de V7: rutas: acceso sin sesión, CSRF, vista previa sin escribir, creación en simulación, contraseña solo en la respuesta, secretos fuera de la auditoría, buzones y caché | improve | eng | apps/api/test/provisioning.test.ts:132 |  | implemented |
+| CU-835 | test/create-user-hybrid/routes-audit.test.js:76 | `withServer`: ayuda o prueba de V7: rutas: acceso sin sesión, CSRF, vista previa sin escribir, creación en simulación, contraseña solo en la respuesta, secretos fuera de la auditoría, buzones y caché | improve | eng | apps/api/test/provisioning.test.ts:132 |  | implemented |
+| CU-836 | test/create-user-hybrid/routes-audit.test.js:83 | `cookieFrom`: ayuda o prueba de V7: rutas: acceso sin sesión, CSRF, vista previa sin escribir, creación en simulación, contraseña solo en la respuesta, secretos fuera de la auditoría, buzones y caché | improve | eng | apps/api/test/provisioning.test.ts:132 |  | implemented |
+| CU-837 | test/create-user-hybrid/routes-audit.test.js:87 | `csrf`: ayuda o prueba de V7: rutas: acceso sin sesión, CSRF, vista previa sin escribir, creación en simulación, contraseña solo en la respuesta, secretos fuera de la auditoría, buzones y caché | improve | eng | apps/api/test/provisioning.test.ts:132 |  | implemented |
+| CU-838 | test/create-user-hybrid/routes-audit.test.js:122 | `GET /session-dump`: ayuda o prueba de V7: rutas: acceso sin sesión, CSRF, vista previa sin escribir, creación en simulación, contraseña solo en la respuesta, secretos fuera de la auditoría, buzones y caché | improve | eng | apps/api/test/provisioning.test.ts:132 |  | implemented |
+| CU-839 | test/create-user-hybrid/routes-audit.test.js:1790 | `attempt`: ayuda o prueba de V7: rutas: acceso sin sesión, CSRF, vista previa sin escribir, creación en simulación, contraseña solo en la respuesta, secretos fuera de la auditoría, buzones y caché | improve | eng | apps/api/test/provisioning.test.ts:132 |  | implemented |
+| CU-840 | test/create-user-hybrid/routes-audit.test.js:1816 | `peer`: ayuda o prueba de V7: rutas: acceso sin sesión, CSRF, vista previa sin escribir, creación en simulación, contraseña solo en la respuesta, secretos fuera de la auditoría, buzones y caché | improve | eng | apps/api/test/provisioning.test.ts:132 |  | implemented |
+| CU-841 | test/create-user-hybrid/security-reset.test.js:15 | `readSource`: prueba de V7 sobre limpieza de la pantalla de éxito; V8 no lee el código fuente ni arma páginas falsas | drop | eng |  |  | dropped |
+| CU-842 | test/create-user-hybrid/stepup-foundation.test.js:19 | `reqFor`: ayuda o prueba de V7: concesiones: una sola vez, expiran, ligadas a recurso y huella | improve | eng | apps/api/test/membership.test.ts:279 |  | implemented |
+| CU-843 | test/create-user-hybrid/stepup-foundation.test.js:23 | `baseGrantInput`: ayuda o prueba de V7: concesiones: una sola vez, expiran, ligadas a recurso y huella | improve | eng | apps/api/test/membership.test.ts:279 |  | implemented |
+| CU-844 | test/create-user-hybrid/stepup-foundation.test.js:36 | `expectationFor`: ayuda o prueba de V7: concesiones: una sola vez, expiran, ligadas a recurso y huella | improve | eng | apps/api/test/membership.test.ts:279 |  | implemented |
+| CU-845 | test/create-user-hybrid/stepup-middleware.test.js:22 | `buildApp`: ayuda o prueba de V7: barrera de concesiones: sensibles, bloqueadas e idempotentes | improve | eng | apps/api/test/membership.test.ts:279 |  | implemented |
+| CU-846 | test/create-user-hybrid/stepup-middleware.test.js:28 | `POST /sensitive`: ayuda o prueba de V7: barrera de concesiones: sensibles, bloqueadas e idempotentes | improve | eng | apps/api/test/membership.test.ts:279 |  | implemented |
+| CU-847 | test/create-user-hybrid/stepup-middleware.test.js:33 | `POST /locked`: ayuda o prueba de V7: barrera de concesiones: sensibles, bloqueadas e idempotentes | improve | eng | apps/api/test/membership.test.ts:279 |  | implemented |
+| CU-848 | test/create-user-hybrid/stepup-middleware.test.js:37 | `POST /idempotent`: ayuda o prueba de V7: barrera de concesiones: sensibles, bloqueadas e idempotentes | improve | eng | apps/api/test/membership.test.ts:279 |  | implemented |
+| CU-849 | test/create-user-hybrid/stepup-middleware.test.js:45 | `withServer`: ayuda o prueba de V7: barrera de concesiones: sensibles, bloqueadas e idempotentes | improve | eng | apps/api/test/membership.test.ts:279 |  | implemented |
+| CU-850 | test/create-user-hybrid/stepup-middleware.test.js:52 | `post`: ayuda o prueba de V7: barrera de concesiones: sensibles, bloqueadas e idempotentes | improve | eng | apps/api/test/membership.test.ts:279 |  | implemented |
+| CU-851 | test/create-user-hybrid/stepup-middleware.test.js:57 | `grantFor`: ayuda o prueba de V7: barrera de concesiones: sensibles, bloqueadas e idempotentes | improve | eng | apps/api/test/membership.test.ts:279 |  | implemented |
+| CU-852 | test/create-user-hybrid/stepup-mount.test.js:39 | `grantCount`: ayuda o prueba de V7: montaje de concesiones en las rutas | improve | eng | apps/api/test/membership.test.ts:279 |  | implemented |
+| CU-853 | test/create-user-hybrid/stepup-mount.test.js:43 | `makeApp`: ayuda o prueba de V7: montaje de concesiones en las rutas | improve | eng | apps/api/test/membership.test.ts:279 |  | implemented |
+| CU-854 | test/create-user-hybrid/stepup-mount.test.js:59 | `withServer`: ayuda o prueba de V7: montaje de concesiones en las rutas | improve | eng | apps/api/test/membership.test.ts:279 |  | implemented |
+| CU-855 | test/create-user-hybrid/stepup-mount.test.js:66 | `post`: ayuda o prueba de V7: montaje de concesiones en las rutas | improve | eng | apps/api/test/membership.test.ts:279 |  | implemented |
+| CU-856 | test/create-user-hybrid/stepup-mount.test.js:69 | `get`: ayuda o prueba de V7: montaje de concesiones en las rutas | improve | eng | apps/api/test/membership.test.ts:279 |  | implemented |
+| CU-857 | test/create-user-hybrid/worker-app-only.test.js:39 | `makeGraphTask`: ayuda o prueba de V7: trabajador con Microsoft solo de aplicación configurado o no disponible | improve | eng | apps/api/test/provisioning.test.ts:910 |  | implemented |
+| CU-858 | test/create-user-hybrid/worker-app-only.test.js:61 | `withAppOnlyConfigured`: ayuda o prueba de V7: trabajador con Microsoft solo de aplicación configurado o no disponible | improve | eng | apps/api/test/provisioning.test.ts:910 |  | implemented |
+| CU-859 | test/create-user-hybrid/worker-app-only.test.js:67 | `withAppOnlyUnavailable`: ayuda o prueba de V7: trabajador con Microsoft solo de aplicación configurado o no disponible | improve | eng | apps/api/test/provisioning.test.ts:910 |  | implemented |
+| CU-860 | test/create-user-hybrid/worker-auth-classification.test.js:48 | `makeGraphTask`: ayuda o prueba de V7: clasificación de errores de autenticación del trabajador y usuario con licencia | improve | eng | apps/api/test/provisioning.test.ts:910 |  | implemented |
+| CU-861 | test/create-user-hybrid/worker-auth-classification.test.js:58 | `signedInAdmin`: ayuda o prueba de V7: clasificación de errores de autenticación del trabajador y usuario con licencia | improve | eng | apps/api/test/provisioning.test.ts:910 |  | implemented |
+| CU-862 | test/create-user-hybrid/worker-auth-classification.test.js:62 | `withLicensedGraphUser`: ayuda o prueba de V7: clasificación de errores de autenticación del trabajador y usuario con licencia | improve | eng | apps/api/test/provisioning.test.ts:910 |  | implemented |
+| CU-863 | test/create-user-hybrid/worker-exchange-authority-regression.test.js:60 | `makeExchangeTask`: ayuda o prueba de V7: rechazo de autoridad de Exchange en el trabajador, siempre permanente | improve | eng | apps/api/test/provisioning.test.ts:353 |  | implemented |
+| CU-864 | test/create-user-hybrid/worker-exchange-authority-regression.test.js:72 | `mockAuthorityRejection`: ayuda o prueba de V7: rechazo de autoridad de Exchange en el trabajador, siempre permanente | improve | eng | apps/api/test/provisioning.test.ts:353 |  | implemented |
+| CU-865 | test/create-user-hybrid/worker-exchange-authority-regression.test.js:81 | `runWorkerAgainstAuthorityRejection`: ayuda o prueba de V7: rechazo de autoridad de Exchange en el trabajador, siempre permanente | improve | eng | apps/api/test/provisioning.test.ts:353 |  | implemented |
+| CU-866 | test/create-user-hybrid/worker-recommendations-scopes.test.js:30 | `app`: ayuda o prueba de V7: recomendaciones y alcances: departamento y oficina, mitad de los usuarios, sin grupos que den poder | improve | eng | apps/api/test/provisioning.test.ts:651 |  | implemented |
+| CU-867 | test/create-user-hybrid/worker-recommendations-scopes.test.js:43 | `withServer`: ayuda o prueba de V7: recomendaciones y alcances: departamento y oficina, mitad de los usuarios, sin grupos que den poder | improve | eng | apps/api/test/provisioning.test.ts:651 |  | implemented |
+| CU-868 | test/create-user-hybrid/worker-recommendations-scopes.test.js:1005 | `clearRedirectEnv`: ayuda o prueba de V7: recomendaciones y alcances: departamento y oficina, mitad de los usuarios, sin grupos que den poder | improve | eng | apps/api/test/provisioning.test.ts:651 |  | implemented |
+| CU-869 | create-user-hybrid/backend/scripts/add-ad-group-membership.ps1:22 | agrega a un usuario a una lista de grupos de AD con la credencial dada por entrada estándar y devuelve aplicados y errores: agrega al usuario a grupos de AD con la credencial dada | improve | eng | packages/directory/src/scripts.ts:379 |  | implemented |
+| CU-870 | create-user-hybrid/backend/scripts/create-ad-user.ps1:42 | crea la cuenta de AD habilitada con cambio de contraseña en el primer inicio, atributos y direcciones de correo; escribe CUH_ACCOUNT_CREATED antes de leer la cuenta: crea la cuenta habilitada con cambio de contraseña en el primer inicio, atributos y direcciones de correo; la contraseña llega por entrada estándar; V8 también confirma que la cuenta existe antes de seguir con los grupos | improve | eng | packages/directory/src/scripts.ts:286 |  | implemented |
+| CU-871 | create-user-hybrid/backend/scripts/get-ad-group-protection.ps1:10 | lee adminCount de una lista de grupos de AD: adminCount de un grupo, para saber si está protegido; V8 lo lee junto con los demás datos del grupo | improve | eng | packages/directory/src/scripts.ts:78 |  | implemented |
+| CU-872 | create-user-hybrid/backend/scripts/get-ad-membership-state.ps1:21 | lee si el usuario es miembro directo o por herencia de un grupo, con sus identificadores y tipo de grupo: estado de una membresía de AD (directa o heredada) con identificadores del usuario y del grupo | improve | eng | packages/directory/src/scripts.ts:324 |  | implemented |
+| CU-873 | create-user-hybrid/backend/scripts/get-ad-ous.ps1:6 | lista las unidades organizativas con filtro por texto (hasta 100): unidades organizativas | improve | eng | packages/directory/src/scripts.ts:92 |  | implemented |
+| CU-874 | create-user-hybrid/backend/scripts/get-ad-user.ps1:12 | busca un usuario en AD y lista sus grupos directos y heredados con ruta de herencia (hasta 500 nodos y 10 niveles) y el grupo primario: usuario de AD con grupos directos, heredados y ruta de herencia, grupo primario y direcciones | improve | eng | packages/directory/src/scripts.ts:324 |  | implemented |
+| CU-875 | create-user-hybrid/backend/scripts/get-ad-users.ps1:21 | lista usuarios habilitados de AD con filtro por texto y límite de 5000: búsqueda de usuarios habilitados de AD por texto | improve | eng | packages/directory/src/scripts.ts:310 |  | implemented |
+| CU-876 | create-user-hybrid/backend/scripts/get-membership-exchange-recipient-readiness.ps1:19 | lee si Exchange ya reconoce al usuario como destinatario y si puede recibir permisos de buzón: lee si Exchange ya reconoce al usuario antes de aplicar listas y buzones; V8 lo comprueba dentro del mismo script y espera si aún no | improve | eng | packages/directory/src/scripts.ts:217 |  | implemented |
+| CU-877 | create-user-hybrid/backend/scripts/probe-exchange-readiness.ps1:70 | prueba de solo lectura de Exchange: prueba de solo lectura de Exchange; V8 comprueba certificado, lecturas y comandos ofrecidos y no revisa la asignación de roles ni la identidad de producción | improve | eng | packages/directory/src/scripts.ts:151 |  | implemented |
+| CU-878 | create-user-hybrid/backend/scripts/remove-ad-group-membership.ps1:18 | quita a un usuario de un grupo de AD: quita al usuario de un grupo de AD | improve | eng | packages/directory/src/scripts.ts:364 |  | implemented |
+| CU-879 | create-user-hybrid/backend/scripts/search-ad-groups.ps1:9 | busca grupos de AD por nombre (hasta 50): busca grupos de AD por nombre | improve | eng | packages/directory/src/scripts.ts:63 |  | implemented |
+| CU-880 | create-user-hybrid/backend/scripts/sync-shared-mailbox-catalog.ps1:43 | lee todos los buzones compartidos de Exchange: lee los buzones compartidos de Exchange | improve | eng | packages/directory/src/scripts.ts:175 |  | implemented |
+| CU-881 | create-user-hybrid/backend/scripts/test-ad-credential.ps1:10 | comprueba una credencial de AD haciendo una lectura: prueba una credencial de AD con una lectura | improve | eng | packages/directory/src/scripts.ts:36 |  | implemented |
+| CU-882 | create-user-hybrid/backend/scripts/sync-shared-mailbox-permissions.ps1:2 | lee permisos de acceso total, enviar en nombre y enviar como de cada buzón; guarda el fallo de cada lectura para no borrar lo anterior: lee y arma las filas de permisos de buzones con las fallas por buzón | improve | eng | packages/directory/src/scripts.ts:175 |  | implemented |
+| CU-883 | create-user-hybrid/backend/migrations/001_init.sql:1 | tablas de V7: tablas de tareas, auditoría, concesiones, bloqueos, llaves, catálogo y permisos de V7; V8 tiene solicitudes, tareas, revisiones, cambios y la caché de buzones en PostgreSQL con organización | improve | eng | modules/provisioning/src/schema.ts:11 |  | implemented |
+| CU-884 | create-user-hybrid/backend/README.md:1 | descripción, configuración por .env y operación del módulo: guía de configuración por variables de entorno; V8 se configura en pantalla (Ajustes) y las variables solo son del servidor | improve | eng | modules/provisioning/AGENTS.md:1 |  | implemented |
+| CU-885 | public/create-user-hybrid/dashboard.html:1 | página única del módulo con inicio de sesión de AD y Microsoft, pestañas Crear, Pendientes, Revisión, Actividad y Ajustes, ventanas y panel lateral: una sola página con pestañas; V8 son pantallas con rutas y permisos dentro de la aplicación | improve | eng | modules/provisioning/src/web/new.tsx:29 |  | implemented |
+| CU-886 | public/create-user-hybrid/dashboard.html:1 | formulario de creación: formulario de creación con plantilla, atributos, vista previa y plan; V8 lo hace en Crear con revisión del plan | improve | eng | modules/provisioning/src/web/new.tsx:29 |  | implemented |
+| CU-887 | public/create-user-hybrid/dashboard.html:1 | pantallas de revisión de membresías, actividad y ajustes con salud, Exchange y grupos privilegiados: revisión, actividad y ajustes; V8 los tiene en pantallas separadas | improve | eng | modules/provisioning/src/web/membership.tsx:10 |  | implemented |
+| CU-888 | public/create-user-hybrid/css/create-user-hybrid.css:1 | estilos propios del módulo (tarjetas, insignias, tablas, ventanas, panel lateral, modo oscuro y móvil); V8 usa el sistema de diseño de la plataforma: estilos propios; V8 usa Tailwind y el sistema de diseño común | drop | eng |  |  | dropped |
