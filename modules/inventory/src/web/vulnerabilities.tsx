@@ -288,6 +288,13 @@ function Analysis() {
             { label: t('inventory.vulns.age.upTo180'), value: analytics.aging.upTo180 }, { label: t('inventory.vulns.age.over180'), value: analytics.aging.over180 },
           ]} />
           <div>
+            <h3 className="font-semibold">{t('inventory.vulns.reopenTitle')}</h3>
+            <p>{analytics.reopen.rate === null ? t('inventory.vulns.reopenNone') : t('inventory.vulns.reopenRate', { reopened: analytics.reopen.reopened, fixed: analytics.reopen.fixed, rate: analytics.reopen.rate })}</p>
+            {analytics.reopen.hosts.length > 0 && <p className="text-sm">{t('inventory.vulns.reopenHosts')}: {analytics.reopen.hosts.map((entry) => `${entry.name} (${entry.count})`).join(', ')}</p>}
+            {analytics.reopen.oids.length > 0 && <p className="text-sm">{t('inventory.vulns.reopenOids')}: {analytics.reopen.oids.map((entry) => `${entry.name} (${entry.count})`).join(', ')}</p>}
+          </div>
+          <Bars title={t('inventory.vulns.calendar.title')} items={(['overdue', 'within7', 'within30', 'within60', 'later', 'pending'] as const).map((key) => ({ label: t(`inventory.vulns.calendar.${key}`), value: analytics.riskCalendar[key] }))} />
+          <div>
             <h3 className="font-semibold">{t('inventory.vulns.slaTable')}</h3>
             <Table headings={[t('inventory.vulns.bucket'), ...states.map((state) => t(`inventory.vulns.slas.${state}`))]}>
               {BUCKETS.map((bucket) => <tr key={bucket}><td>{t(`inventory.vulns.buckets.${bucket}`)}</td>{states.map((state) => <td key={state}>{analytics.sla[bucket][state]}</td>)}</tr>)}

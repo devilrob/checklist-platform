@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Asset } from '../src/model.js';
+import { placeholderReason } from '../src/note-quality.js';
+import { monthlyName } from '../src/report-name.js';
 import { detectSource } from '../src/source-detector.js';
 import { suggestNote } from '../src/suggest-note.js';
 import { traceOf } from '../src/trace.js';
@@ -42,5 +44,22 @@ describe('the trace of a device', () => {
     } as unknown as Asset;
     const states = Object.fromEntries(traceOf(asset).rows.map((row) => [row.system, row.state]));
     expect(states).toEqual({ ad: 'stale', locationLogic: 'not_expected', manageEngine: 'present_not_expected', intune: 'missing', mdr: 'present' });
+  });
+});
+
+describe('names and notes that say something', () => {
+  it('names the workbook by its month, and falls back to now when the date is not a date', () => {
+    expect(monthlyName(new Date('2026-12-17T10:00:00Z'))).toBe('Monthly Inventory - December 2026.xlsx');
+    expect(monthlyName('nonsense', new Date('2027-03-02T00:00:00Z'))).toBe('Monthly Inventory - March 2027.xlsx');
+  });
+
+  it('refuses a note that is empty, a placeholder, only symbols, too short or the state again', () => {
+    expect(placeholderReason('   ')).toBe('empty');
+    expect(placeholderReason('N/A')).toBe('placeholder');
+    expect(placeholderReason('test.')).toBe('placeholder');
+    expect(placeholderReason('Needs Review', 'Needs Review')).toBe('repeats_status');
+    expect(placeholderReason('!!! ???')).toBe('symbols');
+    expect(placeholderReason('printer')).toBe('too_short');
+    expect(placeholderReason('Device is a kiosk managed by the vendor')).toBeNull();
   });
 });

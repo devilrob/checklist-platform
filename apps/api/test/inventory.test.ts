@@ -163,6 +163,13 @@ describe('notes and approved exceptions', () => {
     expect((await viewer.call('POST', '/api/inventory/notes', { entries: [] })).status).toBe(403);
   });
 
+  it('refuses a note that says nothing, and names why', async () => {
+    const laptop = await itemOf('LPT-1');
+    const refused = await write(operator, [{ key: laptop.key, status: 'Needs Review', note: 'n/a' }]);
+    expect(refused.status).toBe(400);
+    expect(refused.body).toMatchObject({ error: 'note_not_meaningful', reason: 'placeholder', key: laptop.key });
+  });
+
   it('gives the report once every required note is written, with the notes in it', async () => {
     const pending = (await read()).items.filter((item) => item.required && !item.note);
     if (pending.length) await write(admin, pending.map((item) => ({ key: item.key, status: 'Needs Review', note: 'Being fixed' })));

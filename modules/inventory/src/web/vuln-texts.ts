@@ -1,6 +1,8 @@
 export const en = {
   title: 'Vulnerabilities', findings: 'Findings', coverage: 'Coverage', reports: 'Reports', analytics: 'Analysis',
   download: 'Download Excel (devices, findings, coverage)', trend: 'Open findings after each scan', trendTitle: 'Open findings by severity after each scan', asTable: 'Show as a table', date: 'Date',
+  reopenTitle: 'Findings that came back', reopenRate: '{{reopened}} of {{fixed}} fixed findings were found again ({{rate}}%).', reopenNone: 'Nothing has been fixed yet.', reopenHosts: 'Devices that come back most', reopenOids: 'Checks that come back most',
+  calendar: { title: 'Accepted risks by end date', overdue: 'Ended', within7: 'In 7 days', within30: 'In 30 days', within60: 'In 60 days', later: 'Later', pending: 'Waiting for approval' },
   aging: 'Open findings by age', age: { upTo30: 'Up to 30 days', upTo90: '31 to 90 days', upTo180: '91 to 180 days', over180: 'Over 180 days' }, slaTable: 'Open findings by term', fixTable: 'Fixed findings', fixed: 'Fixed', meanDays: 'Days to fix (mean)', withinTerm: 'Within the term',
   documents: 'Records', make: { remediation: 'Remediation record', risk: 'Risk acceptance record' }, documentMade: 'Record made.', documentSame: 'Nothing changed since the last record: that one is shown.', noDocuments: 'No record yet.',
   uploadHelp: 'Load the finished report of each Greenbone task as XML. The same report twice changes nothing. Nothing here contacts Greenbone.', upload: 'Load report', loaded: 'Report applied.', already: 'That report was already loaded.',
@@ -26,6 +28,8 @@ export const en = {
 export const es: typeof en = {
   title: 'Vulnerabilidades', findings: 'Hallazgos', coverage: 'Cobertura', reports: 'Informes', analytics: 'Análisis',
   download: 'Descargar Excel (equipos, hallazgos, cobertura)', trend: 'Hallazgos abiertos tras cada escaneo', trendTitle: 'Hallazgos abiertos por severidad tras cada escaneo', asTable: 'Ver como tabla', date: 'Fecha',
+  reopenTitle: 'Hallazgos que volvieron', reopenRate: '{{reopened}} de {{fixed}} hallazgos corregidos se encontraron otra vez ({{rate}} %).', reopenNone: 'Aún no se ha corregido nada.', reopenHosts: 'Equipos que más vuelven', reopenOids: 'Comprobaciones que más vuelven',
+  calendar: { title: 'Riesgos aceptados por fecha de fin', overdue: 'Terminados', within7: 'En 7 días', within30: 'En 30 días', within60: 'En 60 días', later: 'Más adelante', pending: 'Esperando aprobación' },
   aging: 'Hallazgos abiertos por antigüedad', age: { upTo30: 'Hasta 30 días', upTo90: '31 a 90 días', upTo180: '91 a 180 días', over180: 'Más de 180 días' }, slaTable: 'Hallazgos abiertos por plazo', fixTable: 'Hallazgos corregidos', fixed: 'Corregidos', meanDays: 'Días para corregir (media)', withinTerm: 'Dentro del plazo',
   documents: 'Constancias', make: { remediation: 'Constancia de corrección', risk: 'Constancia de riesgo aceptado' }, documentMade: 'Constancia creada.', documentSame: 'Nada cambió desde la última constancia: se muestra esa.', noDocuments: 'Todavía no hay constancias.',
   uploadHelp: 'Carga el informe terminado de cada tarea de Greenbone como XML. El mismo informe dos veces no cambia nada. Nada aquí consulta Greenbone.', upload: 'Cargar informe', loaded: 'Informe aplicado.', already: 'Ese informe ya estaba cargado.',
