@@ -130,6 +130,10 @@ async function fetchReport(session: GmpSession, reportId: string): Promise<ScanR
     report.results.push(...fresh);
     report.resultsRaw += last.resultsRaw - (last.results.length - fresh.length);
   }
+  // A report kept with pages missing would never be fetched again. A scanner may count a result or two above what it
+  // lists, so a small shortfall is let through (the report is then not trusted to prove a finding gone).
+  const missing = (report.resultsExpected ?? 0) - report.resultsRaw;
+  if (missing > Math.floor((report.resultsExpected ?? 0) * 0.01)) throw new ConnectorError(`Only ${report.resultsRaw} of ${report.resultsExpected} results could be read.`);
   return report;
 }
 

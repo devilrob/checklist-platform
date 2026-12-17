@@ -174,6 +174,13 @@ describe('Greenbone', () => {
     expect(await failure(readGreenbone(settings, 'p', () => false, short.open))).toContain('2 of 9 tasks');
   });
 
+  it('does not keep a report whose pages stop short', async () => {
+    const stuck = scanner((command) => (command.startsWith('<get_reports') ? report(result(1) + result(2)) : answer(command)));
+    const read = await readGreenbone(settings, 'p', () => false, stuck.open);
+    expect(read.reports).toEqual([]);
+    expect(read.failed).toEqual([{ taskName: 'Weekly', reason: 'Only 2 of 3 results could be read.' }]);
+  });
+
   it('knows when an answer is whole', () => {
     expect(answerComplete('<get_version_response status="200"/>')).toBe(true);
     expect(answerComplete('<get_reports_response status="200"><report></report>')).toBe(false);
