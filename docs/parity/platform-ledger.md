@@ -101,46 +101,46 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 
 | ID | V7 (file:line) | What it does | Decision | Approved | V8 | Test | Status |
 |---|---|---|---|---|---|---|---|
-| PL-001 | server.js:112 | `retentionFiles`: lista los archivos que poda la retención: auditoría, historial de métricas y alertas (estas se compactan), cada uno con sus días por defecto | improve | | | | read |
-| PL-002 | server.js:125 | `mustStrongSecret`: termina el proceso si SESSION_SECRET falta, tiene menos de 64 caracteres o contiene chang, secret, default o test; la misma clave cifra los secretos guardados | improve | | | | read |
-| PL-003 | server.js:137 | `getConfig`: nombre del proyecto desde data/config.json (por defecto "Checklist Pro") y estrategia de acceso fija en local | improve | | | | read |
-| PL-004 | server.js:145 | `getAuthUser`: usuario de la sesión o de req.user | keep | | | | read |
-| PL-005 | server.js:149 | `getRequestId`: toma x-request-id si viene, si no genera un UUID (sin validar su forma) | improve | | | | read |
-| PL-006 | server.js:154 | `getCorrelationId`: toma x-correlation-id, o x-request-id, o el id de la petición | keep | | | | read |
-| PL-007 | server.js:159 | `getInlineScriptHashes`: recorre public/ y calcula el hash sha256 de cada script inline de los .html para la política CSP, normalizando CRLF | drop | | | | read |
-| PL-008 | server.js:163 | `visit`: recorrido recursivo de carpetas dentro del cálculo de hashes de scripts inline | drop | | | | read |
-| PL-009 | server.js:200 | `createInlineScriptHashProvider`: caché de hashes CSP con firma por mtime y tamaño de los .html; recalcula si cambia; ante error devuelve el último conjunto bueno | drop | | | | read |
-| PL-010 | server.js:204 | `computeSignature`: firma de los .html (ruta, mtime, tamaño) para saber si hay que recalcular hashes | drop | | | | read |
-| PL-011 | server.js:206 | `visit`: recorrido recursivo auxiliar de la firma | drop | | | | read |
-| PL-012 | server.js:245 | `coreHealth`: estado healthy o degraded según: servidor, carpeta data y uploads con lectura y escritura, base de datos (SELECT 1) y si existe PUBLIC_BASE_URL o ALLOWED_HOSTS | improve | | | | read |
-| PL-013 | server.js:269 | `getModuleApiBases`: bases de API de los módulos registrados distintas de /api | drop | | | | read |
-| PL-014 | server.js:278 | `getModuleCsrfBases`: bases (ruta o API) de cada módulo para aplicarles CSRF | drop | | | | read |
-| PL-015 | server.js:285 | `isModuleApiRequest`: decide si una petición es de API de módulo para saltarse el parser JSON global (los módulos traen el suyo) | drop | | | | read |
-| PL-016 | server.js:307 | `logModuleFlag`: registra en el log si cada módulo está activo o no, con su variable de entorno | improve | | | | read |
-| PL-017 | server.js:315 | `registerEnabledModule`: monta un módulo solo si su variable de entorno lo activa; un módulo desconocido lanza error; activar uno nuevo exige reiniciar | improve | | | | read |
-| PL-018 | server.js:558 | `csrfJsonHandler`: responde el token CSRF como csrfToken y token, sin caché | keep | | | | read |
-| PL-019 | server.js:564 | `requireAuthenticatedForCsrf`: 401 si no hay usuario ni sesión de alta inicial (onboarding) | keep | | | | read |
-| PL-020 | server.js:571 | `GET /api/csrf`: GET /api/csrf y GET <base>/csrf de cada módulo: entregan el token a quien tenga sesión | keep | | | | read |
-| PL-021 | server.js:574 | `applyCsrfForMutations`: GET, HEAD y OPTIONS pasan; el login queda exento; toda otra mutación bajo /api y bajo las rutas de módulos valida CSRF | keep | | | | read |
-| PL-022 | server.js:613 | `GET /setup.html`: sirve setup.html solo con sesión de alta inicial; si no, redirige a / | keep | | | | read |
-| PL-023 | server.js:645 | `disabledModuleHandler`: 403 con JSON {code MODULE_DISABLED} para API, o una página HTML "Module disabled" para el navegador | improve | | | | read |
-| PL-024 | server.js:672 | `safeDecodePath`: decodifica la ruta con tolerancia a errores (solo la usa la compuerta de la página de Printer PIN) | drop | | | | read |
-| PL-025 | server.js:720 | `GET /favicon.ico`: favicon desde logoWeb de data/config.json (ruta absoluta o archivo de public) o el logo de la empresa por defecto | improve | | | | read |
-| PL-026 | server.js:884 | `GET /api/whoami`: modo local, nombre del proyecto, usuario de la sesión y sus grupos | improve | | | | read |
-| PL-027 | server.js:893 | `GET /api/system/modules`: solo admin: lista de módulos con su salud; registra métricas de salud | improve | | | | read |
-| PL-028 | server.js:908 | `GET /api/system/metrics`: solo admin: instantánea de métricas, sin caché | keep | | | | read |
-| PL-029 | server.js:916 | `GET /api/system/db-inventory`: solo admin: inventario de bases SQLite y de archivos JSON que persisten datos | drop | | | | read |
-| PL-030 | server.js:925 | `GET /api/system/csrf-strategy`: solo admin: estrategia CSRF activa y su adaptador | drop | | | | read |
-| PL-031 | server.js:930 | `GET /api/system/audit-log`: solo admin: consulta la auditoría con límite, acción, módulo, resultado y desde; audita su propio acceso | improve | | | | read |
-| PL-032 | server.js:951 | `GET /api/system/alerts`: solo admin: lista alertas y resumen | improve | | | | read |
-| PL-033 | server.js:956 | `POST /api/system/alerts/:id/ack`: solo admin: reconoce una alerta (actor de la sesión), 404 si no existe, audita | keep | | | | read |
-| PL-034 | server.js:964 | `POST /api/system/alerts/:id/resolve`: solo admin: resuelve una alerta, 404 si no existe, audita | keep | | | | read |
-| PL-035 | server.js:972 | `GET /api/system/metrics/history`: solo admin: historial de métricas con límite, desde y modo compacto | improve | | | | read |
-| PL-036 | server.js:985 | `GET /api/system/retention/status`: solo admin: estado de la retención de los archivos | improve | | | | read |
-| PL-037 | server.js:990 | `POST /api/system/retention/run`: solo admin: ejecuta la retención; por defecto en simulación (dryRun salvo false explícito); audita los bytes liberados | improve | | | | read |
-| PL-038 | server.js:997 | `GET /api/system/dependency-graph`: solo admin: grafo de dependencias entre módulos y banderas de riesgo (módulos sin cobertura de salud) | drop | | | | read |
-| PL-039 | server.js:1002 | `GET /api/system/overview`: solo admin: panel de estado con app, módulos, alertas, métricas, errores recientes, auditoría reciente, bases, riesgo de dependencias, operaciones (retención, CSRF, plan de nodemailer 8, plan de migración SQLite) y versiones | improve | | | | read |
-| PL-040 | server.js:1073 | `GET /health`: 200 ok o 503 degraded con el detalle de comprobaciones; público | keep | | | | read |
+| PL-001 | server.js:112 | `retentionFiles`: lista los archivos que poda la retención: auditoría, historial de métricas y alertas (estas se compactan), cada uno con sus días por defecto — retención de auditoría y trabajos terminados como trabajo diario del worker, con días por organización | improve | eng |  |  | decided |
+| PL-002 | server.js:125 | `mustStrongSecret`: termina el proceso si SESSION_SECRET falta, tiene menos de 64 caracteres o contiene chang, secret, default o test; la misma clave cifra los secretos guardados — V8 exige clave maestra de 32 bytes, separada de la sesión y rotable (APP_MASTER_KEY_PREVIOUS) | keep | eng | packages/core/src/config.ts:3 |  | implemented |
+| PL-003 | server.js:137 | `getConfig`: nombre del proyecto desde data/config.json (por defecto "Checklist Pro") y estrategia de acceso fija en local — nombre y datos de la empresa por organización | keep | eng | apps/api/src/controllers/settings.ts:23 |  | implemented |
+| PL-004 | server.js:145 | `getAuthUser`: usuario de la sesión o de req.user — sesión en base de datos | keep | eng | apps/api/src/sessions.ts:19 |  | implemented |
+| PL-005 | server.js:149 | `getRequestId`: toma x-request-id si viene, si no genera un UUID (sin validar su forma) — V8 siempre genera el id, nunca confía en el del cliente | keep | eng | apps/api/src/app.ts:67 |  | implemented |
+| PL-006 | server.js:154 | `getCorrelationId`: toma x-correlation-id, o x-request-id, o el id de la petición — el id de petición ya recorre todo; no hay segundo id | drop | eng |  |  | dropped |
+| PL-007 | server.js:159 | `getInlineScriptHashes`: recorre public/ y calcula el hash sha256 de cada script inline de los .html para la política CSP, normalizando CRLF — V8 no tiene scripts inline; no hay hashes CSP que calcular | drop | eng |  |  | dropped |
+| PL-008 | server.js:163 | `visit`: recorrido recursivo de carpetas dentro del cálculo de hashes de scripts inline — solo servía al cálculo de hashes | drop | eng |  |  | dropped |
+| PL-009 | server.js:200 | `createInlineScriptHashProvider`: caché de hashes CSP con firma por mtime y tamaño de los .html; recalcula si cambia; ante error devuelve el último conjunto bueno — solo servía al cálculo de hashes | drop | eng |  |  | dropped |
+| PL-010 | server.js:204 | `computeSignature`: firma de los .html (ruta, mtime, tamaño) para saber si hay que recalcular hashes — solo servía al cálculo de hashes | drop | eng |  |  | dropped |
+| PL-011 | server.js:206 | `visit`: recorrido recursivo auxiliar de la firma — solo servía al cálculo de hashes | drop | eng |  |  | dropped |
+| PL-012 | server.js:245 | `coreHealth`: estado healthy o degraded según: servidor, carpeta data y uploads con lectura y escritura, base de datos (SELECT 1) y si existe PUBLIC_BASE_URL o ALLOWED_HOSTS — hoy solo hace select 1; añadir carpeta de datos, disco libre, latido del worker y último respaldo; el público solo ve ok o degraded | improve | eng | apps/api/src/controllers/health.ts:11 |  | decided |
+| PL-013 | server.js:269 | `getModuleApiBases`: bases de API de los módulos registrados distintas de /api — NestJS monta las rutas de cada módulo | drop | eng |  |  | dropped |
+| PL-014 | server.js:278 | `getModuleCsrfBases`: bases (ruta o API) de cada módulo para aplicarles CSRF — el guardián único exige CSRF en toda mutación | drop | eng |  |  | dropped |
+| PL-015 | server.js:285 | `isModuleApiRequest`: decide si una petición es de API de módulo para saltarse el parser JSON global (los módulos traen el suyo) — sin parser global distinto por módulo | drop | eng |  |  | dropped |
+| PL-016 | server.js:307 | `logModuleFlag`: registra en el log si cada módulo está activo o no, con su variable de entorno — estado de módulos por organización en ajustes | keep | eng | packages/core/src/modules.ts:6 |  | implemented |
+| PL-017 | server.js:315 | `registerEnabledModule`: monta un módulo solo si su variable de entorno lo activa; un módulo desconocido lanza error; activar uno nuevo exige reiniciar — activar o apagar un módulo sin reiniciar | keep | eng | apps/api/src/controllers/settings.ts:105 |  | implemented |
+| PL-018 | server.js:558 | `csrfJsonHandler`: responde el token CSRF como csrfToken y token, sin caché — V8 entrega el token CSRF en login y en me | keep | eng | apps/api/src/guard.ts:39 |  | implemented |
+| PL-019 | server.js:564 | `requireAuthenticatedForCsrf`: 401 si no hay usuario ni sesión de alta inicial (onboarding) — 401 sin sesión | keep | eng | apps/api/src/guard.ts:35 |  | implemented |
+| PL-020 | server.js:571 | `GET /api/csrf`: GET /api/csrf y GET <base>/csrf de cada módulo: entregan el token a quien tenga sesión — el token llega con la sesión (me) | keep | eng | apps/api/src/controllers/auth.ts:83 |  | implemented |
+| PL-021 | server.js:574 | `applyCsrfForMutations`: GET, HEAD y OPTIONS pasan; el login queda exento; toda otra mutación bajo /api y bajo las rutas de módulos valida CSRF — toda mutación exige token; lo público exige la cabecera de cliente | keep | eng | apps/api/src/guard.ts:29 |  | implemented |
+| PL-022 | server.js:613 | `GET /setup.html`: sirve setup.html solo con sesión de alta inicial; si no, redirige a / — el cambio obligatorio de contraseña existe; falta el paso de 2FA, que llega con TOTP | improve | eng | apps/api/src/guard.ts:43 |  | decided |
+| PL-023 | server.js:645 | `disabledModuleHandler`: 403 con JSON {code MODULE_DISABLED} para API, o una página HTML "Module disabled" para el navegador — V8 responde 404 module_disabled | keep | eng | apps/api/src/guard.ts:49 |  | implemented |
+| PL-024 | server.js:672 | `safeDecodePath`: decodifica la ruta con tolerancia a errores (solo la usa la compuerta de la página de Printer PIN) — solo servía a la página de Printer PIN de V7 | drop | eng |  |  | dropped |
+| PL-025 | server.js:720 | `GET /favicon.ico`: favicon desde logoWeb de data/config.json (ruta absoluta o archivo de public) o el logo de la empresa por defecto — logo y favicon por organización; hoy la organización no tiene logo | improve | eng |  |  | decided |
+| PL-026 | server.js:884 | `GET /api/whoami`: modo local, nombre del proyecto, usuario de la sesión y sus grupos — me devuelve usuario, permisos, módulos y organización | keep | eng | apps/api/src/controllers/auth.ts:66 |  | implemented |
+| PL-027 | server.js:893 | `GET /api/system/modules`: solo admin: lista de módulos con su salud; registra métricas de salud — la salud por módulo entra en el panel de sistema | improve | eng | apps/api/src/controllers/system.ts:17 |  | decided |
+| PL-028 | server.js:908 | `GET /api/system/metrics`: solo admin: instantánea de métricas, sin caché — propongo quitar métricas propias; la salud y los registros bastan por ahora | drop | ask |  |  | read |
+| PL-029 | server.js:916 | `GET /api/system/db-inventory`: solo admin: inventario de bases SQLite y de archivos JSON que persisten datos — V8 no tiene bases SQLite ni JSON | drop | eng |  |  | dropped |
+| PL-030 | server.js:925 | `GET /api/system/csrf-strategy`: solo admin: estrategia CSRF activa y su adaptador — V8 tiene una sola estrategia CSRF | drop | eng |  |  | dropped |
+| PL-031 | server.js:930 | `GET /api/system/audit-log`: solo admin: consulta la auditoría con límite, acción, módulo, resultado y desde; audita su propio acceso — ya pagina por cursor; faltan filtros de acción, módulo, resultado y fecha | improve | eng | apps/api/src/controllers/audit.ts:14 |  | decided |
+| PL-032 | server.js:951 | `GET /api/system/alerts`: solo admin: lista alertas y resumen — alertas guardadas en base de datos; hoy V8 no tiene | improve | eng |  |  | decided |
+| PL-033 | server.js:956 | `POST /api/system/alerts/:id/ack`: solo admin: reconoce una alerta (actor de la sesión), 404 si no existe, audita — reconocer una alerta con auditoría; V8 no tiene alertas aún | keep | eng |  |  | decided |
+| PL-034 | server.js:964 | `POST /api/system/alerts/:id/resolve`: solo admin: resuelve una alerta, 404 si no existe, audita — resolver una alerta con auditoría; V8 no tiene alertas aún | keep | eng |  |  | decided |
+| PL-035 | server.js:972 | `GET /api/system/metrics/history`: solo admin: historial de métricas con límite, desde y modo compacto — propongo quitar el historial de métricas propio | drop | ask |  |  | read |
+| PL-036 | server.js:985 | `GET /api/system/retention/status`: solo admin: estado de la retención de los archivos — estado de la retención en el panel de sistema | improve | eng |  |  | decided |
+| PL-037 | server.js:990 | `POST /api/system/retention/run`: solo admin: ejecuta la retención; por defecto en simulación (dryRun salvo false explícito); audita los bytes liberados — ejecutar la retención a mano, primero en simulación | improve | eng |  |  | decided |
+| PL-038 | server.js:997 | `GET /api/system/dependency-graph`: solo admin: grafo de dependencias entre módulos y banderas de riesgo (módulos sin cobertura de salud) — propongo quitar el grafo de dependencias; la salud por módulo cubre su uso | drop | ask |  |  | read |
+| PL-039 | server.js:1002 | `GET /api/system/overview`: solo admin: panel de estado con app, módulos, alertas, métricas, errores recientes, auditoría reciente, bases, riesgo de dependencias, operaciones (retención, CSRF, plan de nodemailer 8, plan de migración SQLite) y versiones — panel único: estado, alertas, auditoría reciente y salud por módulo | improve | eng | apps/api/src/controllers/system.ts:17 |  | decided |
+| PL-040 | server.js:1073 | `GET /health`: 200 ok o 503 degraded con el detalle de comprobaciones; público — misma ampliación que PL-012 | improve | eng | apps/api/src/controllers/health.ts:11 |  | decided |
 | PL-041 | server.js:1079 | `GET /healthz`: ok y estado del heartbeat del antiguo Ping Manager; público | improve | | | | read |
 | PL-042 | server.js:1083 | `GET /readyz`: salud de cada módulo (503 si alguno está unhealthy); evalúa alertas; público | keep | | | | read |
 | PL-043 | server.js:1120 | `sealTwoFactorSecrets`: a la hora de arrancar cifra los secretos TOTP guardados en claro (espera 1 h para que un rollback automático aún los lea); registra la cantidad | drop | | | | read |
