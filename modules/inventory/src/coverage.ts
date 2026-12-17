@@ -2,7 +2,7 @@ import type { Db } from '@platform/db';
 import { and, desc, eq, ne } from 'drizzle-orm';
 import { type Asset, type Bucket, type CoverageRow, type CoverageState, type ScannerRow } from './model.js';
 import { actionFor, healthOf, scopeOf, type ScopeKey } from './scanner-health.js';
-import { hostMatcher, respellings } from './reconcile.js';
+import { hostMatcher, matchHost, respellings } from './reconcile.js';
 import { findings, scanReports } from './schema.js';
 import { loadAssets, readSettings } from './store.js';
 
@@ -20,7 +20,7 @@ export function ownersIn(assets: Asset[]): (finding: { assetKey: string; ip: str
 }
 
 /** Which inventory devices the newest report of each task looked at, how long ago, and how many findings each has open. */
-export async function coverageOf(db: Pick<Db, 'select'>, orgId: string): Promise<{ rows: CoverageRow[]; reports: number; scanners: ScannerRow[]; unmatched: { ip: string; hostname: string; scannedAt: string }[] }> {
+export async function coverageOf(db: Pick<Db, 'select'>, orgId: string): Promise<{ rows: CoverageRow[]; reports: number; scanners: ScannerRow[]; unmatched: { ip: string; hostname: string; scannedAt: string; reason: 'none' | 'review' }[] }> {
     const [settings, assets, reportRows, openFindings] = await Promise.all([
       readSettings(db, orgId), loadAssets(db, orgId),
       db.select().from(scanReports).where(eq(scanReports.orgId, orgId)).orderBy(desc(scanReports.scanEnd)),
@@ -38,14 +38,15 @@ export async function coverageOf(db: Pick<Db, 'select'>, orgId: string): Promise
     const respelled = respellings(listed);
     const ownerOf = ownersIn(assets);
     const scanned = new Map<string, number>();
-    const unmatched = new Map<string, { ip: string; hostname: string; scannedAt: string }>();
+    const unmatched = new Map<string, { ip: string; hostname: string; scannedAt: string; reason: 'none' | 'review' }>();
+    const explain = matchHost(assets);
     for (const report of latest.values()) {
       for (const host of report.hosts) {
         // The device a host was resolved to when its report was loaded stays, under its current spelling; only a host
         // nobody matched then is tried again.
         const key = host.key.startsWith('ip:') ? match(host.ip, host.hostname) : listed.has(host.key) ? host.key : respelled(host.key) ?? host.key;
         if (key.startsWith('ip:')) {
-          if (!unmatched.has(host.ip)) unmatched.set(host.ip, { ip: host.ip, hostname: host.hostname, scannedAt: report.scanEnd.toISOString() });
+          if (!unmatched.has(host.ip)) unmatched.set(host.ip, { ip: host.ip, hostname: host.hostname, scannedAt: report.scanEnd.toISOString(), reason: explain(host.ip, host.hostname).method === 'review' ? 'review' : 'none' });
           continue;
         }
         scanned.set(key, Math.max(scanned.get(key) ?? 0, report.scanEnd.getTime()));

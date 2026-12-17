@@ -286,6 +286,19 @@ describe('coverage', () => {
   });
 });
 
+describe('coverage over time', () => {
+  it('writes one snapshot per loaded report and reads them back over a range', async () => {
+    const rows = await sql<{ n: string }>('select count(*) as n from inventory_coverage_snapshots');
+    expect(Number(rows[0]!.n)).toBeGreaterThan(0);
+    const trend = (await admin.call('GET', '/api/inventory/vulnerabilities/coverage-trend?days=9999')).body;
+    expect(trend.days).toBe(400);
+    expect(Array.isArray(trend.points)).toBe(true);
+    const short = (await admin.call('GET', '/api/inventory/vulnerabilities/coverage-trend?days=7')).body;
+    expect(short.days).toBe(7);
+    expect((await viewer.call('GET', '/api/inventory/vulnerabilities/coverage-trend')).status).toBe(403);
+  });
+});
+
 describe('keeping the evidence honest', () => {
   const one = (end: string, oid: number, severity: number, qod = 80, hosts = ['10.0.0.10']) => report({
     task: 'task-9', end, hosts, results: severity ? [{ id: uuid(), host: '10.0.0.10', oid: hexOid(oid), severity, qod }] : [],

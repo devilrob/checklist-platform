@@ -236,6 +236,8 @@ export interface Asset {
   osSource: SourceKey | '';
   osConflict: boolean;
   ip: string;
+  /** Every address any source gives it, the chosen one included. */
+  ips: string[];
   ipSource: SourceKey | '';
   ipValidation: 'OK' | 'From AD' | 'From Location Logic' | 'Missing';
   assetClass: AssetClass;
@@ -352,7 +354,7 @@ export interface CoveragePage {
   reports: number;
   scanners: ScannerRow[];
   /** Hosts a report scanned that no inventory device matches. */
-  unmatched: { ip: string; hostname: string; scannedAt: string }[];
+  unmatched: { ip: string; hostname: string; scannedAt: string; reason: 'none' | 'review' }[];
 }
 
 export const BUCKETS = ['critical', 'high', 'medium', 'low'] as const;
