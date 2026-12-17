@@ -1,6 +1,6 @@
 import {
   BadRequestException, Body, ConflictException, Controller, Delete, Get, Header, Inject, Module, NotFoundException, Param,
-  ParseUUIDPipe, Post, Put, Query, Res,
+  ParseUUIDPipe, PayloadTooLargeException, Post, Put, Query, Req, Res,
 } from '@nestjs/common';
 import { audit, readSetting, type SecretStore, writeSetting } from '@platform/core';
 import { type CurrentSession, DB, JOBS, Permission, RequestId, RequiresModule, SECRETS, Session, Validate } from '@platform/core/nest';
@@ -9,26 +9,32 @@ import { type Jobs, MODULE_JOB } from '@platform/jobs';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or, type SQL, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { hpCsv, hpRow, risky, zip, zipName } from './export.js';
+import { LegacyFileError, MAX_IMPORT_BYTES, parseUpload, recordOf } from './legacy-file.js';
 import { manifest } from './manifest.js';
 import {
-  assignSchema, baseUsername, type Batch, createSchema, type Department, departmentSchema, type Filters, filtersSchema, type HistoryRow,
+  type ActivityRow, assignSchema, baseUsername, type Batch, type ImportResult, type PreviewRow, createSchema, type Department, departmentSchema, type Filters, filtersSchema, type HistoryRow,
   MASKED_PIN, PAGE_SIZE, type PrinterUser, regenerateSchema, render, revealSchema, type Selection, selectionSchema, type SendResult,
   type Settings, settingsSchema, type Template, templateSchema, type TrashRow, updateSchema, type UserInput, type UserList,
   type UserUpdate,
 } from './pin.js';
 import { departments, printerUsers, sends } from './schema.js';
 import {
-  DRAFT_KEY, loadPerson, newPin, pinHasher, pinName, readPin, readSettings, readTemplate, SETTINGS_KEY, TEMPLATE_KEY, type Tx,
+  DRAFT_KEY, departmentId, loadPerson, newPin, pinHasher, pinName, readPin, readSettings, readTemplate, SETTINGS_KEY, TEMPLATE_KEY, type Tx,
 } from './store.js';
 
 export { manifest } from './manifest.js';
 export { migrations } from './migrations.js';
 
+interface UploadRequest {
+  file(): Promise<{ filename: string; toBuffer(): Promise<Buffer> } | undefined>;
+}
 interface Reply {
   header(name: string, value: string): Reply;
   send(body: Buffer): void;
 }
 
+const PREVIEW_LIMIT = 50;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const notFound = () => new NotFoundException({ error: 'not_found' });
 const bad = (error: string, extra: object = {}) => new BadRequestException({ error, ...extra });
 
@@ -103,6 +109,91 @@ class PeopleController {
       domains: domains.map((row) => row.domain),
       items: rows.map((row) => this.shown(row.user, row.department)),
     };
+  }
+
+  /** What went out and what was exported, newest first, for everyone (a person's own history is on their page). */
+  @Get('activity')
+  @Permission('printers.manage')
+  async activity(@Session() session: CurrentSession): Promise<ActivityRow[]> {
+    const events = await this.db
+      .select({ id: auditEvents.id, at: auditEvents.at, actor: auditEvents.actor, action: auditEvents.action, target: auditEvents.target, detail: auditEvents.detail })
+      .from(auditEvents)
+      .where(and(eq(auditEvents.orgId, session.orgId), inArray(auditEvents.action, ['printer.pin.emailed', 'printer.users.exported'])))
+      .orderBy(desc(auditEvents.id))
+      .limit(100);
+    const ids = [...new Set(events.flatMap((event) => (event.action === 'printer.pin.emailed' ? [event.target] : ((event.detail as { userIds?: string[] })?.userIds ?? []))))].filter((id) => UUID.test(id));
+    const people = ids.length
+      ? await this.db.select({ id: printerUsers.id, firstName: printerUsers.firstName, lastName: printerUsers.lastName }).from(printerUsers).where(and(eq(printerUsers.orgId, session.orgId), inArray(printerUsers.id, ids)))
+      : [];
+    const names = new Map(people.map((person) => [person.id, `${person.firstName} ${person.lastName}`.trim()]));
+    return events.map((event) => {
+      const exported = event.action === 'printer.users.exported';
+      const targets = exported ? ((event.detail as { userIds?: string[] })?.userIds ?? []) : [event.target];
+      return { at: event.at.toISOString(), actor: event.actor, kind: exported ? 'export' : 'email', count: targets.length, people: targets.slice(0, 3).map((id) => names.get(id) ?? '') .filter(Boolean) };
+    });
+  }
+
+  /** The emails the chosen people would get, as they would read them, with the PIN hidden. */
+  @Post('bulk/preview')
+  @Permission('printers.manage')
+  async previewSelection(@Body(new Validate(selectionSchema)) selection: Selection, @Session() session: CurrentSession): Promise<PreviewRow[]> {
+    const rows = (await this.selected(session.orgId, selection)).slice(0, PREVIEW_LIMIT);
+    const template = await readTemplate(this.db, session.orgId);
+    const out: PreviewRow[] = [];
+    for (const row of rows) {
+      const person = await loadPerson(this.db, this.secrets, row);
+      out.push({ id: row.id, name: `${person.firstName} ${person.lastName}`.trim(), email: person.email, ...render(template, { ...person, pin: MASKED_PIN }) });
+    }
+    return out;
+  }
+
+  /** People from an older HP tool's file (CSV, JSON or ZIP, up to 8 MB). Each valid row is created; each refused row says why. */
+  @Post('import')
+  @Permission('printers.manage')
+  async importFile(
+    @Req() request: UploadRequest,
+    @Query('domain') domain: string | undefined,
+    @Query('department') department: string | undefined,
+    @Session() session: CurrentSession,
+    @RequestId() requestId: string,
+  ): Promise<ImportResult> {
+    const part = await request.file();
+    if (!part) throw bad('file_missing');
+    const content = await part.toBuffer().catch((error: { statusCode?: number }) => {
+      if (error.statusCode === 413) throw new PayloadTooLargeException({ error: 'file_too_large' });
+      throw error;
+    });
+    if (content.length > MAX_IMPORT_BYTES) throw new PayloadTooLargeException({ error: 'file_too_large' });
+    const settings = await readSettings(this.db, session.orgId);
+    const parsed = await parseUpload(part.filename, content).catch((error) => {
+      throw error instanceof LegacyFileError ? bad(error.code) : error;
+    });
+    if (!parsed.rows.length) throw bad('no_rows');
+    const hash = await pinHasher(this.secrets, session.orgId);
+    const refused: ImportResult['refused'] = [];
+    let created = 0;
+    for (const [index, row] of parsed.rows.entries()) {
+      const record = recordOf(row, (domain ?? settings.defaultDomain).trim(), department ?? '');
+      if ('refused' in record) { refused.push({ row: index + 1, reason: record.refused }); continue; }
+      try {
+        await this.db.transaction(async (tx) => {
+          const [saved] = await tx.insert(printerUsers).values({
+            orgId: session.orgId, departmentId: await departmentId(tx, session.orgId, record.department), firstName: record.firstName,
+            lastName: record.lastName, email: record.email, domain: record.domain, username: record.username, status: record.status,
+            notes: record.notes, pinHash: hash(record.pin), createdBy: session.email, updatedBy: session.email,
+          }).returning({ id: printerUsers.id });
+          await this.secrets.set(session.orgId, pinName(saved!.id), record.pin, tx);
+        });
+        created += 1;
+      } catch (error) {
+        try { explain(error); } catch (known) {
+          const code = (known as { getResponse?: () => { error?: string } }).getResponse?.().error;
+          refused.push({ row: index + 1, username: record.username, reason: code ?? 'not_saved' });
+        }
+      }
+    }
+    await this.record(session, requestId, 'printer.users.imported', 'import', { kind: parsed.kind, rows: parsed.rows.length, created, refused: refused.length });
+    return { kind: parsed.kind, rows: parsed.rows.length, created, refused };
   }
 
   @Get('users/:id')

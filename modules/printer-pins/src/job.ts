@@ -6,6 +6,12 @@ import { manifest } from './manifest.js';
 import { printerUsers, sends } from './schema.js';
 import { loadPerson, readTemplate } from './store.js';
 
+/** One line of at most 240 characters; a mail server's answer that names a credential is replaced, not shown. */
+export function safeError(error: unknown): string {
+  const line = (error instanceof Error ? error.message : 'Unknown error').replace(/\s+/g, ' ').trim().slice(0, 240);
+  return /pass(word|wd)?|token|secret|credential|api[-_ ]?key|bearer|authorization/i.test(line) ? 'The mail server refused the message (details hidden)' : line || 'Unknown error';
+}
+
 async function sendOne(context: TaskContext, send: typeof sends.$inferSelect, requestId: string) {
   const { db, orgId, secrets } = context;
   // Only the run that takes the row sends it.
@@ -25,7 +31,7 @@ async function sendOne(context: TaskContext, send: typeof sends.$inferSelect, re
     const delivered = await context.sendMail({ to: user.email, subject: message.subject, text: message.body });
     if (!delivered) return finish('failed', 'Mail is not configured');
   } catch (error) {
-    return finish('failed', (error instanceof Error ? error.message : 'Unknown error').replace(/\s+/g, ' ').slice(0, 240));
+    return finish('failed', safeError(error));
   }
   await finish('sent');
   await db.update(printerUsers).set({ lastEmailedAt: new Date() }).where(eq(printerUsers.id, user.id));

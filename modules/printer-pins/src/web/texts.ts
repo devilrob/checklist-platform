@@ -22,6 +22,18 @@ const en = {
   published: 'Published.', unpublished: 'The draft differs from what is emailed.',
   trash: 'Trash', recover: 'Recover', purge: 'Delete for good', confirmPurge: 'Delete for good, PIN included? This cannot be undone.',
   deletedBy: 'Deleted {{date}} by {{who}}',
+  activity: 'Activity', activityHint: 'The latest 100 emails and exports, for everyone.', activityEmpty: 'Nothing has been emailed or exported yet.',
+  kinds: { email: 'PIN emailed', export: 'Exported for HP' }, filterAll: 'Everything', when: 'When', by: 'By', peopleCol: 'People',
+  previewEmails: 'Preview emails', previewHint: 'As each person would read it; the PIN stays hidden.', closePreview: 'Close preview',
+  confirmExport: 'The ZIP is not encrypted and holds the PINs in clear text. Export {{count}} people?', confirmExport_one: 'The ZIP is not encrypted and holds the PIN in clear text. Export this person?',
+  importTitle: 'Import people', importHint: 'A CSV, JSON or ZIP from an older HP tool, up to 8 MB. Rows keep their PIN.', importFile: 'File', importDomain: 'Domain for rows without one',
+  importDepartment: 'Department for rows without one', importRun: 'Import', importResult: '{{created}} of {{rows}} rows created.', importSkipped: 'Rows left out',
+  row: 'Row', reason: 'Reason',
+  reasons: {
+    missing_username: 'No username, email or network name.', missing_pin: 'No PIN.', invalid_pin: 'The PIN must be 4 to 8 digits.', missing_department: 'No department; fill the department for rows without one.',
+    invalid_domain: 'The domain is not valid.', invalid_email: 'The email is not valid.', invalid_value: 'A value is not valid.', formula_value: 'A value starts with = + - or @.',
+    email_in_use: 'The email already exists.', username_in_use: 'The username already exists in the domain.', pin_in_use: 'The PIN already exists.', not_saved: 'This row could not be saved.',
+  },
   errors: {
     email_in_use: 'That email already has a PIN.', username_in_use: 'That username already exists in the domain.',
     pin_in_use: 'Someone else has that PIN now.', already_exists: 'That name is already in the list.',
@@ -29,6 +41,7 @@ const en = {
     mail_not_configured: 'Configure the mail settings first.', every_selected_inactive: 'Every selected person is inactive.',
     unsafe_values: 'A name, email or permission set starts with = + - or @. Fix it before exporting.',
     send_in_progress: 'An email is being sent to this person. Try again when it finishes.',
+    file_missing: 'Choose a file.', unsupported_file: 'Use a CSV, ZIP or JSON file.', invalid_json: 'The JSON file is not valid.', unrecognized_json: 'The JSON layout is not recognised.', invalid_zip: 'The ZIP file is not valid.', zip_without_file: 'The ZIP holds no usable CSV or JSON.', no_rows: 'The file has no people.', file_too_large: 'The file is larger than 8 MB.',
     invalid_input: 'Check the values: names cannot start with = + - or @.', nothing_selected: 'Nobody is selected.', failed: 'It could not be done.',
   },
 };
@@ -57,6 +70,18 @@ const es: typeof en = {
   published: 'Publicada.', unpublished: 'El borrador es distinto de lo que se envía.',
   trash: 'Papelera', recover: 'Recuperar', purge: 'Borrar definitivamente', confirmPurge: '¿Borrar definitivamente, con su PIN? No se puede deshacer.',
   deletedBy: 'Borrado {{date}} por {{who}}',
+  activity: 'Actividad', activityHint: 'Los últimos 100 correos y exportaciones, de todas las personas.', activityEmpty: 'Todavía no se ha enviado ni exportado nada.',
+  kinds: { email: 'PIN enviado por correo', export: 'Exportado para HP' }, filterAll: 'Todo', when: 'Cuándo', by: 'Quién', peopleCol: 'Personas',
+  previewEmails: 'Vista previa de correos', previewHint: 'Como lo leería cada persona; el PIN queda oculto.', closePreview: 'Cerrar vista previa',
+  confirmExport: 'El ZIP no va cifrado y trae los PIN en texto claro. ¿Exportar {{count}} personas?', confirmExport_one: 'El ZIP no va cifrado y trae el PIN en texto claro. ¿Exportar a esta persona?',
+  importTitle: 'Importar personas', importHint: 'Un CSV, JSON o ZIP de una herramienta HP anterior, hasta 8 MB. Las filas conservan su PIN.', importFile: 'Archivo', importDomain: 'Dominio para filas sin uno',
+  importDepartment: 'Departamento para filas sin uno', importRun: 'Importar', importResult: 'Se crearon {{created}} de {{rows}} filas.', importSkipped: 'Filas que se dejaron fuera',
+  row: 'Fila', reason: 'Motivo',
+  reasons: {
+    missing_username: 'Falta usuario, correo o nombre de red.', missing_pin: 'Falta el PIN.', invalid_pin: 'El PIN debe tener de 4 a 8 dígitos.', missing_department: 'Falta el departamento; llena el departamento para filas sin uno.',
+    invalid_domain: 'El dominio no es válido.', invalid_email: 'El correo no es válido.', invalid_value: 'Un valor no es válido.', formula_value: 'Un valor empieza con = + - o @.',
+    email_in_use: 'El correo ya existe.', username_in_use: 'El usuario ya existe en el dominio.', pin_in_use: 'El PIN ya existe.', not_saved: 'No se pudo guardar esta fila.',
+  },
   errors: {
     email_in_use: 'Ese correo ya tiene PIN.', username_in_use: 'Ese usuario ya existe en el dominio.',
     pin_in_use: 'Otra persona tiene ahora ese PIN.', already_exists: 'Ese nombre ya está en la lista.',
@@ -64,6 +89,7 @@ const es: typeof en = {
     mail_not_configured: 'Configura primero el correo.', every_selected_inactive: 'Todas las personas seleccionadas están inactivas.',
     unsafe_values: 'Un nombre, correo o conjunto de permisos empieza con = + - o @. Corrígelo antes de exportar.',
     send_in_progress: 'Se está enviando un correo a esta persona. Inténtalo cuando termine.',
+    file_missing: 'Elige un archivo.', unsupported_file: 'Usa un archivo CSV, ZIP o JSON.', invalid_json: 'El archivo JSON no es válido.', unrecognized_json: 'No se reconoce el formato del JSON.', invalid_zip: 'El archivo ZIP no es válido.', zip_without_file: 'El ZIP no trae un CSV o JSON utilizable.', no_rows: 'El archivo no trae personas.', file_too_large: 'El archivo pesa más de 8 MB.',
     invalid_input: 'Revisa los valores: los nombres no pueden empezar con = + - o @.', nothing_selected: 'No hay nadie seleccionado.', failed: 'No se pudo hacer.',
   },
 };
