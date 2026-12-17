@@ -107,11 +107,11 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 
 | ID | V7 (file:line) | What it does | Decision | Approved | V8 | Test | Status |
 |---|---|---|---|---|---|---|---|
-| IM-001 | inventory-master/backend/email-renderer.js:6 | `escapeHtml` | | | | | unread |
-| IM-002 | inventory-master/backend/email-renderer.js:15 | `displayValue` | | | | | unread |
-| IM-003 | inventory-master/backend/email-renderer.js:20 | `effectiveDisplayPolicy` | | | | | unread |
-| IM-004 | inventory-master/backend/email-renderer.js:27 | `renderEmailBody` | | | | | unread |
-| IM-005 | inventory-master/backend/email-renderer.js:61 | `sectionKey` | | | | | unread |
+| IM-001 | inventory-master/backend/email-renderer.js:6 | `escapeHtml`: ayudas de HTML y de política de secciones del correo; React y la plantilla de correo de la plataforma las reemplazan | drop | eng |  |  | dropped |
+| IM-002 | inventory-master/backend/email-renderer.js:15 | `displayValue`: ayudas de HTML y de política de secciones del correo; React y la plantilla de correo de la plataforma las reemplazan | drop | eng |  |  | dropped |
+| IM-003 | inventory-master/backend/email-renderer.js:20 | `effectiveDisplayPolicy`: ayudas de HTML y de política de secciones del correo; React y la plantilla de correo de la plataforma las reemplazan | drop | eng |  |  | dropped |
+| IM-004 | inventory-master/backend/email-renderer.js:27 | `renderEmailBody`: arma el correo mensual con secciones elegibles (resumen ejecutivo, cola de acciones, cobertura, excepciones aprobadas, salud de vulnerabilidades, principales abiertos), con libro adjunto o enlace protegido; V8 no envía el reporte por correo. Propongo agregar el envío con las secciones elegibles y el libro adjunto | improve | ask | modules/inventory/src/report.ts:21 |  | read |
+| IM-005 | inventory-master/backend/email-renderer.js:61 | `sectionKey`: clave de sección del correo según su título | drop | eng |  |  | dropped |
 | IM-006 | inventory-master/backend/endpoint-notes.js:93 | `normalizeSummaryPolicy` | | | | | unread |
 | IM-007 | inventory-master/backend/endpoint-notes.js:120 | `validateSummaryPolicy` | | | | | unread |
 | IM-008 | inventory-master/backend/endpoint-notes.js:138 | `boolYes` | | | | | unread |
@@ -253,12 +253,12 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | IM-144 | inventory-master/backend/location-logic-secret.js:13 | `keyConfigured` | | | | | unread |
 | IM-145 | inventory-master/backend/location-logic-secret.js:17 | `saveKey` | | | | | unread |
 | IM-146 | inventory-master/backend/location-logic-secret.js:25 | `clearKey` | | | | | unread |
-| IM-147 | inventory-master/backend/mailBridge.js:14 | `tryRequire` | | | | | unread |
-| IM-148 | inventory-master/backend/mailBridge.js:35 | `readJsonSafe` | | | | | unread |
-| IM-149 | inventory-master/backend/mailBridge.js:42 | `firstNonEmpty` | | | | | unread |
-| IM-150 | inventory-master/backend/mailBridge.js:57 | `buildSmtpConfig` | | | | | unread |
-| IM-151 | inventory-master/backend/mailBridge.js:81 | `sendMail` | | | | | unread |
-| IM-152 | inventory-master/backend/mailBridge.js:97 | `verifySmtp` | | | | | unread |
+| IM-147 | inventory-master/backend/mailBridge.js:14 | `tryRequire`: ayudas para cargar el correo global de V7 y leer su configuración; V8 usa el correo de la plataforma | drop | eng |  |  | dropped |
+| IM-148 | inventory-master/backend/mailBridge.js:35 | `readJsonSafe`: ayudas para cargar el correo global de V7 y leer su configuración; V8 usa el correo de la plataforma | drop | eng |  |  | dropped |
+| IM-149 | inventory-master/backend/mailBridge.js:42 | `firstNonEmpty`: ayudas para cargar el correo global de V7 y leer su configuración; V8 usa el correo de la plataforma | drop | eng |  |  | dropped |
+| IM-150 | inventory-master/backend/mailBridge.js:57 | `buildSmtpConfig`: lee el SMTP global, envía y verifica; V8 envía con el servicio de correo de la plataforma | platform | eng | packages/mailer/src/index.ts:1 |  | implemented |
+| IM-151 | inventory-master/backend/mailBridge.js:81 | `sendMail`: lee el SMTP global, envía y verifica; V8 envía con el servicio de correo de la plataforma | platform | eng | packages/mailer/src/index.ts:1 |  | implemented |
+| IM-152 | inventory-master/backend/mailBridge.js:97 | `verifySmtp`: lee el SMTP global, envía y verifica; V8 envía con el servicio de correo de la plataforma | platform | eng | packages/mailer/src/index.ts:1 |  | implemented |
 | IM-153 | inventory-master/backend/manageengine-client.js:9 | `normalizeBaseUrl` | | | | | unread |
 | IM-154 | inventory-master/backend/manageengine-client.js:16 | `buildRequestOptions` | | | | | unread |
 | IM-155 | inventory-master/backend/manageengine-client.js:27 | `providerDetail` | | | | | unread |
@@ -830,22 +830,22 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | IM-721 | inventory-master/backend/pipeline/vulnerability-coverage.js:2257 | `evidenceReadiness` | | | | | unread |
 | IM-722 | inventory-master/backend/pipeline/vulnerability-coverage.js:2264 | `evaluateCoverage` | | | | | unread |
 | IM-723 | inventory-master/backend/pipeline/vulnerability-coverage.js:2271 | `evaluateOne` | | | | | unread |
-| IM-724 | inventory-master/backend/report-naming.js:3 | `reportMonth` | | | | | unread |
-| IM-725 | inventory-master/backend/report-naming.js:13 | `friendlyReportFilename` | | | | | unread |
-| IM-726 | inventory-master/backend/report-naming.js:18 | `storedReportFilename` | | | | | unread |
-| IM-727 | inventory-master/backend/report-naming.js:24 | `reportSubject` | | | | | unread |
-| IM-728 | inventory-master/backend/settings-validators.js:9 | `isLikelyEmail` | | | | | unread |
-| IM-729 | inventory-master/backend/settings-validators.js:13 | `parseEmailList` | | | | | unread |
-| IM-730 | inventory-master/backend/settings-validators.js:136 | `profileSections` | | | | | unread |
-| IM-731 | inventory-master/backend/settings-validators.js:169 | `emailProfileSections` | | | | | unread |
-| IM-732 | inventory-master/backend/settings-validators.js:188 | `normalizeEmailBodyPolicy` | | | | | unread |
-| IM-733 | inventory-master/backend/settings-validators.js:219 | `validateEmailBodyPolicy` | | | | | unread |
-| IM-734 | inventory-master/backend/settings-validators.js:247 | `normalizeSummaryDisplayPolicy` | | | | | unread |
-| IM-735 | inventory-master/backend/settings-validators.js:267 | `validateSummaryDisplayPolicy` | | | | | unread |
-| IM-736 | inventory-master/backend/settings-validators.js:291 | `normalizeWorkbookSheetVisibility` | | | | | unread |
-| IM-737 | inventory-master/backend/settings-validators.js:301 | `validateWorkbookSheetVisibility` | | | | | unread |
-| IM-738 | inventory-master/backend/settings-validators.js:322 | `validateEmailReportSettings` | | | | | unread |
-| IM-739 | inventory-master/backend/settings-validators.js:346 | `renderTemplate` | | | | | unread |
+| IM-724 | inventory-master/backend/report-naming.js:3 | `reportMonth`: mes y año del reporte, con respaldo a hoy si la fecha no vale | improve | eng | modules/inventory/src/report.ts:21 |  | decided |
+| IM-725 | inventory-master/backend/report-naming.js:13 | `friendlyReportFilename`: nombre del libro "Monthly Inventory - Mes Año", nombre guardado con la ejecución y asunto del correo; V8 lo llama inventory-fecha.xlsx. Propongo usar el nombre mensual de V7 | improve | eng | modules/inventory/src/report.ts:21 |  | decided |
+| IM-726 | inventory-master/backend/report-naming.js:18 | `storedReportFilename`: nombre del libro "Monthly Inventory - Mes Año", nombre guardado con la ejecución y asunto del correo; V8 lo llama inventory-fecha.xlsx. Propongo usar el nombre mensual de V7 | improve | eng | modules/inventory/src/report.ts:21 |  | decided |
+| IM-727 | inventory-master/backend/report-naming.js:24 | `reportSubject`: nombre del libro "Monthly Inventory - Mes Año", nombre guardado con la ejecución y asunto del correo; V8 lo llama inventory-fecha.xlsx. Propongo usar el nombre mensual de V7 | improve | eng | modules/inventory/src/report.ts:21 |  | decided |
+| IM-728 | inventory-master/backend/settings-validators.js:9 | `isLikelyEmail`: valida y separa direcciones de correo de la lista de destinatarios | improve | eng | modules/inventory/src/report.ts:21 |  | decided |
+| IM-729 | inventory-master/backend/settings-validators.js:13 | `parseEmailList`: valida y separa direcciones de correo de la lista de destinatarios | improve | eng | modules/inventory/src/report.ts:21 |  | decided |
+| IM-730 | inventory-master/backend/settings-validators.js:136 | `profileSections`: secciones y métricas del resumen según perfil (ejecutivo, auditoría, excepciones, técnico) | keep | ask | modules/inventory/src/model.ts:177 |  | read |
+| IM-731 | inventory-master/backend/settings-validators.js:169 | `emailProfileSections`: secciones del cuerpo del correo según perfil, con tope de principales abiertos de 0 a 50, libro adjunto o enlace protegido; solo existen si se agrega el correo del reporte (IM-004) | improve | ask | modules/inventory/src/report.ts:21 |  | read |
+| IM-732 | inventory-master/backend/settings-validators.js:188 | `normalizeEmailBodyPolicy`: secciones del cuerpo del correo según perfil, con tope de principales abiertos de 0 a 50, libro adjunto o enlace protegido; solo existen si se agrega el correo del reporte (IM-004) | improve | ask | modules/inventory/src/report.ts:21 |  | read |
+| IM-733 | inventory-master/backend/settings-validators.js:219 | `validateEmailBodyPolicy`: secciones del cuerpo del correo según perfil, con tope de principales abiertos de 0 a 50, libro adjunto o enlace protegido; solo existen si se agrega el correo del reporte (IM-004) | improve | ask | modules/inventory/src/report.ts:21 |  | read |
+| IM-734 | inventory-master/backend/settings-validators.js:247 | `normalizeSummaryDisplayPolicy`: normaliza y valida qué secciones y métricas muestra la hoja Resumen (perfiles ejecutivo, auditoría, excepciones, técnico y personalizado); V8 muestra un resumen fijo. Propongo mantener el resumen fijo de V8 | keep | ask | modules/inventory/src/model.ts:177 |  | read |
+| IM-735 | inventory-master/backend/settings-validators.js:267 | `validateSummaryDisplayPolicy`: normaliza y valida qué secciones y métricas muestra la hoja Resumen (perfiles ejecutivo, auditoría, excepciones, técnico y personalizado); V8 muestra un resumen fijo. Propongo mantener el resumen fijo de V8 | keep | ask | modules/inventory/src/model.ts:177 |  | read |
+| IM-736 | inventory-master/backend/settings-validators.js:291 | `normalizeWorkbookSheetVisibility`: hojas opcionales del libro: acciones, excepciones aprobadas, cobertura de vulnerabilidades, excepciones de vulnerabilidades y depuración; V8 solo permite apagar hojas de acciones y depuración. Propongo mantener lo de V8 | keep | ask | modules/inventory/src/model.ts:177 |  | read |
+| IM-737 | inventory-master/backend/settings-validators.js:301 | `validateWorkbookSheetVisibility`: hojas opcionales del libro: acciones, excepciones aprobadas, cobertura de vulnerabilidades, excepciones de vulnerabilidades y depuración; V8 solo permite apagar hojas de acciones y depuración. Propongo mantener lo de V8 | keep | ask | modules/inventory/src/model.ts:177 |  | read |
+| IM-738 | inventory-master/backend/settings-validators.js:322 | `validateEmailReportSettings`: ajustes del correo del reporte: destinatarios, copia, asunto y cuerpo con variables, envío automático; solo existen si se agrega el correo (IM-004) | improve | ask | modules/inventory/src/report.ts:21 |  | read |
+| IM-739 | inventory-master/backend/settings-validators.js:346 | `renderTemplate`: ajustes del correo del reporte: destinatarios, copia, asunto y cuerpo con variables, envío automático; solo existen si se agrega el correo (IM-004) | improve | ask | modules/inventory/src/report.ts:21 |  | read |
 | IM-740 | inventory-master/backend/sophos-secret.js:8 | `loadClientSecret` | | | | | unread |
 | IM-741 | inventory-master/backend/sophos-secret.js:13 | `clientSecretConfigured` | | | | | unread |
 | IM-742 | inventory-master/backend/sophos-secret.js:17 | `saveClientSecret` | | | | | unread |
