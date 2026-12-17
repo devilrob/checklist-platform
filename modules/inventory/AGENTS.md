@@ -4,7 +4,8 @@ Joins the exports of the company's systems (Active Directory, Location Logic, Ma
 Microsoft Defender) into one list of devices, and says what each device is missing. Replaces the sources,
 consolidation and Live Inventory parts of V7 Inventory Master, plus Greenbone findings, coverage, lifecycle, SLA
 and risk acceptance (ADR 0013). Also the Excel export, DOCX finding records and the analysis charts (ADR 0014). Each source can also be read automatically from its
-API (Greenbone reports are still uploaded).
+API (and Greenbone reports over GMP, see `connectors/greenbone.ts`: only `authenticate`,
+`get_tasks` and `get_reports` are ever sent).
 
 - Permissions: `inventory.notes.write` (admin, operator), `inventory.notes.approve` (admin), `inventory.read` (admin, operator), `inventory.upload` (admin, operator), `inventory.manage` (admin);
   `inventory.vulns.read|upload|work` (admin, operator) and `inventory.vulns.approve` (admin).

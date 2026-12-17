@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import type { SourceKey } from './model.js';
+import { SOURCES, type SourceKey } from './model.js';
+
+/** The inventory sources, and the vulnerability scanner. */
+export const CONNECTORS = [...SOURCES, 'greenbone'] as const;
+export type ConnectorKey = SourceKey | 'greenbone';
 
 /**
  * How each source is read by itself. Every connector is off until an administrator switches it on, only reads,
@@ -54,9 +58,25 @@ export const CONNECTOR_SCHEMAS = {
     /** The certificate of a private authority, in PEM form. */
     trustedCa: z.string().trim().max(20_000),
   }),
-} satisfies Record<SourceKey, z.ZodObject>;
+  greenbone: z.object({
+    enabled: z.boolean(),
+    /** Direct GMP over TLS, or SSH to the scanner and `gvm-cli` on its local socket. */
+    transport: z.enum(['tls', 'ssh']),
+    host: z.string().trim().max(200).regex(/^[A-Za-z0-9.-]*$/, 'invalid_server'),
+    /** The TLS port of the scanner (9390). */
+    port: z.number().int().min(1).max(65535),
+    /** The Greenbone (GMP) user. */
+    username: text(200),
+    verifyTls: z.boolean(), trustedCa: z.string().trim().max(20_000),
+    sshPort: z.number().int().min(1).max(65535), sshUsername: text(100), sshAuth: z.enum(['password', 'key']),
+    /** The key the server must present, as `ssh-keygen -l` shows it (SHA256:…) or as 64 hex digits. */
+    hostKey: z.string().trim().max(100).regex(/^$|^(SHA256:)?[A-Za-z0-9+/]{43}=?$|^[0-9a-fA-F]{64}$/, 'invalid_key'),
+    cliPath: z.string().trim().max(200).regex(/^\/[A-Za-z0-9._/-]*$/, 'invalid_path'),
+    socketPath: z.string().trim().max(200).regex(/^\/[A-Za-z0-9._/-]*$/, 'invalid_path'),
+  }),
+} satisfies Record<ConnectorKey, z.ZodObject>;
 
-export type ConnectorSettings = { [Key in SourceKey]: z.infer<(typeof CONNECTOR_SCHEMAS)[Key]> };
+export type ConnectorSettings = { [Key in ConnectorKey]: z.infer<(typeof CONNECTOR_SCHEMAS)[Key]> };
 export type AdConnector = ConnectorSettings['ad'];
 
 export const CONNECTOR_DEFAULTS: ConnectorSettings = {
@@ -69,21 +89,29 @@ export const CONNECTOR_DEFAULTS: ConnectorSettings = {
     typeFilters: ['Ethernet Switch', 'Firewall', 'Laptop', 'PDU', 'POS Windows', 'Server', 'UPS', 'VM Server', 'Desktop'], statusFilters: ['In Active Use'],
   },
   manageEngine: { enabled: false, baseUrl: '', verifyTls: true, trustedCa: '' },
+  greenbone: {
+    enabled: false, transport: 'tls', host: '', port: 9390, username: '', verifyTls: true, trustedCa: '',
+    sshPort: 22, sshUsername: '', sshAuth: 'password', hostKey: '', cliPath: '/usr/bin/gvm-cli', socketPath: '/run/gvmd/gvmd.sock',
+  },
 };
 
 /** A saved secret is for the place it was typed for: changing any of these forgets it. */
-export const SECRET_BOUND_TO: { [Key in SourceKey]: (keyof ConnectorSettings[Key])[] } = {
+export const SECRET_BOUND_TO: { [Key in ConnectorKey]: (keyof ConnectorSettings[Key])[] } = {
   ad: ['server', 'credentialUsername'],
   sophos: ['clientId'],
   intune: ['tenantId', 'clientId'],
   defender: ['tenantId', 'clientId'],
   locationLogic: ['baseUrl', 'accountId'],
   manageEngine: ['baseUrl', 'verifyTls', 'trustedCa'],
+  greenbone: ['transport', 'host', 'port', 'username', 'verifyTls', 'trustedCa', 'sshPort', 'sshUsername', 'sshAuth', 'socketPath'],
 };
 
-export const settingKey = (source: SourceKey) => `inventory.connector.${source}`;
-export const statusKey = (source: SourceKey) => `inventory.connector.${source}.status`;
-export const secretName = (source: SourceKey) => `inventory.${source}.password`;
+export const settingKey = (source: ConnectorKey) => `inventory.connector.${source}`;
+export const statusKey = (source: ConnectorKey) => `inventory.connector.${source}.status`;
+/** What each connection keeps secret: a single password or key, except Greenbone over SSH, which needs three. */
+export const SECRET_SLOTS = { greenbone: ['password', 'ssh', 'passphrase'] } as const;
+export const slotsOf = (source: ConnectorKey): readonly string[] => (source === 'greenbone' ? SECRET_SLOTS.greenbone : ['password']);
+export const secretName = (source: ConnectorKey, slot = 'password') => `inventory.${source}.${slot}`;
 
 export interface ConnectorStatus {
   state: 'queued' | 'ok' | 'failed';
@@ -91,9 +119,25 @@ export interface ConnectorStatus {
   count: number;
   /** Why it failed; empty otherwise. */
   error: string;
+  /** Counts of what was found and left out, by name (for example `received`, `kept`, `excluded:osPlatform`). */
+  details?: Record<string, number>;
 }
-export interface ConnectorAnswer<Key extends SourceKey = SourceKey> {
+export interface ConnectorAnswer<Key extends ConnectorKey = ConnectorKey> {
   settings: ConnectorSettings[Key];
   status: ConnectorStatus | null;
   hasSecret: boolean;
+  /** Which of its secrets are saved (never their values). */
+  secrets: string[];
+}
+
+export interface ConnectionTest {
+  ok: boolean;
+  error: string;
+  /** How many devices the first page gave (tasks, for Greenbone). */
+  count: number;
+  /** The first few names, to see it is the right system. */
+  sample: string[];
+  details: Record<string, number>;
+  /** The scanner's version. */
+  version: string;
 }

@@ -6,14 +6,14 @@ import { type CurrentSession, DB, Permission, RequestId, RequiresModule, Session
 import { type Db, users } from '@platform/db';
 import { and, asc, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { hostsComplete, parseReport } from './greenbone.js';
+import { parseReport } from './greenbone.js';
 import { type Action, BUCKETS, InvalidTransition, pausedMs, slaOf, type Status, STATUSES, userTransition } from './lifecycle.js';
 import { manifest } from './manifest.js';
 import {
   type CoveragePage, type CoverageState, COVERAGE_STATES, type FindingDetail, type FindingPage, type FindingView, PAGE_SIZE, type ReportInfo, type Settings,
 } from './model.js';
 import { MAX_FILE_BYTES, Refused } from './readers.js';
-import { hostMatcher, reconcile } from './reconcile.js';
+import { loadReport } from './load-report.js';
 import { findingEvents, findings, scanReports } from './schema.js';
 import { coverageOf } from './coverage.js';
 import { loadAssets, readSettings } from './store.js';
@@ -79,27 +79,11 @@ export class VulnerabilitiesController {
       if (error instanceof Refused) throw new BadRequestException({ error: error.code });
       throw error;
     }
-    const scanEnd = new Date(report.scanEnd);
-    const [known] = await this.db.select().from(scanReports).where(and(eq(scanReports.orgId, session.orgId), eq(scanReports.taskId, report.taskId), eq(scanReports.scanEnd, scanEnd)));
-    if (known) return { ...reportInfo(known), alreadyLoaded: true };
-
-    const [settings, assets] = await Promise.all([readSettings(this.db, session.orgId), loadAssets(this.db, session.orgId)]);
-    const match = hostMatcher(assets);
-    const saved = await this.db.transaction(async (tx) => {
-      const [row] = await tx.insert(scanReports).values({
-        orgId: session.orgId, externalId: report.externalId, taskId: report.taskId, taskName: report.taskName, scanStart: report.scanStart ? new Date(report.scanStart) : null, scanEnd,
-        fileName, uploadedBy: session.email, hosts: report.hosts.map((host) => ({ ...host, key: match(host.ip, host.hostname) })), hostsComplete: hostsComplete(report),
-        resultCount: report.results.length, outcome: {},
-      }).onConflictDoNothing().returning();
-      // A report loaded at the same moment by someone else was applied by them.
-      if (!row) return null;
-      const outcome = await reconcile(tx, session.orgId, report, row.id, assets, settings.vulnerabilities);
-      const [done] = await tx.update(scanReports).set({ outcome }).where(and(eq(scanReports.id, row.id), eq(scanReports.orgId, session.orgId))).returning();
-      return done!;
-    });
-    if (!saved) throw new ConflictException({ error: 'report_already_loading' });
-    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'inventory.report.loaded', target: saved.id, detail: { fileName, task: report.taskName, ...saved.outcome }, requestId });
-    return { ...reportInfo(saved), alreadyLoaded: false };
+    const loaded = await loadReport(this.db, session.orgId, report, fileName, session.email);
+    if (!loaded) throw new ConflictException({ error: 'report_already_loading' });
+    const { row, alreadyLoaded } = loaded;
+    if (!alreadyLoaded) await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'inventory.report.loaded', target: row.id, detail: { fileName, task: report.taskName, ...row.outcome }, requestId });
+    return { ...reportInfo(row), alreadyLoaded };
   }
 
   @Get('reports')

@@ -70,4 +70,6 @@ export const pick = (record: Json, ...keys: string[]) => {
   }
   return '';
 };
-export type Reader<Settings> = (settings: Settings, secret: string, http: Http) => Promise<Row[]>;
+/** What a reader may be asked, and what it may say about what it found (counts shown next to the last read). */
+export interface ReadContext { note?: (key: string, count: number) => void; firstPageOnly?: boolean }
+export type Reader<Settings> = (settings: Settings, secret: string, http: Http, context?: ReadContext) => Promise<Row[]>;
