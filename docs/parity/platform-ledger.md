@@ -703,161 +703,161 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | PL-609 | tools/prune.mjs:182 | `loadConfig`: lee prune.config.json (patrones, rutas explícitas, papelera y exclusiones base) — herramienta de limpieza de V7; no aplica a V8 — herramienta de limpieza de V7; no aplica a V8 | drop | eng |  |  | dropped |
 | PL-610 | tools/prune.mjs:212 | `main`: limpieza de archivos no usados: simulación por defecto, --apply mueve a .trash, --hard borra; guarda un reporte — herramientas de V7 de archivos JSON o limpieza; V8 no las usa | drop | eng |  |  | dropped |
 | PL-611 | tools/prune.mjs:246 | `human`: tamaño legible — herramientas de V7 de archivos JSON o limpieza; V8 no las usa | drop | eng |  |  | dropped |
-| PL-612 | public/app.js:7 | `closeSession`: cierra la sesión solo cuando el servidor confirma el cierre y manda a login | improve | | | | read |
-| PL-613 | public/app.js:16 | `startIdleLogout`: avisa a mitad del tiempo inactivo y cierra la sesión al vencer, con reintento cada 10 s si el servidor no confirma | keep | | | | read |
-| PL-614 | public/app.js:20 | `hide`: quita el aviso de inactividad | drop | | | | read |
-| PL-615 | public/app.js:21 | `dialog`: construye el diálogo de aviso de inactividad a mano con estilos en línea | improve | | | | read |
-| PL-616 | public/app.js:37 | `expire`: cierra la sesión por inactividad y reintenta si no se confirma | keep | | | | read |
-| PL-617 | public/app.js:64 | `$`: atajo para querySelector | drop | | | | read |
-| PL-618 | public/app.js:65 | `$$`: atajo para querySelectorAll | drop | | | | read |
-| PL-619 | public/app.js:66 | `escapeHtml`: escapa HTML (copia 1 de ~10 en V7) | drop | | | | read |
-| PL-620 | public/app.js:74 | `rawHtml`: marca un texto como HTML ya seguro para la plantilla | drop | | | | read |
-| PL-621 | public/app.js:75 | `html`: plantilla etiquetada que escapa los valores | drop | | | | read |
-| PL-622 | public/app.js:83 | `spinner`: indicador de carga | improve | | | | read |
-| PL-623 | public/app.js:90 | `toast`: avisos emergentes (toast) de 4,2 s con tipos ok, err, warn | improve | | | | read |
-| PL-624 | public/app.js:102 | `getFileUrl`: arma la URL de descarga segura de PDF, ZIP y KB por la API | improve | | | | read |
-| PL-625 | public/app.js:112 | `fallbackCsrfError`: error de CSRF cuando el ayudante no cargó | drop | | | | read |
-| PL-626 | public/app.js:120 | `safeFetch`: fetch que bloquea mutaciones sin token CSRF | platform | | | | read |
-| PL-627 | public/app.js:130 | `jsonOrThrow`: lee la respuesta JSON y lanza error con código, detalles y estado | platform | | | | read |
-| PL-628 | public/app.js:152 | `api`: cliente de API unificado: cookies, JSON, errores con mensaje del servidor | platform | | | | read |
-| PL-629 | public/app.js:177 | `mount`: monta contenido en un contenedor | drop | | | | read |
-| PL-630 | public/app.js:184 | `renderIntegratedSection`: pinta el encabezado de módulo integrado | improve | | | | read |
-| PL-631 | public/app.js:203 | `clearPoll`: detiene el sondeo de latido (código muerto del Ping Manager) | drop | | | | read |
-| PL-632 | public/app.js:213 | `setBrandAndTitle`: pone el nombre del proyecto en la marca y el título; por defecto Checklist Pro | platform | | | | read |
-| PL-633 | public/app.js:219 | `valOr`: devuelve el valor o un por defecto | drop | | | | read |
-| PL-634 | public/app.js:223 | `getStoredTheme`: lee el tema guardado del navegador | improve | | | | read |
-| PL-635 | public/app.js:224 | `getSystemTheme`: lee el tema del sistema operativo | improve | | | | read |
-| PL-636 | public/app.js:225 | `applyTheme`: aplica tema claro u oscuro y lo guarda | improve | | | | read |
-| PL-637 | public/app.js:237 | `initThemeSwitch`: conecta el interruptor y el botón de tema | improve | | | | read |
-| PL-638 | public/app.js:286 | `isModuleTabEnabled`: dice si la pestaña de un módulo está activa según la configuración pública | platform | | | | read |
-| PL-639 | public/app.js:292 | `fetchPublicConfig`: pide la configuración pública (nombre, versión, módulos, inactividad) y rellena el pie | platform | | | | read |
-| PL-640 | public/app.js:314 | `fetchAuthMode`: pide el modo de autenticación (local o AD) | platform | | | | read |
-| PL-641 | public/app.js:321 | `fetchWhoami`: pide quién es el usuario y sus grupos | platform | | | | read |
-| PL-642 | public/app.js:328 | `userGroups`: devuelve los grupos del usuario (traduce el nombre antiguo refill a fill) | improve | | | | read |
-| PL-643 | public/app.js:332 | `hasRole`: pregunta si el usuario tiene un rol | improve | | | | read |
-| PL-644 | public/app.js:334 | `initSessionUi`: prepara la interfaz de sesión: marca, botón de salir (solo en modo local) | improve | | | | read |
-| PL-645 | public/app.js:351 | `applyRoleTabsVisibility`: muestra u oculta pestañas según módulo activo y roles; si no conoce los grupos las deja visibles | improve | | | | read |
-| PL-646 | public/app.js:379 | `refreshWhoami`: muestra el nombre y hasta 3 grupos del usuario | keep | | | | read |
-| PL-647 | public/app.js:408 | `setActiveTab`: marca la pestaña activa y la desplaza a la vista | improve | | | | read |
-| PL-648 | public/app.js:415 | `showTab`: cambia de pestaña: valida módulo activo, actualiza el hash y monta el módulo | improve | | | | read |
-| PL-649 | public/app.js:430 | `renderModuleShell`: monta un módulo dentro de un iframe (5 módulos de V7) | improve | | | | read |
-| PL-650 | public/app.js:515 | `getConfig`: lee la configuración del administrador | platform | | | | read |
-| PL-651 | public/app.js:516 | `saveConfig`: guarda la configuración del administrador | platform | | | | read |
-| PL-652 | public/app.js:517 | `smtpHandshake`: prueba la conexión SMTP | platform | | | | read |
-| PL-653 | public/app.js:518 | `smtpSendTest`: envía un correo de prueba | platform | | | | read |
-| PL-654 | public/app.js:522 | `renderAdmin`: pantalla de administración completa: marca, SMTP, LibreNMS, AD, usuarios, sistema, copias, módulos y Update Center en un solo archivo de unas 1400 líneas | improve | | | | read |
-| PL-655 | public/app.js:628 | `showLibreNms`: muestra la integración LibreNMS y avisa de HTTP o certificado sin verificar | improve | | | | read |
-| PL-656 | public/app.js:728 | `showSaved`: avisa de contraseñas sin cifrar o sin grupos de seguridad en AD | improve | | | | read |
-| PL-657 | public/app.js:745 | `loadEnrollments`: lista las inscripciones 2FA de AD y permite restablecerlas | keep | | | | read |
-| PL-658 | public/app.js:778 | `makeGroupRow`: fila de grupo de seguridad AD (DN y rol fill, admin o viewer) | improve | | | | read |
-| PL-659 | public/app.js:807 | `renderGroups`: pinta la lista de grupos AD | improve | | | | read |
-| PL-660 | public/app.js:835 | `readAdForm`: lee el formulario de AD | improve | | | | read |
-| PL-661 | public/app.js:1024 | `ops`: busca un campo de la programación de operaciones | drop | | | | read |
-| PL-662 | public/app.js:1025 | `showOperations`: muestra la copia diaria programada, alertas y su último estado | keep | | | | read |
-| PL-663 | public/app.js:1062 | `renderModuleList`: lista módulos opcionales con interruptor; apagar vale al instante, encender necesita reinicio | improve | | | | read |
-| PL-664 | public/app.js:1135 | `showInstallConfirmModal`: modal de instalación que exige escribir INSTALL | keep | | | | read |
-| PL-665 | public/app.js:1167 | `onKeydown`: cierra el modal con Escape | keep | | | | read |
-| PL-666 | public/app.js:1168 | `close`: cierra el modal y devuelve el resultado | keep | | | | read |
-| PL-667 | public/app.js:1191 | `requestAnimationFrame`: espera el siguiente cuadro para mostrar el modal | drop | | | | read |
-| PL-668 | public/app.js:1208 | `fmtDate`: formatea fecha | drop | | | | read |
-| PL-669 | public/app.js:1210 | `renderUpdateCenter`: pantalla del Update Center: versión, comprobar, descargar, instalar, revertir, registros, arreglar instalación atascada | improve | | | | read |
-| PL-670 | public/app.js:1275 | `setActionStatus`: muestra el estado de la acción de actualización | improve | | | | read |
-| PL-671 | public/app.js:1281 | `renderHistory`: historial de actualizaciones (5 recientes, completo con filtros y página) | keep | | | | read |
-| PL-672 | public/app.js:1286 | `historyCard`: tarjeta de un registro de actualización con detalle JSON y registro | keep | | | | read |
-| PL-673 | public/app.js:1328 | `renderFullHistory`: historial completo con filtros de estado, fechas y paginación local | improve | | | | read |
-| PL-674 | public/app.js:1520 | `setAdminSection`: cambia de sección del administrador entre General, Identidad, Integraciones, Módulos, Sistema, Copias | improve | | | | read |
-| PL-675 | public/app.js:1542 | `loadSysInfo`: carga datos del sistema: versión, commit, Node, uptime, memoria, y deshabilita reiniciar si no hay gestor de servicio | keep | | | | read |
-| PL-676 | public/app.js:1585 | `fmtBak`: formatea tamaño de copia | drop | | | | read |
-| PL-677 | public/app.js:1592 | `renderBackupList`: lista las copias con restaurar (escribir RESTORE) y borrar | improve | | | | read |
-| PL-678 | public/app.js:1639 | `loadBackups`: recarga la lista de copias | keep | | | | read |
-| PL-679 | public/app.js:1730 | `loadUsers`: carga la tabla de usuarios locales | improve | | | | read |
-| PL-680 | public/app.js:1762 | `readForm`: lee el formulario de usuario local | improve | | | | read |
-| PL-681 | public/app.js:1775 | `fillForm`: rellena el formulario de usuario local | improve | | | | read |
-| PL-682 | public/app.js:1787 | `setLocalUserMode`: alterna crear o editar usuario local | improve | | | | read |
-| PL-683 | public/app.js:1814 | `clearForm`: limpia el formulario de usuario local con contraseña y 2FA obligatorias por defecto | improve | | | | read |
-| PL-684 | public/app.js:1911 | `renderNetworkWatch`: pantalla Network Watch con pestañas Resumen y Ajustes | moved | | | | read |
-| PL-685 | public/app.js:1925 | `nwApi`: llama a la API de Network Watch | moved | | | | read |
-| PL-686 | public/app.js:1926 | `statusLabel`: convierte un estado en texto | moved | | | | read |
-| PL-687 | public/app.js:1927 | `fmtDate`: formatea fecha | drop | | | | read |
-| PL-688 | public/app.js:1928 | `esc`: atajo de escape HTML | drop | | | | read |
-| PL-689 | public/app.js:1930 | `setActive`: cambia de pestaña en Network Watch | moved | | | | read |
-| PL-690 | public/app.js:1939 | `renderFindingCards`: tarjetas de hallazgos de red con evidencia (último sondeo, disponibilidad 24 h) | moved | | | | read |
-| PL-691 | public/app.js:1967 | `renderScopeTable`: tabla de alcance de dispositivos (120 máximo) con motivo | moved | | | | read |
-| PL-692 | public/app.js:1985 | `loadScopeInto`: carga el alcance en un cuadro | moved | | | | read |
-| PL-693 | public/app.js:1995 | `renderOverview`: resumen de estado de red con contadores y avisos de monitoreo no disponible | moved | | | | read |
-| PL-694 | public/app.js:2034 | `renderSettingsBundle`: ajustes de Network Watch: incluir switches y firewalls, umbrales, grupo PDU/UPS, patrones y exclusiones | moved | | | | read |
-| PL-695 | public/app.js:2062 | `listFromField`: convierte un campo de texto en lista | moved | | | | read |
-| PL-696 | public/app.js:2068 | `render`: pinta la pestaña activa de Network Watch | moved | | | | read |
-| PL-697 | public/app.js:2096 | `wireSettings`: guarda los ajustes de Network Watch (solo admin) | moved | | | | read |
-| PL-698 | public/app.js:2117 | `loadScopePreview`: vista previa del alcance | moved | | | | read |
-| PL-699 | public/app.js:2137 | `checklistTabIcon`: icono de subpestaña de Checklist | drop | | | | read |
-| PL-700 | public/app.js:2140 | `renderChecklist`: pantalla Checklist con subvista Ejecutar y Editor (solo admin) | moved | | | | read |
-| PL-701 | public/app.js:2175 | `setView`: cambia entre Ejecutar y Editor y actualiza el hash | moved | | | | read |
-| PL-702 | public/app.js:2202 | `formRowTemplate`: fila editable del formulario: etiqueta, minutos, enlace, tipo de integración, obligatorio | moved | | | | read |
-| PL-703 | public/app.js:2232 | `renderFormEditor`: editor del formulario con total de minutos, JSON avanzado y revisión de versión | moved | | | | read |
-| PL-704 | public/app.js:2283 | `updateTotals`: suma los minutos estimados | moved | | | | read |
-| PL-705 | public/app.js:2295 | `wireInputsForRow`: conecta los campos de una fila con el modelo | moved | | | | read |
-| PL-706 | public/app.js:2307 | `renderRows`: redibuja filas con subir, bajar y borrar | moved | | | | read |
-| PL-707 | public/app.js:2328 | `loadForm`: carga el formulario con su revisión (X-Form-Revision) para evitar pisar cambios | moved | | | | read |
-| PL-708 | public/app.js:2365 | `renderFillForm`: pantalla de ejecutar el checklist: campos manuales, widget PDU/UPS, widget Network Watch, evidencias, borrador, envío | moved | | | | read |
-| PL-709 | public/app.js:2370 | `__escHtml`: escape HTML local (copia 3) | drop | | | | read |
-| PL-710 | public/app.js:2378 | `__escAttr`: escape de atributos | drop | | | | read |
-| PL-711 | public/app.js:2379 | `__normUrl`: normaliza un enlace aceptando solo http, mailto, tel o rutas | moved | | | | read |
-| PL-712 | public/app.js:2472 | `rowLabel`: etiqueta de una fila | moved | | | | read |
-| PL-713 | public/app.js:2474 | `rowKey`: clave de fila que numera etiquetas repetidas | moved | | | | read |
-| PL-714 | public/app.js:2480 | `readDraft`: lee el borrador del navegador (24 h) | moved | | | | read |
-| PL-715 | public/app.js:2486 | `clearDraft`: borra el borrador | moved | | | | read |
-| PL-716 | public/app.js:2487 | `rowNote`: lee la nota del operador de una fila | moved | | | | read |
-| PL-717 | public/app.js:2493 | `saveDraft`: guarda el borrador de respuestas y notas por usuario | moved | | | | read |
-| PL-718 | public/app.js:2511 | `restoredNotes`: restaura notas guardadas en los widgets | moved | | | | read |
-| PL-719 | public/app.js:2538 | `pduFmtDate`: formatea fecha de PDU | moved | | | | read |
-| PL-720 | public/app.js:2543 | `pduStatusClass`: clase CSS por estado de PDU | moved | | | | read |
-| PL-721 | public/app.js:2548 | `pduRowClass`: clase de fila PDU según caída o gravedad | moved | | | | read |
-| PL-722 | public/app.js:2556 | `_pduRow`: fila de tabla PDU: temperatura, humedad, lecturas viejas y sin conexión | moved | | | | read |
-| PL-723 | public/app.js:2590 | `_upsRow`: fila de tabla UPS: carga de batería y conexión perdida | moved | | | | read |
-| PL-724 | public/app.js:2621 | `_pduTable`: tabla de PDU (máximo 60) | moved | | | | read |
-| PL-725 | public/app.js:2637 | `_upsTable`: tabla de UPS (máximo 60) | moved | | | | read |
-| PL-726 | public/app.js:2652 | `_pill`: etiqueta de contador | moved | | | | read |
-| PL-727 | public/app.js:2657 | `operatorNoteLabel`: etiqueta de la nota del operador (obligatoria si la fuente no se puede verificar) | moved | | | | read |
-| PL-728 | public/app.js:2663 | `pduRenderData`: pinta el panel PDU/UPS con pastillas, pestañas Problemas, PDU, UPS, Todos y resumen para el envío | moved | | | | read |
-| PL-729 | public/app.js:2787 | `initPduWidget`: arranca el widget PDU | moved | | | | read |
-| PL-730 | public/app.js:2792 | `loadPduData`: carga datos PDU de LibreNMS conservando la nota | moved | | | | read |
-| PL-731 | public/app.js:2811 | `wireControls`: conecta actualizar, nota y pestañas del widget PDU | moved | | | | read |
-| PL-732 | public/app.js:2856 | `nwStatusText`: texto resumen de Network Watch para el checklist | moved | | | | read |
-| PL-733 | public/app.js:2864 | `renderNetworkWatchData`: pinta el panel de evidencia Network Watch con alcance y nota | moved | | | | read |
-| PL-734 | public/app.js:2889 | `initNetworkWatchWidget`: arranca el widget Network Watch | moved | | | | read |
-| PL-735 | public/app.js:2893 | `saveCurrentNote`: guarda la nota del widget Network Watch | moved | | | | read |
-| PL-736 | public/app.js:2898 | `loadNetworkWatchData`: carga la evaluación actual de Network Watch | moved | | | | read |
-| PL-737 | public/app.js:2961 | `createSubmissionId`: crea un id de envío con randomUUID | moved | | | | read |
-| PL-738 | public/app.js:2969 | `readPendingSubmission`: lee el envío pendiente de sessionStorage | moved | | | | read |
-| PL-739 | public/app.js:2976 | `savePendingSubmission`: guarda el envío pendiente | moved | | | | read |
-| PL-740 | public/app.js:2980 | `clearPendingSubmission`: borra el envío pendiente | moved | | | | read |
-| PL-741 | public/app.js:2987 | `mayHaveBeenEmailed`: decide si el informe pudo haberse enviado por correo | moved | | | | read |
-| PL-742 | public/app.js:2992 | `lookUpSubmission`: consulta al servidor el estado de un envío anterior sin enviar nada | moved | | | | read |
-| PL-743 | public/app.js:3007 | `showRecovery`: muestra texto de recuperación | moved | | | | read |
-| PL-744 | public/app.js:3011 | `recoveredText`: texto de envío recuperado y aviso si no hubo correo | moved | | | | read |
-| PL-745 | public/app.js:3016 | `recoverPendingSubmission`: recupera un envío pendiente hasta 30 veces cada 2 s | moved | | | | read |
-| PL-746 | public/app.js:3043 | `resumeSubmission`: antes de reenviar pregunta qué pasó con el intento anterior; nunca duplica | moved | | | | read |
-| PL-747 | public/app.js:3068 | `bytesHuman`: tamaño legible | drop | | | | read |
-| PL-748 | public/app.js:3076 | `escapeHtml`: escape HTML local (copia 4) | drop | | | | read |
-| PL-749 | public/app.js:3085 | `fileKey`: clave de archivo nombre+tamaño+fecha | moved | | | | read |
-| PL-750 | public/app.js:3087 | `renderEvidenceList`: lista de evidencias seleccionadas con quitar | moved | | | | read |
-| PL-751 | public/app.js:3117 | `addFiles`: añade archivos sin repetir | moved | | | | read |
-| PL-752 | public/app.js:3138 | `uploadEvidenceChunked`: sube una evidencia en trozos de 750 KB con init, chunk y complete | moved | | | | read |
-| PL-753 | public/app.js:3191 | `uploadAllEvidence`: sube todas las evidencias con barra de progreso | moved | | | | read |
-| PL-754 | public/app.js:3387 | `renderHistory`: pantalla de historial con filtros de fecha y tipo, página y descargas PDF y ZIP | moved | | | | read |
-| PL-755 | public/app.js:3435 | `hasActiveFilters`: dice si hay filtros activos | moved | | | | read |
-| PL-756 | public/app.js:3439 | `historyTypeKey`: deduce el tipo de un registro (checklist o IDF) por varias pistas | moved | | | | read |
-| PL-757 | public/app.js:3455 | `historyTypeLabel`: etiqueta del tipo de registro | moved | | | | read |
-| PL-758 | public/app.js:3462 | `historyFilterQuery`: arma la consulta con filtros y página | moved | | | | read |
-| PL-759 | public/app.js:3473 | `renderItems`: pinta filas del historial con enlaces PDF y ZIP | moved | | | | read |
-| PL-760 | public/app.js:3500 | `updateInfo`: pinta Página X de Y | moved | | | | read |
-| PL-761 | public/app.js:3506 | `slicePage`: corta una página en el cliente | moved | | | | read |
-| PL-762 | public/app.js:3511 | `tryServerPage`: pide una página al servidor y detecta si pagina | moved | | | | read |
-| PL-763 | public/app.js:3523 | `load`: carga el historial con respaldo en memoria si el servidor no pagina | moved | | | | read |
-| PL-764 | public/app.js:3557 | `showPage`: muestra una página local | moved | | | | read |
-| PL-765 | public/app.js:3605 | `ensureTableWrap`: envuelve tablas anchas con scroll | improve | | | | read |
-| PL-766 | public/app.js:3619 | `initialize`: arranque: tema, configuración, modo, usuario, redirige a login, inactividad, pestañas, hash | improve | | | | read |
+| PL-612 | public/app.js:7 | `closeSession`: cierra la sesión solo cuando el servidor confirma el cierre y manda a login — salir llama a la API y vuelve a la pantalla de acceso | keep | eng | packages/ui/src/api.ts:8 |  | implemented |
+| PL-613 | public/app.js:16 | `startIdleLogout`: avisa a mitad del tiempo inactivo y cierra la sesión al vencer, con reintento cada 10 s si el servidor no confirma — aviso en pantalla a mitad del tiempo inactivo con botón para seguir; V8 solo cierra en el servidor | improve | eng | apps/api/src/sessions.ts:19 |  | decided |
+| PL-614 | public/app.js:20 | `hide`: quita el aviso de inactividad — sobra en React, sin iframes ni plantillas de texto | drop | eng |  |  | dropped |
+| PL-615 | public/app.js:21 | `dialog`: construye el diálogo de aviso de inactividad a mano con estilos en línea — aviso en pantalla a mitad del tiempo inactivo con botón para seguir; V8 solo cierra en el servidor | improve | eng | apps/api/src/sessions.ts:19 |  | decided |
+| PL-616 | public/app.js:37 | `expire`: cierra la sesión por inactividad y reintenta si no se confirma — aviso en pantalla a mitad del tiempo inactivo con botón para seguir; V8 solo cierra en el servidor | improve | eng | apps/api/src/sessions.ts:19 |  | decided |
+| PL-617 | public/app.js:64 | `$`: atajo para querySelector — sobra en React, sin iframes ni plantillas de texto | drop | eng |  |  | dropped |
+| PL-618 | public/app.js:65 | `$$`: atajo para querySelectorAll — sobra en React, sin iframes ni plantillas de texto | drop | eng |  |  | dropped |
+| PL-619 | public/app.js:66 | `escapeHtml`: escapa HTML (copia 1 de ~10 en V7) — sobra en React, sin iframes ni plantillas de texto | drop | eng |  |  | dropped |
+| PL-620 | public/app.js:74 | `rawHtml`: marca un texto como HTML ya seguro para la plantilla — sobra en React, sin iframes ni plantillas de texto | drop | eng |  |  | dropped |
+| PL-621 | public/app.js:75 | `html`: plantilla etiquetada que escapa los valores — sobra en React, sin iframes ni plantillas de texto | drop | eng |  |  | dropped |
+| PL-622 | public/app.js:83 | `spinner`: indicador de carga — indicador de carga y avisos emergentes temporales (ver PL-838) | improve | eng | packages/ui/src/components.tsx:74 |  | decided |
+| PL-623 | public/app.js:90 | `toast`: avisos emergentes (toast) de 4,2 s con tipos ok, err, warn — indicador de carga y avisos emergentes temporales (ver PL-838) | improve | eng | packages/ui/src/components.tsx:74 |  | decided |
+| PL-624 | public/app.js:102 | `getFileUrl`: arma la URL de descarga segura de PDF, ZIP y KB por la API — descarga por la API con sesión y token | keep | eng | packages/ui/src/api.ts:43 |  | implemented |
+| PL-625 | public/app.js:112 | `fallbackCsrfError`: error de CSRF cuando el ayudante no cargó — sobra en React, sin iframes ni plantillas de texto | drop | eng |  |  | dropped |
+| PL-626 | public/app.js:120 | `safeFetch`: fetch que bloquea mutaciones sin token CSRF — un cliente único que añade CSRF y devuelve errores con código | keep | eng | packages/ui/src/api.ts:20 |  | implemented |
+| PL-627 | public/app.js:130 | `jsonOrThrow`: lee la respuesta JSON y lanza error con código, detalles y estado — un cliente único que añade CSRF y devuelve errores con código | keep | eng | packages/ui/src/api.ts:20 |  | implemented |
+| PL-628 | public/app.js:152 | `api`: cliente de API unificado: cookies, JSON, errores con mensaje del servidor — un cliente único que añade CSRF y devuelve errores con código | keep | eng | packages/ui/src/api.ts:20 |  | implemented |
+| PL-629 | public/app.js:177 | `mount`: monta contenido en un contenedor — sobra en React, sin iframes ni plantillas de texto | drop | eng |  |  | dropped |
+| PL-630 | public/app.js:184 | `renderIntegratedSection`: pinta el encabezado de módulo integrado — encabezado de página | keep | eng | packages/ui/src/components.tsx:65 |  | implemented |
+| PL-631 | public/app.js:203 | `clearPoll`: detiene el sondeo de latido (código muerto del Ping Manager) — sobra en React, sin iframes ni plantillas de texto | drop | eng |  |  | dropped |
+| PL-632 | public/app.js:213 | `setBrandAndTitle`: pone el nombre del proyecto en la marca y el título; por defecto Checklist Pro — nombre de la organización en la marca | keep | eng | apps/web/src/shell.tsx |  | implemented |
+| PL-633 | public/app.js:219 | `valOr`: devuelve el valor o un por defecto — sobra en React, sin iframes ni plantillas de texto | drop | eng |  |  | dropped |
+| PL-634 | public/app.js:223 | `getStoredTheme`: lee el tema guardado del navegador — tema claro u oscuro guardado en el navegador | keep | eng | apps/web/src/shell.tsx:49 |  | implemented |
+| PL-635 | public/app.js:224 | `getSystemTheme`: lee el tema del sistema operativo — tema claro u oscuro guardado en el navegador | keep | eng | apps/web/src/shell.tsx:49 |  | implemented |
+| PL-636 | public/app.js:225 | `applyTheme`: aplica tema claro u oscuro y lo guarda — tema claro u oscuro guardado en el navegador | keep | eng | apps/web/src/shell.tsx:49 |  | implemented |
+| PL-637 | public/app.js:237 | `initThemeSwitch`: conecta el interruptor y el botón de tema — tema claro u oscuro guardado en el navegador | keep | eng | apps/web/src/shell.tsx:49 |  | implemented |
+| PL-638 | public/app.js:286 | `isModuleTabEnabled`: dice si la pestaña de un módulo está activa según la configuración pública — el menú muestra los módulos activos que el usuario puede usar | keep | eng | apps/web/src/shell.tsx |  | implemented |
+| PL-639 | public/app.js:292 | `fetchPublicConfig`: pide la configuración pública (nombre, versión, módulos, inactividad) y rellena el pie — /me da usuario, permisos, módulos y organización | keep | eng | apps/web/src/app.tsx:60 |  | implemented |
+| PL-640 | public/app.js:314 | `fetchAuthMode`: pide el modo de autenticación (local o AD) — la pantalla de acceso indicará si hay inicio con AD (ver PL-777) | improve | eng | apps/web/src/app.tsx:60 |  | decided |
+| PL-641 | public/app.js:321 | `fetchWhoami`: pide quién es el usuario y sus grupos — /me da usuario, permisos, módulos y organización | keep | eng | apps/web/src/app.tsx:60 |  | implemented |
+| PL-642 | public/app.js:328 | `userGroups`: devuelve los grupos del usuario (traduce el nombre antiguo refill a fill) — la pantalla pregunta por permisos, no por grupos | drop | eng |  |  | dropped |
+| PL-643 | public/app.js:332 | `hasRole`: pregunta si el usuario tiene un rol — la pantalla pregunta por permisos, no por grupos | drop | eng |  |  | dropped |
+| PL-644 | public/app.js:334 | `initSessionUi`: prepara la interfaz de sesión: marca, botón de salir (solo en modo local) — botón de salir y nombre en el encabezado | keep | eng | apps/web/src/shell.tsx:89 |  | implemented |
+| PL-645 | public/app.js:351 | `applyRoleTabsVisibility`: muestra u oculta pestañas según módulo activo y roles; si no conoce los grupos las deja visibles — el menú muestra los módulos activos que el usuario puede usar | keep | eng | apps/web/src/shell.tsx |  | implemented |
+| PL-646 | public/app.js:379 | `refreshWhoami`: muestra el nombre y hasta 3 grupos del usuario — /me da usuario, permisos, módulos y organización | keep | eng | apps/web/src/app.tsx:60 |  | implemented |
+| PL-647 | public/app.js:408 | `setActiveTab`: marca la pestaña activa y la desplaza a la vista — rutas por módulo con enlace directo | keep | eng | apps/web/src/app.tsx |  | implemented |
+| PL-648 | public/app.js:415 | `showTab`: cambia de pestaña: valida módulo activo, actualiza el hash y monta el módulo — rutas por módulo con enlace directo | keep | eng | apps/web/src/app.tsx |  | implemented |
+| PL-649 | public/app.js:430 | `renderModuleShell`: monta un módulo dentro de un iframe (5 módulos de V7) — sobra en React, sin iframes ni plantillas de texto | drop | eng |  |  | dropped |
+| PL-650 | public/app.js:515 | `getConfig`: lee la configuración del administrador — ajustes de empresa y correo con prueba de conexión y correo de prueba | keep | eng | apps/web/src/pages/company.tsx |  | implemented |
+| PL-651 | public/app.js:516 | `saveConfig`: guarda la configuración del administrador — ajustes de empresa y correo con prueba de conexión y correo de prueba | keep | eng | apps/web/src/pages/company.tsx |  | implemented |
+| PL-652 | public/app.js:517 | `smtpHandshake`: prueba la conexión SMTP — ajustes de empresa y correo con prueba de conexión y correo de prueba | keep | eng | apps/web/src/pages/company.tsx |  | implemented |
+| PL-653 | public/app.js:518 | `smtpSendTest`: envía un correo de prueba — ajustes de empresa y correo con prueba de conexión y correo de prueba | keep | eng | apps/web/src/pages/company.tsx |  | implemented |
+| PL-654 | public/app.js:522 | `renderAdmin`: pantalla de administración completa: marca, SMTP, LibreNMS, AD, usuarios, sistema, copias, módulos y Update Center en un solo archivo de unas 1400 líneas — V8 reparte la administración en páginas: empresa, correo, cuentas, módulos, actualizaciones y auditoría; falta una navegación por secciones | improve | eng | apps/web/src/pages/status.tsx |  | decided |
+| PL-655 | public/app.js:628 | `showLibreNms`: muestra la integración LibreNMS y avisa de HTTP o certificado sin verificar — pasa al libro de Network Watch (ajustes de LibreNMS) | moved | eng |  |  | decided |
+| PL-656 | public/app.js:728 | `showSaved`: avisa de contraseñas sin cifrar o sin grupos de seguridad en AD — avisar si la conexión de correo o de AD no va cifrada | improve | eng | apps/web/src/pages/mail.tsx |  | decided |
+| PL-657 | public/app.js:745 | `loadEnrollments`: lista las inscripciones 2FA de AD y permite restablecerlas — restablecer autenticadores de otros usuarios (ver PL-433) | improve | eng |  |  | decided |
+| PL-658 | public/app.js:778 | `makeGroupRow`: fila de grupo de seguridad AD (DN y rol fill, admin o viewer) — ajustes de AD con grupos del directorio asignados a grupos de permisos (ver PL-420) | improve | eng |  |  | decided |
+| PL-659 | public/app.js:807 | `renderGroups`: pinta la lista de grupos AD — ajustes de AD con grupos del directorio asignados a grupos de permisos (ver PL-420) | improve | eng |  |  | decided |
+| PL-660 | public/app.js:835 | `readAdForm`: lee el formulario de AD — ajustes de AD con grupos del directorio asignados a grupos de permisos (ver PL-420) | improve | eng |  |  | decided |
+| PL-661 | public/app.js:1024 | `ops`: busca un campo de la programación de operaciones — sobra en React, sin iframes ni plantillas de texto | drop | eng |  |  | dropped |
+| PL-662 | public/app.js:1025 | `showOperations`: muestra la copia diaria programada, alertas y su último estado — estado de la copia programada y de las alertas (ver PL-209) | improve | eng | apps/web/src/pages/status.tsx |  | decided |
+| PL-663 | public/app.js:1062 | `renderModuleList`: lista módulos opcionales con interruptor; apagar vale al instante, encender necesita reinicio — lista de módulos con interruptor | keep | eng | apps/web/src/pages/modules.tsx |  | implemented |
+| PL-664 | public/app.js:1135 | `showInstallConfirmModal`: modal de instalación que exige escribir INSTALL — diálogo de confirmación con título y botones | keep | eng | packages/ui/src/components.tsx:97 |  | implemented |
+| PL-665 | public/app.js:1167 | `onKeydown`: cierra el modal con Escape — diálogo de confirmación con título y botones | keep | eng | packages/ui/src/components.tsx:97 |  | implemented |
+| PL-666 | public/app.js:1168 | `close`: cierra el modal y devuelve el resultado — diálogo de confirmación con título y botones | keep | eng | packages/ui/src/components.tsx:97 |  | implemented |
+| PL-667 | public/app.js:1191 | `requestAnimationFrame`: espera el siguiente cuadro para mostrar el modal — sobra en React, sin iframes ni plantillas de texto | drop | eng |  |  | dropped |
+| PL-668 | public/app.js:1208 | `fmtDate`: formatea fecha — sobra en React, sin iframes ni plantillas de texto | drop | eng |  |  | dropped |
+| PL-669 | public/app.js:1210 | `renderUpdateCenter`: pantalla del Update Center: versión, comprobar, descargar, instalar, revertir, registros, arreglar instalación atascada — pantalla de actualización con versión, comprobar e instalar; faltan revertir, historial y registros | improve | eng | apps/web/src/pages/updates.tsx |  | decided |
+| PL-670 | public/app.js:1275 | `setActionStatus`: muestra el estado de la acción de actualización — pantalla de actualización con versión, comprobar e instalar; faltan revertir, historial y registros | improve | eng | apps/web/src/pages/updates.tsx |  | decided |
+| PL-671 | public/app.js:1281 | `renderHistory`: historial de actualizaciones (5 recientes, completo con filtros y página) — historial de actualizaciones con filtros (ver PL-350) | improve | eng | apps/web/src/pages/updates.tsx |  | decided |
+| PL-672 | public/app.js:1286 | `historyCard`: tarjeta de un registro de actualización con detalle JSON y registro — historial de actualizaciones con filtros (ver PL-350) | improve | eng | apps/web/src/pages/updates.tsx |  | decided |
+| PL-673 | public/app.js:1328 | `renderFullHistory`: historial completo con filtros de estado, fechas y paginación local — historial de actualizaciones con filtros (ver PL-350) | improve | eng | apps/web/src/pages/updates.tsx |  | decided |
+| PL-674 | public/app.js:1520 | `setAdminSection`: cambia de sección del administrador entre General, Identidad, Integraciones, Módulos, Sistema, Copias — navegación por secciones del administrador | improve | eng | apps/web/src/app.tsx |  | decided |
+| PL-675 | public/app.js:1542 | `loadSysInfo`: carga datos del sistema: versión, commit, Node, uptime, memoria, y deshabilita reiniciar si no hay gestor de servicio — versión, memoria y tiempo activo en el estado (ver PL-442) | improve | eng | apps/web/src/pages/status.tsx |  | decided |
+| PL-676 | public/app.js:1585 | `fmtBak`: formatea tamaño de copia — sobra en React, sin iframes ni plantillas de texto | drop | eng |  |  | dropped |
+| PL-677 | public/app.js:1592 | `renderBackupList`: lista las copias con restaurar (escribir RESTORE) y borrar — lista de copias con crear, restaurar y borrar con confirmación (ver PL-446) | improve | eng | apps/web/src/pages/status.tsx |  | decided |
+| PL-678 | public/app.js:1639 | `loadBackups`: recarga la lista de copias — lista de copias con crear, restaurar y borrar con confirmación (ver PL-446) | improve | eng | apps/web/src/pages/status.tsx |  | decided |
+| PL-679 | public/app.js:1730 | `loadUsers`: carga la tabla de usuarios locales — tabla y formulario de usuarios, crear, editar y desactivar | keep | eng | apps/web/src/pages/accounts.tsx |  | implemented |
+| PL-680 | public/app.js:1762 | `readForm`: lee el formulario de usuario local — tabla y formulario de usuarios, crear, editar y desactivar | keep | eng | apps/web/src/pages/accounts.tsx |  | implemented |
+| PL-681 | public/app.js:1775 | `fillForm`: rellena el formulario de usuario local — tabla y formulario de usuarios, crear, editar y desactivar | keep | eng | apps/web/src/pages/accounts.tsx |  | implemented |
+| PL-682 | public/app.js:1787 | `setLocalUserMode`: alterna crear o editar usuario local — tabla y formulario de usuarios, crear, editar y desactivar | keep | eng | apps/web/src/pages/accounts.tsx |  | implemented |
+| PL-683 | public/app.js:1814 | `clearForm`: limpia el formulario de usuario local con contraseña y 2FA obligatorias por defecto — tabla y formulario de usuarios, crear, editar y desactivar | keep | eng | apps/web/src/pages/accounts.tsx |  | implemented |
+| PL-684 | public/app.js:1911 | `renderNetworkWatch`: pantalla Network Watch con pestañas Resumen y Ajustes — pasa al libro de Network Watch | moved | eng |  |  | decided |
+| PL-685 | public/app.js:1925 | `nwApi`: llama a la API de Network Watch — pasa al libro de Network Watch | moved | eng |  |  | decided |
+| PL-686 | public/app.js:1926 | `statusLabel`: convierte un estado en texto — pasa al libro de Network Watch | moved | eng |  |  | decided |
+| PL-687 | public/app.js:1927 | `fmtDate`: formatea fecha — sobra en React, sin iframes ni plantillas de texto | drop | eng |  |  | dropped |
+| PL-688 | public/app.js:1928 | `esc`: atajo de escape HTML — sobra en React, sin iframes ni plantillas de texto | drop | eng |  |  | dropped |
+| PL-689 | public/app.js:1930 | `setActive`: cambia de pestaña en Network Watch — pasa al libro de Network Watch | moved | eng |  |  | decided |
+| PL-690 | public/app.js:1939 | `renderFindingCards`: tarjetas de hallazgos de red con evidencia (último sondeo, disponibilidad 24 h) — pasa al libro de Network Watch | moved | eng |  |  | decided |
+| PL-691 | public/app.js:1967 | `renderScopeTable`: tabla de alcance de dispositivos (120 máximo) con motivo — pasa al libro de Network Watch | moved | eng |  |  | decided |
+| PL-692 | public/app.js:1985 | `loadScopeInto`: carga el alcance en un cuadro — pasa al libro de Network Watch | moved | eng |  |  | decided |
+| PL-693 | public/app.js:1995 | `renderOverview`: resumen de estado de red con contadores y avisos de monitoreo no disponible — pasa al libro de Network Watch | moved | eng |  |  | decided |
+| PL-694 | public/app.js:2034 | `renderSettingsBundle`: ajustes de Network Watch: incluir switches y firewalls, umbrales, grupo PDU/UPS, patrones y exclusiones — pasa al libro de Network Watch | moved | eng |  |  | decided |
+| PL-695 | public/app.js:2062 | `listFromField`: convierte un campo de texto en lista — pasa al libro de Network Watch | moved | eng |  |  | decided |
+| PL-696 | public/app.js:2068 | `render`: pinta la pestaña activa de Network Watch — pasa al libro de Network Watch | moved | eng |  |  | decided |
+| PL-697 | public/app.js:2096 | `wireSettings`: guarda los ajustes de Network Watch (solo admin) — pasa al libro de Network Watch | moved | eng |  |  | decided |
+| PL-698 | public/app.js:2117 | `loadScopePreview`: vista previa del alcance — pasa al libro de Network Watch | moved | eng |  |  | decided |
+| PL-699 | public/app.js:2137 | `checklistTabIcon`: icono de subpestaña de Checklist — sobra en React, sin iframes ni plantillas de texto | drop | eng |  |  | dropped |
+| PL-700 | public/app.js:2140 | `renderChecklist`: pantalla Checklist con subvista Ejecutar y Editor (solo admin) — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-701 | public/app.js:2175 | `setView`: cambia entre Ejecutar y Editor y actualiza el hash — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-702 | public/app.js:2202 | `formRowTemplate`: fila editable del formulario: etiqueta, minutos, enlace, tipo de integración, obligatorio — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-703 | public/app.js:2232 | `renderFormEditor`: editor del formulario con total de minutos, JSON avanzado y revisión de versión — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-704 | public/app.js:2283 | `updateTotals`: suma los minutos estimados — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-705 | public/app.js:2295 | `wireInputsForRow`: conecta los campos de una fila con el modelo — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-706 | public/app.js:2307 | `renderRows`: redibuja filas con subir, bajar y borrar — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-707 | public/app.js:2328 | `loadForm`: carga el formulario con su revisión (X-Form-Revision) para evitar pisar cambios — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-708 | public/app.js:2365 | `renderFillForm`: pantalla de ejecutar el checklist: campos manuales, widget PDU/UPS, widget Network Watch, evidencias, borrador, envío — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-709 | public/app.js:2370 | `__escHtml`: escape HTML local (copia 3) — sobra en React, sin iframes ni plantillas de texto | drop | eng |  |  | dropped |
+| PL-710 | public/app.js:2378 | `__escAttr`: escape de atributos — sobra en React, sin iframes ni plantillas de texto | drop | eng |  |  | dropped |
+| PL-711 | public/app.js:2379 | `__normUrl`: normaliza un enlace aceptando solo http, mailto, tel o rutas — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-712 | public/app.js:2472 | `rowLabel`: etiqueta de una fila — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-713 | public/app.js:2474 | `rowKey`: clave de fila que numera etiquetas repetidas — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-714 | public/app.js:2480 | `readDraft`: lee el borrador del navegador (24 h) — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-715 | public/app.js:2486 | `clearDraft`: borra el borrador — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-716 | public/app.js:2487 | `rowNote`: lee la nota del operador de una fila — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-717 | public/app.js:2493 | `saveDraft`: guarda el borrador de respuestas y notas por usuario — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-718 | public/app.js:2511 | `restoredNotes`: restaura notas guardadas en los widgets — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-719 | public/app.js:2538 | `pduFmtDate`: formatea fecha de PDU — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-720 | public/app.js:2543 | `pduStatusClass`: clase CSS por estado de PDU — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-721 | public/app.js:2548 | `pduRowClass`: clase de fila PDU según caída o gravedad — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-722 | public/app.js:2556 | `_pduRow`: fila de tabla PDU: temperatura, humedad, lecturas viejas y sin conexión — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-723 | public/app.js:2590 | `_upsRow`: fila de tabla UPS: carga de batería y conexión perdida — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-724 | public/app.js:2621 | `_pduTable`: tabla de PDU (máximo 60) — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-725 | public/app.js:2637 | `_upsTable`: tabla de UPS (máximo 60) — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-726 | public/app.js:2652 | `_pill`: etiqueta de contador — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-727 | public/app.js:2657 | `operatorNoteLabel`: etiqueta de la nota del operador (obligatoria si la fuente no se puede verificar) — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-728 | public/app.js:2663 | `pduRenderData`: pinta el panel PDU/UPS con pastillas, pestañas Problemas, PDU, UPS, Todos y resumen para el envío — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-729 | public/app.js:2787 | `initPduWidget`: arranca el widget PDU — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-730 | public/app.js:2792 | `loadPduData`: carga datos PDU de LibreNMS conservando la nota — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-731 | public/app.js:2811 | `wireControls`: conecta actualizar, nota y pestañas del widget PDU — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-732 | public/app.js:2856 | `nwStatusText`: texto resumen de Network Watch para el checklist — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-733 | public/app.js:2864 | `renderNetworkWatchData`: pinta el panel de evidencia Network Watch con alcance y nota — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-734 | public/app.js:2889 | `initNetworkWatchWidget`: arranca el widget Network Watch — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-735 | public/app.js:2893 | `saveCurrentNote`: guarda la nota del widget Network Watch — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-736 | public/app.js:2898 | `loadNetworkWatchData`: carga la evaluación actual de Network Watch — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-737 | public/app.js:2961 | `createSubmissionId`: crea un id de envío con randomUUID — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-738 | public/app.js:2969 | `readPendingSubmission`: lee el envío pendiente de sessionStorage — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-739 | public/app.js:2976 | `savePendingSubmission`: guarda el envío pendiente — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-740 | public/app.js:2980 | `clearPendingSubmission`: borra el envío pendiente — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-741 | public/app.js:2987 | `mayHaveBeenEmailed`: decide si el informe pudo haberse enviado por correo — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-742 | public/app.js:2992 | `lookUpSubmission`: consulta al servidor el estado de un envío anterior sin enviar nada — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-743 | public/app.js:3007 | `showRecovery`: muestra texto de recuperación — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-744 | public/app.js:3011 | `recoveredText`: texto de envío recuperado y aviso si no hubo correo — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-745 | public/app.js:3016 | `recoverPendingSubmission`: recupera un envío pendiente hasta 30 veces cada 2 s — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-746 | public/app.js:3043 | `resumeSubmission`: antes de reenviar pregunta qué pasó con el intento anterior; nunca duplica — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-747 | public/app.js:3068 | `bytesHuman`: tamaño legible — sobra en React, sin iframes ni plantillas de texto | drop | eng |  |  | dropped |
+| PL-748 | public/app.js:3076 | `escapeHtml`: escape HTML local (copia 4) — sobra en React, sin iframes ni plantillas de texto | drop | eng |  |  | dropped |
+| PL-749 | public/app.js:3085 | `fileKey`: clave de archivo nombre+tamaño+fecha — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-750 | public/app.js:3087 | `renderEvidenceList`: lista de evidencias seleccionadas con quitar — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-751 | public/app.js:3117 | `addFiles`: añade archivos sin repetir — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-752 | public/app.js:3138 | `uploadEvidenceChunked`: sube una evidencia en trozos de 750 KB con init, chunk y complete — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-753 | public/app.js:3191 | `uploadAllEvidence`: sube todas las evidencias con barra de progreso — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-754 | public/app.js:3387 | `renderHistory`: pantalla de historial con filtros de fecha y tipo, página y descargas PDF y ZIP — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-755 | public/app.js:3435 | `hasActiveFilters`: dice si hay filtros activos — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-756 | public/app.js:3439 | `historyTypeKey`: deduce el tipo de un registro (checklist o IDF) por varias pistas — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-757 | public/app.js:3455 | `historyTypeLabel`: etiqueta del tipo de registro — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-758 | public/app.js:3462 | `historyFilterQuery`: arma la consulta con filtros y página — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-759 | public/app.js:3473 | `renderItems`: pinta filas del historial con enlaces PDF y ZIP — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-760 | public/app.js:3500 | `updateInfo`: pinta Página X de Y — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-761 | public/app.js:3506 | `slicePage`: corta una página en el cliente — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-762 | public/app.js:3511 | `tryServerPage`: pide una página al servidor y detecta si pagina — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-763 | public/app.js:3523 | `load`: carga el historial con respaldo en memoria si el servidor no pagina — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-764 | public/app.js:3557 | `showPage`: muestra una página local — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-765 | public/app.js:3605 | `ensureTableWrap`: envuelve tablas anchas con scroll — tablas con desplazamiento horizontal | keep | eng | packages/ui/src/components.tsx:84 |  | implemented |
+| PL-766 | public/app.js:3619 | `initialize`: arranque: tema, configuración, modo, usuario, redirige a login, inactividad, pestañas, hash — arranque: estado de alta, usuario y rutas | keep | eng | apps/web/src/app.tsx:60 |  | implemented |
 | PL-767 | public/csrf.js:13 | `isPublicAuthMutator`: dice si la URL es el inicio de sesión local, que no lleva token CSRF — un solo cliente de API: token CSRF guardado tras /me, cabecera de cliente y errores con código | keep | eng | packages/ui/src/api.ts:3 |  | implemented |
 | PL-768 | public/csrf.js:23 | `init`: pide el primer token CSRF y lo guarda — un solo cliente de API: token CSRF guardado tras /me, cabecera de cliente y errores con código | keep | eng | packages/ui/src/api.ts:3 |  | implemented |
 | PL-769 | public/csrf.js:29 | `getToken`: obtiene el token CSRF y comparte la petición en curso — un solo cliente de API: token CSRF guardado tras /me, cabecera de cliente y errores con código | keep | eng | packages/ui/src/api.ts:3 |  | implemented |
@@ -1059,17 +1059,17 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | PL-965 | scripts/updater/run-update.ps1:783 | `flujo principal`: valida, instala dependencias, para el servicio, guarda copia de datos, respalda código, despliega, arranca y comprueba; si falla después de parar, restaura y arranca; si falla antes de parar, deja el servicio como estaba; siempre escribe el estado final en el historial | platform | | | | read |
 | PL-966 | tools/migrate-to-sqlite.mjs:34 | `migración a SQLite`: reescribe los 8 JSON de data (config, usuarios, KB, IP, heartbeat, historial) para llevarlos a la tabla kv_json; no hace falta en V8 (el importador lee la base de V7) | drop | | | | read |
 | PL-967 | tools/normalize-from-kv.mjs:1 | `herramienta desactivada`: apunta a rutas dal/* que ya no existen y falla a propósito; código muerto | drop | | | | read |
-| PL-968 | public/app.js:109 | `ensureCSRFHelper`: si csrf.js no cargó, deja pasar GET y bloquea mutaciones | platform | | | | read |
-| PL-969 | public/app.js:1569 | botón Reiniciar servicio con confirmación y recarga a los 15 s | keep | | | | read |
-| PL-970 | public/app.js:1649 | botón Crear copia | keep | | | | read |
-| PL-971 | public/app.js:1714 | Zona de peligro: archiva y borra historial por tipo escribiendo CLEAR, solo admin | improve | | | | read |
-| PL-972 | public/app.js:1820 | clics de la tabla de usuarios locales: crear, editar, borrar con DELETE, restablecer 2FA, nombre y correo por otra ruta | improve | | | | read |
-| PL-973 | public/app.js:2214 | ADMIN_SECTIONS: seis secciones fijas del administrador | improve | | | | read |
-| PL-974 | public/app.js:2214 | `APP_CFG.modules` y `MODULE_TABS`: lista fija de 8 módulos escrita en el código | improve | | | | read |
-| PL-975 | public/app.js:3214 | envío del checklist: recoge respuestas, valida vacío, obligatorio sin fuente, confirma filas en blanco, sube evidencias, envía con Idempotency-Key y maneja 202, 413 y límites de adjuntos | moved | | | | read |
-| PL-976 | public/app.js:3681 | arranque al cargar la página: inicia CSRF y luego initialize; si falla muestra Network Watch o Checklist | improve | | | | read |
-| PL-977 | public/app.js:3693 | capa de ocupado: pantalla Guardando checklist durante POST /api/submission por parche global de fetch | moved | | | | read |
-| PL-978 | public/app.js:3654 | enlaces antiguos #ping, #fill, #editor y #checklist:editor se redirigen a la pestaña nueva | drop | | | | read |
+| PL-968 | public/app.js:109 | `ensureCSRFHelper`: si csrf.js no cargó, deja pasar GET y bloquea mutaciones — un cliente único que añade CSRF y devuelve errores con código | keep | eng | packages/ui/src/api.ts:20 |  | implemented |
+| PL-969 | public/app.js:1569 | botón Reiniciar servicio con confirmación y recarga a los 15 s — reiniciar el servicio con confirmación (ver PL-236) | improve | eng |  |  | decided |
+| PL-970 | public/app.js:1649 | botón Crear copia — lista de copias con crear, restaurar y borrar con confirmación (ver PL-446) | improve | eng | apps/web/src/pages/status.tsx |  | decided |
+| PL-971 | public/app.js:1714 | Zona de peligro: archiva y borra historial por tipo escribiendo CLEAR, solo admin — pasa al libro de Checklist (borrar historial guardando antes una copia) | moved | eng |  |  | decided |
+| PL-972 | public/app.js:1820 | clics de la tabla de usuarios locales: crear, editar, borrar con DELETE, restablecer 2FA, nombre y correo por otra ruta — tabla y formulario de usuarios, crear, editar y desactivar | keep | eng | apps/web/src/pages/accounts.tsx |  | implemented |
+| PL-973 | public/app.js:2214 | ADMIN_SECTIONS: seis secciones fijas del administrador — navegación por secciones del administrador | improve | eng | apps/web/src/app.tsx |  | decided |
+| PL-974 | public/app.js:2214 | `APP_CFG.modules` y `MODULE_TABS`: lista fija de 8 módulos escrita en el código — los módulos de la pantalla salen de un registro | keep | eng | apps/web/src/modules.tsx |  | implemented |
+| PL-975 | public/app.js:3214 | envío del checklist: recoge respuestas, valida vacío, obligatorio sin fuente, confirma filas en blanco, sube evidencias, envía con Idempotency-Key y maneja 202, 413 y límites de adjuntos — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-976 | public/app.js:3681 | arranque al cargar la página: inicia CSRF y luego initialize; si falla muestra Network Watch o Checklist — arranque: estado de alta, usuario y rutas | keep | eng | apps/web/src/app.tsx:60 |  | implemented |
+| PL-977 | public/app.js:3693 | capa de ocupado: pantalla Guardando checklist durante POST /api/submission por parche global de fetch — pasa al libro de Checklist | moved | eng |  |  | decided |
+| PL-978 | public/app.js:3654 | enlaces antiguos #ping, #fill, #editor y #checklist:editor se redirigen a la pestaña nueva — sobra en React, sin iframes ni plantillas de texto | drop | eng |  |  | dropped |
 | PL-979 | public/login.js:8 | `cleanUrl`: quita la cadena de consulta de login.html para no dejar datos en la URL — V8 no recibe datos por la URL de acceso | drop | eng |  |  | dropped |
 | PL-980 | public/login.js:87 | arranque de login: aplica tema, engancha el envío antes de cargar para que un clic rápido no envíe el formulario nativo — el tema se aplica desde el almacenamiento local | keep | eng | apps/web/src/shell.tsx:49 |  | implemented |
 | PL-981 | public/setup.js:89 | arranque del asistente: aplica el tema y conecta los cuatro botones — el tema se aplica desde el almacenamiento local | keep | eng | apps/web/src/shell.tsx:49 |  | implemented |
