@@ -83,12 +83,12 @@ function scan(ledger, prefix, root, targets) {
   const newRows = [];
   for (const target of targets) {
     const text = readFileSync(join(root, target), 'utf8').replace(/\r\n/g, '\n');
-    if (!files.some((file) => file.file === target)) newFiles.push(`| ${target} | ${text.split('\n').length} | | unread |`);
+    if (!files.some((file) => file.file === target)) newFiles.push(`| ${target} | ${text.replace(/\n$/, '').split('\n').length} | | unread |`);
     for (const { name, line } of functionsOf(text)) {
       const where = `${target}:${line}`;
-      // The same place (the start line, with or without a range) or the same name in the same file is already a row.
-      if (rows.some((row) => { const [file, place = ''] = row.v7.split(':'); return file === target && (place.split('-')[0] === String(line) || row.does.startsWith(`\`${name}\``)); })) continue;
-      newRows.push(`| ${prefix}-${String(next).padStart(3, '0')} | ${where} | \`${name}\` | | | | | unread |`);
+      // A row exists for a place when it starts on that line (with or without a range). Names repeat inside a file, places do not.
+      if (rows.some((row) => { const [file, place = ''] = row.v7.split(':'); return file === target && place.split('-')[0] === String(line); })) continue;
+      newRows.push(`| ${prefix}-${String(next).padStart(3, '0')} | ${where} | \`${name.replace(/\|/g, '\\|')}\` | | | | | unread |`);
       next += 1;
     }
   }
