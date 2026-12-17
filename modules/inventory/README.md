@@ -47,7 +47,7 @@ the `sync*` functions, `loadXConfig`, `storeSourceSettings`, `runSingleSourceSyn
 | Settings for page size, timeouts and maximum pages | | Dropped: fixed safe limits |
 | Sync again when a report is generated (`autoSyncOnGenerate`, `allowStaleSnapshotOnGenerateFailure`) | | **Pending, step 5/6** (live inventory and the report). Today: daily at 6:00 and "Read now" |
 | Run snapshot: every source read once per report run, so review and the file agree | | **Pending, step 5/6** |
-| `includeUnmatchedIntuneOnlyDevices` / `…DefenderOnlyDevices` (default **off** in V7 API mode) | `includeIntuneOnly` / `includeDefenderOnly` in Inventory settings | Exists, but its default is **on**. Decision for the user |
+| `includeUnmatchedIntuneOnlyDevices` / `…DefenderOnlyDevices` (default **off** in V7 API mode) | `includeIntuneOnly` / `includeDefenderOnly` in Inventory settings | Exists, default **on** (V7: uploads always included them, API only if enabled). Decided 2026-12-17: keep on, because hiding a device is worse than showing one more |
 | Optional DNS check of names (`dnsLookup`) | | Pending (consolidation), unchanged |
 
 ### Still open after this pass
@@ -56,7 +56,7 @@ the `sync*` functions, `loadXConfig`, `storeSourceSettings`, `runSingleSourceSyn
 - V7 settings for timeouts, page sizes and maximum pages are fixed in V8; if a real system needs other values, they become settings then.
 - The result parser (`src/greenbone.ts`) belongs to the earlier upload step; it was not compared again line by line against `greenbone-api.js` in this pass.
 - Sync when a report is generated, run snapshot, DNS check (steps 5/6, see table).
-- `includeIntuneOnly` / `includeDefenderOnly` default: user decides.
+- `includeIntuneOnly` / `includeDefenderOnly` default stays on (decided 2026-12-17).
 
 ### Not tried against anything real
 
