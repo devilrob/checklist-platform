@@ -282,116 +282,116 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | CU-165 | create-user-hybrid/backend/services/auditService.js:180 | `list`: lista de auditoría por categoría | improve | eng | modules/provisioning/src/health-api.ts:25 |  | implemented |
 | CU-166 | create-user-hybrid/backend/services/auditService.js:192 | `listSessions`: agrupa por sesión de trabajo (sigue lo que se decida en CU-037) | drop | eng |  |  | dropped |
 | CU-167 | create-user-hybrid/backend/services/auditService.js:230 | `summary`: resumen: operador activo, última conexión de AD y Microsoft y última sesión; V8 muestra 30 días de solicitudes y cambios y la última persona | improve | eng | modules/provisioning/src/health-api.ts:25 |  | implemented |
-| CU-168 | create-user-hybrid/backend/services/cloudService.js:20 | `logBackgroundError` | | | | | unread |
-| CU-169 | create-user-hybrid/backend/services/cloudService.js:30 | `isInfoOnly` | | | | | unread |
-| CU-170 | create-user-hybrid/backend/services/cloudService.js:34 | `isGraphManageable` | | | | | unread |
-| CU-171 | create-user-hybrid/backend/services/cloudService.js:41 | `itemLabel` | | | | | unread |
-| CU-172 | create-user-hybrid/backend/services/cloudService.js:44 | `progress` | | | | | unread |
-| CU-173 | create-user-hybrid/backend/services/cloudService.js:47 | `withRuntime` | | | | | unread |
-| CU-174 | create-user-hybrid/backend/services/cloudService.js:55 | `appliedKeys` | | | | | unread |
-| CU-175 | create-user-hybrid/backend/services/cloudService.js:60 | `exchangeCommandFor` | | | | | unread |
-| CU-176 | create-user-hybrid/backend/services/cloudService.js:67 | `assertExchangeBypass` | | | | | unread |
-| CU-177 | create-user-hybrid/backend/services/cloudService.js:76 | `logExchangeCommand` | | | | | unread |
-| CU-178 | create-user-hybrid/backend/services/cloudService.js:95 | `logExchangePowerShell` | | | | | unread |
-| CU-179 | create-user-hybrid/backend/services/cloudService.js:112 | `exoPowerShellOptions` | | | | | unread |
-| CU-180 | create-user-hybrid/backend/services/cloudService.js:115 | `discoverExchangeOrganization` | | | | | unread |
-| CU-181 | create-user-hybrid/backend/services/cloudService.js:118 | `psArray` | | | | | unread |
-| CU-182 | create-user-hybrid/backend/services/cloudService.js:124 | `sharedMailboxPermissionScriptHash` | | | | | unread |
-| CU-183 | create-user-hybrid/backend/services/cloudService.js:129 | `sharedMailboxPermissionDiagnostics` | | | | | unread |
-| CU-184 | create-user-hybrid/backend/services/cloudService.js:200 | `readSharedMailboxPermissionDiagnostics` | | | | | unread |
-| CU-185 | create-user-hybrid/backend/services/cloudService.js:208 | `preview` | | | | | unread |
-| CU-186 | create-user-hybrid/backend/services/cloudService.js:211 | `logSharedMailboxFullAccessSkipped` | | | | | unread |
-| CU-187 | create-user-hybrid/backend/services/cloudService.js:224 | `shouldReadSharedMailboxPermissions` | | | | | unread |
-| CU-188 | create-user-hybrid/backend/services/cloudService.js:227 | `shouldReadSharedMailboxSendAs` | | | | | unread |
-| CU-189 | create-user-hybrid/backend/services/cloudService.js:230 | `sharedMailboxReadTimeoutMs` | | | | | unread |
-| CU-190 | create-user-hybrid/backend/services/cloudService.js:236 | `templateMemberships` | | | | | unread |
-| CU-191 | create-user-hybrid/backend/services/cloudService.js:278 | `sharedMailboxTemplateMemberships` | | | | | unread |
-| CU-192 | create-user-hybrid/backend/services/cloudService.js:427 | `debugCloudTemplateUser` | | | | | unread |
-| CU-193 | create-user-hybrid/backend/services/cloudService.js:485 | `exoStdinOptions` | | | | | unread |
-| CU-194 | create-user-hybrid/backend/services/cloudService.js:488 | `exoArgs` | | | | | unread |
-| CU-195 | create-user-hybrid/backend/services/cloudService.js:495 | `holdSimulatedTask` | | | | | unread |
-| CU-196 | create-user-hybrid/backend/services/cloudService.js:499 | `applyPendingTask` | | | | | unread |
-| CU-197 | create-user-hybrid/backend/services/cloudService.js:684 | `syncSharedMailboxCatalog` | | | | | unread |
-| CU-198 | create-user-hybrid/backend/services/cloudService.js:766 | `syncSharedMailboxPermissionCache` | | | | | unread |
-| CU-199 | create-user-hybrid/backend/services/cloudService.js:979 | `maybeStartSharedMailboxPermissionCacheSync` | | | | | unread |
-| CU-200 | create-user-hybrid/backend/services/cloudService.js:1070 | `maybeStartSharedMailboxCatalogSync` | | | | | unread |
-| CU-201 | create-user-hybrid/backend/services/cloudService.js:1108 | `logCloudApply` | | | | | unread |
-| CU-202 | create-user-hybrid/backend/services/cloudService.js:1124 | `isAlreadyMemberError` | | | | | unread |
-| CU-203 | create-user-hybrid/backend/services/cloudService.js:1127 | `isExchangeRoleError` | | | | | unread |
-| CU-204 | create-user-hybrid/backend/services/cloudService.js:1130 | `classifyExchangeError` | | | | | unread |
-| CU-205 | create-user-hybrid/backend/services/cloudService.js:1133 | `isExchangeTransientError` | | | | | unread |
-| CU-206 | create-user-hybrid/backend/services/cloudService.js:1136 | `queue` | | | | | unread |
-| CU-207 | create-user-hybrid/backend/services/cloudService.js:1139 | `createPendingTask` | | | | | unread |
-| CU-208 | create-user-hybrid/backend/services/cloudService.js:1148 | `retryPending` | | | | | unread |
-| CU-209 | create-user-hybrid/backend/services/cloudService.js:1157 | `retryPendingClaimed` | | | | | unread |
-| CU-210 | create-user-hybrid/backend/services/cloudService.js:1167 | `isUserNotFound` | | | | | unread |
-| CU-211 | create-user-hybrid/backend/services/cloudService.js:1178 | `nextRetryAt` | | | | | unread |
-| CU-212 | create-user-hybrid/backend/services/cloudService.js:1183 | `applyMemberships` | | | | | unread |
+| CU-168 | create-user-hybrid/backend/services/cloudService.js:20 | `logBackgroundError`: registro de errores de tareas de fondo; V8 usa el registro de la plataforma | drop | eng |  |  | dropped |
+| CU-169 | create-user-hybrid/backend/services/cloudService.js:30 | `isInfoOnly`: dinámicos (solo informativos) y los que Microsoft puede cambiar (Microsoft 365 y seguridad) se distinguen; el resto lo hace Exchange | improve | eng | modules/provisioning/src/cloud-read.ts:10 |  | implemented |
+| CU-170 | create-user-hybrid/backend/services/cloudService.js:34 | `isGraphManageable`: dinámicos (solo informativos) y los que Microsoft puede cambiar (Microsoft 365 y seguridad) se distinguen; el resto lo hace Exchange | improve | eng | modules/provisioning/src/cloud-read.ts:10 |  | implemented |
+| CU-171 | create-user-hybrid/backend/services/cloudService.js:41 | `itemLabel`: etiqueta de cada elemento y avance de la tarea (total, hechos, fallidos, esperando, omitidos); V8 guarda cada elemento con su estado y lo muestra en el detalle | improve | eng | modules/provisioning/src/job.ts:128 |  | implemented |
+| CU-172 | create-user-hybrid/backend/services/cloudService.js:44 | `progress`: etiqueta de cada elemento y avance de la tarea (total, hechos, fallidos, esperando, omitidos); V8 guarda cada elemento con su estado y lo muestra en el detalle | improve | eng | modules/provisioning/src/job.ts:128 |  | implemented |
+| CU-173 | create-user-hybrid/backend/services/cloudService.js:47 | `withRuntime`: etiqueta de cada elemento y avance de la tarea (total, hechos, fallidos, esperando, omitidos); V8 guarda cada elemento con su estado y lo muestra en el detalle | improve | eng | modules/provisioning/src/job.ts:128 |  | implemented |
+| CU-174 | create-user-hybrid/backend/services/cloudService.js:55 | `appliedKeys`: etiqueta de cada elemento y avance de la tarea (total, hechos, fallidos, esperando, omitidos); V8 guarda cada elemento con su estado y lo muestra en el detalle | improve | eng | modules/provisioning/src/job.ts:128 |  | implemented |
+| CU-175 | create-user-hybrid/backend/services/cloudService.js:60 | `exchangeCommandFor`: no se repite lo que ya se aplicó en un intento anterior | improve | eng | modules/provisioning/src/job.ts:128 |  | implemented |
+| CU-176 | create-user-hybrid/backend/services/cloudService.js:67 | `assertExchangeBypass`: comando de Exchange, comprobación de "saltar el administrador del grupo" y su registro; V8 aplica por la conexión de Exchange con su script fijo | drop | eng |  |  | dropped |
+| CU-177 | create-user-hybrid/backend/services/cloudService.js:76 | `logExchangeCommand`: comando de Exchange, comprobación de "saltar el administrador del grupo" y su registro; V8 aplica por la conexión de Exchange con su script fijo | drop | eng |  |  | dropped |
+| CU-178 | create-user-hybrid/backend/services/cloudService.js:95 | `logExchangePowerShell`: comando de Exchange, comprobación de "saltar el administrador del grupo" y su registro; V8 aplica por la conexión de Exchange con su script fijo | drop | eng |  |  | dropped |
+| CU-179 | create-user-hybrid/backend/services/cloudService.js:112 | `exoPowerShellOptions`: opciones de PowerShell para Exchange, descubrimiento de la organización y lectura de la respuesta en JSON; V8 las guarda en Ajustes y usa los scripts incluidos | improve | eng | modules/provisioning/src/mailbox-sync.ts:46 |  | implemented |
+| CU-180 | create-user-hybrid/backend/services/cloudService.js:115 | `discoverExchangeOrganization`: opciones de PowerShell para Exchange, descubrimiento de la organización y lectura de la respuesta en JSON; V8 las guarda en Ajustes y usa los scripts incluidos | improve | eng | modules/provisioning/src/mailbox-sync.ts:46 |  | implemented |
+| CU-181 | create-user-hybrid/backend/services/cloudService.js:118 | `psArray`: opciones de PowerShell para Exchange, descubrimiento de la organización y lectura de la respuesta en JSON; V8 las guarda en Ajustes y usa los scripts incluidos | improve | eng | modules/provisioning/src/mailbox-sync.ts:46 |  | implemented |
+| CU-182 | create-user-hybrid/backend/services/cloudService.js:124 | `sharedMailboxPermissionScriptHash`: huella del script de permisos de buzones: si cambia, se vuelve a sincronizar; V8 vuelve a sincronizar por antigüedad y por una sincronización a mano | improve | eng | modules/provisioning/src/mailbox-sync.ts:39 |  | implemented |
+| CU-183 | create-user-hybrid/backend/services/cloudService.js:129 | `sharedMailboxPermissionDiagnostics`: diagnóstico del script de permisos (filas leídas, descartadas, motivos); V8 guarda el resultado y los buzones no leídos | improve | eng | modules/provisioning/src/mailbox-sync.ts:46 |  | implemented |
+| CU-184 | create-user-hybrid/backend/services/cloudService.js:200 | `readSharedMailboxPermissionDiagnostics`: diagnóstico del script de permisos (filas leídas, descartadas, motivos); V8 guarda el resultado y los buzones no leídos | improve | eng | modules/provisioning/src/mailbox-sync.ts:46 |  | implemented |
+| CU-185 | create-user-hybrid/backend/services/cloudService.js:208 | `preview`: diagnóstico del script de permisos (filas leídas, descartadas, motivos); V8 guarda el resultado y los buzones no leídos | improve | eng | modules/provisioning/src/mailbox-sync.ts:46 |  | implemented |
+| CU-186 | create-user-hybrid/backend/services/cloudService.js:211 | `logSharedMailboxFullAccessSkipped`: registro de que se omitió la lectura de acceso total | drop | eng |  |  | dropped |
+| CU-187 | create-user-hybrid/backend/services/cloudService.js:224 | `shouldReadSharedMailboxPermissions`: interruptores y tiempo de lectura de buzones compartidos (30 s hasta 120 s); V8 la lectura va en Ajustes y la sincronización tiene su propio tiempo | improve | eng | modules/provisioning/src/mailbox-sync.ts:16 |  | implemented |
+| CU-188 | create-user-hybrid/backend/services/cloudService.js:227 | `shouldReadSharedMailboxSendAs`: interruptores y tiempo de lectura de buzones compartidos (30 s hasta 120 s); V8 la lectura va en Ajustes y la sincronización tiene su propio tiempo | improve | eng | modules/provisioning/src/mailbox-sync.ts:16 |  | implemented |
+| CU-189 | create-user-hybrid/backend/services/cloudService.js:230 | `sharedMailboxReadTimeoutMs`: interruptores y tiempo de lectura de buzones compartidos (30 s hasta 120 s); V8 la lectura va en Ajustes y la sincronización tiene su propio tiempo | improve | eng | modules/provisioning/src/mailbox-sync.ts:16 |  | implemented |
+| CU-190 | create-user-hybrid/backend/services/cloudService.js:236 | `templateMemberships`: grupos de la nube de la plantilla: se omiten los de seguridad sin correo y los informativos; si Microsoft falla se avisa sin parar la pantalla | improve | eng | modules/provisioning/src/cloud-read.ts:35 |  | implemented |
+| CU-191 | create-user-hybrid/backend/services/cloudService.js:278 | `sharedMailboxTemplateMemberships`: buzones compartidos de la plantilla se leen de la caché y se avisa si está cargando, vieja, atascada o falló, mostrando la anterior; V8 los muestra con estado listo, vieja o fallida | improve | eng | modules/provisioning/src/mailbox.ts:43 |  | implemented |
+| CU-192 | create-user-hybrid/backend/services/cloudService.js:427 | `debugCloudTemplateUser`: pantalla de diagnóstico de un usuario de plantilla de V7 (coincidencias, claves de identidad) | drop | eng |  |  | dropped |
+| CU-193 | create-user-hybrid/backend/services/cloudService.js:485 | `exoStdinOptions`: argumentos de la conexión de Exchange (certificado de aplicación, organización); V8 los guarda en Ajustes y secretos | improve | eng | modules/provisioning/src/mailbox-sync.ts:16 |  | implemented |
+| CU-194 | create-user-hybrid/backend/services/cloudService.js:488 | `exoArgs`: argumentos de la conexión de Exchange (certificado de aplicación, organización); V8 los guarda en Ajustes y secretos | improve | eng | modules/provisioning/src/mailbox-sync.ts:16 |  | implemented |
+| CU-195 | create-user-hybrid/backend/services/cloudService.js:495 | `holdSimulatedTask`: en simulación una tarea queda "pendiente de revisión" sin escribir; V8 no corre tareas si el modo no es real | improve | eng | modules/provisioning/src/job.ts:134 |  | implemented |
+| CU-196 | create-user-hybrid/backend/services/cloudService.js:499 | `applyPendingTask`: aplica una tarea: grupos de Microsoft por referencia y Exchange por script, uno por uno, con avance, "ya era miembro" como hecho, error permanente o temporal, y estado final completado, parcial o falló; V8 separa grupos de la nube (25 por vuelta) y de Exchange (40 por vuelta, una conexión por cuenta) | improve | eng | modules/provisioning/src/job.ts:128 |  | implemented |
+| CU-197 | create-user-hybrid/backend/services/cloudService.js:684 | `syncSharedMailboxCatalog`: sincroniza catálogo y permisos de buzones compartidos con un solo trabajo a la vez, tiempo límite de 5 y 10 minutos y bloqueo viejo que se libera; V8 hace una sola sincronización con tiempo de atasco de 40 minutos | improve | eng | modules/provisioning/src/mailbox-sync.ts:46 |  | implemented |
+| CU-198 | create-user-hybrid/backend/services/cloudService.js:766 | `syncSharedMailboxPermissionCache`: sincroniza catálogo y permisos de buzones compartidos con un solo trabajo a la vez, tiempo límite de 5 y 10 minutos y bloqueo viejo que se libera; V8 hace una sola sincronización con tiempo de atasco de 40 minutos | improve | eng | modules/provisioning/src/mailbox-sync.ts:46 |  | implemented |
+| CU-199 | create-user-hybrid/backend/services/cloudService.js:979 | `maybeStartSharedMailboxPermissionCacheSync`: sincroniza solo si falta o está vieja, sin repetir si ya corre | improve | eng | modules/provisioning/src/mailbox-sync.ts:39 |  | implemented |
+| CU-200 | create-user-hybrid/backend/services/cloudService.js:1070 | `maybeStartSharedMailboxCatalogSync`: sincroniza solo si falta o está vieja, sin repetir si ya corre | improve | eng | modules/provisioning/src/mailbox-sync.ts:39 |  | implemented |
+| CU-201 | create-user-hybrid/backend/services/cloudService.js:1108 | `logCloudApply`: registro de cada elemento aplicado; V8 deja el estado en la tarea y la auditoría | drop | eng |  |  | dropped |
+| CU-202 | create-user-hybrid/backend/services/cloudService.js:1124 | `isAlreadyMemberError`: reconoce "ya era miembro", falta de permisos en Exchange (RBAC) y errores temporales o permanentes de Exchange | improve | eng | modules/provisioning/src/service.ts:82 |  | implemented |
+| CU-203 | create-user-hybrid/backend/services/cloudService.js:1127 | `isExchangeRoleError`: reconoce "ya era miembro", falta de permisos en Exchange (RBAC) y errores temporales o permanentes de Exchange | improve | eng | modules/provisioning/src/service.ts:82 |  | implemented |
+| CU-204 | create-user-hybrid/backend/services/cloudService.js:1130 | `classifyExchangeError`: reconoce "ya era miembro", falta de permisos en Exchange (RBAC) y errores temporales o permanentes de Exchange | improve | eng | modules/provisioning/src/service.ts:82 |  | implemented |
+| CU-205 | create-user-hybrid/backend/services/cloudService.js:1133 | `isExchangeTransientError`: reconoce "ya era miembro", falta de permisos en Exchange (RBAC) y errores temporales o permanentes de Exchange | improve | eng | modules/provisioning/src/service.ts:82 |  | implemented |
+| CU-206 | create-user-hybrid/backend/services/cloudService.js:1136 | `queue`: encola los elementos esperando que la cuenta llegue a la nube | improve | eng | modules/provisioning/src/tasks.ts:11 |  | implemented |
+| CU-207 | create-user-hybrid/backend/services/cloudService.js:1139 | `createPendingTask`: encola los elementos esperando que la cuenta llegue a la nube | improve | eng | modules/provisioning/src/tasks.ts:11 |  | implemented |
+| CU-208 | create-user-hybrid/backend/services/cloudService.js:1148 | `retryPending`: un reintento a mano por tarea sin correr dos veces; "usuario aún no está en Entra" vuelve a esperar | improve | eng | modules/provisioning/src/api.ts:472 |  | implemented |
+| CU-209 | create-user-hybrid/backend/services/cloudService.js:1157 | `retryPendingClaimed`: un reintento a mano por tarea sin correr dos veces; "usuario aún no está en Entra" vuelve a esperar | improve | eng | modules/provisioning/src/api.ts:472 |  | implemented |
+| CU-210 | create-user-hybrid/backend/services/cloudService.js:1167 | `isUserNotFound`: "el usuario no existe aún" se trata como esperar | improve | eng | packages/directory/src/graph.ts:208 |  | implemented |
+| CU-211 | create-user-hybrid/backend/services/cloudService.js:1178 | `nextRetryAt`: reintentos a los 30 s, 1, 2, 5 y 10 minutos; V8 hasta 12 intentos desde 5 minutos duplicando hasta 6 horas | improve | eng | modules/provisioning/src/job.ts:128 |  | implemented |
+| CU-212 | create-user-hybrid/backend/services/cloudService.js:1183 | `applyMemberships`: aplicar membresías encola una tarea de espera | improve | eng | modules/provisioning/src/tasks.ts:11 |  | implemented |
 | CU-213 | create-user-hybrid/backend/services/cloudWorkerService.js:7 | `status`: estado del trabajador V7; V8 usa colas y tareas programadas | drop | eng |  |  | dropped |
-| CU-214 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:37 | `featureFlags` | | | | | unread |
-| CU-215 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:50 | `exchangeConfiguration` | | | | | unread |
-| CU-216 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:74 | `requireManualConfiguration` | | | | | unread |
-| CU-217 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:87 | `requireWorkerConfiguration` | | | | | unread |
-| CU-218 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:99 | `exoArgs` | | | | | unread |
-| CU-219 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:107 | `exoStdinOptions` | | | | | unread |
-| CU-220 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:114 | `powerShellOptions` | | | | | unread |
-| CU-221 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:124 | `discoverOrganization` | | | | | unread |
-| CU-222 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:136 | `permissionFor` | | | | | unread |
-| CU-223 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:145 | `normalizeContext` | | | | | unread |
-| CU-224 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:186 | `classifyAuthority` | | | | | unread |
-| CU-225 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:199 | `flagAllows` | | | | | unread |
-| CU-226 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:207 | `canApply` | | | | | unread |
-| CU-227 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:214 | `canonicalState` | | | | | unread |
-| CU-228 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:233 | `computeFingerprint` | | | | | unread |
-| CU-229 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:238 | `safePreview` | | | | | unread |
-| CU-230 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:242 | `technicalError` | | | | | unread |
-| CU-231 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:246 | `messageOf` | | | | | unread |
-| CU-232 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:250 | `isAlreadyDesiredError` | | | | | unread |
-| CU-233 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:259 | `isRoleError` | | | | | unread |
-| CU-234 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:285 | `authorityRejectionReason` | | | | | unread |
-| CU-235 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:293 | `classifyError` | | | | | unread |
-| CU-236 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:307 | `structuredOutput` | | | | | unread |
-| CU-237 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:322 | `getRecipientReadiness` | | | | | unread |
-| CU-238 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:332 | `getRecipientReadinessUncached` | | | | | unread |
-| CU-239 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:367 | `readinessSnapshot` | | | | | unread |
-| CU-240 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:387 | `probeReadiness` | | | | | unread |
-| CU-241 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:412 | `resetReadinessForTests` | | | | | unread |
-| CU-242 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:417 | `itemFor` | | | | | unread |
-| CU-243 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:428 | `run` | | | | | unread |
-| CU-244 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:455 | `sanitizeResult` | | | | | unread |
-| CU-245 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:462 | `getCurrentState` | | | | | unread |
-| CU-246 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:477 | `execute` | | | | | unread |
-| CU-247 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:527 | `add` | | | | | unread |
-| CU-248 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:528 | `remove` | | | | | unread |
-| CU-249 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:529 | `verifyDesiredState` | | | | | unread |
-| CU-250 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:536 | `commandFor` | | | | | unread |
+| CU-214 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:37 | `featureFlags`: Exchange siempre solo lectura en la revisión; las escrituras de Exchange solo las hace la creación de cuentas y solo con el interruptor encendido en Ajustes | improve | eng | modules/provisioning/src/job.ts:153 |  | implemented |
+| CU-215 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:50 | `exchangeConfiguration`: configuración de Exchange: inquilino, aplicación, certificado y organización; V8 la guarda en Ajustes (sin identidad aparte para la revisión, porque la revisión no escribe en Exchange) | improve | eng | modules/provisioning/src/api.ts:145 |  | implemented |
+| CU-216 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:74 | `requireManualConfiguration`: configuración de Exchange: inquilino, aplicación, certificado y organización; V8 la guarda en Ajustes (sin identidad aparte para la revisión, porque la revisión no escribe en Exchange) | improve | eng | modules/provisioning/src/api.ts:145 |  | implemented |
+| CU-217 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:87 | `requireWorkerConfiguration`: configuración de Exchange: inquilino, aplicación, certificado y organización; V8 la guarda en Ajustes (sin identidad aparte para la revisión, porque la revisión no escribe en Exchange) | improve | eng | modules/provisioning/src/api.ts:145 |  | implemented |
+| CU-218 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:99 | `exoArgs`: argumentos de la conexión de Exchange y clave del certificado por entrada estándar; V8 usa certificado del almacén de la cuenta del servicio y no guarda su clave | improve | eng | packages/directory/src/exchange.ts:40 |  | implemented |
+| CU-219 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:107 | `exoStdinOptions`: argumentos de la conexión de Exchange y clave del certificado por entrada estándar; V8 usa certificado del almacén de la cuenta del servicio y no guarda su clave | improve | eng | packages/directory/src/exchange.ts:40 |  | implemented |
+| CU-220 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:114 | `powerShellOptions`: ubicación de PowerShell 7 para Exchange; V8 la busca en el servidor y la configura una vez | improve | eng | modules/provisioning/src/health.ts:20 |  | implemented |
+| CU-221 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:124 | `discoverOrganization`: descubre la organización de Exchange; V8 la pide en Ajustes | improve | eng | modules/provisioning/src/api.ts:145 |  | implemented |
+| CU-222 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:136 | `permissionFor`: permisos de buzones (acceso total, enviar como, enviar en nombre) y miembro de lista, con validación del tipo | improve | eng | packages/directory/src/exchange.ts:9 |  | implemented |
+| CU-223 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:145 | `normalizeContext`: permisos de buzones (acceso total, enviar como, enviar en nombre) y miembro de lista, con validación del tipo | improve | eng | packages/directory/src/exchange.ts:9 |  | implemented |
+| CU-224 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:186 | `classifyAuthority`: rechaza lo sincronizado desde AD, dinámico, heredado, por grupo, propio, con denegación o sin metadatos; V8 no cambia Exchange fuera de las listas y buzones nuevos de una cuenta | improve | eng | packages/directory/src/exchange.ts:20 |  | implemented |
+| CU-225 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:199 | `flagAllows`: permiso de escritura manual de Exchange por interruptor; las escrituras manuales de Exchange no están permitidas | drop | eng |  |  | dropped |
+| CU-226 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:207 | `canApply`: permiso de escritura manual de Exchange por interruptor; las escrituras manuales de Exchange no están permitidas | drop | eng |  |  | dropped |
+| CU-227 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:214 | `canonicalState`: huella del estado de Exchange para cambios manuales; V8 no cambia Exchange a mano | drop | eng |  |  | dropped |
+| CU-228 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:233 | `computeFingerprint`: huella del estado de Exchange para cambios manuales; V8 no cambia Exchange a mano | drop | eng |  |  | dropped |
+| CU-229 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:238 | `safePreview`: recorta y oculta los datos del error de Exchange antes de mostrarlo | improve | eng | packages/directory/src/exchange.ts:53 |  | implemented |
+| CU-230 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:242 | `technicalError`: recorta y oculta los datos del error de Exchange antes de mostrarlo | improve | eng | packages/directory/src/exchange.ts:53 |  | implemented |
+| CU-231 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:246 | `messageOf`: recorta y oculta los datos del error de Exchange antes de mostrarlo | improve | eng | packages/directory/src/exchange.ts:53 |  | implemented |
+| CU-232 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:250 | `isAlreadyDesiredError`: reconoce "ya era miembro" y falta de rol de la aplicación (RBAC) | improve | eng | modules/provisioning/src/service.ts:82 |  | implemented |
+| CU-233 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:259 | `isRoleError`: reconoce "ya era miembro" y falta de rol de la aplicación (RBAC) | improve | eng | modules/provisioning/src/service.ts:82 |  | implemented |
+| CU-234 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:285 | `authorityRejectionReason`: motivos por los que un permiso de Exchange no se cambia, con su descripción | improve | eng | modules/provisioning/src/service.ts:82 |  | implemented |
+| CU-235 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:293 | `classifyError`: clasifica el error de Exchange (ya existe, administrador del grupo, temporal, no encontrado, comando no permitido, desconocido) | improve | eng | modules/provisioning/src/service.ts:82 |  | implemented |
+| CU-236 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:307 | `structuredOutput`: lee la última línea de la salida como JSON; V8 igual | improve | eng | packages/directory/src/exchange.ts:54 |  | implemented |
+| CU-237 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:322 | `getRecipientReadiness`: prepara y lee si el destinatario ya existe en Exchange; V8 lo trata como "esperar" cuando la cuenta aún no llegó | improve | eng | modules/provisioning/src/job.ts:153 |  | implemented |
+| CU-238 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:332 | `getRecipientReadinessUncached`: prepara y lee si el destinatario ya existe en Exchange; V8 lo trata como "esperar" cuando la cuenta aún no llegó | improve | eng | modules/provisioning/src/job.ts:153 |  | implemented |
+| CU-239 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:367 | `readinessSnapshot`: prueba de preparación de Exchange sin escribir (certificado, lecturas, comandos ofrecidos) con su estado; V8 la tiene en Salud | improve | eng | modules/provisioning/src/health-api.ts:100 |  | implemented |
+| CU-240 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:387 | `probeReadiness`: prueba de preparación de Exchange sin escribir (certificado, lecturas, comandos ofrecidos) con su estado; V8 la tiene en Salud | improve | eng | modules/provisioning/src/health-api.ts:100 |  | implemented |
+| CU-241 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:412 | `resetReadinessForTests`: prueba de preparación de Exchange sin escribir (certificado, lecturas, comandos ofrecidos) con su estado; V8 la tiene en Salud | improve | eng | modules/provisioning/src/health-api.ts:100 |  | implemented |
+| CU-242 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:417 | `itemFor`: arma el elemento y ejecuta el script con tiempo de 5 minutos; V8 usa un script fijo con base64 en la entrada | improve | eng | packages/directory/src/exchange.ts:54 |  | implemented |
+| CU-243 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:428 | `run`: arma el elemento y ejecuta el script con tiempo de 5 minutos; V8 usa un script fijo con base64 en la entrada | improve | eng | packages/directory/src/exchange.ts:54 |  | implemented |
+| CU-244 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:455 | `sanitizeResult`: quita datos internos del resultado | improve | eng | packages/directory/src/exchange.ts:81 |  | implemented |
+| CU-245 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:462 | `getCurrentState`: lee y compara estado de Exchange para cambios manuales; V8 solo escribe lo de una cuenta nueva y confirma por la respuesta del script | drop | eng |  |  | dropped |
+| CU-246 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:477 | `execute`: lee y compara estado de Exchange para cambios manuales; V8 solo escribe lo de una cuenta nueva y confirma por la respuesta del script | drop | eng |  |  | dropped |
+| CU-247 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:527 | `add`: agrega o quita en Exchange con resultado verificado, pendiente o incierto; V8 devuelve hecho, esperar o rechazado y reintenta | improve | eng | packages/directory/src/exchange.ts:81 |  | implemented |
+| CU-248 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:528 | `remove`: agrega o quita en Exchange con resultado verificado, pendiente o incierto; V8 devuelve hecho, esperar o rechazado y reintenta | improve | eng | packages/directory/src/exchange.ts:81 |  | implemented |
+| CU-249 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:529 | `verifyDesiredState`: agrega o quita en Exchange con resultado verificado, pendiente o incierto; V8 devuelve hecho, esperar o rechazado y reintenta | improve | eng | packages/directory/src/exchange.ts:81 |  | implemented |
+| CU-250 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:536 | `commandFor`: agrega o quita en Exchange con resultado verificado, pendiente o incierto; V8 devuelve hecho, esperar o rechazado y reintenta | improve | eng | packages/directory/src/exchange.ts:81 |  | implemented |
 | CU-251 | create-user-hybrid/backend/services/exchangeOnlineService.js:4 | `isExchangeManaged`: decide si un objeto pertenece a Exchange | improve | eng | modules/provisioning/src/model.ts:67 |  | implemented |
-| CU-252 | create-user-hybrid/backend/services/graphService.js:6 | `graph` | | | | | unread |
-| CU-253 | create-user-hybrid/backend/services/graphService.js:37 | `appOnlyGraph` | | | | | unread |
-| CU-254 | create-user-hybrid/backend/services/graphService.js:46 | `collectPages` | | | | | unread |
-| CU-255 | create-user-hybrid/backend/services/graphService.js:60 | `graphPages` | | | | | unread |
-| CU-256 | create-user-hybrid/backend/services/graphService.js:63 | `appOnlyGraphPages` | | | | | unread |
-| CU-257 | create-user-hybrid/backend/services/graphService.js:66 | `escapeId` | | | | | unread |
-| CU-258 | create-user-hybrid/backend/services/graphService.js:69 | `classifyGroupType` | | | | | unread |
-| CU-259 | create-user-hybrid/backend/services/graphService.js:77 | `classifyGraphError` | | | | | unread |
-| CU-260 | create-user-hybrid/backend/services/graphService.js:102 | `graphPathNode` | | | | | unread |
-| CU-261 | create-user-hybrid/backend/services/graphService.js:106 | `resolveGroupInheritancePaths` | | | | | unread |
-| CU-262 | create-user-hybrid/backend/services/graphService.js:163 | `userMemberships` | | | | | unread |
-| CU-263 | create-user-hybrid/backend/services/graphService.js:180 | `user` | | | | | unread |
-| CU-264 | create-user-hybrid/backend/services/graphService.js:183 | `me` | | | | | unread |
-| CU-265 | create-user-hybrid/backend/services/graphService.js:186 | `users` | | | | | unread |
-| CU-266 | create-user-hybrid/backend/services/graphService.js:189 | `groups` | | | | | unread |
-| CU-267 | create-user-hybrid/backend/services/graphService.js:192 | `searchGroups` | | | | | unread |
-| CU-268 | create-user-hybrid/backend/services/graphService.js:195 | `searchGroupsAppOnly` | | | | | unread |
-| CU-269 | create-user-hybrid/backend/services/graphService.js:198 | `searchGroupsWith` | | | | | unread |
-| CU-270 | create-user-hybrid/backend/services/graphService.js:222 | `groupRefusal` | | | | | unread |
-| CU-271 | create-user-hybrid/backend/services/graphService.js:228 | `writableGroup` | | | | | unread |
-| CU-272 | create-user-hybrid/backend/services/graphService.js:250 | `addMember` | | | | | unread |
-| CU-273 | create-user-hybrid/backend/services/graphService.js:257 | `addMemberReference` | | | | | unread |
-| CU-274 | create-user-hybrid/backend/services/graphService.js:265 | `graphMembershipState` | | | | | unread |
-| CU-275 | create-user-hybrid/backend/services/graphService.js:268 | `referenceExists` | | | | | unread |
-| CU-276 | create-user-hybrid/backend/services/graphService.js:277 | `addMemberAppOnly` | | | | | unread |
-| CU-277 | create-user-hybrid/backend/services/graphService.js:281 | `removeMemberAppOnly` | | | | | unread |
+| CU-252 | create-user-hybrid/backend/services/graphService.js:6 | `graph`: llamada a Microsoft Graph con tiempo límite, error con código y mensaje sin secretos, y simulación que no escribe; V8 usa un cliente con token de aplicación | improve | eng | packages/directory/src/graph.ts:73 |  | implemented |
+| CU-253 | create-user-hybrid/backend/services/graphService.js:37 | `appOnlyGraph`: llamada a Microsoft Graph con tiempo límite, error con código y mensaje sin secretos, y simulación que no escribe; V8 usa un cliente con token de aplicación | improve | eng | packages/directory/src/graph.ts:73 |  | implemented |
+| CU-254 | create-user-hybrid/backend/services/graphService.js:46 | `collectPages`: lee todas las páginas de una lista con tope de 25 páginas y falla si hay más, para no mostrar una lista incompleta; V8 junta las páginas con su propio tope | improve | eng | packages/directory/src/graph.ts:125 |  | implemented |
+| CU-255 | create-user-hybrid/backend/services/graphService.js:60 | `graphPages`: lee todas las páginas de una lista con tope de 25 páginas y falla si hay más, para no mostrar una lista incompleta; V8 junta las páginas con su propio tope | improve | eng | packages/directory/src/graph.ts:125 |  | implemented |
+| CU-256 | create-user-hybrid/backend/services/graphService.js:63 | `appOnlyGraphPages`: lee todas las páginas de una lista con tope de 25 páginas y falla si hay más, para no mostrar una lista incompleta; V8 junta las páginas con su propio tope | improve | eng | packages/directory/src/graph.ts:125 |  | implemented |
+| CU-257 | create-user-hybrid/backend/services/graphService.js:66 | `escapeId`: escapa un identificador para la dirección; V8 lo codifica y exige formato GUID | improve | eng | packages/directory/src/graph.ts:173 |  | implemented |
+| CU-258 | create-user-hybrid/backend/services/graphService.js:69 | `classifyGroupType`: tipo de grupo: Microsoft 365, seguridad con correo, lista de distribución o seguridad | improve | eng | modules/provisioning/src/membership.ts:101 |  | implemented |
+| CU-259 | create-user-hybrid/backend/services/graphService.js:77 | `classifyGraphError`: clasifica el error de Graph: ya era miembro, permisos insuficientes, autorización, temporal (429/5xx) o rechazo; V8 distingue hecho, esperar y rechazado | improve | eng | packages/directory/src/graph.ts:194 |  | implemented |
+| CU-260 | create-user-hybrid/backend/services/graphService.js:102 | `graphPathNode`: ruta de herencia de un grupo heredado hasta un grupo directo, con tope de nodos y profundidad; V8 pregunta por cada grupo directo (hasta 40, de 5 en 5, con límite de tiempo) y solo explica | improve | eng | packages/directory/src/graph.ts:125 |  | implemented |
+| CU-261 | create-user-hybrid/backend/services/graphService.js:106 | `resolveGroupInheritancePaths`: ruta de herencia de un grupo heredado hasta un grupo directo, con tope de nodos y profundidad; V8 pregunta por cada grupo directo (hasta 40, de 5 en 5, con límite de tiempo) y solo explica | improve | eng | packages/directory/src/graph.ts:125 |  | implemented |
+| CU-262 | create-user-hybrid/backend/services/graphService.js:163 | `userMemberships`: grupos de la nube del usuario para la plantilla de otro usuario (solo Microsoft 365 y con correo) | improve | eng | modules/provisioning/src/cloud-read.ts:35 |  | implemented |
+| CU-263 | create-user-hybrid/backend/services/graphService.js:180 | `user`: lecturas de usuario, perfil propio, usuarios y grupos de prueba para comprobar la conexión; V8 la comprueba en Salud | improve | eng | modules/provisioning/src/health-api.ts:51 |  | implemented |
+| CU-264 | create-user-hybrid/backend/services/graphService.js:183 | `me`: lecturas de usuario, perfil propio, usuarios y grupos de prueba para comprobar la conexión; V8 la comprueba en Salud | improve | eng | modules/provisioning/src/health-api.ts:51 |  | implemented |
+| CU-265 | create-user-hybrid/backend/services/graphService.js:186 | `users`: lecturas de usuario, perfil propio, usuarios y grupos de prueba para comprobar la conexión; V8 la comprueba en Salud | improve | eng | modules/provisioning/src/health-api.ts:51 |  | implemented |
+| CU-266 | create-user-hybrid/backend/services/graphService.js:189 | `groups`: lecturas de usuario, perfil propio, usuarios y grupos de prueba para comprobar la conexión; V8 la comprueba en Salud | improve | eng | modules/provisioning/src/health-api.ts:51 |  | implemented |
+| CU-267 | create-user-hybrid/backend/services/graphService.js:192 | `searchGroups`: búsqueda de grupos por nombre (hasta 25) sin escribir; V8 pide al menos 2 letras | improve | eng | packages/directory/src/graph.ts:182 |  | implemented |
+| CU-268 | create-user-hybrid/backend/services/graphService.js:195 | `searchGroupsAppOnly`: búsqueda de grupos por nombre (hasta 25) sin escribir; V8 pide al menos 2 letras | improve | eng | packages/directory/src/graph.ts:182 |  | implemented |
+| CU-269 | create-user-hybrid/backend/services/graphService.js:198 | `searchGroupsWith`: búsqueda de grupos por nombre (hasta 25) sin escribir; V8 pide al menos 2 letras | improve | eng | packages/directory/src/graph.ts:182 |  | implemented |
+| CU-270 | create-user-hybrid/backend/services/graphService.js:222 | `groupRefusal`: un grupo de la nube se rechaza si no se encuentra, es ambiguo, puede tener roles de directorio, es dinámico, está sincronizado desde AD o necesita Exchange | improve | eng | modules/provisioning/src/membership.ts:101 |  | implemented |
+| CU-271 | create-user-hybrid/backend/services/graphService.js:228 | `writableGroup`: un grupo de la nube se rechaza si no se encuentra, es ambiguo, puede tener roles de directorio, es dinámico, está sincronizado desde AD o necesita Exchange | improve | eng | modules/provisioning/src/membership.ts:101 |  | implemented |
+| CU-272 | create-user-hybrid/backend/services/graphService.js:250 | `addMember`: agrega al usuario a un grupo por referencia; el que ya era miembro cuenta como hecho | improve | eng | packages/directory/src/graph.ts:208 |  | implemented |
+| CU-273 | create-user-hybrid/backend/services/graphService.js:257 | `addMemberReference`: agrega al usuario a un grupo por referencia; el que ya era miembro cuenta como hecho | improve | eng | packages/directory/src/graph.ts:208 |  | implemented |
+| CU-274 | create-user-hybrid/backend/services/graphService.js:265 | `graphMembershipState`: lee si el usuario es miembro directo o heredado de un grupo antes y después de escribir | improve | eng | packages/directory/src/graph.ts:125 |  | implemented |
+| CU-275 | create-user-hybrid/backend/services/graphService.js:268 | `referenceExists`: lee si el usuario es miembro directo o heredado de un grupo antes y después de escribir | improve | eng | packages/directory/src/graph.ts:125 |  | implemented |
+| CU-276 | create-user-hybrid/backend/services/graphService.js:277 | `addMemberAppOnly`: lee si el usuario es miembro directo o heredado de un grupo antes y después de escribir | improve | eng | packages/directory/src/graph.ts:125 |  | implemented |
+| CU-277 | create-user-hybrid/backend/services/graphService.js:281 | `removeMemberAppOnly`: quita al usuario del grupo; el que no era miembro cuenta como hecho | improve | eng | packages/directory/src/graph.ts:194 |  | implemented |
 | CU-278 | create-user-hybrid/backend/services/membershipGuardService.js:40 | `normalizeMembership`: normaliza los datos de una membresía antes de decidir si se puede quitar | improve | eng | modules/provisioning/src/membership.ts:12 |  | implemented |
 | CU-279 | create-user-hybrid/backend/services/membershipGuardService.js:60 | `computeFingerprint`: huella de la membresía; si cambió desde que se revisó, el cambio se rechaza y se pide revisar de nuevo | improve | eng | modules/provisioning/src/membership.ts:71 |  | implemented |
 | CU-280 | create-user-hybrid/backend/services/membershipGuardService.js:78 | `compareExpectedFingerprint`: huella de la membresía; si cambió desde que se revisó, el cambio se rechaza y se pide revisar de nuevo | improve | eng | modules/provisioning/src/membership.ts:71 |  | implemented |
@@ -442,50 +442,50 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | CU-325 | create-user-hybrid/backend/services/membershipWriteService.js:201 | `load`: lee el estado de la membresía en AD o la nube | improve | eng | modules/provisioning/src/membership-api.ts:60 |  | implemented |
 | CU-326 | create-user-hybrid/backend/services/membershipWriteService.js:213 | `preview`: vista previa de la operación: valida, lee y devuelve huella | improve | eng | modules/provisioning/src/membership-api.ts:107 |  | implemented |
 | CU-327 | create-user-hybrid/backend/services/membershipWriteService.js:235 | `execute`: ejecuta el cambio, confirma leyendo de nuevo y distingue "aplicado y verificado" de "ya estaba en el estado deseado"; V8 los llama aplicado, ya en el estado, falló e incierto | improve | eng | modules/provisioning/src/membership-api.ts:189 |  | implemented |
-| CU-328 | create-user-hybrid/backend/services/microsoftAuthService.js:11 | `base64url` | | | | | unread |
-| CU-329 | create-user-hybrid/backend/services/microsoftAuthService.js:14 | `credentialConfig` | | | | | unread |
-| CU-330 | create-user-hybrid/backend/services/microsoftAuthService.js:21 | `config` | | | | | unread |
-| CU-331 | create-user-hybrid/backend/services/microsoftAuthService.js:45 | `configured` | | | | | unread |
-| CU-332 | create-user-hybrid/backend/services/microsoftAuthService.js:53 | `safeLog` | | | | | unread |
-| CU-333 | create-user-hybrid/backend/services/microsoftAuthService.js:63 | `microsoftErrorMessage` | | | | | unread |
-| CU-334 | create-user-hybrid/backend/services/microsoftAuthService.js:71 | `cacheKey` | | | | | unread |
-| CU-335 | create-user-hybrid/backend/services/microsoftAuthService.js:74 | `cacheMicrosoftSession` | | | | | unread |
-| CU-336 | create-user-hybrid/backend/services/microsoftAuthService.js:89 | `getCachedMicrosoftSession` | | | | | unread |
-| CU-337 | create-user-hybrid/backend/services/microsoftAuthService.js:104 | `clearCachedMicrosoftSession` | | | | | unread |
-| CU-338 | create-user-hybrid/backend/services/microsoftAuthService.js:110 | `start` | | | | | unread |
-| CU-339 | create-user-hybrid/backend/services/microsoftAuthService.js:145 | `decodeJwtClaims` | | | | | unread |
-| CU-340 | create-user-hybrid/backend/services/microsoftAuthService.js:160 | `isSpecificTenant` | | | | | unread |
-| CU-341 | create-user-hybrid/backend/services/microsoftAuthService.js:165 | `callback` | | | | | unread |
-| CU-342 | create-user-hybrid/backend/services/microsoftAuthService.js:262 | `appOnlyRequest` | | | | | unread |
-| CU-343 | create-user-hybrid/backend/services/microsoftAuthService.js:265 | `isAppOnlyRequest` | | | | | unread |
-| CU-344 | create-user-hybrid/backend/services/microsoftAuthService.js:272 | `appOnlyConfigured` | | | | | unread |
-| CU-345 | create-user-hybrid/backend/services/microsoftAuthService.js:277 | `canUseGraph` | | | | | unread |
-| CU-346 | create-user-hybrid/backend/services/microsoftAuthService.js:285 | `ensureAccessToken` | | | | | unread |
-| CU-347 | create-user-hybrid/backend/services/microsoftAuthService.js:342 | `ensureAppAccessTokenForResource` | | | | | unread |
-| CU-348 | create-user-hybrid/backend/services/microsoftAuthService.js:380 | `ensureAppAccessToken` | | | | | unread |
-| CU-349 | create-user-hybrid/backend/services/microsoftAuthService.js:388 | `appAuthStatus` | | | | | unread |
-| CU-350 | create-user-hybrid/backend/services/microsoftAuthService.js:395 | `ensureExchangeAccessToken` | | | | | unread |
-| CU-351 | create-user-hybrid/backend/services/microsoftAuthService.js:425 | `status` | | | | | unread |
-| CU-352 | create-user-hybrid/backend/services/microsoftAuthService.js:436 | `requireSession` | | | | | unread |
-| CU-353 | create-user-hybrid/backend/services/microsoftAuthService.js:441 | `logout` | | | | | unread |
-| CU-354 | create-user-hybrid/backend/services/msalScopes.js:27 | `graphScopeString` | | | | | unread |
-| CU-355 | create-user-hybrid/backend/services/msalScopes.js:31 | `loginScopeString` | | | | | unread |
-| CU-356 | create-user-hybrid/backend/services/msalScopes.js:35 | `safeScopeLog` | | | | | unread |
-| CU-357 | create-user-hybrid/backend/services/pendingCloudService.js:8 | `membershipKey` | | | | | unread |
-| CU-358 | create-user-hybrid/backend/services/pendingCloudService.js:17 | `dedupeMemberships` | | | | | unread |
-| CU-359 | create-user-hybrid/backend/services/pendingCloudService.js:27 | `progressFromResult` | | | | | unread |
-| CU-360 | create-user-hybrid/backend/services/pendingCloudService.js:37 | `messageFor` | | | | | unread |
-| CU-361 | create-user-hybrid/backend/services/pendingCloudService.js:51 | `parseTimestamp` | | | | | unread |
-| CU-362 | create-user-hybrid/backend/services/pendingCloudService.js:56 | `isStaleWorker` | | | | | unread |
-| CU-363 | create-user-hybrid/backend/services/pendingCloudService.js:64 | `fromRow` | | | | | unread |
-| CU-364 | create-user-hybrid/backend/services/pendingCloudService.js:94 | `create` | | | | | unread |
-| CU-365 | create-user-hybrid/backend/services/pendingCloudService.js:109 | `list` | | | | | unread |
-| CU-366 | create-user-hybrid/backend/services/pendingCloudService.js:113 | `get` | | | | | unread |
-| CU-367 | create-user-hybrid/backend/services/pendingCloudService.js:122 | `claim` | | | | | unread |
-| CU-368 | create-user-hybrid/backend/services/pendingCloudService.js:128 | `release` | | | | | unread |
-| CU-369 | create-user-hybrid/backend/services/pendingCloudService.js:130 | `update` | | | | | unread |
-| CU-370 | create-user-hybrid/backend/services/pendingCloudService.js:149 | `cancel` | | | | | unread |
-| CU-371 | create-user-hybrid/backend/services/pendingCloudService.js:155 | `remove` | | | | | unread |
+| CU-328 | create-user-hybrid/backend/services/microsoftAuthService.js:11 | `base64url`: codificación base64url para PKCE; V8 no hace inicio de sesión de Microsoft por operador | drop | eng |  |  | dropped |
+| CU-329 | create-user-hybrid/backend/services/microsoftAuthService.js:14 | `credentialConfig`: datos de la aplicación de Microsoft (inquilino, cliente, secreto); V8 los guarda en Ajustes y en secretos cifrados | improve | eng | modules/provisioning/src/api.ts:167 |  | implemented |
+| CU-330 | create-user-hybrid/backend/services/microsoftAuthService.js:21 | `config`: datos de la aplicación de Microsoft (inquilino, cliente, secreto); V8 los guarda en Ajustes y en secretos cifrados | improve | eng | modules/provisioning/src/api.ts:167 |  | implemented |
+| CU-331 | create-user-hybrid/backend/services/microsoftAuthService.js:45 | `configured`: datos de la aplicación de Microsoft (inquilino, cliente, secreto); V8 los guarda en Ajustes y en secretos cifrados | improve | eng | modules/provisioning/src/api.ts:167 |  | implemented |
+| CU-332 | create-user-hybrid/backend/services/microsoftAuthService.js:53 | `safeLog`: registro de eventos de Microsoft con valores ocultos; V8 usa el registro de la plataforma | drop | eng |  |  | dropped |
+| CU-333 | create-user-hybrid/backend/services/microsoftAuthService.js:63 | `microsoftErrorMessage`: mensaje de error de Microsoft legible (código AADSTS) | improve | eng | packages/directory/src/graph.ts:84 |  | implemented |
+| CU-334 | create-user-hybrid/backend/services/microsoftAuthService.js:71 | `cacheKey`: caché del lado del servidor de la sesión de Microsoft de cada operador para el trabajador; V8 usa un token de aplicación, sin sesiones de operador (ADR 0010) | drop | eng |  |  | dropped |
+| CU-335 | create-user-hybrid/backend/services/microsoftAuthService.js:74 | `cacheMicrosoftSession`: caché del lado del servidor de la sesión de Microsoft de cada operador para el trabajador; V8 usa un token de aplicación, sin sesiones de operador (ADR 0010) | drop | eng |  |  | dropped |
+| CU-336 | create-user-hybrid/backend/services/microsoftAuthService.js:89 | `getCachedMicrosoftSession`: caché del lado del servidor de la sesión de Microsoft de cada operador para el trabajador; V8 usa un token de aplicación, sin sesiones de operador (ADR 0010) | drop | eng |  |  | dropped |
+| CU-337 | create-user-hybrid/backend/services/microsoftAuthService.js:104 | `clearCachedMicrosoftSession`: caché del lado del servidor de la sesión de Microsoft de cada operador para el trabajador; V8 usa un token de aplicación, sin sesiones de operador (ADR 0010) | drop | eng |  |  | dropped |
+| CU-338 | create-user-hybrid/backend/services/microsoftAuthService.js:110 | `start`: inicio de sesión de Microsoft del operador con PKCE, estado y validación de inquilino; V8 no inicia sesión por operador: las escrituras de nube usan el token de la aplicación y el cambio queda registrado con la persona de la plataforma (ADR 0010) | drop | eng |  |  | dropped |
+| CU-339 | create-user-hybrid/backend/services/microsoftAuthService.js:145 | `decodeJwtClaims`: inicio de sesión de Microsoft del operador con PKCE, estado y validación de inquilino; V8 no inicia sesión por operador: las escrituras de nube usan el token de la aplicación y el cambio queda registrado con la persona de la plataforma (ADR 0010) | drop | eng |  |  | dropped |
+| CU-340 | create-user-hybrid/backend/services/microsoftAuthService.js:160 | `isSpecificTenant`: inicio de sesión de Microsoft del operador con PKCE, estado y validación de inquilino; V8 no inicia sesión por operador: las escrituras de nube usan el token de la aplicación y el cambio queda registrado con la persona de la plataforma (ADR 0010) | drop | eng |  |  | dropped |
+| CU-341 | create-user-hybrid/backend/services/microsoftAuthService.js:165 | `callback`: inicio de sesión de Microsoft del operador con PKCE, estado y validación de inquilino; V8 no inicia sesión por operador: las escrituras de nube usan el token de la aplicación y el cambio queda registrado con la persona de la plataforma (ADR 0010) | drop | eng |  |  | dropped |
+| CU-342 | create-user-hybrid/backend/services/microsoftAuthService.js:262 | `appOnlyRequest`: identidad de aplicación sin sesión para el trabajador; V8 la usa siempre | improve | eng | packages/directory/src/graph.ts:73 |  | implemented |
+| CU-343 | create-user-hybrid/backend/services/microsoftAuthService.js:265 | `isAppOnlyRequest`: identidad de aplicación sin sesión para el trabajador; V8 la usa siempre | improve | eng | packages/directory/src/graph.ts:73 |  | implemented |
+| CU-344 | create-user-hybrid/backend/services/microsoftAuthService.js:272 | `appOnlyConfigured`: identidad de aplicación sin sesión para el trabajador; V8 la usa siempre | improve | eng | packages/directory/src/graph.ts:73 |  | implemented |
+| CU-345 | create-user-hybrid/backend/services/microsoftAuthService.js:277 | `canUseGraph`: comprueba que haya conexión con Microsoft | improve | eng | modules/provisioning/src/health-api.ts:51 |  | implemented |
+| CU-346 | create-user-hybrid/backend/services/microsoftAuthService.js:285 | `ensureAccessToken`: renueva la ficha del operador; V8 no la usa | drop | eng |  |  | dropped |
+| CU-347 | create-user-hybrid/backend/services/microsoftAuthService.js:342 | `ensureAppAccessTokenForResource`: obtiene y guarda el token de aplicación por recurso con vencimiento; V8 lo pide y guarda un minuto antes de vencer | improve | eng | packages/directory/src/graph.ts:73 |  | implemented |
+| CU-348 | create-user-hybrid/backend/services/microsoftAuthService.js:380 | `ensureAppAccessToken`: obtiene y guarda el token de aplicación por recurso con vencimiento; V8 lo pide y guarda un minuto antes de vencer | improve | eng | packages/directory/src/graph.ts:73 |  | implemented |
+| CU-349 | create-user-hybrid/backend/services/microsoftAuthService.js:388 | `appAuthStatus`: estado de la conexión de aplicación | improve | eng | modules/provisioning/src/health-api.ts:51 |  | implemented |
+| CU-350 | create-user-hybrid/backend/services/microsoftAuthService.js:395 | `ensureExchangeAccessToken`: token de Exchange del operador; V8 usa certificado de aplicación para Exchange | drop | eng |  |  | dropped |
+| CU-351 | create-user-hybrid/backend/services/microsoftAuthService.js:425 | `status`: estado, requisito y cierre de la sesión de Microsoft del operador | drop | eng |  |  | dropped |
+| CU-352 | create-user-hybrid/backend/services/microsoftAuthService.js:436 | `requireSession`: estado, requisito y cierre de la sesión de Microsoft del operador | drop | eng |  |  | dropped |
+| CU-353 | create-user-hybrid/backend/services/microsoftAuthService.js:441 | `logout`: estado, requisito y cierre de la sesión de Microsoft del operador | drop | eng |  |  | dropped |
+| CU-354 | create-user-hybrid/backend/services/msalScopes.js:27 | `graphScopeString`: permisos de Microsoft Graph pedidos: lectura de usuarios, directorio, grupos y escritura de miembros; V8 pide solo lo que usa con el token de aplicación | improve | eng | packages/directory/src/graph.ts:73 |  | implemented |
+| CU-355 | create-user-hybrid/backend/services/msalScopes.js:31 | `loginScopeString`: permisos de Microsoft Graph pedidos: lectura de usuarios, directorio, grupos y escritura de miembros; V8 pide solo lo que usa con el token de aplicación | improve | eng | packages/directory/src/graph.ts:73 |  | implemented |
+| CU-356 | create-user-hybrid/backend/services/msalScopes.js:35 | `safeScopeLog`: permisos de Microsoft Graph pedidos: lectura de usuarios, directorio, grupos y escritura de miembros; V8 pide solo lo que usa con el token de aplicación | improve | eng | packages/directory/src/graph.ts:73 |  | implemented |
+| CU-357 | create-user-hybrid/backend/services/pendingCloudService.js:8 | `membershipKey`: un elemento de la tarea se identifica por tipo, destino, permiso y acción, sin repetir; V8 guarda una tarea por elemento | improve | eng | modules/provisioning/src/job.ts:128 |  | implemented |
+| CU-358 | create-user-hybrid/backend/services/pendingCloudService.js:17 | `dedupeMemberships`: un elemento de la tarea se identifica por tipo, destino, permiso y acción, sin repetir; V8 guarda una tarea por elemento | improve | eng | modules/provisioning/src/job.ts:128 |  | implemented |
+| CU-359 | create-user-hybrid/backend/services/pendingCloudService.js:27 | `progressFromResult`: avance de una tarea con total, hechos, fallidos, esperando y omitidos; V8 lo cuenta desde las filas de tareas | improve | eng | modules/provisioning/src/model.ts:166 |  | implemented |
+| CU-360 | create-user-hybrid/backend/services/pendingCloudService.js:37 | `messageFor`: mensaje de la tarea según su estado (esperando licencia, reintento, esperando inicio de sesión); V8 muestra el estado y el motivo de cada una | improve | eng | modules/provisioning/src/model.ts:167 |  | implemented |
+| CU-361 | create-user-hybrid/backend/services/pendingCloudService.js:51 | `parseTimestamp`: una tarea "en curso" sin señal de vida se reporta como atascada tras 10 minutos; V8 la deja a esperar tras 15 minutos | improve | eng | modules/provisioning/src/job.ts:190 |  | implemented |
+| CU-362 | create-user-hybrid/backend/services/pendingCloudService.js:56 | `isStaleWorker`: una tarea "en curso" sin señal de vida se reporta como atascada tras 10 minutos; V8 la deja a esperar tras 15 minutos | improve | eng | modules/provisioning/src/job.ts:190 |  | implemented |
+| CU-363 | create-user-hybrid/backend/services/pendingCloudService.js:64 | `fromRow`: convierte la fila a la vista de la tarea | improve | eng | modules/provisioning/src/model.ts:166 |  | implemented |
+| CU-364 | create-user-hybrid/backend/services/pendingCloudService.js:94 | `create`: crea la tarea con los elementos sin repetir y sin los dinámicos | improve | eng | modules/provisioning/src/job.ts:18 |  | implemented |
+| CU-365 | create-user-hybrid/backend/services/pendingCloudService.js:109 | `list`: lista y lee tareas; V8 las muestra dentro del detalle de la solicitud | improve | eng | modules/provisioning/src/api.ts:437 |  | implemented |
+| CU-366 | create-user-hybrid/backend/services/pendingCloudService.js:113 | `get`: lista y lee tareas; V8 las muestra dentro del detalle de la solicitud | improve | eng | modules/provisioning/src/api.ts:437 |  | implemented |
+| CU-367 | create-user-hybrid/backend/services/pendingCloudService.js:122 | `claim`: una tarea no corre dos veces a la vez (en memoria); V8 la reclama en la base de datos con conteo de intentos | improve | eng | modules/provisioning/src/job.ts:128 |  | implemented |
+| CU-368 | create-user-hybrid/backend/services/pendingCloudService.js:128 | `release`: una tarea no corre dos veces a la vez (en memoria); V8 la reclama en la base de datos con conteo de intentos | improve | eng | modules/provisioning/src/job.ts:128 |  | implemented |
+| CU-369 | create-user-hybrid/backend/services/pendingCloudService.js:130 | `update`: actualiza estado, motivo, intentos y último resultado limpiando secretos | improve | eng | modules/provisioning/src/job.ts:128 |  | implemented |
+| CU-370 | create-user-hybrid/backend/services/pendingCloudService.js:149 | `cancel`: cancela una tarea no terminada | improve | eng | modules/provisioning/src/api.ts:485 |  | implemented |
+| CU-371 | create-user-hybrid/backend/services/pendingCloudService.js:155 | `remove`: borra el registro de una tarea; V8 cancela y la limpieza por retención lo borra (CU-077) | drop | eng |  |  | dropped |
 | CU-372 | create-user-hybrid/backend/services/powershellService.js:40 | `readsDirectory`: las lecturas de directorio siguen corriendo en simulación y nada se escribe; V8 igual | improve | eng | packages/directory/src/dry-run.ts:1 |  | implemented |
 | CU-373 | create-user-hybrid/backend/services/powershellService.js:42 | `executable`: elige PowerShell 5.1 de Windows para el script de Exchange; V8 igual | improve | eng | packages/directory/src/powershell.ts:8 |  | implemented |
 | CU-374 | create-user-hybrid/backend/services/powershellService.js:47 | `scriptPath`: solo corre scripts de una lista fija; V8 los lleva embebidos y no recibe nombres de archivo | improve | eng | packages/directory/src/scripts.ts:1 |  | implemented |
@@ -514,35 +514,35 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | CU-397 | create-user-hybrid/backend/services/provisioningService.js:374 | `creationFailure`: mensaje de fallo diferenciado si AD no respondió a tiempo: comprobar si la cuenta existe antes de reintentar | improve | eng | modules/provisioning/src/service.ts:82 |  | implemented |
 | CU-398 | create-user-hybrid/backend/services/provisioningService.js:382 | `create`: crea la cuenta: vuelve a calcular el plan y rechaza si cambió, autoriza privilegiados antes, crea en AD, agrega grupos, encola la nube, audita y entrega la contraseña una sola vez; V8 lo hace como solicitud con trabajo en cola y estado "creada/parcial" | improve | eng | modules/provisioning/src/api.ts:341 |  | implemented |
 | CU-399 | create-user-hybrid/backend/services/provisioningService.js:421 | `recordPrivileged`: audita la asignación de grupos privilegiados antes y después | improve | eng | modules/provisioning/src/api.ts:341 |  | implemented |
-| CU-400 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:9 | `rowToApi` | | | | | unread |
-| CU-401 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:23 | `canonical` | | | | | unread |
-| CU-402 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:37 | `upsert` | | | | | unread |
-| CU-403 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:74 | `replace` | | | | | unread |
-| CU-404 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:86 | `list` | | | | | unread |
-| CU-405 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:91 | `identities` | | | | | unread |
-| CU-406 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:103 | `search` | | | | | unread |
-| CU-407 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:123 | `ensureState` | | | | | unread |
-| CU-408 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:132 | `status` | | | | | unread |
-| CU-409 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:146 | `updateState` | | | | | unread |
-| CU-410 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:166 | `isStale` | | | | | unread |
-| CU-411 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:10 | `syncTimeoutMs` | | | | | unread |
-| CU-412 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:16 | `ensureState` | | | | | unread |
-| CU-413 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:25 | `parseMeta` | | | | | unread |
-| CU-414 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:34 | `normalizeIdentity` | | | | | unread |
-| CU-415 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:38 | `identityKeys` | | | | | unread |
-| CU-416 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:41 | `add` | | | | | unread |
-| CU-417 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:60 | `rowTrusteeKeys` | | | | | unread |
-| CU-418 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:67 | `status` | | | | | unread |
-| CU-419 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:123 | `clearStaleLock` | | | | | unread |
-| CU-420 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:142 | `updateState` | | | | | unread |
-| CU-421 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:176 | `canonical` | | | | | unread |
-| CU-422 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:192 | `replace` | | | | | unread |
-| CU-423 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:217 | `list` | | | | | unread |
-| CU-424 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:226 | `combinedIdentityKeys` | | | | | unread |
-| CU-425 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:232 | `matchDiagnostics` | | | | | unread |
-| CU-426 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:281 | `findForUser` | | | | | unread |
-| CU-427 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:301 | `isStale` | | | | | unread |
-| CU-428 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:311 | `partialWarning` | | | | | unread |
+| CU-400 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:9 | `rowToApi`: datos de cada buzón compartido (nombre, dirección, alias, identificador de directorio); V8 los guarda por empresa | improve | eng | modules/provisioning/src/mailbox-sync.ts:23 |  | implemented |
+| CU-401 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:23 | `canonical`: datos de cada buzón compartido (nombre, dirección, alias, identificador de directorio); V8 los guarda por empresa | improve | eng | modules/provisioning/src/mailbox-sync.ts:23 |  | implemented |
+| CU-402 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:37 | `upsert`: reemplaza el catálogo completo sin vaciarlo si la lectura vino vacía; V8 conserva lo anterior si la lectura falla | improve | eng | modules/provisioning/src/mailbox-sync.ts:46 |  | implemented |
+| CU-403 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:74 | `replace`: reemplaza el catálogo completo sin vaciarlo si la lectura vino vacía; V8 conserva lo anterior si la lectura falla | improve | eng | modules/provisioning/src/mailbox-sync.ts:46 |  | implemented |
+| CU-404 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:86 | `list`: reemplaza el catálogo completo sin vaciarlo si la lectura vino vacía; V8 conserva lo anterior si la lectura falla | improve | eng | modules/provisioning/src/mailbox-sync.ts:46 |  | implemented |
+| CU-405 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:91 | `identities`: lista de identidades de buzones para la lectura de permisos; V8 lee buzones y permisos en una sola pasada | improve | eng | modules/provisioning/src/mailbox-sync.ts:46 |  | implemented |
+| CU-406 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:103 | `search`: búsqueda de buzones compartidos por nombre o dirección para agregar a mano; V8 busca en la caché | improve | eng | modules/provisioning/src/api.ts:268 |  | implemented |
+| CU-407 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:123 | `ensureState`: estado de la sincronización del catálogo (nunca, sincronizando, ok, falló) con hora y cuenta; V8 lo muestra en Ajustes y en la revisión | improve | eng | modules/provisioning/src/mailbox-sync.ts:30 |  | implemented |
+| CU-408 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:132 | `status`: estado de la sincronización del catálogo (nunca, sincronizando, ok, falló) con hora y cuenta; V8 lo muestra en Ajustes y en la revisión | improve | eng | modules/provisioning/src/mailbox-sync.ts:30 |  | implemented |
+| CU-409 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:146 | `updateState`: estado de la sincronización del catálogo (nunca, sincronizando, ok, falló) con hora y cuenta; V8 lo muestra en Ajustes y en la revisión | improve | eng | modules/provisioning/src/mailbox-sync.ts:30 |  | implemented |
+| CU-410 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:166 | `isStale`: estado de la sincronización del catálogo (nunca, sincronizando, ok, falló) con hora y cuenta; V8 lo muestra en Ajustes y en la revisión | improve | eng | modules/provisioning/src/mailbox-sync.ts:30 |  | implemented |
+| CU-411 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:10 | `syncTimeoutMs`: tiempo máximo de una sincronización de permisos (10 minutos, hasta una hora); V8 la da por atascada a los 40 minutos | improve | eng | modules/provisioning/src/mailbox-sync.ts:14 |  | implemented |
+| CU-412 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:16 | `ensureState`: estado de la sincronización guardado por proveedor con detalles | improve | eng | modules/provisioning/src/mailbox-sync.ts:23 |  | implemented |
+| CU-413 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:25 | `parseMeta`: estado de la sincronización guardado por proveedor con detalles | improve | eng | modules/provisioning/src/mailbox-sync.ts:23 |  | implemented |
+| CU-414 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:34 | `normalizeIdentity`: claves de identidad del usuario (dirección, nombre sin dominio, DOMINIO\nombre) para reconocer a quién pertenece un permiso; V8 exige la dirección completa propia, porque el mismo nombre en otro dominio es otra persona | improve | eng | modules/provisioning/src/mailbox.ts:17 |  | implemented |
+| CU-415 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:38 | `identityKeys`: claves de identidad del usuario (dirección, nombre sin dominio, DOMINIO\nombre) para reconocer a quién pertenece un permiso; V8 exige la dirección completa propia, porque el mismo nombre en otro dominio es otra persona | improve | eng | modules/provisioning/src/mailbox.ts:17 |  | implemented |
+| CU-416 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:41 | `add`: claves de identidad del usuario (dirección, nombre sin dominio, DOMINIO\nombre) para reconocer a quién pertenece un permiso; V8 exige la dirección completa propia, porque el mismo nombre en otro dominio es otra persona | improve | eng | modules/provisioning/src/mailbox.ts:17 |  | implemented |
+| CU-417 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:60 | `rowTrusteeKeys`: claves de identidad del usuario (dirección, nombre sin dominio, DOMINIO\nombre) para reconocer a quién pertenece un permiso; V8 exige la dirección completa propia, porque el mismo nombre en otro dominio es otra persona | improve | eng | modules/provisioning/src/mailbox.ts:17 |  | implemented |
+| CU-418 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:67 | `status`: estado de la caché de permisos (vacía, sincronizando, atascada, vieja, fresca) con totales de acceso total, enviar como y enviar en nombre | improve | eng | modules/provisioning/src/mailbox-sync.ts:30 |  | implemented |
+| CU-419 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:123 | `clearStaleLock`: libera una sincronización atascada para permitir la siguiente; V8 la deja tomar si lleva más de 40 minutos | improve | eng | modules/provisioning/src/mailbox-sync.ts:60 |  | implemented |
+| CU-420 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:142 | `updateState`: guarda el estado y el último resultado bueno | improve | eng | modules/provisioning/src/mailbox-sync.ts:46 |  | implemented |
+| CU-421 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:176 | `canonical`: reemplaza los permisos sin perder los de buzones que no se pudieron leer esta vez | improve | eng | modules/provisioning/src/mailbox-sync.ts:46 |  | implemented |
+| CU-422 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:192 | `replace`: reemplaza los permisos sin perder los de buzones que no se pudieron leer esta vez | improve | eng | modules/provisioning/src/mailbox-sync.ts:46 |  | implemented |
+| CU-423 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:217 | `list`: lista de permisos de buzones | improve | eng | modules/provisioning/src/mailbox-sync.ts:23 |  | implemented |
+| CU-424 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:226 | `combinedIdentityKeys`: permisos de buzones de una persona por sus claves de identidad, con diagnóstico de por qué no hubo coincidencia; V8 los saca por la persona y no muestra el diagnóstico | improve | eng | modules/provisioning/src/mailbox.ts:27 |  | implemented |
+| CU-425 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:232 | `matchDiagnostics`: permisos de buzones de una persona por sus claves de identidad, con diagnóstico de por qué no hubo coincidencia; V8 los saca por la persona y no muestra el diagnóstico | improve | eng | modules/provisioning/src/mailbox.ts:27 |  | implemented |
+| CU-426 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:281 | `findForUser`: permisos de buzones de una persona por sus claves de identidad, con diagnóstico de por qué no hubo coincidencia; V8 los saca por la persona y no muestra el diagnóstico | improve | eng | modules/provisioning/src/mailbox.ts:27 |  | implemented |
+| CU-427 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:301 | `isStale`: la caché está vieja a las 12 horas | improve | eng | modules/provisioning/src/mailbox-sync.ts:12 |  | implemented |
+| CU-428 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:311 | `partialWarning`: avisa que los permisos de N buzones no se pudieron leer en la última sincronización | improve | eng | modules/provisioning/src/mailbox-sync.ts:30 |  | implemented |
 | CU-429 | create-user-hybrid/backend/services/stepUpService.js:27 | `envMs`: tiempos, hora y aleatorios del servicio de concesiones de V7; V8 no tiene concesiones | drop | eng |  |  | dropped |
 | CU-430 | create-user-hybrid/backend/services/stepUpService.js:41 | `nowIso`: tiempos, hora y aleatorios del servicio de concesiones de V7; V8 no tiene concesiones | drop | eng |  |  | dropped |
 | CU-431 | create-user-hybrid/backend/services/stepUpService.js:42 | `clampTtl`: tiempos, hora y aleatorios del servicio de concesiones de V7; V8 no tiene concesiones | drop | eng |  |  | dropped |
@@ -596,20 +596,20 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | CU-479 | create-user-hybrid/backend/services/validationService.js:219 | `discoveredSecrets`: nunca guarda ni registra contraseñas, claves o tokens; las enmascara en la salida de PowerShell | improve | eng | packages/directory/src/powershell.ts:89 |  | implemented |
 | CU-480 | create-user-hybrid/backend/services/validationService.js:232 | `sanitizeValueForPersistence`: nunca guarda ni registra contraseñas, claves o tokens; las enmascara en la salida de PowerShell | improve | eng | packages/directory/src/powershell.ts:89 |  | implemented |
 | CU-481 | create-user-hybrid/backend/services/validationService.js:244 | `sanitizeForPersistence`: nunca guarda ni registra contraseñas, claves o tokens; las enmascara en la salida de PowerShell | improve | eng | packages/directory/src/powershell.ts:89 |  | implemented |
-| CU-482 | create-user-hybrid/backend/worker.js:23 | `isCloudReady` | | | |  | unread |
-| CU-483 | create-user-hybrid/backend/worker.js:43 | `taskNeedsGraphSession` | | | |  | unread |
-| CU-484 | create-user-hybrid/backend/worker.js:48 | `taskNeedsCloudReadiness` | | | | | unread |
-| CU-485 | create-user-hybrid/backend/worker.js:66 | `workerAppOnlyPreferred` | | | | | unread |
-| CU-486 | create-user-hybrid/backend/worker.js:87 | `workerReqForTask` | | | | | unread |
-| CU-487 | create-user-hybrid/backend/worker.js:108 | `retryDue` | | | | | unread |
-| CU-488 | create-user-hybrid/backend/worker.js:114 | `processTask` | | | | | unread |
-| CU-489 | create-user-hybrid/backend/worker.js:198 | `isUserNotFound` | | | | | unread |
-| CU-490 | create-user-hybrid/backend/worker.js:237 | `runOnce` | | | | | unread |
-| CU-491 | create-user-hybrid/backend/worker.js:238 | `shouldRetryPartial` | | | | | unread |
-| CU-492 | create-user-hybrid/backend/worker.js:302 | `normalizeAuthBlockedTasks` | | | | | unread |
-| CU-493 | create-user-hybrid/backend/worker.js:356 | `start` | | | | | unread |
-| CU-494 | create-user-hybrid/backend/worker.js:385 | `stop` | | | | | unread |
-| CU-495 | create-user-hybrid/backend/worker.js:391 | `status` | | | | | unread |
+| CU-482 | create-user-hybrid/backend/worker.js:23 | `isCloudReady`: espera de la licencia: V7 no aplica los grupos de la nube hasta que la cuenta tenga una licencia de Microsoft 365 (se puede apagar) y dice "esperando la licencia"; V8 aplica en cuanto la cuenta existe en Microsoft y espera solo si Microsoft o Exchange responden que aún no. Propongo agregar el ajuste "esperar la licencia antes de los grupos", encendido por defecto | improve | ask | modules/provisioning/src/job.ts:128 |  | read |
+| CU-483 | create-user-hybrid/backend/worker.js:43 | `taskNeedsGraphSession`: qué tareas necesitan una sesión de Microsoft y cuáles esperan a la nube; V8 usa siempre el token de aplicación, sin sesión de operador | improve | eng | modules/provisioning/src/job.ts:128 |  | implemented |
+| CU-484 | create-user-hybrid/backend/worker.js:48 | `taskNeedsCloudReadiness`: qué tareas necesitan una sesión de Microsoft y cuáles esperan a la nube; V8 usa siempre el token de aplicación, sin sesión de operador | improve | eng | modules/provisioning/src/job.ts:128 |  | implemented |
+| CU-485 | create-user-hybrid/backend/worker.js:66 | `workerAppOnlyPreferred`: sesión de Microsoft del operador para el trabajador o aplicación sola; V8 usa solo la aplicación (ADR 0010) | drop | eng |  |  | dropped |
+| CU-486 | create-user-hybrid/backend/worker.js:87 | `workerReqForTask`: sesión de Microsoft del operador para el trabajador o aplicación sola; V8 usa solo la aplicación (ADR 0010) | drop | eng |  |  | dropped |
+| CU-487 | create-user-hybrid/backend/worker.js:108 | `retryDue`: un reintento programado no corre antes de su hora | improve | eng | modules/provisioning/src/job.ts:128 |  | implemented |
+| CU-488 | create-user-hybrid/backend/worker.js:114 | `processTask`: una tarea con demasiados intentos (20) pasa a revisión; V8 falla tras 12 intentos con espera creciente | improve | eng | modules/provisioning/src/job.ts:119 |  | implemented |
+| CU-489 | create-user-hybrid/backend/worker.js:198 | `isUserNotFound`: "usuario aún no existe en la nube" vuelve a esperar | improve | eng | modules/provisioning/src/job.ts:128 |  | implemented |
+| CU-490 | create-user-hybrid/backend/worker.js:237 | `runOnce`: cada vuelta toma 5 tareas esperando o con reintento; V8 toma 25 de la nube y 40 de Exchange y recupera lo atascado | improve | eng | modules/provisioning/src/job.ts:128 |  | implemented |
+| CU-491 | create-user-hybrid/backend/worker.js:238 | `shouldRetryPartial`: cada vuelta toma 5 tareas esperando o con reintento; V8 toma 25 de la nube y 40 de Exchange y recupera lo atascado | improve | eng | modules/provisioning/src/job.ts:128 |  | implemented |
+| CU-492 | create-user-hybrid/backend/worker.js:302 | `normalizeAuthBlockedTasks`: devuelve a la cola automática las tareas que esperaban una sesión de Microsoft; V8 no necesita sesión | drop | eng |  |  | dropped |
+| CU-493 | create-user-hybrid/backend/worker.js:356 | `start`: el trabajador arranca solo, cada 5 minutos, y muestra su estado; V8 usa la tarea frecuente de la plataforma y su estado en Salud | improve | eng | modules/provisioning/src/tasks.ts:11 |  | implemented |
+| CU-494 | create-user-hybrid/backend/worker.js:385 | `stop`: el trabajador arranca solo, cada 5 minutos, y muestra su estado; V8 usa la tarea frecuente de la plataforma y su estado en Salud | improve | eng | modules/provisioning/src/tasks.ts:11 |  | implemented |
+| CU-495 | create-user-hybrid/backend/worker.js:391 | `status`: el trabajador arranca solo, cada 5 minutos, y muestra su estado; V8 usa la tarea frecuente de la plataforma y su estado en Salud | improve | eng | modules/provisioning/src/tasks.ts:11 |  | implemented |
 | CU-496 | public/create-user-hybrid/js/create-user-hybrid.js:51 | `$` | | | | | unread |
 | CU-497 | public/create-user-hybrid/js/create-user-hybrid.js:52 | `$$` | | | | | unread |
 | CU-498 | public/create-user-hybrid/js/create-user-hybrid.js:54 | `toast` | | | | | unread |
