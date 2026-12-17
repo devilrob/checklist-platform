@@ -18,10 +18,10 @@ export const when = (value: string | null, language: string) => (value ? new Dat
 export function ReportLink({ label }: { label: string }) {
   const { t } = useTranslation();
   const notes = useQuery({ queryKey: ['inventory', 'notes'], queryFn: () => api<NotesAnswer>('GET', '/api/inventory/notes') });
+  const rules = useQuery({ queryKey: ['inventory', 'exception-policy'], queryFn: () => api<{ check: Preflight }>('GET', '/api/inventory/vulnerabilities/exception-policy') });
   if (notes.data?.blocksReport) {
     return <Notice tone="info">{t('inventory.notes.blocking', { count: notes.data.missingRequired })} <Link className="underline" to="/inventory/notes">{t('inventory.notes.write')}</Link></Notice>;
   }
-  const rules = useQuery({ queryKey: ['inventory', 'exception-policy'], queryFn: () => api<{ check: Preflight }>('GET', '/api/inventory/vulnerabilities/exception-policy') });
   const check = rules.data?.check;
   if (check && !check.allowed) {
     return <Notice tone="info">{t('inventory.exceptions.blocked', { count: check.blockers.reduce((sum, entry) => sum + entry.count, 0) })} <Link className="underline" to="/inventory/vulnerabilities">{t('inventory.exceptions.write')}</Link></Notice>;
