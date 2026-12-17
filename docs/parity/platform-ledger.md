@@ -44,10 +44,10 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | core/updateCenter/signature.js | 43 | 1-43 | read |
 | core/updateCenter/store.js | 484 | 1-400,401-484 | read |
 | core/updateCenter/version.js | 128 | 1-128 | read |
-| routes/auth.js | 542 | | unread |
-| routes/admin.js | 689 | | unread |
-| routes/adminUpdates.js | 251 | | unread |
-| routes/config.js | 31 | | unread |
+| routes/auth.js | 542 | 1-400,401-542 | read |
+| routes/admin.js | 689 | 1-400,401-689 | read |
+| routes/adminUpdates.js | 251 | 1-251 | read |
+| routes/config.js | 31 | 1-31 | read |
 | utils/logger.js | 184 | | unread |
 | utils/crypto.js | 42 | | unread |
 | utils/password.js | 35 | | unread |
@@ -473,103 +473,103 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | PL-370 | core/updateCenter/version.js:79 | `readCurrentVersion`: versión actual: manda package.json; VERSION.json (generado por CI) da build, commit, rama y fecha solo si coincide la versión | improve | | | | read |
 | PL-371 | core/updateCenter/version.js:102 | `currentVersionContract`: campos currentVersion, build, commit, rama, fecha y origen para la interfaz | improve | | | | read |
 | PL-372 | core/updateCenter/version.js:114 | `isNewerVersion`: indica si la versión más nueva es mayor | drop | | | | read |
-| PL-373 | routes/auth.js:21 | `friendlyAdError` | | | | | unread |
-| PL-374 | routes/auth.js:38 | `loadAdConfig` | | | | | unread |
-| PL-375 | routes/auth.js:42 | `escapeFilter` | | | | | unread |
-| PL-376 | routes/auth.js:48 | `validateWithAD` | | | | | unread |
-| PL-377 | routes/auth.js:101 | `ensureDataDir` | | | | | unread |
-| PL-378 | routes/auth.js:102 | `getUsers` | | | | | unread |
-| PL-379 | routes/auth.js:107 | `saveUsers` | | | | | unread |
-| PL-380 | routes/auth.js:109 | `validationError` | | | | | unread |
-| PL-381 | routes/auth.js:110 | `userHas2FA` | | | | | unread |
-| PL-382 | routes/auth.js:113 | `checkAuthLimit` | | | | | unread |
-| PL-383 | routes/auth.js:114 | `registerAuthFailure` | | | | | unread |
-| PL-384 | routes/auth.js:115 | `clearAuthFailures` | | | | | unread |
-| PL-385 | routes/auth.js:117 | `authError` | | | | | unread |
-| PL-386 | routes/auth.js:121 | `logSecurityEvent` | | | | | unread |
-| PL-387 | routes/auth.js:140 | `saveSession` | | | | | unread |
-| PL-388 | routes/auth.js:147 | `requireLocalAdmin` | | | | | unread |
-| PL-389 | routes/auth.js:154 | `GET /mode` | | | | | unread |
-| PL-390 | routes/auth.js:166 | `GET /me` | | | | | unread |
-| PL-391 | routes/auth.js:167 | `POST /logout` | | | | | unread |
-| PL-392 | routes/auth.js:168 | `POST /local/logout` | | | | | unread |
-| PL-393 | routes/auth.js:287 | `GET /onboarding/state` | | | | | unread |
-| PL-394 | routes/auth.js:325 | `POST /onboarding/finalize` | | | | | unread |
-| PL-395 | routes/auth.js:348 | `accountFor` | | | | | unread |
-| PL-396 | routes/auth.js:359 | `saveTwoFA` | | | | | unread |
-| PL-397 | routes/auth.js:368 | `saveTwoFA` | | | | | unread |
-| PL-398 | routes/auth.js:375 | `currentAccount` | | | | | unread |
-| PL-399 | routes/auth.js:383 | `getAuthUserFor2FA` | | | | | unread |
-| PL-400 | routes/auth.js:391 | `build2faSetupResponse` | | | | | unread |
-| PL-401 | routes/auth.js:405 | `passwordMatches` | | | | | unread |
-| PL-402 | routes/auth.js:412 | `reauthenticated` | | | | | unread |
-| PL-403 | routes/auth.js:428 | `POST /2fa/setup` | | | | | unread |
-| PL-404 | routes/auth.js:444 | `POST /2fa/enable` | | | | | unread |
-| PL-405 | routes/auth.js:484 | `POST /2fa/disable` | | | | | unread |
-| PL-406 | routes/auth.js:505 | `GET /local/users` | | | | | unread |
-| PL-407 | routes/admin.js:35 | `ensureArray` | | | | | unread |
-| PL-408 | routes/admin.js:36 | `toBool` | | | | | unread |
-| PL-409 | routes/admin.js:37 | `pick` | | | | | unread |
-| PL-410 | routes/admin.js:38 | `normalizeLibreNmsUrl` | | | | | unread |
-| PL-411 | routes/admin.js:44 | `clearLibreNmsCache` | | | | | unread |
-| PL-412 | routes/admin.js:53 | `getConfig` | | | | | unread |
-| PL-413 | routes/admin.js:78 | `saveConfig` | | | | | unread |
-| PL-414 | routes/admin.js:81 | `libreNms` | | | | | unread |
-| PL-415 | routes/admin.js:129 | `audit` | | | | | unread |
-| PL-416 | routes/admin.js:134 | `readUsersRaw` | | | | | unread |
-| PL-417 | routes/admin.js:138 | `writeUsersRaw` | | | | | unread |
-| PL-418 | routes/admin.js:141 | `usersView` | | | | | unread |
-| PL-419 | routes/admin.js:158 | `maskCfg` | | | | | unread |
-| PL-420 | routes/admin.js:169 | `getAdAuthConfig` | | | | | unread |
-| PL-421 | routes/admin.js:186 | `certificateError` | | | | | unread |
-| PL-422 | routes/admin.js:193 | `adSettingsError` | | | | | unread |
-| PL-423 | routes/admin.js:198 | `saveAdAuthConfig` | | | | | unread |
-| PL-424 | routes/admin.js:224 | `GET /` | | | | | unread |
-| PL-425 | routes/admin.js:229 | `POST /` | | | | | unread |
-| PL-426 | routes/admin.js:253 | `POST /smtp-test` | | | | | unread |
-| PL-427 | routes/admin.js:275 | `POST /smtp-send` | | | | | unread |
-| PL-428 | routes/admin.js:305 | `GET /ad-auth` | | | | | unread |
-| PL-429 | routes/admin.js:310 | `POST /ad-auth` | | | | | unread |
-| PL-430 | routes/admin.js:326 | `POST /ad-auth/test` | | | | | unread |
-| PL-431 | routes/admin.js:340 | `field` | | | | | unread |
-| PL-432 | routes/admin.js:343 | `target` | | | | | unread |
-| PL-433 | routes/admin.js:364 | `GET /ad-2fa` | | | | | unread |
-| PL-434 | routes/admin.js:369 | `POST /ad-2fa/:username/reset` | | | | | unread |
-| PL-435 | routes/admin.js:381 | `isAdminRecord` | | | | | unread |
-| PL-436 | routes/admin.js:385 | `lockoutReason` | | | | | unread |
-| PL-437 | routes/admin.js:389 | `isBuiltIn` | | | | | unread |
-| PL-438 | routes/admin.js:395 | `GET /local-users` | | | | | unread |
-| PL-439 | routes/admin.js:401 | `POST /local-users` | | | | | unread |
-| PL-440 | routes/admin.js:457 | `DELETE /local-users/:username` | | | | | unread |
-| PL-441 | routes/admin.js:473 | `POST /local-users/:username/reset-2fa` | | | | | unread |
-| PL-442 | routes/admin.js:500 | `GET /system-info` | | | | | unread |
-| PL-443 | routes/admin.js:527 | `POST /restart` | | | | | unread |
-| PL-444 | routes/admin.js:537 | `GET /operations` | | | | | unread |
-| PL-445 | routes/admin.js:542 | `POST /operations` | | | | | unread |
-| PL-446 | routes/admin.js:553 | `GET /backups` | | | | | unread |
-| PL-447 | routes/admin.js:565 | `createdAt` | | | | | unread |
-| PL-448 | routes/admin.js:575 | `POST /backup` | | | | | unread |
-| PL-449 | routes/admin.js:594 | `POST /restore/:name` | | | | | unread |
-| PL-450 | routes/admin.js:631 | `DELETE /backup/:name` | | | | | unread |
-| PL-451 | routes/admin.js:652 | `GET /modules` | | | | | unread |
-| PL-452 | routes/admin.js:656 | `PUT /modules/:id` | | | | | unread |
-| PL-453 | routes/admin.js:675 | `DELETE /modules/:id/override` | | | | | unread |
-| PL-454 | routes/adminUpdates.js:21 | `actorName` | | | | | unread |
-| PL-455 | routes/adminUpdates.js:50 | `errorResponse` | | | | | unread |
-| PL-456 | routes/adminUpdates.js:59 | `rollbackVersion` | | | | | unread |
-| PL-457 | routes/adminUpdates.js:65 | `GET /updates/status` | | | | | unread |
-| PL-458 | routes/adminUpdates.js:93 | `POST /updates/settings` | | | | | unread |
-| PL-459 | routes/adminUpdates.js:103 | `POST /updates/token` | | | | | unread |
-| PL-460 | routes/adminUpdates.js:113 | `POST /updates/token/clear` | | | | | unread |
-| PL-461 | routes/adminUpdates.js:123 | `POST /updates/check` | | | | | unread |
-| PL-462 | routes/adminUpdates.js:140 | `POST /updates/download` | | | | | unread |
-| PL-463 | routes/adminUpdates.js:154 | `POST /updates/install` | | | | | unread |
-| PL-464 | routes/adminUpdates.js:176 | `POST /updates/rollback` | | | | | unread |
-| PL-465 | routes/adminUpdates.js:193 | `POST /updates/reconcile` | | | | | unread |
-| PL-466 | routes/adminUpdates.js:207 | `GET /updates/history` | | | | | unread |
-| PL-467 | routes/adminUpdates.js:215 | `POST /updates/history/cleanup` | | | | | unread |
-| PL-468 | routes/adminUpdates.js:244 | `GET /updates/logs/:id` | | | | | unread |
-| PL-469 | routes/config.js:17 | `GET /public` | | | | | unread |
+| PL-373 | routes/auth.js:21 | `friendlyAdError`: traduce los códigos de error de AD (usuario no existe, contraseña inválida, cuenta deshabilitada, bloqueada, expirada, etc.) a mensajes | improve | | | | read |
+| PL-374 | routes/auth.js:38 | `loadAdConfig`: lee la configuración global de AD | drop | | | | read |
+| PL-375 | routes/auth.js:42 | `escapeFilter`: escapa caracteres especiales de un filtro LDAP | moved | | | | read |
+| PL-376 | routes/auth.js:48 | `validateWithAD`: valida con AD: bind del usuario por UPN (10 s), exige grupo autorizado configurado, busca con la cuenta de servicio la pertenencia a cada grupo y devuelve el rol del primer grupo coincidente (rol 'fill' si el grupo no lo indica) | improve | | | | read |
+| PL-377 | routes/auth.js:101 | `ensureDataDir`: crea la carpeta data | drop | | | | read |
+| PL-378 | routes/auth.js:102 | `getUsers`: lee data/users.json (falla si está corrupto) | improve | | | | read |
+| PL-379 | routes/auth.js:107 | `saveUsers`: guarda data/users.json ordenado por usuario (reescribe todo el archivo) | improve | | | | read |
+| PL-380 | routes/auth.js:109 | `validationError`: responde 400 con detalles de validación y requestId | keep | | | | read |
+| PL-381 | routes/auth.js:110 | `userHas2FA`: una cuenta tiene 2FA si está activo y tiene secreto | keep | | | | read |
+| PL-382 | routes/auth.js:113 | `checkAuthLimit`: consulta el límite de intentos por IP y usuario | keep | | | | read |
+| PL-383 | routes/auth.js:114 | `registerAuthFailure`: registra un fallo de acceso | keep | | | | read |
+| PL-384 | routes/auth.js:115 | `clearAuthFailures`: borra los fallos tras un acceso correcto | keep | | | | read |
+| PL-385 | routes/auth.js:117 | `authError`: responde un error JSON con requestId | keep | | | | read |
+| PL-386 | routes/auth.js:121 | `logSecurityEvent`: registra eventos de seguridad con IP, contexto (normal u onboarding) y usuario | keep | | | | read |
+| PL-387 | routes/auth.js:140 | `saveSession`: guarda la sesión como promesa | drop | | | | read |
+| PL-388 | routes/auth.js:147 | `requireLocalAdmin`: exige grupo admin en la sesión para usuarios locales | improve | | | | read |
+| PL-389 | routes/auth.js:154 | `GET /mode`: informa el modo (ad o local), nombre del proyecto y si no hay usuarios aún | improve | | | | read |
+| PL-390 | routes/auth.js:166 | `GET /me`: devuelve el usuario de la sesión | keep | | | | read |
+| PL-391 | routes/auth.js:167 | `POST /logout`: cierra la sesión (destruye la sesión) | keep | | | | read |
+| PL-392 | routes/auth.js:168 | `POST /local/logout`: segundo punto de cierre de sesión local, duplicado | drop | | | | read |
+| PL-393 | routes/auth.js:287 | `GET /onboarding/state`: devuelve el estado de onboarding sin caché | keep | | | | read |
+| PL-394 | routes/auth.js:325 | `POST /onboarding/finalize`: termina el onboarding: comprueba que no queden pasos (cambio de contraseña, 2FA obligatorio), registra y abre la sesión normal | improve | | | | read |
+| PL-395 | routes/auth.js:348 | `accountFor`: busca la cuenta de un segundo factor: usuarios locales o inscripciones de cuentas AD | improve | | | | read |
+| PL-396 | routes/auth.js:359 | `saveTwoFA`: guarda el 2FA de una cuenta AD en su tabla propia | improve | | | | read |
+| PL-397 | routes/auth.js:368 | `saveTwoFA`: guarda el 2FA de una cuenta local con el secreto sellado | improve | | | | read |
+| PL-398 | routes/auth.js:375 | `currentAccount`: cuenta de la sesión normal o del onboarding pendiente | improve | | | | read |
+| PL-399 | routes/auth.js:383 | `getAuthUserFor2FA`: usuario que actúa en 2FA (sesión o onboarding) | drop | | | | read |
+| PL-400 | routes/auth.js:391 | `build2faSetupResponse`: arma el código QR de inscripción con el emisor del proyecto y una vista parcial del secreto | improve | | | | read |
+| PL-401 | routes/auth.js:405 | `passwordMatches`: comprueba la contraseña (AD o bcrypt local) | keep | | | | read |
+| PL-402 | routes/auth.js:412 | `reauthenticated`: pide de nuevo contraseña y, si ya hay 2FA, el código actual antes de cambiar el segundo factor; respeta el límite de intentos | keep | | | | read |
+| PL-403 | routes/auth.js:428 | `POST /2fa/setup`: inicia inscripción de 2FA: exige reautenticar con sesión abierta, o que el onboarding la pida; guarda un secreto nuevo en la sesión | improve | | | | read |
+| PL-404 | routes/auth.js:444 | `POST /2fa/enable`: activa el 2FA verificando el código contra el secreto de la sesión (ventana 10 min, con límite de intentos); la política requerir 2FA es del administrador | improve | | | | read |
+| PL-405 | routes/auth.js:484 | `POST /2fa/disable`: desactiva el 2FA tras reautenticar; si el administrador lo exige, se rechaza | improve | | | | read |
+| PL-406 | routes/auth.js:505 | `GET /local/users`: lista los usuarios locales (solo admin) | moved | | | | read |
+| PL-407 | routes/admin.js:35 | `ensureArray`: convierte a arreglo | drop | | | | read |
+| PL-408 | routes/admin.js:36 | `toBool`: convierte a booleano | drop | | | | read |
+| PL-409 | routes/admin.js:37 | `pick`: selecciona campos de un objeto | drop | | | | read |
+| PL-410 | routes/admin.js:38 | `normalizeLibreNmsUrl`: normaliza la URL de LibreNMS (agrega http:// si falta) | improve | | | | read |
+| PL-411 | routes/admin.js:44 | `clearLibreNmsCache`: limpia la caché de LibreNMS cuando cambian URL, token, TLS o certificado | improve | | | | read |
+| PL-412 | routes/admin.js:53 | `getConfig`: lee la configuración de data/config.json con valores por defecto: proyecto, asunto, SMTP (descifrando contraseña), logos, remitente, destinatario, URL pública, inactividad y LibreNMS | improve | | | | read |
+| PL-413 | routes/admin.js:78 | `saveConfig`: guarda la configuración: cifra contraseña SMTP y token LibreNMS solo si vienen no vacíos, limpia textos, normaliza puertos y booleanos, mantiene la verificación TLS previa | improve | | | | read |
+| PL-414 | routes/admin.js:81 | `libreNms`: resume LibreNMS para detectar cambios | drop | | | | read |
+| PL-415 | routes/admin.js:129 | `audit`: registra una auditoría con nombres de campos, nunca valores | keep | | | | read |
+| PL-416 | routes/admin.js:134 | `readUsersRaw`: lee data/users.json | improve | | | | read |
+| PL-417 | routes/admin.js:138 | `writeUsersRaw`: escribe data/users.json | improve | | | | read |
+| PL-418 | routes/admin.js:141 | `usersView`: vista de usuarios: nombre, correo, grupos (refill pasa a fill), debe cambiar contraseña, exige 2FA y 2FA activo | improve | | | | read |
+| PL-419 | routes/admin.js:158 | `maskCfg`: quita secretos (contraseña SMTP, contraseña AD, token LibreNMS) de la respuesta | keep | | | | read |
+| PL-420 | routes/admin.js:169 | `getAdAuthConfig`: lee la configuración de AD: activo, controlador, puerto, seguridad, certificado, base, bind, grupos autorizados y exigir 2FA | improve | | | | read |
+| PL-421 | routes/admin.js:186 | `certificateError`: valida que el certificado de CA sea PEM X.509 | keep | | | | read |
+| PL-422 | routes/admin.js:193 | `adSettingsError`: valida opción de seguridad (ldaps, starttls o ninguna) y certificado | keep | | | | read |
+| PL-423 | routes/admin.js:198 | `saveAdAuthConfig`: guarda la configuración de AD: cifra la contraseña de bind, limpia textos y grupos (rol admin, fill o viewer) | improve | | | | read |
+| PL-424 | routes/admin.js:224 | `GET /`: GET configuración general (admin) sin secretos | improve | | | | read |
+| PL-425 | routes/admin.js:229 | `POST /`: POST guarda configuración general (lista blanca de campos): valida inactividad 1..máx y certificado, audita campos | improve | | | | read |
+| PL-426 | routes/admin.js:253 | `POST /smtp-test`: POST prueba el SMTP (apretón de manos o verificación) | improve | | | | read |
+| PL-427 | routes/admin.js:275 | `POST /smtp-send`: POST envía un correo de prueba a una dirección | improve | | | | read |
+| PL-428 | routes/admin.js:305 | `GET /ad-auth`: GET configuración de AD | improve | | | | read |
+| PL-429 | routes/admin.js:310 | `POST /ad-auth`: POST guarda configuración de AD con auditoría; avisa si la seguridad es ninguna | improve | | | | read |
+| PL-430 | routes/admin.js:326 | `POST /ad-auth/test`: POST prueba el bind a AD con la contraseña escrita o la guardada; la guardada solo va al destino guardado | improve | | | | read |
+| PL-431 | routes/admin.js:340 | `field`: toma un campo de la prueba o de lo guardado | drop | | | | read |
+| PL-432 | routes/admin.js:343 | `target`: firma el destino (URL, TLS, STARTTLS, usuario) para comparar con el guardado | keep | | | | read |
+| PL-433 | routes/admin.js:364 | `GET /ad-2fa`: GET inscripciones 2FA de cuentas AD | improve | | | | read |
+| PL-434 | routes/admin.js:369 | `POST /ad-2fa/:username/reset`: POST el administrador restablece el 2FA de una cuenta AD (auditado) | improve | | | | read |
+| PL-435 | routes/admin.js:381 | `isAdminRecord`: indica si un usuario tiene el grupo admin | drop | | | | read |
+| PL-436 | routes/admin.js:385 | `lockoutReason`: impide dejar la aplicación sin ningún administrador, y deja la cuenta local admin con rol admin mientras AD está activo | keep | | | | read |
+| PL-437 | routes/admin.js:389 | `isBuiltIn`: detecta el administrador integrado | drop | | | | read |
+| PL-438 | routes/admin.js:395 | `GET /local-users`: GET lista de usuarios locales | improve | | | | read |
+| PL-439 | routes/admin.js:401 | `POST /local-users`: POST crea o actualiza usuario local: grupos admin, fill o viewer, contraseña fuerte (bcrypt 10), exige cambio de contraseña y 2FA por defecto en usuarios nuevos; evita quedarse sin admin; audita | improve | | | | read |
+| PL-440 | routes/admin.js:457 | `DELETE /local-users/:username`: DELETE borra un usuario local si no es el último administrador; audita (no revoca sus sesiones) | improve | | | | read |
+| PL-441 | routes/admin.js:473 | `POST /local-users/:username/reset-2fa`: POST restablece el 2FA de un usuario local y vuelve a exigirlo | improve | | | | read |
+| PL-442 | routes/admin.js:500 | `GET /system-info`: GET información del sistema: versión, build, commit, rama, fecha, soporte de reinicio, Node, plataforma, arquitectura, tiempo activo y memoria | improve | | | | read |
+| PL-443 | routes/admin.js:527 | `POST /restart`: POST reinicia el servicio (termina el proceso en 2 s si hay administrador de servicio); audita | improve | | | | read |
+| PL-444 | routes/admin.js:537 | `GET /operations`: GET ajustes y estado de copias diarias y alertas por correo | improve | | | | read |
+| PL-445 | routes/admin.js:542 | `POST /operations`: POST guarda esos ajustes y audita | improve | | | | read |
+| PL-446 | routes/admin.js:553 | `GET /backups`: GET lista los zip de data/backups con tamaño y fecha deducida del nombre | improve | | | | read |
+| PL-447 | routes/admin.js:565 | `createdAt`: fecha deducida del nombre de la copia | drop | | | | read |
+| PL-448 | routes/admin.js:575 | `POST /backup`: POST crea una copia comprimida y audita | improve | | | | read |
+| PL-449 | routes/admin.js:594 | `POST /restore/:name`: POST restaura una copia: antes guarda una copia de seguridad pre-restore, restaura, cierra todas las sesiones, registra y audita; si falla algo, avisa | improve | | | | read |
+| PL-450 | routes/admin.js:631 | `DELETE /backup/:name`: DELETE borra una copia (solo nombre .zip sin ruta); audita | improve | | | | read |
+| PL-451 | routes/admin.js:652 | `GET /modules`: GET módulos con estado en vivo | improve | | | | read |
+| PL-452 | routes/admin.js:656 | `PUT /modules/:id`: PUT enciende o apaga un módulo (solo apagar surte efecto en vivo); audita | improve | | | | read |
+| PL-453 | routes/admin.js:675 | `DELETE /modules/:id/override`: DELETE quita el apagado guardado de un módulo; audita | improve | | | | read |
+| PL-454 | routes/adminUpdates.js:21 | `actorName`: nombre de quien actúa para registrar | drop | | | | read |
+| PL-455 | routes/adminUpdates.js:50 | `errorResponse`: traduce errores del Update Center a código HTTP (configuración 400/409, firma 409, almacén dañado 500, resto 502) | improve | | | | read |
+| PL-456 | routes/adminUpdates.js:59 | `rollbackVersion`: indica a qué versión volvería una reversión, para avisar antes | keep | | | | read |
+| PL-457 | routes/adminUpdates.js:65 | `GET /updates/status`: GET estado: versión actual, ajustes públicos, última comprobación e instalación, si hay una en curso, si hay instalación atascada, y versión de reversión (sin efectos de escritura) | improve | | | | read |
+| PL-458 | routes/adminUpdates.js:93 | `POST /updates/settings`: POST guarda ajustes (administrador de servicio, nombre, raíz, disposición); el origen no se puede cambiar aquí | improve | | | | read |
+| PL-459 | routes/adminUpdates.js:103 | `POST /updates/token`: POST guarda el token de GitHub | improve | | | | read |
+| PL-460 | routes/adminUpdates.js:113 | `POST /updates/token/clear`: POST borra el token | keep | | | | read |
+| PL-461 | routes/adminUpdates.js:123 | `POST /updates/check`: POST comprueba la última versión del manifiesto y firma | improve | | | | read |
+| PL-462 | routes/adminUpdates.js:140 | `POST /updates/download`: POST descarga la versión: exige manifiesto con URL y SHA256 de la comprobación | improve | | | | read |
+| PL-463 | routes/adminUpdates.js:154 | `POST /updates/install`: POST instala: espera a confirmar que el actualizador arrancó antes de responder 200 | improve | | | | read |
+| PL-464 | routes/adminUpdates.js:176 | `POST /updates/rollback`: POST revierte con la misma confirmación | improve | | | | read |
+| PL-465 | routes/adminUpdates.js:193 | `POST /updates/reconcile`: POST marca como fallidas las instalaciones atascadas (solo reparación del historial) | improve | | | | read |
+| PL-466 | routes/adminUpdates.js:207 | `GET /updates/history`: GET lista el historial | keep | | | | read |
+| PL-467 | routes/adminUpdates.js:215 | `POST /updates/history/cleanup`: POST limpia historial por 30, 90, 180 días o todo, con opción de borrar logs | improve | | | | read |
+| PL-468 | routes/adminUpdates.js:244 | `GET /updates/logs/:id`: GET texto del log de una actualización | keep | | | | read |
+| PL-469 | routes/config.js:17 | `GET /public`: GET /api/config/public (sin sesión): nombre del proyecto, asunto de correo, logo, versión, minutos de inactividad, nombre de la aplicación, módulos activos y si AD está activo; alimenta el menú del navegador | improve | | | | read |
 | PL-470 | utils/logger.js:20 | `ensure` | | | | | unread |
 | PL-471 | utils/logger.js:24 | `rotateSyncIfNeeded` | | | | | unread |
 | PL-472 | utils/logger.js:37 | `logError` | | | | | unread |
@@ -1018,3 +1018,12 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | PL-915 | core/updateCenter/signature.js:1 | `firma opcional en V7`: sin clave pública solo se comprueba el checksum; V8 debe exigir firma siempre | improve | | | | read |
 | PL-916 | core/updateCenter/store.js:17 | `datos del Update Center`: ajustes, historial (200), manifiestos preparados y logs viven en archivos JSON propios (no en la base); en V8 van a la base de datos y a la tabla de auditoría | improve | | | | read |
 | PL-917 | core/updateCenter/store.js:39 | `hosts permitidos por defecto`: dominios de GitHub (api, github, objetos, release-assets, codeload, raw); cualquier otro lo añade el dueño del servidor en el .env | platform | | | | read |
+| PL-918 | routes/auth.js:171 | `POST /local/login`: valida usuario y contraseña con límite de intentos por IP y usuario; el usuario `admin` siempre entra local, el resto va a AD si está activo; si hay 2FA pide el código (sesión pendiente); si debe cambiar contraseña o inscribir 2FA entra en onboarding forzado; si no, regenera la sesión y registra el acceso | improve | | | | read |
+| PL-919 | routes/auth.js:297 | `POST /onboarding/change-password`: durante el onboarding cambia la contraseña local (mínimo 8, fuerte, hash bcrypt de 10 rondas); una contraseña AD no se cambia aquí | improve | | | | read |
+| PL-920 | routes/auth.js:509 | `PUT /local/users/:username`: el administrador cambia nombre visible y correo de un usuario local y se audita | moved | | | | read |
+| PL-921 | routes/auth.js:21 | `mensajes sin traducir`: mezcla español e inglés en errores de AD y de login; en V8 todo va por i18n | improve | | | | read |
+| PL-922 | routes/auth.js:253 | `sin bloqueo de cuenta propio`: la protección es solo el límite por IP, par y cuenta (core/authThrottle); no hay aviso al usuario ni bloqueo persistente | improve | | | | read |
+| PL-923 | routes/adminUpdates.js:1 | `permiso especial`: todas las rutas exigen `requireSuperAdmin` (lista de usuarios en SUPERADMIN_USERS) además de ser admin; en V8 sería un permiso `platform.update` de la organización de la plataforma | improve | | | | read |
+| PL-924 | routes/admin.js:224 | `rutas /api/admin`: toda la sección se protege con requireRole('admin') en el montaje y de nuevo por ruta; no hay permisos finos por acción (cambiar usuarios, copias y SMTP exige lo mismo) | improve | | | | read |
+| PL-925 | routes/admin.js:16 | `secretos en config.json`: contraseña SMTP, de bind AD y token de LibreNMS van cifrados con una clave derivada de SESSION_SECRET (hallazgo de auditoría) | improve | | | | read |
+| PL-926 | routes/admin.js:44 | `configuración global única`: SMTP, logo, AD y LibreNMS son de toda la instalación; V8 las separa por organización | improve | | | | read |
