@@ -89,7 +89,7 @@ function Form({ source, answer }: { source: ConnectorKey; answer: ConnectorAnswe
             {field.choices.map((choice) => (
               <label key={choice} className="mr-3 inline-flex items-center gap-1">
                 <input type="checkbox" checked={chosen.includes(choice)} onChange={(event) => change({ [field.name]: event.target.checked ? [...chosen, choice] : chosen.filter((entry) => entry !== choice) })} />
-                {choice}
+                {t(`inventory.connector.choices.${choice}`, { defaultValue: choice })}
               </label>
             ))}
           </fieldset>

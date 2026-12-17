@@ -37,7 +37,9 @@ async function all(http: Http, settings: ConnectorSettings['manageEngine'], toke
     if (status !== undefined && String(status).toLowerCase() !== 'success') throw new ConnectorError(`ManageEngine refused ${list}${reason(payload, token) ? `: ${reason(payload, token)}` : ''}.`);
     const container = field(payload, 'message_response') ?? field(payload, 'MessageResponse') ?? payload;
     const found = field(container, list);
-    const items = (Array.isArray(found) ? found : []).map(object);
+    // An answer without the list is not an empty list.
+    if (!Array.isArray(found)) throw new ConnectorError(`ManageEngine answered without the ${list} list.`);
+    const items = found.map(object);
     rows.push(...items);
     const total = Number(field(container, 'total'));
     if (items.length < PAGE || (Number.isFinite(total) && rows.length >= total)) return rows;

@@ -39,7 +39,8 @@ async function pages(http: Http, first: string, headers: Record<string, string>,
     if (new URL(url).origin !== origin) throw new ConnectorError(`${system} pointed the next page somewhere else: stopped.`);
     const payload = object(await json(http, { url, headers }, system, explain));
     url = pick(payload, '@odata.nextLink');
-    found.push({ items: (Array.isArray(payload.value) ? payload.value : []).map(object), next: url });
+    if (!Array.isArray(payload.value)) throw new ConnectorError(`${system} answered without a list.`);
+    found.push({ items: payload.value.map(object), next: url });
   }
   return found;
 }
@@ -106,7 +107,10 @@ export const defender: Reader<ConnectorSettings['defender']> = async (settings, 
     }
     // This list does not always give a next link: a full last page may have more behind it.
     const last = list.at(-1)!;
-    url = !last.next && last.items.length >= DEFENDER_PAGE && fresh ? `${DEFENDER}/api/machines?$top=${DEFENDER_PAGE}&$skip=${machines.size}` : '';
+    const more = !last.next && last.items.length >= DEFENDER_PAGE;
+    // A full page of machines already received: the paging does not move, so what is left is unknown.
+    if (more && !fresh) throw new ConnectorError('Defender repeated a page: the list is incomplete and was not used.');
+    url = more ? `${DEFENDER}/api/machines?$top=${DEFENDER_PAGE}&$skip=${machines.size}` : '';
   }
   return [...machines.values()].filter((machine) => countsForDefender(machine, settings))
     .map((machine) => ({ 'Device name': pick(machine, 'computerDnsName'), 'OS Platform': pick(machine, 'osPlatform'), 'Last Seen': pick(machine, 'lastSeen') }));

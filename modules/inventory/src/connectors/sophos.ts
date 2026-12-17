@@ -54,7 +54,8 @@ export const sophos: Reader<ConnectorSettings['sophos']> = async (settings, secr
     if (next.key) url.searchParams.set('pageFromKey', next.key);
     else url.searchParams.set('page', String(next.page));
     const payload = object(await json(http, { url: url.toString(), headers: { ...authorization, 'x-tenant-id': tenantId } }, 'Sophos Central', explain));
-    const items = (Array.isArray(payload.items) ? payload.items : []).map(object);
+    if (!Array.isArray(payload.items)) throw new ConnectorError('Sophos Central answered without the list of endpoints.');
+    const items = payload.items.map(object);
     const ids = items.map((item) => pick(item, 'id')).filter(Boolean);
     // A page of devices already received means the paging does not move: the list would be incomplete.
     if (ids.length && ids.every((id) => seen.has(id))) throw new ConnectorError('Sophos Central repeated a page: the list is incomplete and was not used.');

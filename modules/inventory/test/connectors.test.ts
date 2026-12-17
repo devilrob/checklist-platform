@@ -44,6 +44,8 @@ describe('Sophos Central', () => {
 
   it('never sends the token outside Sophos, and refuses a list it cannot finish', async () => {
     const elsewhere = central(() => ({ items: [] }), 'https://sophos.example.test');
+    const empty = central(() => ({}));
+    expect(await failure(sophos(settings, 's', empty.http))).toContain('without the list');
     expect(await failure(sophos(settings, 's', elsewhere.http))).toContain('where this tenant is');
     expect(elsewhere.calls.filter((call) => call.url.includes('example.test'))).toEqual([]);
     const stuck = central(() => ({ items: [endpoint('1')], pages: { current: 1, total: 3 } }));
@@ -174,5 +176,19 @@ describe('Greenbone', () => {
     expect(answerComplete('<get_version_response status="200"/>')).toBe(true);
     expect(answerComplete('<get_reports_response status="200"><report></report>')).toBe(false);
     expect(answerComplete('<get_reports_response status_text="a>b"></get_reports_response>\n')).toBe(true);
+  });
+});
+
+describe('an answer that is not the whole list', () => {
+  it('is never taken as one', async () => {
+    const me = fake((_call, url) => (url.pathname.endsWith('som/computers') ? { status: 'success', message_response: { computers: [{ resource_name: 'A' }] } } : { status: 'success', message_response: {} }));
+    expect(await failure(manageEngine({ ...CONNECTOR_DEFAULTS.manageEngine, baseUrl: 'https://me.example.test' }, 't', me.http))).toContain('without the scancomputers list');
+
+    const app = { tenantId: 'tenant', clientId: 'client' };
+    const page = Array.from({ length: 999 }, (_, index) => ({ id: String(index) }));
+    const repeated = fake((_call, url) => (url.host === 'login.microsoftonline.com' ? { access_token: 't' } : { value: page }));
+    expect(await failure(defender({ ...CONNECTOR_DEFAULTS.defender, ...app }, 's', repeated.http))).toContain('repeated a page');
+    const nothing = fake((_call, url) => (url.host === 'login.microsoftonline.com' ? { access_token: 't' } : {}));
+    expect(await failure(intune({ ...CONNECTOR_DEFAULTS.intune, ...app }, 's', nothing.http))).toContain('without a list');
   });
 });
