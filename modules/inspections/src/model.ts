@@ -199,6 +199,13 @@ export interface Compliance {
   closets: { id: string; code: string; location: string; last: string | null; daysSince: number | null; count: number }[];
 }
 
+export interface Summary { total: number; groups: { label: string; color: string; count: number }[] }
+export interface Range {
+  from: string; to: string; bucket: 'day' | 'week' | 'month'; planned: number; done: number;
+  trend: { period: string; planned: number; done: number }[];
+  closets: { id: string; code: string; planned: number; done: number }[];
+}
+
 export const csvCell = (value: string) => {
   const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
   return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
