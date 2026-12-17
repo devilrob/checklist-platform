@@ -1,4 +1,5 @@
 import { v7Import } from '@modules/notifications/import';
+import { cleanVisual, joinDocument, splitDocument } from '@modules/notifications/document';
 import { deliver } from '@modules/notifications/job';
 import { daily, frequent } from '@modules/notifications/tasks';
 import { type MailMessage, SecretStore, type TaskContext, writeSetting } from '@platform/core';
@@ -398,6 +399,31 @@ describe('the public page', () => {
     await writeSetting(database.db, orgId, 'module.notifications.enabled', false);
     expect((await publicOf(link)).status).toBe(404);
     await writeSetting(database.db, orgId, 'module.notifications.enabled', true);
+  });
+});
+
+describe('history of one notification', () => {
+  it('shows who sent, archived and restored it and why, newest first', async () => {
+    await clear();
+    const first = (await send(admin, 'outage', outage())).body.id;
+    const second = (await send(admin, 'outage', outage())).body.id;
+    await admin.call('POST', '/api/notifications/incidents/archive', { ids: [first, second], reason: 'Cleaning up' });
+    await admin.call('POST', '/api/notifications/incidents/restore', { ids: [first] });
+    const one = (await detail(first)).audit;
+    expect(one.map((entry: { action: string }) => entry.action)).toEqual(['notifications.restored', 'notifications.archived', 'notifications.sent']);
+    expect(one[1]).toMatchObject({ detail: { reason: 'Cleaning up' } });
+    expect((await detail(second)).audit.map((entry: { action: string }) => entry.action)).toEqual(['notifications.archived', 'notifications.sent']);
+  });
+});
+
+describe('the visual editor keeps the page and the variables', () => {
+  it('edits only the body and never encodes a variable', () => {
+    const page = '<!doctype html><html><head><style>p{color:red}</style></head><body class="x"><p>Hello {{description}}</p></body></html>';
+    const parts = splitDocument(page);
+    expect(parts.inside).toBe('<p>Hello {{description}}</p>');
+    expect(joinDocument(parts, '<p>New</p>')).toBe('<!doctype html><html><head><style>p{color:red}</style></head><body class="x"><p>New</p></body></html>');
+    expect(splitDocument('<p>just a fragment</p>')).toEqual({ before: '', inside: '<p>just a fragment</p>', after: '' });
+    expect(cleanVisual('<a href="%7B%7Blink%7D%7D">x</a> &#123;&#123;title&#125;&#125;')).toBe('<a href="{{link}}">x</a> {{title}}');
   });
 });
 

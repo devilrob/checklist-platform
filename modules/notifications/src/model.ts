@@ -192,6 +192,8 @@ export interface IncidentDetail extends IncidentRow {
   link: string | null;
   linkRevoked: boolean;
   archiveReason: string | null;
+  /** Who did what to this notification and when, newest first. */
+  audit: { action: string; actor: string; at: string; detail: Record<string, unknown> }[];
 }
 
 /** What the public page may show: no recipients, no internal notes, no author. */

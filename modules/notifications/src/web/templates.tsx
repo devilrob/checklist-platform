@@ -2,8 +2,10 @@ import { api, Button, Card, Confirm, Field, Notice, Page, Select, TextArea } fro
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { hasHead, joinDocument, splitDocument } from '../document.js';
 import { type IncidentType, type Template, TYPES, variablesOf } from '../model.js';
 import { Frame, Problem, Tabs } from './common.js';
+import { VisualEditor } from './visual.js';
 
 const blank = (type: IncidentType = 'outage') => ({ name: '', type, subject: '', html: '' });
 
@@ -12,6 +14,14 @@ function Editor({ initial, onDone }: { initial: Template | null; onDone: () => v
   const queries = useQueryClient();
   const [form, setForm] = useState(initial ? { name: initial.name, type: initial.type, subject: initial.subject, html: initial.html } : blank());
   const [shown, setShown] = useState('');
+  // The visual editor works on what is inside <body>; the page around it is kept as it was.
+  const [mode, setMode] = useState<'visual' | 'html'>('visual');
+  const [parts, setParts] = useState(() => splitDocument(initial?.html ?? ''));
+  const [visualKey, setVisualKey] = useState(0);
+  const switchTo = (next: 'visual' | 'html') => {
+    if (next === 'visual') { setParts(splitDocument(form.html)); setVisualKey((key) => key + 1); }
+    setMode(next);
+  };
   const save = useMutation({
     mutationFn: () => (initial ? api('PUT', `/api/notifications/templates/${initial.id}`, form) : api('POST', '/api/notifications/templates', form)),
     onSuccess: () => { void queries.invalidateQueries({ queryKey: ['notifications', 'templates'] }); onDone(); },
@@ -28,13 +38,26 @@ function Editor({ initial, onDone }: { initial: Template | null; onDone: () => v
         {TYPES.map((type) => <option key={type} value={type}>{t(`notifications.types.${type}`)}</option>)}
       </Select>
       <Field label={t('notifications.subjectLine')} required value={form.subject} onChange={(event) => setForm({ ...form, subject: event.target.value })} />
-      <TextArea label={t('notifications.body')} rows={12} required className="font-mono" value={form.html} onChange={(event) => setForm({ ...form, html: event.target.value })} />
-      <div>
-        <p className="text-sm font-medium">{t('notifications.variables')}</p>
-        <p className="flex flex-wrap gap-2 pt-1">
-          {variablesOf(form.type).map((name) => <Button key={name} variant="secondary" onClick={() => insert(name)}>{`{{${name}}}`}</Button>)}
-        </p>
+      <div className="flex gap-2" role="group" aria-label={t('notifications.editorMode')}>
+        <Button variant={mode === 'visual' ? 'primary' : 'secondary'} onClick={() => switchTo('visual')}>{t('notifications.visual')}</Button>
+        <Button variant={mode === 'html' ? 'primary' : 'secondary'} onClick={() => switchTo('html')}>HTML</Button>
       </div>
+      {mode === 'visual' ? (
+        <>
+          {hasHead(form.html) && <Notice tone="info">{t('notifications.pageKept')}</Notice>}
+          <VisualEditor key={visualKey} html={parts.inside} variables={variablesOf(form.type)} onChange={(inside) => setForm((current) => ({ ...current, html: joinDocument(parts, inside) }))} />
+        </>
+      ) : (
+        <>
+          <TextArea label={t('notifications.body')} rows={12} required className="font-mono" value={form.html} onChange={(event) => setForm({ ...form, html: event.target.value })} />
+          <div>
+            <p className="text-sm font-medium">{t('notifications.variables')}</p>
+            <p className="flex flex-wrap gap-2 pt-1">
+              {variablesOf(form.type).map((name) => <Button key={name} variant="secondary" onClick={() => insert(name)}>{`{{${name}}}`}</Button>)}
+            </p>
+          </div>
+        </>
+      )}
       <Problem error={save.error} />
       <div className="flex gap-2">
         <Button type="submit" disabled={save.isPending}>{t('notifications.save')}</Button>
