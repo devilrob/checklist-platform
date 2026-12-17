@@ -101,6 +101,8 @@ test('a printer PIN from creation to the HP file', async ({ page }) => {
   await page.getByLabel('Select Alex Example').check();
   const saved = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export for HP' }).click();
+  // The file is not encrypted, so the screen asks first.
+  await page.getByRole('dialog').getByRole('button', { name: 'Export for HP' }).click();
   expect((await saved).suggestedFilename()).toMatch(/^Export_.*[.]zip$/);
   await expect(page.getByText('File downloaded.')).toBeVisible();
   expect(errors).toEqual([]);

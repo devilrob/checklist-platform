@@ -197,6 +197,70 @@ describe('emailing PINs', () => {
   });
 });
 
+describe('activity, preview and file import', () => {
+  it('lists the emails and exports of everyone, newest first', async () => {
+    const { id } = await add({ firstName: 'Zoe', email: 'zoe.activity@example.com' });
+    await admin.download('/api/printers/export', { ids: [id] });
+    const rows = (await admin.call('GET', '/api/printers/activity')).body as { kind: string; people: string[]; count: number }[];
+    expect(rows[0]).toMatchObject({ kind: 'export', count: 1, people: ['Zoe Example'] });
+    expect(rows.some((row) => row.kind === 'email')).toBe(true);
+  });
+
+  it('previews the chosen people with their own data and the PIN hidden', async () => {
+    const { id } = await add({ firstName: 'Preview', email: 'preview.me@example.com' });
+    await admin.call('POST', '/api/printers/template/publish', { subject: 'Hi {{first_name}}', body: 'PIN {{pin_code}} user {{networkname}}' });
+    const items = (await admin.call('POST', '/api/printers/bulk/preview', { ids: [id] })).body as { name: string; email: string; subject: string; body: string }[];
+    expect(items).toEqual([{ id, name: 'Preview Example', email: 'preview.me@example.com', subject: 'Hi Preview', body: 'PIN •••• user example.com\\previewexample' }]);
+    expect((await admin.call('POST', '/api/printers/bulk/preview', { ids: [] })).status).toBeGreaterThanOrEqual(400);
+  });
+
+  it('imports a CSV, a JSON and a ZIP, keeping the PIN and saying why a row was left out', async () => {
+    const csv = [
+      'name,emailaddress,pin,networkname,department',
+      'Cara Csv,cara@example.com,4711,example.com\\cara,Accounting',
+      'No Pin,nopin@example.com,,example.com\\nopin,Accounting',
+      'Bad Pin,badpin@example.com,12,example.com\\badpin,Accounting',
+      'Cara Again,cara@example.com,4712,example.com\\cara2,Accounting',
+      'Same Pin,samepin@example.com,4711,example.com\\samepin,Accounting',
+      'No Dept,nodept@example.com,4713,example.com\\nodept,',
+    ].join('\n');
+    const result = (await admin.upload('/api/printers/import?domain=example.com', 'people.csv', Buffer.from(csv))).body;
+    expect(result).toMatchObject({ kind: 'csv', rows: 6, created: 1 });
+    expect(result.refused.map((row: { row: number; reason: string }) => [row.row, row.reason])).toEqual([
+      [2, 'missing_pin'], [3, 'invalid_pin'], [4, 'email_in_use'], [5, 'pin_in_use'], [6, 'missing_department'],
+    ]);
+    const cara = ((await admin.call('GET', '/api/printers/users?q=cara')).body.items as { id: string; username: string; domain: string }[])[0]!;
+    expect(cara).toMatchObject({ username: 'cara', domain: 'example.com' });
+    expect(await pinOf(cara.id)).toBe('4711');
+
+    const json = JSON.stringify({ 'example.com': { jane: { name: 'Jane Json', pin: '5521', department: 'Accounting', email: 'jane@example.com' } } });
+    expect((await admin.upload('/api/printers/import', 'people.json', Buffer.from(json))).body).toMatchObject({ kind: 'json', created: 1 });
+
+    const { default: JSZip } = await import('jszip');
+    const zip = new JSZip();
+    zip.file('notes.txt', 'ignore me');
+    zip.file('PinUserImportExportSettings.csv', 'name,emailaddress,pin,networkname,department\nZed Zip,zed@example.com,6631,example.com\\zed,Accounting\n');
+    const archive = await zip.generateAsync({ type: 'nodebuffer' });
+    expect((await admin.upload('/api/printers/import', 'legacy.zip', archive)).body).toMatchObject({ created: 1 });
+  });
+
+  it('refuses a file it cannot use', async () => {
+    expect((await admin.upload('/api/printers/import', 'people.xlsx', Buffer.from('x'))).body.error).toBe('unsupported_file');
+    expect((await admin.upload('/api/printers/import', 'people.json', Buffer.from('{oops'))).body.error).toBe('invalid_json');
+    expect((await admin.upload('/api/printers/import', 'empty.csv', Buffer.from('name,pin\n'))).body.error).toBe('no_rows');
+    expect((await admin.upload('/api/printers/import', 'bad.zip', Buffer.from('not a zip'))).body.error).toBe('invalid_zip');
+  });
+});
+
+describe('mail errors shown to people', () => {
+  it('shows one short line and hides what names a credential', async () => {
+    const { safeError } = await import('@modules/printer-pins/job');
+    expect(safeError(new Error('550 mailbox\nunavailable'))).toBe('550 mailbox unavailable');
+    expect(safeError(new Error('535 bad password for user'))).toBe('The mail server refused the message (details hidden)');
+    expect(safeError(new Error('x'.repeat(500)))).toHaveLength(240);
+  });
+});
+
 describe('import from V7', () => {
   let folder: string;
   let database: ReturnType<typeof connect>;

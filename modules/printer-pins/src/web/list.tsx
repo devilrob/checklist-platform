@@ -3,7 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type Filters, PAGE_SIZE, type Selection, type SendResult, STATUSES, type UserList } from '../pin.js';
+import { type Filters, PAGE_SIZE, type PreviewRow, type Selection, type SendResult, STATUSES, type UserList } from '../pin.js';
 import { Problem, Sending, useDepartments } from './common.js';
 
 export function ListPage() {
@@ -42,6 +42,8 @@ export function ListPage() {
   const exportFile = useMutation({ mutationFn: () => download('/api/printers/export', selection), onSuccess: done });
   const remove = useMutation({ mutationFn: () => api('POST', '/api/printers/bulk/delete', selection), onSuccess: done });
   const assign = useMutation({ mutationFn: () => api('POST', '/api/printers/bulk/department', { selection, departmentId: department }), onSuccess: done });
+  const preview = useMutation({ mutationFn: () => api<PreviewRow[]>('POST', '/api/printers/bulk/preview', selection) });
+  const [shown, setShown] = useState(0);
   const skipped = Number(exportFile.data?.get('x-skipped-inactive') ?? 0);
 
   const items = list.data?.items ?? [];
@@ -53,6 +55,8 @@ export function ListPage() {
       <div className="flex flex-wrap items-end gap-2">
         <div className="grow"><Field label={t('printers.search')} type="search" value={filters.q ?? ''} onChange={(e) => filter({ q: e.target.value })} /></div>
         <Link to="/printers/new" className="rounded-md bg-brand px-3 py-2 text-sm font-medium text-white">{t('printers.new')}</Link>
+        <Link to="/printers/import" className="px-2 py-2 text-sm underline">{t('printers.importTitle')}</Link>
+        <Link to="/printers/activity" className="px-2 py-2 text-sm underline">{t('printers.activity')}</Link>
         <Link to="/printers/setup" className="px-2 py-2 text-sm underline">{t('printers.setup')}</Link>
       </div>
       <div className="grid gap-2 sm:grid-cols-3">
@@ -71,7 +75,7 @@ export function ListPage() {
       </div>
 
       <p role="status" className="text-sm">{list.data && t('printers.results', { count: list.data.total })}</p>
-      <Problem error={list.error ?? send.error ?? exportFile.error ?? remove.error ?? assign.error} />
+      <Problem error={list.error ?? send.error ?? exportFile.error ?? preview.error ?? remove.error ?? assign.error} />
       {send.data && <Sending result={send.data} />}
       {exportFile.isSuccess && (
         <Notice tone="success">{t('printers.exported')}{skipped > 0 && ` ${t('printers.skippedInactive', { count: skipped })}`}</Notice>
@@ -81,7 +85,8 @@ export function ListPage() {
         <Card title={t('printers.selected', { count })}>
           <div className="flex flex-wrap items-end gap-2">
             <Confirm trigger={t('printers.send')} title={t('printers.confirmSend', { count })} confirm={t('printers.send')} cancel={t('printers.cancel')} onConfirm={() => send.mutate()} />
-            <Button variant="secondary" disabled={exportFile.isPending} onClick={() => exportFile.mutate()}>{t('printers.export')}</Button>
+            <Button variant="secondary" disabled={preview.isPending} onClick={() => { setShown(0); preview.mutate(); }}>{t('printers.previewEmails')}</Button>
+            <Confirm trigger={t('printers.export')} title={t('printers.confirmExport', { count })} confirm={t('printers.export')} cancel={t('printers.cancel')} onConfirm={() => exportFile.mutate()} />
             <Confirm trigger={t('printers.delete')} title={t('printers.confirmDelete', { count })} confirm={t('printers.delete')} cancel={t('printers.cancel')} onConfirm={() => remove.mutate()} />
             <Select label={t('printers.assign')} value={department} onChange={(e) => setDepartment(e.target.value)}>
               <option value="">{t('printers.none')}</option>
@@ -93,6 +98,25 @@ export function ListPage() {
       )}
       {list.data && list.data.total > pageIds.length && !everyone && allOnPage && (
         <Button variant="secondary" onClick={() => setEveryone(true)}>{t('printers.selectAll', { count: list.data.total })}</Button>
+      )}
+
+      {preview.data && preview.data.length > 0 && (
+        <Card title={t('printers.previewEmails')}>
+          <p className="text-sm opacity-80">{t('printers.previewHint')}</p>
+          <div className="grid gap-3 sm:grid-cols-[14rem_1fr]">
+            <ul className="space-y-1" aria-label={t('printers.previewEmails')}>
+              {preview.data.map((row, index) => (
+                <li key={row.id}><button type="button" aria-current={index === shown} className={`w-full rounded px-2 py-1 text-left text-sm ${index === shown ? 'bg-slate-200 dark:bg-slate-800' : ''}`} onClick={() => setShown(index)}>{row.name}</button></li>
+              ))}
+            </ul>
+            <div className="space-y-1 text-sm">
+              <p className="opacity-80">{preview.data[shown]?.email}</p>
+              <p className="font-semibold">{preview.data[shown]?.subject}</p>
+              <pre className="whitespace-pre-wrap font-sans">{preview.data[shown]?.body}</pre>
+            </div>
+          </div>
+          <Button variant="secondary" onClick={() => preview.reset()}>{t('printers.closePreview')}</Button>
+        </Card>
       )}
 
       {list.data?.total === 0 && <p>{t(Object.keys(filters).length ? 'printers.noMatch' : 'printers.empty')}</p>}
