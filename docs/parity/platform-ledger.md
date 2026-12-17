@@ -24,18 +24,18 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | core/mailProvider.js | 107 | 1-107 | read |
 | core/metrics.js | 187 | 1-187 | read |
 | core/metricsHistory.js | 95 | 1-95 | read |
-| core/moduleFlags.js | 264 | | unread |
-| core/moduleRegistry.js | 244 | | unread |
-| core/moduleSettings.js | 49 | | unread |
-| core/operationsSchedule.js | 188 | | unread |
-| core/rateLimits.js | 61 | | unread |
-| core/retentionManager.js | 150 | | unread |
-| core/serviceControl.js | 12 | | unread |
-| core/sessionStore.js | 217 | | unread |
-| core/sessionUserGuard.js | 43 | | unread |
-| core/smtp.js | 71 | | unread |
-| core/sqliteAdapter.js | 90 | | unread |
-| core/trustProxy.js | 41 | | unread |
+| core/moduleFlags.js | 264 | 1-264 | read |
+| core/moduleRegistry.js | 244 | 1-244 | read |
+| core/moduleSettings.js | 49 | 1-49 | read |
+| core/operationsSchedule.js | 188 | 1-188 | read |
+| core/rateLimits.js | 61 | 1-61 | read |
+| core/retentionManager.js | 150 | 1-150 | read |
+| core/serviceControl.js | 12 | 1-12 | read |
+| core/sessionStore.js | 217 | 1-217 | read |
+| core/sessionUserGuard.js | 43 | 1-43 | read |
+| core/smtp.js | 71 | 1-71 | read |
+| core/sqliteAdapter.js | 90 | 1-90 | read |
+| core/trustProxy.js | 41 | 1-41 | read |
 | core/updateCenter/downloader.js | 58 | | unread |
 | core/updateCenter/installer.js | 588 | | unread |
 | core/updateCenter/manifestClient.js | 127 | | unread |
@@ -280,98 +280,98 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | PL-177 | core/metricsHistory.js:59 | `status`: si corre, última instantánea, ruta y tamaño | keep | | | | read |
 | PL-178 | core/metricsHistory.js:67 | `query`: lee todo el archivo, filtra por fecha, toma las últimas hasta 1000 y las devuelve de la más nueva a la más vieja (carga el archivo completo en memoria) | improve | | | | read |
 | PL-179 | core/metricsHistory.js:84 | `setHistoryPathForTests`: cambia la ruta para pruebas | drop | | | | read |
-| PL-180 | core/moduleFlags.js:126 | `envFlag` | | | | | unread |
-| PL-181 | core/moduleFlags.js:138 | `getModuleDefinition` | | | | | unread |
-| PL-182 | core/moduleFlags.js:147 | `moduleBasePaths` | | | | | unread |
-| PL-183 | core/moduleFlags.js:161 | `isModuleEnabled` | | | | | unread |
-| PL-184 | core/moduleFlags.js:176 | `isModuleLiveEnabled` | | | | | unread |
-| PL-185 | core/moduleFlags.js:189 | `requiresModuleRestart` | | | | | unread |
-| PL-186 | core/moduleFlags.js:196 | `getModuleFlags` | | | | | unread |
-| PL-187 | core/moduleFlags.js:204 | `getDisabledModuleBasePaths` | | | | | unread |
-| PL-188 | core/moduleFlags.js:210 | `getDisabledModuleRoutes` | | | | | unread |
-| PL-189 | core/moduleFlags.js:222 | `getEnabledModulePublicConfig` | | | | | unread |
-| PL-190 | core/moduleFlags.js:232 | `getModuleFlagsLive` | | | | | unread |
-| PL-191 | core/moduleRegistry.js:6 | `nowIso` | | | | | unread |
-| PL-192 | core/moduleRegistry.js:10 | `normalizeStatus` | | | | | unread |
-| PL-193 | core/moduleRegistry.js:15 | `normalizeHealth` | | | | | unread |
-| PL-194 | core/moduleRegistry.js:29 | `aggregateStatus` | | | | | unread |
-| PL-195 | core/moduleRegistry.js:37 | `validateModule` | | | | | unread |
-| PL-196 | core/moduleRegistry.js:61 | `withTimeout` | | | | | unread |
-| PL-197 | core/moduleRegistry.js:74 | `createModuleRegistry` | | | | | unread |
-| PL-198 | core/moduleRegistry.js:80 | `emitEvent` | | | | | unread |
-| PL-199 | core/moduleRegistry.js:86 | `register` | | | | | unread |
-| PL-200 | core/moduleRegistry.js:115 | `getModule` | | | | | unread |
-| PL-201 | core/moduleRegistry.js:119 | `getModules` | | | | | unread |
-| PL-202 | core/moduleRegistry.js:138 | `mountAll` | | | | | unread |
-| PL-203 | core/moduleRegistry.js:147 | `startAll` | | | | | unread |
-| PL-204 | core/moduleRegistry.js:169 | `stopAll` | | | | | unread |
-| PL-205 | core/moduleRegistry.js:192 | `health` | | | | | unread |
-| PL-206 | core/moduleSettings.js:23 | `getOverrides` | | | | | unread |
-| PL-207 | core/moduleSettings.js:27 | `getOverride` | | | | | unread |
-| PL-208 | core/moduleSettings.js:36 | `setOverride` | | | | | unread |
-| PL-209 | core/operationsSchedule.js:30 | `loadSettings` | | | | | unread |
-| PL-210 | core/operationsSchedule.js:35 | `loadState` | | | | | unread |
-| PL-211 | core/operationsSchedule.js:36 | `saveState` | | | | | unread |
-| PL-212 | core/operationsSchedule.js:38 | `invalid` | | | | | unread |
-| PL-213 | core/operationsSchedule.js:42 | `wholeNumber` | | | | | unread |
-| PL-214 | core/operationsSchedule.js:48 | `copyFolder` | | | | | unread |
-| PL-215 | core/operationsSchedule.js:57 | `saveSettings` | | | | | unread |
-| PL-216 | core/operationsSchedule.js:78 | `prune` | | | | | unread |
-| PL-217 | core/operationsSchedule.js:83 | `copyElsewhere` | | | | | unread |
-| PL-218 | core/operationsSchedule.js:91 | `problem` | | | | | unread |
-| PL-219 | core/operationsSchedule.js:96 | `localDay` | | | | | unread |
-| PL-220 | core/operationsSchedule.js:98 | `runDueBackup` | | | | | unread |
-| PL-221 | core/operationsSchedule.js:130 | `notifyAlerts` | | | | | unread |
-| PL-222 | core/operationsSchedule.js:159 | `tick` | | | | | unread |
-| PL-223 | core/operationsSchedule.js:175 | `start` | | | | | unread |
-| PL-224 | core/operationsSchedule.js:181 | `stop` | | | | | unread |
-| PL-225 | core/operationsSchedule.js:186 | `status` | | | | | unread |
-| PL-226 | core/rateLimits.js:22 | `createRateLimiter` | | | | | unread |
-| PL-227 | core/retentionManager.js:19 | `cutoffMs` | | | | | unread |
-| PL-228 | core/retentionManager.js:23 | `fileTimestamp` | | | | | unread |
-| PL-229 | core/retentionManager.js:30 | `rotatePath` | | | | | unread |
-| PL-230 | core/retentionManager.js:35 | `rotateIfLarge` | | | | | unread |
-| PL-231 | core/retentionManager.js:51 | `cleanupOldRotations` | | | | | unread |
-| PL-232 | core/retentionManager.js:70 | `runRetention` | | | | | unread |
-| PL-233 | core/retentionManager.js:102 | `start` | | | | | unread |
-| PL-234 | core/retentionManager.js:115 | `stop` | | | | | unread |
-| PL-235 | core/retentionManager.js:121 | `status` | | | | | unread |
-| PL-236 | core/serviceControl.js:6 | `restartSupported` | | | | | unread |
-| PL-237 | core/sessionStore.js:14 | `parsePositiveInteger` | | | | | unread |
-| PL-238 | core/sessionStore.js:19 | `resolveSessionDbConfig` | | | | | unread |
-| PL-239 | core/sessionStore.js:34 | `getCookieExpiryMs` | | | | | unread |
-| PL-240 | core/sessionStore.js:45 | `callCallback` | | | | | unread |
-| PL-241 | core/sessionStore.js:49 | `createSessionStore` | | | | | unread |
-| PL-242 | core/sessionStore.js:100 | `expiryFor` | | | | | unread |
-| PL-243 | core/sessionStore.js:104 | `get` | | | | | unread |
-| PL-244 | core/sessionStore.js:118 | `set` | | | | | unread |
-| PL-245 | core/sessionStore.js:130 | `touch` | | | | | unread |
-| PL-246 | core/sessionStore.js:143 | `destroy` | | | | | unread |
-| PL-247 | core/sessionStore.js:153 | `clear` | | | | | unread |
-| PL-248 | core/sessionStore.js:164 | `length` | | | | | unread |
-| PL-249 | core/sessionStore.js:173 | `all` | | | | | unread |
-| PL-250 | core/sessionStore.js:182 | `reapExpired` | | | | | unread |
-| PL-251 | core/sessionStore.js:194 | `close` | | | | | unread |
-| PL-252 | core/sessionStore.js:200 | `status` | | | | | unread |
-| PL-253 | core/sessionUserGuard.js:10 | `sameGroups` | | | | | unread |
-| PL-254 | core/sessionUserGuard.js:14 | `createSessionUserGuard` | | | | | unread |
-| PL-255 | core/smtp.js:5 | `validateSmtpConfig` | | | | | unread |
-| PL-256 | core/smtp.js:17 | `buildSafeTransportOptions` | | | | | unread |
-| PL-257 | core/smtp.js:35 | `verifyWithTimeout` | | | | | unread |
-| PL-258 | core/smtp.js:62 | `safeSmtpLogPayload` | | | | | unread |
-| PL-259 | core/sqliteAdapter.js:6 | `normalizeRunInfo` | | | | | unread |
-| PL-260 | core/sqliteAdapter.js:13 | `open` | | | | | unread |
-| PL-261 | core/sqliteAdapter.js:17 | `close` | | | | | unread |
-| PL-262 | core/sqliteAdapter.js:21 | `run` | | | | | unread |
-| PL-263 | core/sqliteAdapter.js:24 | `get` | | | | | unread |
-| PL-264 | core/sqliteAdapter.js:27 | `all` | | | | | unread |
-| PL-265 | core/sqliteAdapter.js:30 | `exec` | | | | | unread |
-| PL-266 | core/sqliteAdapter.js:34 | `transaction` | | | | | unread |
-| PL-267 | core/sqliteAdapter.js:45 | `health` | | | | | unread |
-| PL-268 | core/sqliteAdapter.js:57 | `migrate` | | | | | unread |
-| PL-269 | core/sqliteAdapter.js:78 | `migrationPlan` | | | | | unread |
-| PL-270 | core/trustProxy.js:8 | `parseTrustProxy` | | | | | unread |
-| PL-271 | core/trustProxy.js:31 | `buildTrustProxy` | | | | | unread |
+| PL-180 | core/moduleFlags.js:126 | `envFlag`: lee una variable de entorno booleana (true, 1, yes, on, enabled y sus contrarios); si falta o es inválida usa el valor por defecto y avisa por consola | drop | | | | read |
+| PL-181 | core/moduleFlags.js:138 | `getModuleDefinition`: busca la definición de un módulo por id | drop | | | | read |
+| PL-182 | core/moduleFlags.js:147 | `moduleBasePaths`: devuelve todas las rutas que posee un módulo (basePaths si existe, si no basePath) | drop | | | | read |
+| PL-183 | core/moduleFlags.js:161 | `isModuleEnabled`: un módulo está activo al arrancar según su variable de entorno; solo decide si se carga o no | improve | | | | read |
+| PL-184 | core/moduleFlags.js:176 | `isModuleLiveEnabled`: estado en vivo: activo al arrancar Y sin apagado por el administrador; un apagado solo puede reducir, nunca activar un módulo no cargado | improve | | | | read |
+| PL-185 | core/moduleFlags.js:189 | `requiresModuleRestart`: indica que activar un módulo que no se cargó al arrancar exige reiniciar el servicio | improve | | | | read |
+| PL-186 | core/moduleFlags.js:196 | `getModuleFlags`: lista los módulos con su estado de arranque y rutas públicas | drop | | | | read |
+| PL-187 | core/moduleFlags.js:204 | `getDisabledModuleBasePaths`: rutas base de los módulos apagados al arrancar | drop | | | | read |
+| PL-188 | core/moduleFlags.js:210 | `getDisabledModuleRoutes`: rutas (base y públicas) de módulos apagados al arrancar, sin repetir | drop | | | | read |
+| PL-189 | core/moduleFlags.js:222 | `getEnabledModulePublicConfig`: mapa de módulos activos en vivo con su clave pública para el menú del navegador (alimenta /api/config/public) | improve | | | | read |
+| PL-190 | core/moduleFlags.js:232 | `getModuleFlagsLive`: lista completa para Admin > Module Management: estado al arrancar, en vivo, apagado guardado (quién y cuándo) y si requiere reinicio | improve | | | | read |
+| PL-191 | core/moduleRegistry.js:6 | `nowIso`: hora actual ISO | drop | | | | read |
+| PL-192 | core/moduleRegistry.js:10 | `normalizeStatus`: estados válidos healthy, degraded, unhealthy, unknown; cualquier otro es unknown | keep | | | | read |
+| PL-193 | core/moduleRegistry.js:15 | `normalizeHealth`: normaliza la salud de un módulo: id, nombre, rutas, estado, comprobaciones, detalle y hora | keep | | | | read |
+| PL-194 | core/moduleRegistry.js:29 | `aggregateStatus`: estado global: unhealthy si alguno lo es; degraded si alguno es degraded o unknown; si no healthy | keep | | | | read |
+| PL-195 | core/moduleRegistry.js:37 | `validateModule`: valida la definición de un módulo: objeto, id y nombre en texto, y funciones mount, health, start y stop si existen | keep | | | | read |
+| PL-196 | core/moduleRegistry.js:61 | `withTimeout`: limita una promesa a un tiempo máximo y falla con el nombre de la operación | keep | | | | read |
+| PL-197 | core/moduleRegistry.js:74 | `createModuleRegistry`: crea el registro de módulos con tiempo máximo de 2,5 s por operación y un registrador | improve | | | | read |
+| PL-198 | core/moduleRegistry.js:80 | `emitEvent`: emite un evento al bus sin romper si falla | drop | | | | read |
+| PL-199 | core/moduleRegistry.js:86 | `register`: registra un módulo (error si el id ya existe) con rutas, políticas de límite y de acceso, dependencias, almacenes y funciones de ciclo de vida | improve | | | | read |
+| PL-200 | core/moduleRegistry.js:115 | `getModule`: busca un módulo registrado | keep | | | | read |
+| PL-201 | core/moduleRegistry.js:119 | `getModules`: lista los módulos registrados con su estado montado y arrancado | keep | | | | read |
+| PL-202 | core/moduleRegistry.js:138 | `mountAll`: monta cada módulo una sola vez en la aplicación y lo registra | improve | | | | read |
+| PL-203 | core/moduleRegistry.js:147 | `startAll`: arranca cada módulo en orden con límite de tiempo; un fallo se registra, emite job.failed y no detiene a los demás | improve | | | | read |
+| PL-204 | core/moduleRegistry.js:169 | `stopAll`: detiene los módulos en orden inverso con límite de tiempo; los fallos se registran y emiten job.failed | improve | | | | read |
+| PL-205 | core/moduleRegistry.js:192 | `health`: consulta la salud de cada módulo con límite de tiempo, avisa con module.health.changed cuando cambia, y devuelve estado global, hora y módulos; un módulo sin función de salud queda unknown | improve | | | | read |
+| PL-206 | core/moduleSettings.js:23 | `getOverrides`: lee data/module-settings.json (falla si está corrupto) | improve | | | | read |
+| PL-207 | core/moduleSettings.js:27 | `getOverride`: apagado guardado de un módulo o ninguno | improve | | | | read |
+| PL-208 | core/moduleSettings.js:36 | `setOverride`: guarda o borra (con null) el apagado de un módulo con quién y cuándo | improve | | | | read |
+| PL-209 | core/operationsSchedule.js:30 | `loadSettings`: lee ajustes de operaciones: copia diaria (apagada, hora 2, conservar 14, carpeta extra) y alertas por correo (apagadas, destinatarios) | improve | | | | read |
+| PL-210 | core/operationsSchedule.js:35 | `loadState`: lee el estado de la última copia y del último aviso | keep | | | | read |
+| PL-211 | core/operationsSchedule.js:36 | `saveState`: actualiza el estado guardado | keep | | | | read |
+| PL-212 | core/operationsSchedule.js:38 | `invalid`: crea un error OPERATIONS_INVALID | drop | | | | read |
+| PL-213 | core/operationsSchedule.js:42 | `wholeNumber`: valida un entero en un rango con mensaje | keep | | | | read |
+| PL-214 | core/operationsSchedule.js:48 | `copyFolder`: valida la carpeta de copia extra: ruta completa y fuera de la carpeta de la aplicación | keep | | | | read |
+| PL-215 | core/operationsSchedule.js:57 | `saveSettings`: guarda ajustes: hasta 20 correos válidos, al menos uno si las alertas se activan, hora 0-23, copias 1-365, carpeta válida | improve | | | | read |
+| PL-216 | core/operationsSchedule.js:78 | `prune`: conserva solo las N copias programadas más recientes (solo nombres de copia programada; las manuales y de seguridad no se tocan) | keep | | | | read |
+| PL-217 | core/operationsSchedule.js:83 | `copyElsewhere`: copia el zip a otra carpeta mediante archivo parcial y renombrado, y poda ahí | keep | | | | read |
+| PL-218 | core/operationsSchedule.js:91 | `problem`: registra un error de copia y levanta una alerta crítica | keep | | | | read |
+| PL-219 | core/operationsSchedule.js:96 | `localDay`: día local como texto | drop | | | | read |
+| PL-220 | core/operationsSchedule.js:98 | `runDueBackup`: si toca (activado, hora alcanzada, no hecha hoy, sin intento en la última hora): crea la copia programada con la versión, poda y resuelve alertas; si falla guarda el error y alerta; copia a la carpeta extra si hay | improve | | | | read |
+| PL-221 | core/operationsSchedule.js:130 | `notifyAlerts`: envía un solo correo con las alertas activas no avisadas (no informativas) usando el SMTP de config.json (descifrando la contraseña); si falla guarda el error y reintenta luego; si va bien las marca avisadas | improve | | | | read |
+| PL-222 | core/operationsSchedule.js:159 | `tick`: cada 5 min: ejecuta la copia pendiente y, si las alertas están activas, evalúa y avisa; evita solaparse | improve | | | | read |
+| PL-223 | core/operationsSchedule.js:175 | `start`: arranca el temporizador de 5 min | improve | | | | read |
+| PL-224 | core/operationsSchedule.js:181 | `stop`: detiene el temporizador | keep | | | | read |
+| PL-225 | core/operationsSchedule.js:186 | `status`: ajustes y estado actuales | keep | | | | read |
+| PL-226 | core/rateLimits.js:22 | `createRateLimiter`: crea un limitador de peticiones por política con ventana y máximo; la clave es la IP canónica (sin puerto); al excederse cuenta la métrica, registra y responde 429 JSON con la política | improve | | | | read |
+| PL-227 | core/retentionManager.js:19 | `cutoffMs`: límite de fecha en milisegundos | drop | | | | read |
+| PL-228 | core/retentionManager.js:23 | `fileTimestamp`: fecha de un archivo rotado por su nombre o por su fecha de modificación | keep | | | | read |
+| PL-229 | core/retentionManager.js:30 | `rotatePath`: nombre de un archivo rotado con marca de tiempo | keep | | | | read |
+| PL-230 | core/retentionManager.js:35 | `rotateIfLarge`: rota un archivo si pasa del tamaño máximo (25 MB por defecto): lo renombra a .rotated y crea uno vacío; admite simulación | improve | | | | read |
+| PL-231 | core/retentionManager.js:51 | `cleanupOldRotations`: borra los archivos rotados más viejos que los días de retención; admite simulación | keep | | | | read |
+| PL-232 | core/retentionManager.js:70 | `runRetention`: recorre los archivos configurados: rota, borra viejos y compacta; junta errores y calcula bytes liberados; registra el resultado | improve | | | | read |
+| PL-233 | core/retentionManager.js:102 | `start`: cada hora (por entorno) ejecuta la retención | improve | | | | read |
+| PL-234 | core/retentionManager.js:115 | `stop`: detiene el temporizador | keep | | | | read |
+| PL-235 | core/retentionManager.js:121 | `status`: estado: última ejecución, configuración y tamaño de cada archivo | keep | | | | read |
+| PL-236 | core/serviceControl.js:6 | `restartSupported`: decide si reiniciar la aplicación desde la interfaz es posible: se declara con CHECKLIST_RESTART_SUPPORTED o se detecta PM2 o un proceso con canal IPC (node-windows) | improve | | | | read |
+| PL-237 | core/sessionStore.js:14 | `parsePositiveInteger`: entero positivo o valor por defecto | drop | | | | read |
+| PL-238 | core/sessionStore.js:19 | `resolveSessionDbConfig`: configura la base de sesiones: carpeta y archivo por entorno (el archivo debe ser un nombre, no una ruta), limpieza cada 15 min y vida 8 h por defecto | improve | | | | read |
+| PL-239 | core/sessionStore.js:34 | `getCookieExpiryMs`: caducidad de la cookie de una sesión | keep | | | | read |
+| PL-240 | core/sessionStore.js:45 | `callCallback`: llama un callback si existe | drop | | | | read |
+| PL-241 | core/sessionStore.js:49 | `createSessionStore`: crea el almacén de sesiones en SQLite (tabla sessions con sid, datos y caducidad) con WAL; limpia al arrancar y cada 15 min | improve | | | | read |
+| PL-242 | core/sessionStore.js:100 | `expiryFor`: caducidad de una sesión: la de la cookie o la vida por defecto | keep | | | | read |
+| PL-243 | core/sessionStore.js:104 | `get`: lee una sesión; si caducó la borra | keep | | | | read |
+| PL-244 | core/sessionStore.js:118 | `set`: guarda una sesión salvo que acabe de cerrarse (una petición iniciada antes del cierre no la resucita) | keep | | | | read |
+| PL-245 | core/sessionStore.js:130 | `touch`: solo alarga la caducidad conservando los datos guardados (la copia de la petición puede ser vieja) | keep | | | | read |
+| PL-246 | core/sessionStore.js:143 | `destroy`: borra una sesión y recuerda su id durante una hora para que peticiones en vuelo no la reescriban | keep | | | | read |
+| PL-247 | core/sessionStore.js:153 | `clear`: borra todas las sesiones con la misma protección | keep | | | | read |
+| PL-248 | core/sessionStore.js:164 | `length`: cuenta sesiones vigentes | keep | | | | read |
+| PL-249 | core/sessionStore.js:173 | `all`: lista las sesiones vigentes | improve | | | | read |
+| PL-250 | core/sessionStore.js:182 | `reapExpired`: borra caducadas y olvida los cierres recordados vencidos | keep | | | | read |
+| PL-251 | core/sessionStore.js:194 | `close`: cierra la base y el temporizador | keep | | | | read |
+| PL-252 | core/sessionStore.js:200 | `status`: motor, archivo, ruta y tabla del almacén | drop | | | | read |
+| PL-253 | core/sessionUserGuard.js:10 | `sameGroups`: compara dos listas de grupos sin importar el orden | drop | | | | read |
+| PL-254 | core/sessionUserGuard.js:14 | `createSessionUserGuard`: en cada petición de una cuenta local vuelve a leer el usuario: si ya no existe cierra la sesión (la regenera) y registra auth.session.revoked; si sus grupos cambiaron actualiza la sesión; las sesiones de AD las gobierna el directorio; una sesión antigua sin origen se considera local solo si es el usuario admin o AD está apagado | improve | | | | read |
+| PL-255 | core/smtp.js:5 | `validateSmtpConfig`: valida SMTP: servidor obligatorio, puerto 1-65535, usuario y contraseña juntos o ninguno | keep | | | | read |
+| PL-256 | core/smtp.js:17 | `buildSafeTransportOptions`: arma opciones de transporte con tiempos 10, 10 y 15 s y rechazo de certificados inválidos salvo permiso (variante distinta de la de mailProvider) | drop | | | | read |
+| PL-257 | core/smtp.js:35 | `verifyWithTimeout`: verifica la conexión con límite de tiempo (5 s) y devuelve tiempo y código de error | keep | | | | read |
+| PL-258 | core/smtp.js:62 | `safeSmtpLogPayload`: sanea una carga antes de registrarla | keep | | | | read |
+| PL-259 | core/sqliteAdapter.js:6 | `normalizeRunInfo`: normaliza el resultado de una escritura (id y cambios) | drop | | | | read |
+| PL-260 | core/sqliteAdapter.js:13 | `open`: abre una base SQLite con WAL, 5 s de espera y synchronous NORMAL, con adaptador de promesas | drop | | | | read |
+| PL-261 | core/sqliteAdapter.js:17 | `close`: cierra la base | drop | | | | read |
+| PL-262 | core/sqliteAdapter.js:21 | `run`: ejecuta una escritura con parámetros | drop | | | | read |
+| PL-263 | core/sqliteAdapter.js:24 | `get`: lee una fila | drop | | | | read |
+| PL-264 | core/sqliteAdapter.js:27 | `all`: lee todas las filas | drop | | | | read |
+| PL-265 | core/sqliteAdapter.js:30 | `exec`: ejecuta SQL libre | drop | | | | read |
+| PL-266 | core/sqliteAdapter.js:34 | `transaction`: ejecuta trabajo dentro de una transacción inmediata con commit o rollback | drop | | | | read |
+| PL-267 | core/sqliteAdapter.js:45 | `health`: estado de la base: SELECT 1, espera, journal y claves foráneas | drop | | | | read |
+| PL-268 | core/sqliteAdapter.js:57 | `migrate`: aplica migraciones pendientes registradas en schema_migrations, cada una en su transacción | drop | | | | read |
+| PL-269 | core/sqliteAdapter.js:78 | `migrationPlan`: plan de migración de las bases a otro motor (texto para el panel de estado) | drop | | | | read |
+| PL-270 | core/trustProxy.js:8 | `parseTrustProxy`: interpreta TRUST_PROXY: vacío es loopback; false apaga; verdadero, * o números de saltos se rechazan; se aceptan rangos privados con nombre o IP/CIDR válidos | keep | | | | read |
+| PL-271 | core/trustProxy.js:31 | `buildTrustProxy`: compila la lista de proxies de confianza o false si está apagado | keep | | | | read |
 | PL-272 | core/updateCenter/downloader.js:10 | `sha256Hex` | | | | | unread |
 | PL-273 | core/updateCenter/downloader.js:18 | `downloadAndVerifyArtifact` | | | | | unread |
 | PL-274 | core/updateCenter/downloader.js:36 | `extractZip` | | | | | unread |
@@ -1004,3 +1004,11 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | PL-901 | core/eventBus.js:5 | `bus en memoria`: los eventos solo existen dentro del proceso; no hay cola ni reintento ni entrega entre procesos (el worker de V8 los necesita) | improve | | | | read |
 | PL-902 | core/mailProvider.js:1 | `proveedor de correo del núcleo`: lo usan admin (prueba y envío de prueba), las notificaciones de TI y Printer PIN; cada módulo tiene además su propia capa de envío (siete en V8-auditoría) | platform | | | | read |
 | PL-903 | core/metrics.js:9 | `métricas en memoria`: se pierden al reiniciar; solo el historial por minuto queda en archivo; no hay métricas por organización | improve | | | | read |
+| PL-904 | core/moduleFlags.js:10 | `catálogo de módulos de V7`: inspect-idf, it-service-notifications, printer-hp-pin-code, create-user-hybrid, inventory-master, kb, network-watch y checklist, cada uno con nombre, descripción, variable de entorno (todos activos por defecto), rutas base y rutas públicas (estado público de notificaciones); checklist abarca cuatro montajes (form, evidence, submission, librenms) | improve | | | | read |
+| PL-905 | core/moduleFlags.js:5 | `núcleo fuera del catálogo`: auth, sesión y admin no son módulos conmutables, para que ninguna bandera los apague por error | keep | | | | read |
+| PL-906 | core/moduleSettings.js:8 | `límite de apagado en vivo`: solo se puede apagar un módulo ya cargado; encender uno no cargado exige reinicio, y el panel lo dice con honestidad | improve | | | | read |
+| PL-907 | core/operationsSchedule.js:1 | `copias y avisos apagados por defecto`: el administrador los enciende; el reloj es el del servidor y los avisos usan el SMTP global | keep | | | | read |
+| PL-908 | core/rateLimits.js:8 | `políticas`: global 300/min, login 10 por 5 min, admin 180/min, subidas 60/min, descargas 60/min, estado público 120/min, módulo por defecto 1200/min, Inspect IDF y Notificaciones 4000/min, Printer PIN 1200/min, Create User 900/min | improve | | | | read |
+| PL-909 | core/retentionManager.js:8 | `retención por defecto`: auditoría 365 días, métricas 30, alertas 180, rotación a 25 MB, cada 60 min; configurable solo por variables de entorno | improve | | | | read |
+| PL-910 | core/sessionStore.js:203 | `sin revocación por usuario`: no hay forma de cerrar todas las sesiones de un usuario o de una organización; solo la guarda de usuario las invalida cuando las vuelve a leer | improve | | | | read |
+| PL-911 | core/trustProxy.js:5 | `confianza por defecto`: solo el propio equipo (loopback) puede poner X-Forwarded-For | keep | | | | read |
