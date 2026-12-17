@@ -121,7 +121,15 @@ function check(ledger, done) {
     if (!fileNames.has(row.v7.split(':')[0])) problems.push(`${at}: its V7 file is not in the Files table`);
     if (rank(row.status) >= 1 && !row.does.replace(/`[^`]*`/g, '').trim()) problems.push(`${at}: read, but "What it does" only has the name`);
     if (row.status !== 'unread' && row.status !== 'read' && !DECISIONS.includes(row.decision)) problems.push(`${at}: decision must be one of ${DECISIONS.join(', ')}`);
-    if (row.status !== 'unread' && row.status !== 'read' && row.approved !== 'yes') problems.push(`${at}: decided without the owner's approval (Approved = yes)`);
+    if (row.status !== 'unread' && row.status !== 'read' && !['yes', 'eng'].includes(row.approved)) problems.push(`${at}: decided without Approved = yes (owner) or eng (the engineer's call)`);
+    if (row.v8) {
+      const refs = [...row.v8.matchAll(/([\w@./-]+\.(?:ts|tsx|sql|md|mjs|json|css)):?(\d+)?/g)];
+      if (!refs.length) problems.push(`${at}: V8 cell names no file (write path or path:line)`);
+      for (const [, file, line] of refs) {
+        if (!existsSync(file)) { problems.push(`${at}: V8 file ${file} does not exist`); continue; }
+        if (line && Number(line) > readFileSync(file, 'utf8').split('\n').length) problems.push(`${at}: V8 line ${file}:${line} is past the end of the file`);
+      }
+    }
     if (row.status === 'dropped' && row.decision !== 'drop') problems.push(`${at}: dropped needs the decision drop`);
     if (row.status === 'moved' && (row.decision !== 'moved' || !row.v8)) problems.push(`${at}: moved needs the decision moved and, in V8, the ledger and id it went to`);
     if (['implemented', 'tested'].includes(row.status) && !row.v8) problems.push(`${at}: ${row.status} without the V8 location`);
