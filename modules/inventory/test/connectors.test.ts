@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONNECTOR_DEFAULTS, CONNECTOR_SCHEMAS } from '../src/connector-model.js';
+import { answerComplete, type GmpConnect, readGreenbone } from '../src/connectors/greenbone.js';
 import { ConnectorError, type Http, type HttpRequest } from '../src/connectors/http.js';
 import { locationLogic, requestUrl } from '../src/connectors/location-logic.js';
 import { manageEngine } from '../src/connectors/manage-engine.js';
@@ -126,5 +127,52 @@ describe('ManageEngine', () => {
     const message = await failure(manageEngine(settings, 'api-token', half.http));
     expect(message).toContain('error 1010');
     expect(message).not.toContain('api-token');
+  });
+});
+
+describe('Greenbone', () => {
+  const settings = { ...CONNECTOR_DEFAULTS.greenbone, enabled: true, host: 'scanner', username: 'reader' };
+  const id = '11111111-2222-3333-4444-555555555555';
+  const tasks = `<get_tasks_response status="200"><task id="t1"><name>Weekly</name><last_report><report id="${id}"><scan_end>2026-12-01T10:00:00Z</scan_end></report></last_report></task><task id="t2"><name>Never run</name></task><task_count>2<filtered>2</filtered></task_count></get_tasks_response>`;
+  const result = (n: number) => `<result id="r${n}"><host>10.0.0.1</host><port>22/tcp</port><nvt oid="1.${n}"><name>N${n}</name></nvt><severity>5</severity></result>`;
+  const report = (results: string) => `<get_reports_response status="200"><report id="${id}"><report id="${id}"><scan_run_status>Done</scan_run_status><task id="t1"><name>Weekly</name></task><scan_end>2026-12-01T10:00:00Z</scan_end><hosts><count>1</count></hosts><host><ip>10.0.0.1</ip></host><results>${results}</results><result_count><filtered>3</filtered></result_count></report></report></get_reports_response>`;
+  const scanner = (answer: (command: string) => string) => {
+    const sent: string[] = [];
+    let closed = false;
+    const open: GmpConnect = async () => ({ send: async (command) => { sent.push(command); return answer(command); }, close: () => { closed = true; } });
+    return { open, sent, closed: () => closed };
+  };
+  const answer = (command: string) => {
+    if (command.startsWith('<authenticate')) return '<authenticate_response status="200"/>';
+    if (command.startsWith('<get_tasks')) return tasks;
+    return report(command.includes('first=1 ') ? result(1) + result(2) : result(3));
+  };
+
+  it('reads the latest report of each task, page by page, with read commands only', async () => {
+    const fake = scanner(answer);
+    const read = await readGreenbone(settings, 'p<&w', () => false, fake.open);
+    expect(read.failed).toEqual([]);
+    expect(read.reports.map((entry) => [entry.taskName, entry.results.length, entry.resultsRaw])).toEqual([['Weekly', 3, 3]]);
+    expect(fake.sent[0]).toContain('<password>p&lt;&amp;w</password>');
+    expect(fake.sent.map((command) => command.split(/[ >]/)[0])).toEqual(['<authenticate', '<get_tasks', '<get_reports', '<get_reports']);
+    expect(fake.sent[3]).toContain('first=3 ');
+    expect(fake.closed()).toBe(true);
+  });
+
+  it('does not fetch a report it already has, and reports a wrong password or a short task list', async () => {
+    const known = scanner(answer);
+    expect((await readGreenbone(settings, 'p', (task) => task === 't1', known.open)).reports).toEqual([]);
+    expect(known.sent).toHaveLength(2);
+    const wrong = scanner(() => '<authenticate_response status="400" status_text="Authentication failed"/>');
+    expect(await failure(readGreenbone(settings, 'secret-word', () => false, wrong.open))).toBe('Greenbone did not accept the user and password.');
+    expect(wrong.closed()).toBe(true);
+    const short = scanner((command) => (command.startsWith('<get_tasks') ? tasks.replace('<filtered>2', '<filtered>9') : answer(command)));
+    expect(await failure(readGreenbone(settings, 'p', () => false, short.open))).toContain('2 of 9 tasks');
+  });
+
+  it('knows when an answer is whole', () => {
+    expect(answerComplete('<get_version_response status="200"/>')).toBe(true);
+    expect(answerComplete('<get_reports_response status="200"><report></report>')).toBe(false);
+    expect(answerComplete('<get_reports_response status_text="a>b"></get_reports_response>\n')).toBe(true);
   });
 });

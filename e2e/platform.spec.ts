@@ -324,7 +324,7 @@ test('inventory joins uploaded exports and shows what is missing', async ({ page
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await expect(page.getByText('What each kind of device must be present in')).toBeVisible();
   // Off until someone switches it on; this test never does, so no directory is asked.
-  for (const name of ['Active Directory', 'Location Logic', 'ManageEngine', 'Intune', 'Sophos', 'Microsoft Defender']) {
+  for (const name of ['Active Directory', 'Location Logic', 'ManageEngine', 'Intune', 'Sophos', 'Microsoft Defender', 'Greenbone']) {
     await expect(page.getByLabel(`Read ${name} automatically`)).not.toBeChecked();
     await expect(page.getByRole('button', { name: `Read ${name} now` })).toBeDisabled();
   }

@@ -4,16 +4,16 @@ import { type CurrentSession, DB, JOBS, Permission, RequestId, RequiresModule, S
 import type { Db } from '@platform/db';
 import { type Jobs, LONG_JOB } from '@platform/jobs';
 import { z } from 'zod';
-import { CONNECTOR_SCHEMAS, type ConnectorAnswer, SECRET_BOUND_TO, secretName, settingKey, statusKey } from './connector-model.js';
+import { CONNECTOR_SCHEMAS, type ConnectorAnswer, type ConnectorKey, CONNECTORS, SECRET_BOUND_TO, secretName, settingKey, statusKey } from './connector-model.js';
 import { manifest } from './manifest.js';
-import { sourceParam, type SourceKey } from './model.js';
 import { readConnector, readConnectorStatus } from './store.js';
 
 /** An empty value forgets the secret. */
 const secretSchema = z.object({ value: z.string().max(2000).regex(/^[^\0\r\n]*$/) });
 
-const sourceOf = (value: string): SourceKey => {
-  const source = sourceParam.safeParse(value);
+export const connectorParam = z.enum(CONNECTORS);
+const sourceOf = (value: string): ConnectorKey => {
+  const source = connectorParam.safeParse(value);
   if (!source.success) throw new NotFoundException({ error: 'not_found' });
   return source.data;
 };

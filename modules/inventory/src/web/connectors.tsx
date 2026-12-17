@@ -3,19 +3,19 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  type ConnectorAnswer, DEFENDER_HEALTH, DEFENDER_ONBOARDING, DEFENDER_PLATFORMS, INTUNE_PLATFORMS, SOPHOS_HEALTH,
+  type ConnectorAnswer, type ConnectorKey, CONNECTORS, DEFENDER_HEALTH, DEFENDER_ONBOARDING, DEFENDER_PLATFORMS, INTUNE_PLATFORMS, SOPHOS_HEALTH,
 } from '../connector-model.js';
-import { SOURCES, type SourceKey } from '../model.js';
 import { Problem, when } from './common.js';
 
 type Values = Record<string, unknown>;
 type FieldSpec =
-  | { name: string; kind: 'text' | 'check' | 'days' | 'lines' | 'area'; hint?: boolean }
+  | { name: string; kind: 'text' | 'number' | 'check' | 'days' | 'lines' | 'area'; hint?: boolean }
   | { name: string; kind: 'choices'; choices: readonly string[] };
 
 const text = (name: string, hint = false): FieldSpec => ({ name, kind: 'text', hint });
 /** What each connection asks for, in the order shown. */
-const FIELDS: Record<SourceKey, FieldSpec[]> = {
+const FIELDS: Record<ConnectorKey, FieldSpec[]> = {
+  greenbone: [text('host'), { name: 'port', kind: 'number' }, text('username'), { name: 'verifyTls', kind: 'check' }, { name: 'trustedCa', kind: 'area', hint: true }],
   ad: [text('server', true), text('baseDn', true), text('credentialUsername', true)],
   locationLogic: [text('baseUrl'), text('accountId'), text('appName'), text('operationPath'), { name: 'typeFilters', kind: 'lines', hint: true }, { name: 'statusFilters', kind: 'lines', hint: true }],
   manageEngine: [text('baseUrl', true), { name: 'verifyTls', kind: 'check' }, { name: 'trustedCa', kind: 'area', hint: true }],
@@ -33,7 +33,7 @@ const FIELDS: Record<SourceKey, FieldSpec[]> = {
 
 const lines = (value: string) => value.split('\n').map((line) => line.trim()).filter(Boolean);
 
-function Form({ source, answer }: { source: SourceKey; answer: ConnectorAnswer }) {
+function Form({ source, answer }: { source: ConnectorKey; answer: ConnectorAnswer }) {
   const { t, i18n } = useTranslation();
   const queries = useQueryClient();
   const settings = answer.settings as unknown as Values;
@@ -44,7 +44,7 @@ function Form({ source, answer }: { source: SourceKey; answer: ConnectorAnswer }
   const [saved, setSaved] = useState(false);
   const refresh = () => void queries.invalidateQueries({ queryKey: ['inventory'] });
   const change = (changes: Values) => { setSaved(false); setForm((current) => ({ ...current, ...changes })); };
-  const name = t(`inventory.sources.${source}`);
+  const name = source === 'greenbone' ? 'Greenbone' : t(`inventory.sources.${source}`);
   const wanted: Values = { ...form, ...Object.fromEntries(Object.entries(typed).map(([key, value]) => [key, lines(value)])) };
   const base = `/api/inventory/connectors/${source}`;
   const save = useMutation({
@@ -66,6 +66,8 @@ function Form({ source, answer }: { source: SourceKey; answer: ConnectorAnswer }
     switch (field.kind) {
       case 'text':
         return <Field key={field.name} label={label(field.name)} hint={field.hint ? hint(field.name) : undefined} autoComplete="off" value={String(value)} onChange={(event) => change({ [field.name]: event.target.value })} />;
+      case 'number':
+        return <Field key={field.name} label={label(field.name)} type="number" min={1} max={65535} value={String(value)} onChange={(event) => change({ [field.name]: Number(event.target.value) })} />;
       case 'check':
         return <label key={field.name} className="flex items-center gap-2"><input type="checkbox" checked={Boolean(value)} onChange={(event) => change({ [field.name]: event.target.checked })} />{label(field.name)}</label>;
       case 'days':
@@ -113,13 +115,13 @@ function Form({ source, answer }: { source: SourceKey; answer: ConnectorAnswer }
       <Problem error={save.error ?? run.error} />
       {saved && <Notice tone="success">{t('inventory.saved')}</Notice>}
       {status?.state === 'queued' && <Notice tone="info">{t('inventory.connector.queued')}</Notice>}
-      {status?.state === 'ok' && <p className="text-sm">{t('inventory.connector.ok', { count: status.count, when: when(status.at, i18n.language) })}</p>}
+      {status?.state === 'ok' && <p className="text-sm">{t(source === 'greenbone' ? 'inventory.connector.okReports' : 'inventory.connector.ok', { count: status.count, when: when(status.at, i18n.language) })}</p>}
       {status?.state === 'failed' && <Notice tone="error">{t('inventory.connector.failed', { when: when(status.at, i18n.language), reason: t(`inventory.errors.${status.error}`, { defaultValue: status.error }) })}</Notice>}
     </Card>
   );
 }
 
-function Connector({ source }: { source: SourceKey }) {
+function Connector({ source }: { source: ConnectorKey }) {
   const answer = useQuery({
     queryKey: ['inventory', 'connector', source],
     queryFn: () => api<ConnectorAnswer>('GET', `/api/inventory/connectors/${source}`),
@@ -134,7 +136,7 @@ export function Connectors() {
   return (
     <>
       <datalist id="inventory-days">{[0, 7, 30, 60, 90].map((day) => <option key={day} value={day} />)}</datalist>
-      {SOURCES.map((source) => <Connector key={source} source={source} />)}
+      {CONNECTORS.map((source) => <Connector key={source} source={source} />)}
     </>
   );
 }

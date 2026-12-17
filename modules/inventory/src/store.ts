@@ -3,7 +3,7 @@ import type { Db } from '@platform/db';
 import { and, desc, eq } from 'drizzle-orm';
 import { consolidate } from './consolidate.js';
 import { splitLocationLogic } from './location-logic.js';
-import { CONNECTOR_DEFAULTS, CONNECTOR_SCHEMAS, type ConnectorSettings, type ConnectorStatus, settingKey, statusKey } from './connector-model.js';
+import { CONNECTOR_DEFAULTS, CONNECTOR_SCHEMAS, type ConnectorKey, type ConnectorSettings, type ConnectorStatus, settingKey, statusKey } from './connector-model.js';
 import { type Asset, DEFAULT_SETTINGS, SETTINGS_KEY, type Settings, SOURCES, type SnapshotInfo, type SourceKey, type SourceRecord } from './model.js';
 import type { SavedNote } from './notes.js';
 import { notes, snapshots } from './schema.js';
@@ -45,12 +45,12 @@ export async function currentRecords(db: Pick<Db, 'select'>, orgId: string): Pro
 export { withoutRecords };
 
 /** A connection as saved, or switched off with its defaults. */
-export async function readConnector<Key extends SourceKey>(db: Db, orgId: string, source: Key): Promise<ConnectorSettings[Key]> {
+export async function readConnector<Key extends ConnectorKey>(db: Db, orgId: string, source: Key): Promise<ConnectorSettings[Key]> {
   const stored = CONNECTOR_SCHEMAS[source].safeParse(await readSetting(db, orgId, settingKey(source)));
   return (stored.success ? stored.data : CONNECTOR_DEFAULTS[source]) as ConnectorSettings[Key];
 }
 
-export const readConnectorStatus = async (db: Db, orgId: string, source: SourceKey): Promise<ConnectorStatus | null> => (await readSetting<ConnectorStatus>(db, orgId, statusKey(source))) ?? null;
+export const readConnectorStatus = async (db: Db, orgId: string, source: ConnectorKey): Promise<ConnectorStatus | null> => (await readSetting<ConnectorStatus>(db, orgId, statusKey(source))) ?? null;
 
 /** Every note kept, by the key of its device and gaps. */
 export async function loadNotes(db: Pick<Db, 'select'>, orgId: string): Promise<Map<string, SavedNote>> {

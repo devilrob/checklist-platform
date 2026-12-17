@@ -2,16 +2,19 @@ import { audit, type TaskContext, writeSetting } from '@platform/core';
 import { DirectoryError } from '@platform/directory';
 import { connections } from './connections.js';
 import { type ConnectorSettings, type ConnectorStatus, secretName, statusKey } from './connector-model.js';
+import { readGreenbone } from './connectors/greenbone.js';
 import { ConnectorError } from './connectors/http.js';
 import { locationLogic } from './connectors/location-logic.js';
 import { manageEngine } from './connectors/manage-engine.js';
 import { defender, intune } from './connectors/microsoft.js';
 import { sophos } from './connectors/sophos.js';
+import { loadReport } from './load-report.js';
 import { SOURCES, type SourceKey } from './model.js';
 import { type Row, Refused } from './readers.js';
 import { parseRows } from './records.js';
-import { snapshots } from './schema.js';
+import { scanReports, snapshots } from './schema.js';
 import { readConnector } from './store.js';
+import { eq } from 'drizzle-orm';
 
 export const AUTOMATIC = 'automatic';
 export const FILE_NAMES: Record<SourceKey, string> = {
@@ -83,7 +86,35 @@ export async function syncSource(context: TaskContext, source: SourceKey, reques
   }
 }
 
+/** Loads the newest finished report of every Greenbone task, as if each had been uploaded. */
+export async function syncGreenbone(context: TaskContext, requestId: string): Promise<void> {
+  const { db, orgId, secrets } = context;
+  const settings = await readConnector(db, orgId, 'greenbone');
+  if (!settings.enabled) return;
+  let count = 0;
+  let problem = '';
+  try {
+    const password = await secrets.get(orgId, secretName('greenbone'));
+    if (!password) throw new ConnectorError('The secret is missing: type it again and save.');
+    const loaded = await db.select({ taskId: scanReports.taskId, scanEnd: scanReports.scanEnd }).from(scanReports).where(eq(scanReports.orgId, orgId));
+    const known = new Set(loaded.map((row) => `${row.taskId} ${row.scanEnd.toISOString()}`));
+    const read = await readGreenbone(settings, password, (taskId, scanEnd) => known.has(`${taskId} ${new Date(scanEnd).toISOString()}`), connections().greenbone);
+    for (const report of read.reports) {
+      const result = await loadReport(db, orgId, report, 'Greenbone', AUTOMATIC);
+      if (!result || result.alreadyLoaded) continue;
+      count += 1;
+      await audit(db, { orgId, actor: 'system', action: 'inventory.report.loaded', target: result.row.id, detail: { task: report.taskName, ...result.row.outcome }, requestId });
+    }
+    if (read.failed.length) problem = read.failed.map((entry) => `${entry.taskName}: ${entry.reason}`).join('; ').slice(0, 500);
+  } catch (error) {
+    problem = error instanceof ConnectorError ? error.message : 'failed';
+  }
+  await writeSetting(db, orgId, statusKey('greenbone'), { state: problem ? 'failed' : 'ok', at: new Date().toISOString(), count, error: problem } satisfies ConnectorStatus);
+  await audit(db, { orgId, actor: 'system', action: problem ? 'inventory.connector.failed' : 'inventory.connector.read', detail: { source: 'greenbone', reports: count, ...(problem ? { reason: problem } : {}) }, requestId });
+}
+
 /** Every source that is switched on, one after another; one failing does not stop the rest. */
 export async function syncAll(context: TaskContext, requestId: string): Promise<void> {
   for (const source of SOURCES) await syncSource(context, source, requestId);
+  await syncGreenbone(context, requestId);
 }

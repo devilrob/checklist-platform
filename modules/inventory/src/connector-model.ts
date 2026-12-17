@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import type { SourceKey } from './model.js';
+import { SOURCES, type SourceKey } from './model.js';
+
+/** The inventory sources, and the vulnerability scanner. */
+export const CONNECTORS = [...SOURCES, 'greenbone'] as const;
+export type ConnectorKey = SourceKey | 'greenbone';
 
 /**
  * How each source is read by itself. Every connector is off until an administrator switches it on, only reads,
@@ -54,9 +58,13 @@ export const CONNECTOR_SCHEMAS = {
     /** The certificate of a private authority, in PEM form. */
     trustedCa: z.string().trim().max(20_000),
   }),
-} satisfies Record<SourceKey, z.ZodObject>;
+  greenbone: z.object({
+    enabled: z.boolean(), host: z.string().trim().max(200).regex(/^[A-Za-z0-9.-]*$/, 'invalid_server'), port: z.number().int().min(1).max(65535), username: text(200),
+    verifyTls: z.boolean(), trustedCa: z.string().trim().max(20_000),
+  }),
+} satisfies Record<ConnectorKey, z.ZodObject>;
 
-export type ConnectorSettings = { [Key in SourceKey]: z.infer<(typeof CONNECTOR_SCHEMAS)[Key]> };
+export type ConnectorSettings = { [Key in ConnectorKey]: z.infer<(typeof CONNECTOR_SCHEMAS)[Key]> };
 export type AdConnector = ConnectorSettings['ad'];
 
 export const CONNECTOR_DEFAULTS: ConnectorSettings = {
@@ -69,21 +77,23 @@ export const CONNECTOR_DEFAULTS: ConnectorSettings = {
     typeFilters: ['Ethernet Switch', 'Firewall', 'Laptop', 'PDU', 'POS Windows', 'Server', 'UPS', 'VM Server', 'Desktop'], statusFilters: ['In Active Use'],
   },
   manageEngine: { enabled: false, baseUrl: '', verifyTls: true, trustedCa: '' },
+  greenbone: { enabled: false, host: '', port: 9390, username: '', verifyTls: true, trustedCa: '' },
 };
 
 /** A saved secret is for the place it was typed for: changing any of these forgets it. */
-export const SECRET_BOUND_TO: { [Key in SourceKey]: (keyof ConnectorSettings[Key])[] } = {
+export const SECRET_BOUND_TO: { [Key in ConnectorKey]: (keyof ConnectorSettings[Key])[] } = {
   ad: ['server', 'credentialUsername'],
   sophos: ['clientId'],
   intune: ['tenantId', 'clientId'],
   defender: ['tenantId', 'clientId'],
   locationLogic: ['baseUrl', 'accountId'],
   manageEngine: ['baseUrl', 'verifyTls', 'trustedCa'],
+  greenbone: ['host', 'port', 'username', 'verifyTls', 'trustedCa'],
 };
 
-export const settingKey = (source: SourceKey) => `inventory.connector.${source}`;
-export const statusKey = (source: SourceKey) => `inventory.connector.${source}.status`;
-export const secretName = (source: SourceKey) => `inventory.${source}.password`;
+export const settingKey = (source: ConnectorKey) => `inventory.connector.${source}`;
+export const statusKey = (source: ConnectorKey) => `inventory.connector.${source}.status`;
+export const secretName = (source: ConnectorKey) => `inventory.${source}.password`;
 
 export interface ConnectorStatus {
   state: 'queued' | 'ok' | 'failed';
@@ -92,7 +102,7 @@ export interface ConnectorStatus {
   /** Why it failed; empty otherwise. */
   error: string;
 }
-export interface ConnectorAnswer<Key extends SourceKey = SourceKey> {
+export interface ConnectorAnswer<Key extends ConnectorKey = ConnectorKey> {
   settings: ConnectorSettings[Key];
   status: ConnectorStatus | null;
   hasSecret: boolean;

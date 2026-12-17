@@ -91,7 +91,9 @@ Sophos, Intune, Defender, Location Logic y ManageEngine: leídos sus adaptadores
 - Sin ajustes de tamaño de página ni tiempo de espera, y sin "probar conexión": "Leer ahora" hace de prueba.
 - Sin el diagnóstico de un equipo en Defender (`lookup`) ni el detalle de por qué se excluyó cada uno.
 
-Falta: Greenbone.
+Greenbone: la lectura automática carga el último reporte terminado de cada tarea, por páginas, como si se subiera
+a mano. No lee destinos ni versión (V8 usa los equipos del propio reporte). Falta el acceso por SSH (`gvm-cli` sobre el
+socket), que es el que usa el entorno East: necesita la librería `ssh2`.
 
 ## 4. Lo que falta leer a fondo
 

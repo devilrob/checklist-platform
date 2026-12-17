@@ -216,7 +216,7 @@ describe('reading Active Directory automatically', () => {
   const current = async () => ((await admin.call('GET', '/api/inventory/sources')).body as { source: string; current: { fileName: string; kept: number; uploadedBy: string }; automatic?: { state: string; error: string } | null }[])[0]!;
 
   beforeAll(() => {
-    useConnections({ http: async () => { throw new Error('not used'); }, activeDirectory: (settings, password) => ({ computers: () => { asked.push({ server: settings.server, password }); return answer(); } }) });
+    useConnections({ greenbone: async () => { throw new Error('not used'); }, http: async () => { throw new Error('not used'); }, activeDirectory: (settings, password) => ({ computers: () => { asked.push({ server: settings.server, password }); return answer(); } }) });
   });
   afterAll(async () => {
     useConnections();
@@ -288,6 +288,7 @@ describe('reading the other systems automatically', () => {
 
   beforeAll(() => {
     useConnections({
+      greenbone: async () => { throw new Error('not used'); },
       activeDirectory: () => ({ computers: async () => [] }),
       http: async (call) => {
         const url = new URL(call.url);
@@ -313,6 +314,26 @@ describe('reading the other systems automatically', () => {
     expect(secrets).toEqual(['not-a-real-secret', 'not-a-real-secret']);
     expect((await admin.call('GET', '/api/inventory/assets?q=def-1')).body.total).toBe(1);
     expect(JSON.stringify(await sql('select * from audit_events'))).not.toContain('not-a-real-secret');
+  });
+
+  it('loads Greenbone reports by itself, once', async () => {
+    const id = '11111111-2222-3333-4444-555555555555';
+    useConnections({
+      activeDirectory: () => ({ computers: async () => [] }),
+      http: async () => { throw new Error('not used'); },
+      greenbone: async () => ({
+        close: () => {},
+        send: async (command) => {
+          if (command.startsWith('<authenticate')) return '<authenticate_response status="200"/>';
+          if (command.startsWith('<get_tasks')) return `<get_tasks_response status="200"><task id="auto"><name>Automatic</name><last_report><report id="${id}"><scan_end>2026-12-02T10:00:00Z</scan_end></report></last_report></task></get_tasks_response>`;
+          return `<get_reports_response status="200"><report id="${id}"><report id="${id}"><scan_run_status>Done</scan_run_status><task id="auto"><name>Automatic</name></task><scan_end>2026-12-02T10:00:00Z</scan_end><hosts><count>1</count></hosts><host><ip>10.9.9.9</ip></host><results/><result_count><filtered>0</filtered></result_count></report></report></get_reports_response>`;
+        },
+      }),
+    });
+    await switchOn('greenbone', { host: 'scanner.example.test', username: 'reader' }, 'not-a-real-secret');
+    expect(await read('greenbone')).toMatchObject({ state: 'ok', count: 1 });
+    expect(await read('greenbone')).toMatchObject({ state: 'ok', count: 0 });
+    expect((await admin.call('GET', '/api/inventory/vulnerabilities/reports')).body).toContainEqual(expect.objectContaining({ taskName: 'Automatic', uploadedBy: 'automatic' }));
   });
 
   it('says a secret is missing, and refuses an address that is not a server', async () => {
