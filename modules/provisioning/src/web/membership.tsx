@@ -1,4 +1,4 @@
-import { api, Button, Card, Field, Notice, Page, Table, TextArea } from '@platform/ui';
+import { api, Button, Card, Field, Notice, Page, Select, Table, TextArea } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -41,6 +41,7 @@ function Review({ permissions }: { permissions: string[] }) {
   const [query, setQuery] = useState('');
   const [cloudQuery, setCloudQuery] = useState('');
   const [filter, setFilter] = useState('');
+  const [show, setShow] = useState('all');
   const [operator, setOperator] = useState({ username: '', password: '' });
   const canChange = permissions.includes('provisioning.change');
   const look = useMutation({ mutationFn: (refresh: boolean) => api<ReviewAnswer>('POST', '/api/provisioning/membership/review', { identity: identity.trim(), refresh }), onSuccess: (body) => { setAnswer(body); setPending(null); found.reset(); foundCloud.reset(); people.reset(); } });
@@ -66,7 +67,11 @@ function Review({ permissions }: { permissions: string[] }) {
   const begin = (next: Omit<Pending, 'identity' | 'mode'>) => { setPending({ ...next, identity: answer!.user.sam, mode: answer!.mode }); setReason(''); setPassword(''); setOperator({ username: '', password: '' }); setAttempt(crypto.randomUUID()); apply.reset(); };
   // In live mode a directory whose switch is off offers nothing to press.
   const may = (source: 'ad' | 'graph') => canChange && answer !== null && (answer.mode !== 'live' || (source === 'ad' ? answer.writes.ad : answer.writes.cloud));
-  const match = (row: Membership) => row.name.toLowerCase().includes(filter.trim().toLowerCase());
+  const shows: Record<string, (row: Membership) => boolean> = {
+    all: () => true, direct: (row) => row.relation === 'direct', inherited: (row) => row.relation === 'inherited',
+    protected: (row) => row.blocked !== null, removable: (row) => row.removable,
+  };
+  const match = (row: Membership) => row.name.toLowerCase().includes(filter.trim().toLowerCase()) && (shows[show] ?? shows.all!)(row);
   const everything = [...(answer?.ad ?? []), ...(answer?.cloud ?? [])];
   const heldIds = new Set((answer?.cloud ?? []).map((entry) => entry.resourceId.toLowerCase()));
   const needsOperator = pending !== null && pending.mode === 'live' && pending.membership.source === 'ad';
@@ -108,9 +113,13 @@ function Review({ permissions }: { permissions: string[] }) {
             {t('provisioning.accountAd')}: {state(answer.account.enabled)}
             {answer.cloud && <> · {t('provisioning.accountCloud')}: {state(answer.account.cloudEnabled)} · {answer.account.licenses === null ? t('provisioning.licensesUnknown') : t('provisioning.licenses', { count: answer.account.licenses })}</>}
           </p>
+          {answer.exchange.status !== 'off' && <Notice tone={answer.exchange.status === 'ready' ? 'success' : 'info'}>{t(`provisioning.exchangeState.${answer.exchange.status}`)}</Notice>}
           {answer.mode === 'live' && canChange && (!answer.writes.ad || !answer.writes.cloud) && <Notice tone="info">{t('provisioning.writesOff', { where: [!answer.writes.ad && 'Active Directory', !answer.writes.cloud && 'Microsoft 365'].filter(Boolean).join(', ') })}</Notice>}
           <div className="flex flex-wrap items-end gap-3">
             <Field label={t('provisioning.filter')} value={filter} onChange={(event) => setFilter(event.target.value)} />
+            <Select label={t('provisioning.showOnly')} value={show} onChange={(event) => setShow(event.target.value)}>
+              {Object.keys(shows).map((key) => <option key={key} value={key}>{t(`provisioning.showKinds.${key}`)}</option>)}
+            </Select>
             <span className="text-sm opacity-80">{t('provisioning.summary', { total: everything.length, direct: everything.filter((row) => row.relation === 'direct').length, removable: everything.filter((row) => row.removable).length })}</span>
           </div>
           <Table_ title={t('provisioning.adGroups')} rows={answer.ad.filter(match)} canChange={may('ad')} onRemove={(membership) => begin({ membership, action: 'remove' })} />

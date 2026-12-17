@@ -20,7 +20,7 @@ import {
   type TaskRow, isExchangeKind, type AllowedGroup, type PrivilegedListInput, privilegedListSchema } from './model.js';
 import { recommend, scopeChoices } from './recommend.js';
 import { requests, tasks } from './schema.js';
-import { inspect, normalize, judge } from './service.js';
+import { inspect, normalize, judge, operatorAllowed } from './service.js';
 import { CREDENTIAL_SECRET, GRAPH_SECRET, operatorSecret, passwordSecret, PRIVILEGED_KEY, readPrivileged, readSettings } from './store.js';
 
 export { manifest } from './manifest.js';
@@ -378,6 +378,7 @@ class ProvisioningController {
     // Real accounts are made with the person's own administrator account, checked before anything is saved.
     if (!simulated) {
       if (!operator) throw new UnprocessableEntityException({ error: 'operator_required' });
+      if (!operatorAllowed(settings, operator.username)) throw new UnprocessableEntityException({ error: 'operator_not_allowed' });
       const accepted = await this.asking(() => limited(this.db, `adcred|${session.userId}`, () => directory.checkCredential(operator)));
       if (!accepted) {
         await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'provisioning.operator.rejected', detail: { account: operator.username }, requestId });

@@ -48,10 +48,14 @@ export const settingsSchema = z.object({
   /** Changes to memberships made by hand on the review screen; each directory is switched on apart. */
   adMembershipWrites: z.boolean(),
   cloudMembershipWrites: z.boolean(),
+  /** Which administrator accounts may be used to make changes: `*` stands for any letters, so `*admin` allows names ending in admin. Empty allows any. */
+  operatorPattern: z.string().trim().max(100).regex(/^[A-Za-z0-9._\-@\\*]*$/, 'invalid_pattern').default(''),
+  /** Wait for the Microsoft 365 license before the cloud groups are given. */
+  waitForLicense: z.boolean().default(true),
 });
 export type Settings = z.infer<typeof settingsSchema>;
 export const DEFAULT_SETTINGS: Settings = {
-  mode: 'simulated', server: '', baseDn: '', defaultOu: '', upnSuffix: '', company: '', credentialUsername: '', protectedGroups: [], powershellPath: '', retentionMonths: 60, graphTenantId: '', graphClientId: '', exchangeAppId: '', exchangeOrganization: '', exchangeThumbprint: '', exchangeWrites: false, adMembershipWrites: false, cloudMembershipWrites: false,
+  mode: 'simulated', server: '', baseDn: '', defaultOu: '', upnSuffix: '', company: '', credentialUsername: '', protectedGroups: [], powershellPath: '', retentionMonths: 60, graphTenantId: '', graphClientId: '', exchangeAppId: '', exchangeOrganization: '', exchangeThumbprint: '', exchangeWrites: false, adMembershipWrites: false, cloudMembershipWrites: false, operatorPattern: '', waitForLicense: true,
 };
 
 /** The most groups one plan holds. What is chosen by itself stops here: the rest is offered, never silently cut or refused. */
@@ -296,6 +300,8 @@ export interface Recommendations {
 // ---- Activity and health ----
 
 export type ActivityView = 'all' | 'people' | 'automatic';
+/** Filters of the activity list: text in the event, the person or the target, and whether it went well. */
+export interface ActivityFilters { q?: string; result?: 'ok' | 'failed' }
 export interface ActivityList {
   summary: { days: number; requests: Record<string, number>; changes: Record<string, number>; lastPerson: { actor: string; at: string } | null };
   items: { id: number; at: string; actor: string; action: string; detail: Record<string, unknown> }[];
@@ -335,6 +341,8 @@ export interface ReviewSnapshot {
   account: { enabled: boolean | null; cloudEnabled: boolean | null; licenses: number | null };
   /** Shared mailboxes from what was last read from Exchange. Only an `ok` read proves that there are none. */
   mailboxes: { status: MailboxView['status']; syncedAt: string | null; items: import('./mailbox.js').PersonMailbox[]; unread: number };
+  /** Whether Exchange has set this person up yet (read only); `off` when Exchange is not connected. */
+  exchange: { status: 'off' | 'ready' | 'not_provisioned' | 'unavailable'; mailbox: boolean };
 }
 export interface ReviewAnswer extends ReviewSnapshot {
   readAt: string;

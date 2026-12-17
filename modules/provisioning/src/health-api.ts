@@ -8,7 +8,7 @@ import { connections } from './directory.js';
 import { readProbe } from './health.js';
 import { exchangeConfigured, readCache, sourceOf, statusOf } from './mailbox-sync.js';
 import { manifest } from './manifest.js';
-import { type ActivityList, type ActivityView, type CheckAnswer, type Health, PAGE_SIZE } from './model.js';
+import { type ActivityFilters, type ActivityList, type ActivityView, type CheckAnswer, type Health, PAGE_SIZE } from './model.js';
 import { changes, requests, tasks } from './schema.js';
 import { textOf } from './service.js';
 import { GRAPH_SECRET, readPrivileged, readSettings, CREDENTIAL_SECRET } from './store.js';
@@ -24,10 +24,17 @@ class HealthController {
 
   @Get('activity')
   @Permission('provisioning.manage')
-  async activity(@Query('view') viewText: string | undefined, @Query('page') pageText: string | undefined, @Session() session: CurrentSession): Promise<ActivityList> {
+  async activity(@Query('view') viewText: string | undefined, @Query('page') pageText: string | undefined, @Query() filters: ActivityFilters, @Session() session: CurrentSession): Promise<ActivityList> {
     const view: ActivityView = viewText === 'people' || viewText === 'automatic' ? viewText : 'all';
     const page = Math.max(1, Math.floor(Number(pageText)) || 1);
-    const where = and(eq(auditEvents.orgId, session.orgId), like(auditEvents.action, 'provisioning.%'), view === 'people' ? not(automatic) : view === 'automatic' ? automatic : undefined);
+    const text = (filters.q ?? '').trim().slice(0, 100).replace(/[\\%_]/g, (char) => `\\${char}`);
+    const failed = sql`(${auditEvents.action} like '%.failed' or ${auditEvents.action} like '%.rejected' or ${auditEvents.action} like '%.uncertain')`;
+    const where = and(
+      eq(auditEvents.orgId, session.orgId), like(auditEvents.action, 'provisioning.%'), view === 'people' ? not(automatic) : view === 'automatic' ? automatic : undefined,
+      // The event, the person who did it and the target (inside the detail) are all searched.
+      text ? sql`(${auditEvents.action} ilike ${`%${text}%`} or ${auditEvents.actor} ilike ${`%${text}%`} or ${auditEvents.target} ilike ${`%${text}%`} or ${auditEvents.detail}::text ilike ${`%${text}%`})` : undefined,
+      filters.result === 'failed' ? failed : filters.result === 'ok' ? not(failed) : undefined,
+    );
     const [{ total }] = await this.db.select({ total: count() }).from(auditEvents).where(where) as [{ total: number }];
     const rows = await this.db.select().from(auditEvents).where(where).orderBy(desc(auditEvents.id)).limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE);
     const since = sql`now() - make_interval(days => ${RECENT_DAYS})`;

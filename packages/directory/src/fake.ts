@@ -1,4 +1,4 @@
-import type { Exchange, ExchangeGrant, MailboxRead, ExchangeProbe } from './exchange.js';
+import type { Exchange, ExchangeGrant, MailboxRead, ExchangeProbe, Recipient } from './exchange.js';
 import type { GraphOutcome } from './graph.js';
 import { cnFromDn } from './naming.js';
 import { type AdMemberships, type CreatedUser, type Directory, DirectoryError, type DirectoryGroup, type DirectoryUser, type GroupResult, type NewUser, type OrganizationalUnit, type ProfileScope, type DirectoryCredential } from './types.js';
@@ -158,6 +158,16 @@ export class FakeExchange implements Exchange {
   async probe(): Promise<ExchangeProbe> {
     if (this.failWith) throw this.failWith;
     return structuredClone(this.probed);
+  }
+
+  /** What Exchange knows of each person, by address (lower case); anyone not listed is not set up yet. */
+  recipients = new Map<string, Recipient>();
+  asked: string[] = [];
+
+  async recipient(user: string): Promise<Recipient> {
+    if (this.failWith) throw this.failWith;
+    this.asked.push(user);
+    return structuredClone(this.recipients.get(user.toLowerCase()) ?? { found: false, mailbox: false, type: '', hidden: false });
   }
 
   async sharedMailboxes(): Promise<MailboxRead> {
