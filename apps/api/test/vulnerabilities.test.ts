@@ -520,3 +520,29 @@ describe('rules for devices the scanner did not cover', () => {
     await admin.call('PUT', `${base}/notes`, { entries: entries.map((entry: { key: string }) => ({ key: entry.key, note: '' })) });
   });
 });
+
+describe('reports with their duration and severity, and devices that keep coming back', () => {
+  it('lists how long each scan took and how many results it gave of each severity', async () => {
+    await load(report({ task: 'task-dur', end: '2027-02-01T03:00:00Z', hosts: ['10.0.0.1'], results: [
+      { id: 'a', host: '10.0.0.1', oid: 901, severity: 9.8 }, { id: 'b', host: '10.0.0.1', oid: 902, severity: 5 }, { id: 'c', host: '10.0.0.1', oid: 903, severity: 0 },
+    ] }));
+    const reports = (await admin.call('GET', '/api/inventory/vulnerabilities/reports')).body as { taskId: string; durationSeconds: number | null; severity: Record<string, number>; resultCount: number }[];
+    const mine = reports.find((entry) => entry.taskId === 'task-dur')!;
+    expect(mine.durationSeconds).toBe(62 * 86400 + 2 * 3600);
+    expect(mine.severity).toEqual({ critical: 1, high: 0, medium: 1, low: 0, log: 1 });
+  });
+
+  it('finds the devices uncovered the same way in three or more reports, and how often each scanner could be trusted', async () => {
+    const [org] = await sql<{ id: string }>('select id from organizations limit 1');
+    await sql('delete from inventory_coverage_snapshots');
+    for (let day = 0; day < 4; day += 1) {
+      const uncovered = [{ key: 'SRV-9', name: 'SRV-9', category: 'NO_REPORT_HOST_EVIDENCE' }, ...(day < 2 ? [{ key: 'LPT-9', name: 'LPT-9', category: 'STALE' }] : [])];
+      await sql("insert into inventory_coverage_snapshots (org_id, at, total, covered, by_scope, uncovered, health) values ($1, now() - ($2 || ' days')::interval, 10, 8, '{}', $3, $4)", [org!.id, String(3 - day), JSON.stringify(uncovered), JSON.stringify({ server: day === 3 ? 'incomplete' : 'healthy' })]);
+    }
+    const rows = (await admin.call('GET', '/api/inventory/vulnerabilities/recurring-exceptions?days=30')).body as { name: string; count: number; stillUncovered: boolean }[];
+    expect(rows).toEqual([expect.objectContaining({ name: 'SRV-9', count: 4, stillUncovered: true })]);
+    const history = (await admin.call('GET', '/api/inventory/vulnerabilities/scanner-history?days=30')).body;
+    expect(history.scopes).toEqual([{ scope: 'server', snapshots: 4, healthy: 3, degraded: 0, incomplete: 1, unknown: 0 }]);
+    expect((await viewer.call('GET', '/api/inventory/vulnerabilities/recurring-exceptions')).status).toBe(403);
+  });
+});

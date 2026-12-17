@@ -1,10 +1,21 @@
 import type { Db } from '@platform/db';
 import { and, eq } from 'drizzle-orm';
+import { bucketOf } from './lifecycle.js';
 import { hostsComplete, type ScanReport } from './greenbone.js';
 import { hostMatcher, reconcile } from './reconcile.js';
 import { scanReports } from './schema.js';
 import { loadAssets, readSettings } from './store.js';
 import { recordCoverage } from './coverage-trend.js';
+
+/** How many results the report gave of each severity; the ones with none are information only. */
+export function severityOf(results: { severity: number }[]): Record<string, number> {
+  const counts: Record<string, number> = { critical: 0, high: 0, medium: 0, low: 0, log: 0 };
+  for (const result of results) {
+    const bucket = bucketOf(result.severity) ?? 'log';
+    counts[bucket] = (counts[bucket] ?? 0) + 1;
+  }
+  return counts;
+}
 
 export type LoadedReport = { row: typeof scanReports.$inferSelect; alreadyLoaded: boolean };
 
@@ -23,7 +34,7 @@ export async function loadReport(db: Db, orgId: string, report: ScanReport, file
     const [row] = await tx.insert(scanReports).values({
       orgId, externalId: report.externalId, taskId: report.taskId, taskName: report.taskName, scanStart: report.scanStart ? new Date(report.scanStart) : null, scanEnd,
       fileName, uploadedBy, hosts: report.hosts.map((host) => ({ ...host, key: match(host.ip, host.hostname) })), hostsComplete: hostsComplete(report),
-      resultCount: report.results.length, outcome: {},
+      resultCount: report.results.length, outcome: {}, severity: severityOf(report.results),
     }).onConflictDoNothing().returning();
     // A report loaded at the same moment by someone else was applied by them.
     if (!row) return null;

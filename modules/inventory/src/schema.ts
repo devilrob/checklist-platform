@@ -35,6 +35,8 @@ export const scanReports = pgTable('inventory_scan_reports', {
   hostsComplete: boolean('hosts_complete').notNull(),
   resultCount: integer('result_count').notNull(),
   outcome: jsonb('outcome').$type<Record<string, number>>().notNull(),
+  /** Results by severity as the report gave them; "log" is information only. */
+  severity: jsonb('severity').$type<Record<string, number>>().notNull().default({}),
 }, (table) => [uniqueIndex('inventory_scan_reports_task_end').on(table.orgId, table.taskId, table.scanEnd)]);
 
 export interface Risk {
@@ -153,6 +155,10 @@ export const coverageSnapshots = pgTable('inventory_coverage_snapshots', {
   total: integer('total').notNull(),
   covered: integer('covered').notNull(),
   byScope: jsonb('by_scope').$type<Record<string, { total: number; covered: number }>>().notNull(),
+  /** The devices without a valid scan at that moment and how, so the ones that keep coming back can be found. */
+  uncovered: jsonb('uncovered').$type<{ key: string; name: string; category: string }[]>().notNull().default([]),
+  /** How healthy the newest report of each kind of device was at that moment. */
+  health: jsonb('health').$type<Record<string, string>>().notNull().default({}),
 }, (table) => [uniqueIndex('inventory_coverage_snapshots_report').on(table.orgId, table.reportId), index('inventory_coverage_snapshots_at').on(table.orgId, table.at)]);
 
 /** One report asked for: who, when, from which uploads, the workbook as it was, and what happened to the email. */
