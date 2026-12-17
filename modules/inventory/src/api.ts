@@ -26,6 +26,7 @@ import { NotesController } from './notes-api.js';
 import { ConnectorsController } from './connectors-api.js';
 import { VulnerabilitiesController } from './vulnerabilities-api.js';
 import { ReportRunsController } from './report-runs-api.js';
+import { ExceptionPolicyController } from './exception-policy-api.js';
 
 export { manifest } from './manifest.js';
 export { migrations } from './migrations.js';
@@ -234,11 +235,13 @@ class InventoryController {
         throw new BadRequestException({ error: 'invalid_pattern', pattern });
       }
     }
-    await writeSetting(this.db, session.orgId, SETTINGS_KEY, input);
+    // The rules for uncovered devices change only through their own screen, which keeps their version.
+    const saved = { ...input, exceptionPolicy: (await readSettings(this.db, session.orgId)).exceptionPolicy };
+    await writeSetting(this.db, session.orgId, SETTINGS_KEY, saved);
     await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'inventory.settings.saved', requestId });
-    return input;
+    return saved;
   }
 }
 
-@Module({ controllers: [InventoryController, VulnerabilitiesController, InsightsController, NotesController, ConnectorsController, ReportRunsController] })
+@Module({ controllers: [InventoryController, VulnerabilitiesController, InsightsController, NotesController, ConnectorsController, ReportRunsController, ExceptionPolicyController] })
 export class InventoryModule {}

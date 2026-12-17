@@ -452,3 +452,71 @@ describe('settings', () => {
     expect((await admin.call('GET', '/api/inventory/settings')).body.vulnerabilities.confirmations).toBe(1);
   });
 });
+
+describe('rules for devices the scanner did not cover', () => {
+  const base = '/api/inventory/vulnerabilities/exception-policy';
+  const read = async () => (await admin.call('GET', base)).body;
+
+  it('counts the devices by how they were not covered, and starts with the defaults', async () => {
+    const view = await read();
+    const coverage = (await admin.call('GET', '/api/inventory/vulnerabilities/coverage?pageSize=200')).body.items as { state: string }[];
+    expect(view.policy.policyVersion).toBe(1);
+    expect(view.counts.STALE).toBe(coverage.filter((row) => row.state === 'stale').length);
+    expect(view.counts.NO_REPORT_HOST_EVIDENCE).toBe(coverage.filter((row) => row.state === 'not_scanned').length);
+    expect(view.counts.SCAN_INCOMPLETE).toBe(coverage.filter((row) => row.state === 'unknown').length);
+    expect(view.capabilities.categories).toHaveLength(4);
+    expect((await viewer.call('GET', base)).status).toBe(403);
+  });
+
+  it('refuses a rule that asks for a note nobody could write, and raises the version only when the report would change', async () => {
+    const { policy } = await read();
+    const bad = { ...policy, categories: { ...policy.categories, STALE: { ...policy.categories.STALE, generationBehavior: 'require_meaningful_note', requiredNotesMode: 'required', noteScope: 'disabled' } } };
+    expect((await admin.call('PUT', base, bad)).status).toBe(400);
+    expect((await operator.call('PUT', base, policy)).status).toBe(403);
+    expect((await admin.call('PUT', base, policy)).body.policyVersion).toBe(1);
+    const changed = { ...policy, categories: { ...policy.categories, NO_REPORT_HOST_EVIDENCE: { ...policy.categories.NO_REPORT_HOST_EVIDENCE, generationBehavior: 'informational' } } };
+    expect((await admin.call('PUT', base, changed)).body.policyVersion).toBe(2);
+    expect((await admin.call('POST', `${base}/quick/reset`)).body.policyVersion).toBe(3);
+    expect((await admin.call('POST', `${base}/quick/nonsense`)).status).toBe(400);
+    expect((await read()).policy.categories.NO_REPORT_HOST_EVIDENCE.generationBehavior).toBe('warn');
+  });
+
+  it('keeps the rules when the general settings are saved again', async () => {
+    const settings = (await admin.call('GET', '/api/inventory/settings')).body;
+    await admin.call('POST', `${base}/quick/hide_summary`);
+    const version = (await read()).policy.policyVersion;
+    await admin.call('PUT', '/api/inventory/settings', settings);
+    expect((await read()).policy).toMatchObject({ policyVersion: version, categories: { STALE: { showInSummary: false } } });
+    await admin.call('POST', `${base}/quick/reset`);
+  });
+
+  it('holds the report back until the devices that need a meaningful note have one, and asks for a yes when it only warns', async () => {
+    await sql("update inventory_scan_reports set scan_end = scan_end - interval '400 days'");
+    const general = (await admin.call('GET', '/api/inventory/settings')).body;
+    await admin.call('PUT', '/api/inventory/settings', { ...general, notes: { ...general.notes, requireBeforeReport: false } });
+    const { policy } = await read();
+    const strict = { ...policy, categories: { ...policy.categories, STALE: { ...policy.categories.STALE, generationBehavior: 'require_meaningful_note', requiredNotesMode: 'required', noteScope: 'individual_assets' } } };
+    expect((await admin.call('PUT', base, strict)).status).toBe(200);
+    const notes = (await admin.call('GET', `${base}/notes`)).body;
+    const stale = notes.items.filter((item: { category: string }) => item.category === 'STALE');
+    expect(stale.length).toBeGreaterThan(0);
+    expect(notes.check.allowed).toBe(false);
+    const held = await admin.call('GET', '/api/inventory/export.xlsx');
+    expect(held.status).toBe(409);
+    expect(held.body.error).toBe('coverage_notes_required');
+    expect((await admin.call('PUT', `${base}/notes`, { entries: [{ key: stale[0].key, note: 'n/a' }] })).status).toBe(400);
+    expect((await admin.call('PUT', `${base}/notes`, { entries: [{ key: 'COV|STALE|nobody', note: 'A reason that explains it' }] })).status).toBe(400);
+    expect((await viewer.call('PUT', `${base}/notes`, { entries: [{ key: stale[0].key, note: 'A reason that explains it' }] })).status).toBe(403);
+    const entries = stale.map((item: { key: string }) => ({ key: item.key, note: 'Scanner credentials expired; rescan booked for next week' }));
+    expect((await admin.call('PUT', `${base}/notes`, { entries })).status).toBe(200);
+    expect((await admin.call('GET', `${base}/notes`)).body.check.allowed).toBe(true);
+    expect((await admin.download('/api/inventory/export.xlsx')).status).toBe(200);
+    expect((await admin.call('PUT', base, { ...policy, categories: { ...policy.categories, STALE: { ...policy.categories.STALE, generationBehavior: 'warn' } } })).status).toBe(200);
+    const warned = await admin.call('GET', '/api/inventory/export.xlsx');
+    expect(warned.status).toBe(409);
+    expect(warned.body.error).toBe('confirmation_required');
+    expect((await admin.download('/api/inventory/export.xlsx?confirm=1')).status).toBe(200);
+    await admin.call('POST', `${base}/quick/reset`);
+    await admin.call('PUT', `${base}/notes`, { entries: entries.map((entry: { key: string }) => ({ key: entry.key, note: '' })) });
+  });
+});

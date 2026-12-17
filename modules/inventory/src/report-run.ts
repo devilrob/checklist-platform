@@ -3,7 +3,7 @@ import type { Db } from '@platform/db';
 import { and, eq } from 'drizzle-orm';
 import { noteItems } from './notes.js';
 import { overview } from './overview.js';
-import { buildWorkbook, ReportBlocked } from './report-build.js';
+import { buildWorkbook, CoverageHeld, ReportBlocked } from './report-build.js';
 import { monthlyName, reportMonth } from './report-name.js';
 import { type MailFacts, renderBody, reportSubject } from './report-mail.js';
 import { findings, reportRuns } from './schema.js';
@@ -56,8 +56,9 @@ export async function runReport(context: Pick<TaskContext, 'db' | 'orgId' | 'sec
     await audit(db, { orgId, actor: 'system', action: 'inventory.report.ready', target: runId, detail: { devices: built.devices, findings: built.findings }, requestId });
   } catch (error) {
     const blocked = error instanceof ReportBlocked;
-    await finish({ status: 'failed', error: blocked ? `notes_required:${error.count}` : 'failed' });
-    await audit(db, { orgId, actor: 'system', action: 'inventory.report.failed', target: runId, detail: { reason: blocked ? 'notes_required' : 'error' }, requestId });
+    const held = error instanceof CoverageHeld;
+    await finish({ status: 'failed', error: blocked ? `notes_required:${error.count}` : held ? `coverage_notes_required:${error.check.blockers.reduce((sum, entry) => sum + entry.count, 0)}` : 'failed' });
+    await audit(db, { orgId, actor: 'system', action: 'inventory.report.failed', target: runId, detail: { reason: blocked ? 'notes_required' : held ? 'coverage_notes_required' : 'error' }, requestId });
   }
 }
 
