@@ -48,6 +48,9 @@ const en = {
       defender: 'Reads the machines of Defender for Endpoint. The application needs Machine.Read.All. Leave tenant and client empty to use the ones of Intune.',
     },
     secrets: { ad: 'Password', locationLogic: 'API key', manageEngine: 'API token', intune: 'Client secret', sophos: 'Client secret', defender: 'Client secret' },
+    choices: {
+      windows: 'Windows', ios: 'iOS / iPadOS', macos: 'macOS', android: 'Android', linux: 'Linux', other: 'Other', good: 'Good', suspicious: 'Suspicious', bad: 'Bad', unknown: 'Unknown', onboarded: 'Onboarded', canBeOnboarded: 'Can be onboarded', unsupported: 'Unsupported', insufficientInfo: 'Not enough information', windowsClient: 'Windows (computers)', windowsServer: 'Windows Server', Active: 'Active', Inactive: 'Inactive', ImpairedCommunication: 'Impaired communication', NoSensorData: 'No sensor data', NoSensorDataImpairedCommunication: 'No sensor data, impaired communication',
+    },
     fields: {
       server: 'Domain controller', baseDn: 'Where to look', credentialUsername: 'Account', baseUrl: 'Address (https)', accountId: 'Account ID', appName: 'Application name', operationPath: 'Operation path',
       typeFilters: 'Types to bring', statusFilters: 'States to bring', verifyTls: 'Check the server certificate', trustedCa: 'Certificate authority (PEM)', tenantId: 'Tenant ID', clientId: 'Client ID', platforms: 'Platforms',
@@ -132,6 +135,9 @@ const es: typeof en = {
       defender: 'Lee las máquinas de Defender for Endpoint. La aplicación necesita Machine.Read.All. Deja tenant y client vacíos para usar los de Intune.',
     },
     secrets: { ad: 'Contraseña', locationLogic: 'Clave de API', manageEngine: 'Token de API', intune: 'Secreto de cliente', sophos: 'Secreto de cliente', defender: 'Secreto de cliente' },
+    choices: {
+      windows: 'Windows', ios: 'iOS / iPadOS', macos: 'macOS', android: 'Android', linux: 'Linux', other: 'Otros', good: 'Buena', suspicious: 'Sospechosa', bad: 'Mala', unknown: 'Desconocida', onboarded: 'Incorporado', canBeOnboarded: 'Se puede incorporar', unsupported: 'No compatible', insufficientInfo: 'Sin información suficiente', windowsClient: 'Windows (computadoras)', windowsServer: 'Windows Server', Active: 'Activo', Inactive: 'Inactivo', ImpairedCommunication: 'Comunicación deficiente', NoSensorData: 'Sin datos del sensor', NoSensorDataImpairedCommunication: 'Sin datos del sensor, comunicación deficiente',
+    },
     fields: {
       server: 'Controlador de dominio', baseDn: 'Dónde buscar', credentialUsername: 'Cuenta', baseUrl: 'Dirección (https)', accountId: 'ID de cuenta', appName: 'Nombre de la aplicación', operationPath: 'Ruta de la operación',
       typeFilters: 'Tipos que traer', statusFilters: 'Estados que traer', verifyTls: 'Comprobar el certificado del servidor', trustedCa: 'Autoridad certificadora (PEM)', tenantId: 'Tenant ID', clientId: 'Client ID', platforms: 'Plataformas',
