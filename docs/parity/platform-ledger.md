@@ -78,24 +78,24 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | tools/normalize-from-kv.mjs | 5 | 1-5 | read |
 | tools/prune.mjs | 317 | 1-317 | read |
 | public/app.js | 3748 | 1-400,401-800,801-1200,1201-1600,1601-2000,2001-2400,2401-2800,2801-3200,3201-3600,3601-3748 | read |
-| public/csrf.js | 116 | | unread |
-| public/login.js | 97 | | unread |
-| public/2fa.js | 47 | | unread |
-| public/setup.js | 106 | | unread |
-| public/mobile.js | 53 | | unread |
-| public/ux-icons.js | 221 | | unread |
-| public/shared/js/api-client.js | 53 | | unread |
-| public/shared/js/busy-manager.js | 41 | | unread |
-| public/shared/js/error-manager.js | 25 | | unread |
-| public/shared/js/session-idle.js | 67 | | unread |
-| public/shared/js/shell.js | 169 | | unread |
-| public/shared/js/toast-manager.js | 42 | | unread |
-| public/system-dashboard/dashboard.js | 163 | | unread |
-| public/index.html | 63 | | unread |
-| public/login.html | 49 | | unread |
-| public/2fa.html | 71 | | unread |
-| public/setup.html | 83 | | unread |
-| public/system-dashboard/index.html | 81 | | unread |
+| public/csrf.js | 116 | 1-116 | read |
+| public/login.js | 97 | 1-97 | read |
+| public/2fa.js | 47 | 1-47 | read |
+| public/setup.js | 106 | 1-106 | read |
+| public/mobile.js | 53 | 1-53 | read |
+| public/ux-icons.js | 221 | 1-221 | read |
+| public/shared/js/api-client.js | 53 | 1-53 | read |
+| public/shared/js/busy-manager.js | 41 | 1-41 | read |
+| public/shared/js/error-manager.js | 25 | 1-25 | read |
+| public/shared/js/session-idle.js | 67 | 1-67 | read |
+| public/shared/js/shell.js | 169 | 1-169 | read |
+| public/shared/js/toast-manager.js | 42 | 1-42 | read |
+| public/system-dashboard/dashboard.js | 163 | 1-163 | read |
+| public/index.html | 63 | 1-63 | read |
+| public/login.html | 49 | 1-49 | read |
+| public/2fa.html | 71 | 1-71 | read |
+| public/setup.html | 83 | 1-83 | read |
+| public/system-dashboard/index.html | 81 | 1-81 | read |
 
 ## Functions
 
@@ -709,7 +709,7 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | PL-615 | public/app.js:21 | `dialog`: construye el diálogo de aviso de inactividad a mano con estilos en línea | improve | | | | read |
 | PL-616 | public/app.js:37 | `expire`: cierra la sesión por inactividad y reintenta si no se confirma | keep | | | | read |
 | PL-617 | public/app.js:64 | `$`: atajo para querySelector | drop | | | | read |
-| PL-618 | public/app.js:65 | `$`: atajo para querySelectorAll | drop | | | | read |
+| PL-618 | public/app.js:65 | `$$`: atajo para querySelectorAll | drop | | | | read |
 | PL-619 | public/app.js:66 | `escapeHtml`: escapa HTML (copia 1 de ~10 en V7) | drop | | | | read |
 | PL-620 | public/app.js:74 | `rawHtml`: marca un texto como HTML ya seguro para la plantilla | drop | | | | read |
 | PL-621 | public/app.js:75 | `html`: plantilla etiquetada que escapa los valores | drop | | | | read |
@@ -858,91 +858,91 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | PL-764 | public/app.js:3557 | `showPage`: muestra una página local | moved | | | | read |
 | PL-765 | public/app.js:3605 | `ensureTableWrap`: envuelve tablas anchas con scroll | improve | | | | read |
 | PL-766 | public/app.js:3619 | `initialize`: arranque: tema, configuración, modo, usuario, redirige a login, inactividad, pestañas, hash | improve | | | | read |
-| PL-767 | public/csrf.js:13 | `isPublicAuthMutator` | | | | | unread |
-| PL-768 | public/csrf.js:23 | `init` | | | | | unread |
-| PL-769 | public/csrf.js:29 | `getToken` | | | | | unread |
-| PL-770 | public/csrf.js:49 | `safeFetch` | | | | | unread |
-| PL-771 | public/csrf.js:75 | `getJSON` | | | | | unread |
-| PL-772 | public/csrf.js:82 | `postJSON` | | | | | unread |
-| PL-773 | public/csrf.js:90 | `postForm` | | | | | unread |
-| PL-774 | public/csrf.js:95 | `jsonOrThrow` | | | | | unread |
-| PL-775 | public/login.js:1 | `$` | | | | | unread |
-| PL-776 | public/login.js:2 | `msg` | | | | | unread |
-| PL-777 | public/login.js:14 | `loadBrandAndMode` | | | | | unread |
-| PL-778 | public/login.js:34 | `doLogin` | | | | | unread |
-| PL-779 | public/login.js:40 | `submit` | | | | | unread |
-| PL-780 | public/2fa.js:1 | `$` | | | | | unread |
-| PL-781 | public/2fa.js:2 | `msg` | | | | | unread |
-| PL-782 | public/2fa.js:8 | `fetchSetup` | | | | | unread |
-| PL-783 | public/2fa.js:18 | `enable2FA` | | | | | unread |
-| PL-784 | public/2fa.js:26 | `disable2FA` | | | | | unread |
-| PL-785 | public/2fa.js:38 | `run` | | | | | unread |
-| PL-786 | public/2fa.js:39 | `task` | | | | | unread |
-| PL-787 | public/setup.js:1 | `$` | | | | | unread |
-| PL-788 | public/setup.js:2 | `show` | | | | | unread |
-| PL-789 | public/setup.js:3 | `setStep` | | | | | unread |
-| PL-790 | public/setup.js:13 | `msg` | | | | | unread |
-| PL-791 | public/setup.js:19 | `render` | | | | | unread |
-| PL-792 | public/setup.js:27 | `state` | | | | | unread |
-| PL-793 | public/setup.js:44 | `fetchQR` | | | | | unread |
-| PL-794 | public/setup.js:52 | `enable2FA` | | | | | unread |
-| PL-795 | public/setup.js:61 | `changePwd` | | | | | unread |
-| PL-796 | public/setup.js:71 | `finish` | | | | | unread |
-| PL-797 | public/setup.js:93 | `handle` | | | | | unread |
-| PL-798 | public/setup.js:96 | `run` | | | | | unread |
-| PL-799 | public/mobile.js:3 | `throttle` | | | | | unread |
-| PL-800 | public/mobile.js:5 | `enhanceTables` | | | | | unread |
-| PL-801 | public/mobile.js:23 | `tabsScrollHint` | | | | | unread |
-| PL-802 | public/mobile.js:26 | `update` | | | | | unread |
-| PL-803 | public/mobile.js:37 | `watchNewTables` | | | | | unread |
-| PL-804 | public/ux-icons.js:108 | `injectSprite` | | | | | unread |
-| PL-805 | public/ux-icons.js:117 | `createIcon` | | | | | unread |
-| PL-806 | public/ux-icons.js:128 | `getOverride` | | | | | unread |
-| PL-807 | public/ux-icons.js:133 | `applyRule` | | | | | unread |
-| PL-808 | public/ux-icons.js:142 | `isKB` | | | | | unread |
-| PL-809 | public/ux-icons.js:176 | `decorateTabs` | | | | | unread |
-| PL-810 | public/ux-icons.js:191 | `decorateButtons` | | | | | unread |
-| PL-811 | public/ux-icons.js:205 | `decorateSearch` | | | | | unread |
-| PL-812 | public/shared/js/api-client.js:4 | `readableError` | | | | | unread |
-| PL-813 | public/shared/js/api-client.js:10 | `parseResponse` | | | | | unread |
-| PL-814 | public/shared/js/api-client.js:25 | `request` | | | | | unread |
-| PL-815 | public/shared/js/api-client.js:35 | `getJSON` | | | | | unread |
-| PL-816 | public/shared/js/api-client.js:39 | `postJSON` | | | | | unread |
-| PL-817 | public/shared/js/busy-manager.js:5 | `setBusy` | | | | | unread |
-| PL-818 | public/shared/js/busy-manager.js:25 | `withButton` | | | | | unread |
-| PL-819 | public/shared/js/error-manager.js:4 | `message` | | | | | unread |
-| PL-820 | public/shared/js/error-manager.js:10 | `report` | | | | | unread |
-| PL-821 | public/shared/js/session-idle.js:8 | `read` | | | | | unread |
-| PL-822 | public/shared/js/session-idle.js:11 | `write` | | | | | unread |
-| PL-823 | public/shared/js/session-idle.js:17 | `restart` | | | | | unread |
-| PL-824 | public/shared/js/session-idle.js:19 | `clear` | | | | | unread |
-| PL-825 | public/shared/js/session-idle.js:24 | `mark` | | | | | unread |
-| PL-826 | public/shared/js/session-idle.js:33 | `createMonitor` | | | | | unread |
-| PL-827 | public/shared/js/session-idle.js:39 | `check` | | | | | unread |
-| PL-828 | public/shared/js/session-idle.js:52 | `signOut` | | | | | unread |
-| PL-829 | public/shared/js/shell.js:33 | `moduleEnabled` | | | | | unread |
-| PL-830 | public/shared/js/shell.js:38 | `createLink` | | | | | unread |
-| PL-831 | public/shared/js/shell.js:47 | `moduleTabIcon` | | | | | unread |
-| PL-832 | public/shared/js/shell.js:51 | `ensureGlobalShell` | | | | | unread |
-| PL-833 | public/shared/js/shell.js:84 | `ensureMainContainer` | | | | | unread |
-| PL-834 | public/shared/js/shell.js:91 | `normalizeLegacyModuleTabs` | | | | | unread |
-| PL-835 | public/shared/js/shell.js:108 | `ensureSubtitle` | | | | | unread |
-| PL-836 | public/shared/js/shell.js:119 | `ensureInspectIdfTabs` | | | | | unread |
-| PL-837 | public/shared/js/shell.js:152 | `bootShell` | | | | | unread |
-| PL-838 | public/shared/js/toast-manager.js:4 | `container` | | | | | unread |
-| PL-839 | public/shared/js/toast-manager.js:20 | `show` | | | | | unread |
-| PL-840 | public/system-dashboard/dashboard.js:27 | `text` | | | | | unread |
-| PL-841 | public/system-dashboard/dashboard.js:31 | `formatBytes` | | | | | unread |
-| PL-842 | public/system-dashboard/dashboard.js:36 | `formatUptime` | | | | | unread |
-| PL-843 | public/system-dashboard/dashboard.js:43 | `setList` | | | | | unread |
-| PL-844 | public/system-dashboard/dashboard.js:60 | `block` | | | | | unread |
-| PL-845 | public/system-dashboard/dashboard.js:73 | `ackAlert` | | | | | unread |
-| PL-846 | public/system-dashboard/dashboard.js:78 | `resolveAlert` | | | | | unread |
-| PL-847 | public/system-dashboard/dashboard.js:83 | `renderAlert` | | | | | unread |
-| PL-848 | public/system-dashboard/dashboard.js:102 | `showError` | | | | | unread |
-| PL-849 | public/system-dashboard/dashboard.js:109 | `load` | | | | | unread |
-| PL-850 | public/system-dashboard/dashboard.js:110 | `run` | | | | | unread |
-| PL-851 | public/system-dashboard/dashboard.js:124 | `renderOverview` | | | | | unread |
+| PL-767 | public/csrf.js:13 | `isPublicAuthMutator`: dice si la URL es el inicio de sesión local, que no lleva token CSRF | platform | | | | read |
+| PL-768 | public/csrf.js:23 | `init`: pide el primer token CSRF y lo guarda | platform | | | | read |
+| PL-769 | public/csrf.js:29 | `getToken`: obtiene el token CSRF y comparte la petición en curso | platform | | | | read |
+| PL-770 | public/csrf.js:49 | `safeFetch`: fetch que añade X-CSRF-Token a mutaciones y reintenta una vez con 403 | platform | | | | read |
+| PL-771 | public/csrf.js:75 | `getJSON`: GET que devuelve JSON o texto | platform | | | | read |
+| PL-772 | public/csrf.js:82 | `postJSON`: POST de JSON | platform | | | | read |
+| PL-773 | public/csrf.js:90 | `postForm`: POST de formulario sin Content-Type manual | platform | | | | read |
+| PL-774 | public/csrf.js:95 | `jsonOrThrow`: lee la respuesta y lanza error con código, detalles y estado (copia 2 de la misma función) | platform | | | | read |
+| PL-775 | public/login.js:1 | `$`: atajo querySelector (copia) | drop | | | | read |
+| PL-776 | public/login.js:2 | `msg`: muestra mensaje con color por tipo | improve | | | | read |
+| PL-777 | public/login.js:14 | `loadBrandAndMode`: pide nombre del proyecto y modo (local o AD) y los pinta | platform | | | | read |
+| PL-778 | public/login.js:34 | `doLogin`: envía usuario, contraseña y código TOTP; manda a setup si hay onboarding, pide 2FA si falta, y reinicia el contador de inactividad | platform | | | | read |
+| PL-779 | public/login.js:40 | `submit`: acción de envío con botón ocupado | improve | | | | read |
+| PL-780 | public/2fa.js:1 | `$`: atajo querySelector (copia) | drop | | | | read |
+| PL-781 | public/2fa.js:2 | `msg`: muestra mensaje con color por tipo (copia) | improve | | | | read |
+| PL-782 | public/2fa.js:8 | `fetchSetup`: genera el QR de 2FA pidiendo contraseña y código actual | platform | | | | read |
+| PL-783 | public/2fa.js:18 | `enable2FA`: activa 2FA con el código de la app | platform | | | | read |
+| PL-784 | public/2fa.js:26 | `disable2FA`: desactiva 2FA con contraseña y código actual | platform | | | | read |
+| PL-785 | public/2fa.js:38 | `run`: ejecuta una acción con botón ocupado y error visible | improve | | | | read |
+| PL-786 | public/2fa.js:39 | `task`: tarea que captura el error de la acción | drop | | | | read |
+| PL-787 | public/setup.js:1 | `$`: atajo querySelector (copia) | drop | | | | read |
+| PL-788 | public/setup.js:2 | `show`: muestra u oculta una tarjeta y la hace inerte | improve | | | | read |
+| PL-789 | public/setup.js:3 | `setStep`: marca el paso actual y la barra de progreso del asistente de primer inicio | improve | | | | read |
+| PL-790 | public/setup.js:13 | `msg`: muestra mensaje con color (copia) | improve | | | | read |
+| PL-791 | public/setup.js:19 | `render`: decide el paso: 2FA, contraseña o terminar | platform | | | | read |
+| PL-792 | public/setup.js:27 | `state`: lee el estado de onboarding; si no hay manda a la página principal | platform | | | | read |
+| PL-793 | public/setup.js:44 | `fetchQR`: genera el QR de 2FA del primer inicio | platform | | | | read |
+| PL-794 | public/setup.js:52 | `enable2FA`: activa 2FA en el primer inicio | platform | | | | read |
+| PL-795 | public/setup.js:61 | `changePwd`: cambia la contraseña inicial y exige que coincidan | platform | | | | read |
+| PL-796 | public/setup.js:71 | `finish`: cierra el onboarding y reinicia la inactividad | platform | | | | read |
+| PL-797 | public/setup.js:93 | `handle`: conecta un botón con su mensaje y botón ocupado | improve | | | | read |
+| PL-798 | public/setup.js:96 | `run`: ejecuta la acción con captura de error | drop | | | | read |
+| PL-799 | public/mobile.js:3 | `throttle`: limita la frecuencia de una función | improve | | | | read |
+| PL-800 | public/mobile.js:5 | `enhanceTables`: pone el encabezado en cada celda para mostrar tablas apiladas en móvil (720 px) | improve | | | | read |
+| PL-801 | public/mobile.js:23 | `tabsScrollHint`: indica si la barra de pestañas se puede desplazar | improve | | | | read |
+| PL-802 | public/mobile.js:26 | `update`: actualiza esos indicadores | improve | | | | read |
+| PL-803 | public/mobile.js:37 | `watchNewTables`: vigila tablas nuevas con un observador del DOM | improve | | | | read |
+| PL-804 | public/ux-icons.js:108 | `injectSprite`: inserta el sprite de iconos en la página | improve | | | | read |
+| PL-805 | public/ux-icons.js:117 | `createIcon`: crea un icono SVG desde el sprite | improve | | | | read |
+| PL-806 | public/ux-icons.js:128 | `getOverride`: lee un icono forzado con data-ic | improve | | | | read |
+| PL-807 | public/ux-icons.js:133 | `applyRule`: pone el icono a un botón o pestaña | improve | | | | read |
+| PL-808 | public/ux-icons.js:142 | `isKB`: detecta la pestaña de Knowledge Base por texto | drop | | | | read |
+| PL-809 | public/ux-icons.js:176 | `decorateTabs`: pone iconos a pestañas por palabras del texto, incluyendo ping y heartbeat | drop | | | | read |
+| PL-810 | public/ux-icons.js:191 | `decorateButtons`: pone iconos a botones por palabras en español e inglés | drop | | | | read |
+| PL-811 | public/ux-icons.js:205 | `decorateSearch`: pone icono al buscador de KB | drop | | | | read |
+| PL-812 | public/shared/js/api-client.js:4 | `readableError`: extrae un mensaje legible de un error | platform | | | | read |
+| PL-813 | public/shared/js/api-client.js:10 | `parseResponse`: lee la respuesta y lanza error con estado y contenido | platform | | | | read |
+| PL-814 | public/shared/js/api-client.js:25 | `request`: petición con CSRF si el ayudante existe | platform | | | | read |
+| PL-815 | public/shared/js/api-client.js:35 | `getJSON`: GET de JSON | platform | | | | read |
+| PL-816 | public/shared/js/api-client.js:39 | `postJSON`: POST de JSON | platform | | | | read |
+| PL-817 | public/shared/js/busy-manager.js:5 | `setBusy`: pone o quita un botón en modo ocupado con etiqueta y aria-busy | platform | | | | read |
+| PL-818 | public/shared/js/busy-manager.js:25 | `withButton`: ejecuta una acción con el botón bloqueado y evita doble clic | platform | | | | read |
+| PL-819 | public/shared/js/error-manager.js:4 | `message`: devuelve el mensaje de un error | platform | | | | read |
+| PL-820 | public/shared/js/error-manager.js:10 | `report`: muestra el error en un aviso y lo registra en consola | platform | | | | read |
+| PL-821 | public/shared/js/session-idle.js:8 | `read`: lee un valor de actividad del almacenamiento del navegador | platform | | | | read |
+| PL-822 | public/shared/js/session-idle.js:11 | `write`: guarda un valor de actividad | platform | | | | read |
+| PL-823 | public/shared/js/session-idle.js:17 | `restart`: reinicia el contador de inactividad al iniciar sesión | platform | | | | read |
+| PL-824 | public/shared/js/session-idle.js:19 | `clear`: limpia el registro de actividad | platform | | | | read |
+| PL-825 | public/shared/js/session-idle.js:24 | `mark`: marca actividad; ignora entradas posteriores al límite, como despertar el equipo | platform | | | | read |
+| PL-826 | public/shared/js/session-idle.js:33 | `createMonitor`: monitor de inactividad con aviso previo y expiración | platform | | | | read |
+| PL-827 | public/shared/js/session-idle.js:39 | `check`: revisa si hay que avisar o expirar | platform | | | | read |
+| PL-828 | public/shared/js/session-idle.js:52 | `signOut`: cierra sesión y confirma con el servidor que nadie está conectado | platform | | | | read |
+| PL-829 | public/shared/js/shell.js:33 | `moduleEnabled`: dice si un módulo está activo en la configuración pública | platform | | | | read |
+| PL-830 | public/shared/js/shell.js:38 | `createLink`: crea un enlace de navegación global | improve | | | | read |
+| PL-831 | public/shared/js/shell.js:47 | `moduleTabIcon`: icono de pestaña de módulo | drop | | | | read |
+| PL-832 | public/shared/js/shell.js:51 | `ensureGlobalShell`: pone la barra global (marca Checklist Pro, lista fija de 4 módulos) en las páginas de módulo fuera de un iframe | improve | | | | read |
+| PL-833 | public/shared/js/shell.js:84 | `ensureMainContainer`: marca el contenedor principal | drop | | | | read |
+| PL-834 | public/shared/js/shell.js:91 | `normalizeLegacyModuleTabs`: unifica las clases de subpestañas antiguas | drop | | | | read |
+| PL-835 | public/shared/js/shell.js:108 | `ensureSubtitle`: añade el subtítulo de página | improve | | | | read |
+| PL-836 | public/shared/js/shell.js:119 | `ensureInspectIdfTabs`: pone las pestañas de Inspect IDF por código | moved | | | | read |
+| PL-837 | public/shared/js/shell.js:152 | `bootShell`: arranca la barra global y quita la navegación antigua | drop | | | | read |
+| PL-838 | public/shared/js/toast-manager.js:4 | `container`: crea el contenedor de avisos | platform | | | | read |
+| PL-839 | public/shared/js/toast-manager.js:20 | `show`: muestra un aviso de 4,5 s (error o info) con estilos en línea; usa unref en el navegador, que no existe | improve | | | | read |
+| PL-840 | public/system-dashboard/dashboard.js:27 | `text`: muestra unknown si el valor está vacío | drop | | | | read |
+| PL-841 | public/system-dashboard/dashboard.js:31 | `formatBytes`: convierte bytes a MB | drop | | | | read |
+| PL-842 | public/system-dashboard/dashboard.js:36 | `formatUptime`: convierte segundos a horas y minutos | drop | | | | read |
+| PL-843 | public/system-dashboard/dashboard.js:43 | `setList`: pinta una lista o No recent entries | improve | | | | read |
+| PL-844 | public/system-dashboard/dashboard.js:60 | `block`: bloque de título y detalle | improve | | | | read |
+| PL-845 | public/system-dashboard/dashboard.js:73 | `ackAlert`: reconoce una alerta | keep | | | | read |
+| PL-846 | public/system-dashboard/dashboard.js:78 | `resolveAlert`: resuelve una alerta | keep | | | | read |
+| PL-847 | public/system-dashboard/dashboard.js:83 | `renderAlert`: pinta una alerta con severidad, conteo y botones Acknowledge y Resolve | keep | | | | read |
+| PL-848 | public/system-dashboard/dashboard.js:102 | `showError`: muestra el error en aviso y barra de estado | improve | | | | read |
+| PL-849 | public/system-dashboard/dashboard.js:109 | `load`: recarga el panorama con botón ocupado | keep | | | | read |
+| PL-850 | public/system-dashboard/dashboard.js:110 | `run`: ejecuta la carga | drop | | | | read |
+| PL-851 | public/system-dashboard/dashboard.js:124 | `renderOverview`: pinta el panorama: estado, tiempo en marcha, memoria, alertas, módulos, errores, auditoría, peticiones lentas, riesgo de dependencias, operaciones, CSRF, SMTP y plan SQLite | improve | | | | read |
 | PL-852 | server.js:18 | `SESSION_IDLE_MINUTES`: inactividad de sesión configurable por entorno, 480 min por defecto; define la vida de la cookie y del almacén | improve | | | | read |
 | PL-853 | server.js:84 | `suscripciones al bus de eventos`: auth.failed se audita como permission.denied, rate_limit.hit como bloqueo y todo module.* como éxito, con requestId y correlationId | improve | | | | read |
 | PL-854 | server.js:121 | `carpetas data y uploads`: se crean al arrancar si faltan | drop | | | | read |
@@ -1070,3 +1070,18 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | PL-976 | public/app.js:3681 | arranque al cargar la página: inicia CSRF y luego initialize; si falla muestra Network Watch o Checklist | improve | | | | read |
 | PL-977 | public/app.js:3693 | capa de ocupado: pantalla Guardando checklist durante POST /api/submission por parche global de fetch | moved | | | | read |
 | PL-978 | public/app.js:3654 | enlaces antiguos #ping, #fill, #editor y #checklist:editor se redirigen a la pestaña nueva | drop | | | | read |
+| PL-979 | public/login.js:8 | `cleanUrl`: quita la cadena de consulta de login.html para no dejar datos en la URL | keep | | | | read |
+| PL-980 | public/login.js:87 | arranque de login: aplica tema, engancha el envío antes de cargar para que un clic rápido no envíe el formulario nativo | keep | | | | read |
+| PL-981 | public/setup.js:89 | arranque del asistente: aplica el tema y conecta los cuatro botones | keep | | | | read |
+| PL-982 | public/ux-icons.js:4 | `SPRITE`: 17 iconos SVG dentro del código; el otro sprite icons.svg lo duplica | improve | | | | read |
+| PL-983 | public/ux-icons.js:150 | reglas ICON_TABS e ICON_BTNS que adivinan el icono por el texto del botón; falla al traducir la interfaz | drop | | | | read |
+| PL-984 | public/shared/js/session-idle.js:62 | escucha ratón, teclado, scroll y toque en todas las páginas y marcos para medir la inactividad del navegador entero | platform | | | | read |
+| PL-985 | public/shared/js/shell.js:162 | pide la configuración pública y luego arranca la barra global; las páginas de módulo la leen aparte | improve | | | | read |
+| PL-986 | public/index.html:27 | `barra de pestañas`: 10 pestañas fijas con roles escritos en el HTML (data-roles admin, fill, viewer); lista de módulos y permisos no sale de un registro | improve | | | | read |
+| PL-987 | public/index.html:12 | `carga de scripts`: versiones por parámetro ?v= a mano; DOMPurify sin versión se queda guardado 7 días | improve | | | | read |
+| PL-988 | public/index.html:15 | `encabezado`: logo, nombre, quién soy, salir y tema; todo con textos en inglés fijos | improve | | | | read |
+| PL-989 | public/index.html:45 | `pie`: versión de la aplicación | keep | | | | read |
+| PL-990 | public/login.html:21 | `formulario de login`: usuario, contraseña, código 2FA oculto hasta que se pide, mensaje de estado | improve | | | | read |
+| PL-991 | public/2fa.html:22 | `pantalla de 2FA`: pide contraseña (y código actual al reemplazar), muestra QR y secreto, activa; otro bloque desactiva con contraseña y código | improve | | | | read |
+| PL-992 | public/setup.html:24 | `asistente de primer inicio`: pasos 2FA, cambio de contraseña (12 o más caracteres con mayúscula, minúscula, número y símbolo) y terminar | keep | | | | read |
+| PL-993 | public/system-dashboard/index.html:10 | `panel operativo`: estado, tiempo en marcha, memoria, alertas, módulos, errores, auditoría, peticiones lentas, riesgo, operaciones y preparación heredada (8 paneles) | improve | | | | read |
