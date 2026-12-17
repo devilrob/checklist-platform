@@ -224,7 +224,7 @@ describe('reading Active Directory automatically', () => {
   });
 
   it('is off until an administrator switches it on, and only an administrator can', async () => {
-    expect((await admin.call('GET', base)).body).toEqual({ settings: off, status: null, hasSecret: false });
+    expect((await admin.call('GET', base)).body).toEqual({ settings: off, status: null, hasSecret: false, secrets: [] });
     expect((await admin.call('POST', `${base}/run`, {})).body).toMatchObject({ error: 'connector_off' });
     await read();
     expect(asked).toEqual([]);
@@ -236,7 +236,7 @@ describe('reading Active Directory automatically', () => {
   it('asks the worker to read, and keeps what it answers as the newest Active Directory data', async () => {
     const on = { ...off, enabled: true, server: 'dc1.example.test', credentialUsername: 'EXAMPLE\\reader' };
     expect((await admin.call('PUT', base, on)).status).toBe(200);
-    expect((await admin.call('PUT', `${base}/password`, { value: 'not-a-real-password' })).status).toBe(200);
+    expect((await admin.call('PUT', `${base}/secrets/password`, { value: 'not-a-real-password' })).status).toBe(200);
     const shown = (await admin.call('GET', base)).body;
     expect(shown.hasSecret).toBe(true);
     expect(JSON.stringify(shown)).not.toContain('not-a-real-password');
@@ -283,7 +283,7 @@ describe('reading the other systems automatically', () => {
   const settingsOf = async (source: string) => (await admin.call('GET', base(source))).body.settings;
   const switchOn = async (source: string, changes: Record<string, unknown>, secret = '') => {
     expect((await admin.call('PUT', base(source), { ...await settingsOf(source), enabled: true, ...changes })).status).toBe(200);
-    if (secret) await admin.call('PUT', `${base(source)}/password`, { value: secret });
+    if (secret) await admin.call('PUT', `${base(source)}/secrets/password`, { value: secret });
   };
 
   beforeAll(() => {

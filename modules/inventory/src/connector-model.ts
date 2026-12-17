@@ -59,8 +59,20 @@ export const CONNECTOR_SCHEMAS = {
     trustedCa: z.string().trim().max(20_000),
   }),
   greenbone: z.object({
-    enabled: z.boolean(), host: z.string().trim().max(200).regex(/^[A-Za-z0-9.-]*$/, 'invalid_server'), port: z.number().int().min(1).max(65535), username: text(200),
+    enabled: z.boolean(),
+    /** Direct GMP over TLS, or SSH to the scanner and `gvm-cli` on its local socket. */
+    transport: z.enum(['tls', 'ssh']),
+    host: z.string().trim().max(200).regex(/^[A-Za-z0-9.-]*$/, 'invalid_server'),
+    /** The TLS port of the scanner (9390). */
+    port: z.number().int().min(1).max(65535),
+    /** The Greenbone (GMP) user. */
+    username: text(200),
     verifyTls: z.boolean(), trustedCa: z.string().trim().max(20_000),
+    sshPort: z.number().int().min(1).max(65535), sshUsername: text(100), sshAuth: z.enum(['password', 'key']),
+    /** The key the server must present, as `ssh-keygen -l` shows it (SHA256:…) or as 64 hex digits. */
+    hostKey: z.string().trim().max(100).regex(/^$|^(SHA256:)?[A-Za-z0-9+/]{43}=?$|^[0-9a-fA-F]{64}$/, 'invalid_key'),
+    cliPath: z.string().trim().max(200).regex(/^\/[A-Za-z0-9._/-]*$/, 'invalid_path'),
+    socketPath: z.string().trim().max(200).regex(/^\/[A-Za-z0-9._/-]*$/, 'invalid_path'),
   }),
 } satisfies Record<ConnectorKey, z.ZodObject>;
 
@@ -77,7 +89,10 @@ export const CONNECTOR_DEFAULTS: ConnectorSettings = {
     typeFilters: ['Ethernet Switch', 'Firewall', 'Laptop', 'PDU', 'POS Windows', 'Server', 'UPS', 'VM Server', 'Desktop'], statusFilters: ['In Active Use'],
   },
   manageEngine: { enabled: false, baseUrl: '', verifyTls: true, trustedCa: '' },
-  greenbone: { enabled: false, host: '', port: 9390, username: '', verifyTls: true, trustedCa: '' },
+  greenbone: {
+    enabled: false, transport: 'tls', host: '', port: 9390, username: '', verifyTls: true, trustedCa: '',
+    sshPort: 22, sshUsername: '', sshAuth: 'password', hostKey: '', cliPath: '/usr/bin/gvm-cli', socketPath: '/run/gvmd/gvmd.sock',
+  },
 };
 
 /** A saved secret is for the place it was typed for: changing any of these forgets it. */
@@ -88,12 +103,15 @@ export const SECRET_BOUND_TO: { [Key in ConnectorKey]: (keyof ConnectorSettings[
   defender: ['tenantId', 'clientId'],
   locationLogic: ['baseUrl', 'accountId'],
   manageEngine: ['baseUrl', 'verifyTls', 'trustedCa'],
-  greenbone: ['host', 'port', 'username', 'verifyTls', 'trustedCa'],
+  greenbone: ['transport', 'host', 'port', 'username', 'verifyTls', 'trustedCa', 'sshPort', 'sshUsername', 'sshAuth', 'socketPath'],
 };
 
 export const settingKey = (source: ConnectorKey) => `inventory.connector.${source}`;
 export const statusKey = (source: ConnectorKey) => `inventory.connector.${source}.status`;
-export const secretName = (source: ConnectorKey) => `inventory.${source}.password`;
+/** What each connection keeps secret: a single password or key, except Greenbone over SSH, which needs three. */
+export const SECRET_SLOTS = { greenbone: ['password', 'ssh', 'passphrase'] } as const;
+export const slotsOf = (source: ConnectorKey): readonly string[] => (source === 'greenbone' ? SECRET_SLOTS.greenbone : ['password']);
+export const secretName = (source: ConnectorKey, slot = 'password') => `inventory.${source}.${slot}`;
 
 export interface ConnectorStatus {
   state: 'queued' | 'ok' | 'failed';
@@ -101,9 +119,25 @@ export interface ConnectorStatus {
   count: number;
   /** Why it failed; empty otherwise. */
   error: string;
+  /** Counts of what was found and left out, by name (for example `received`, `kept`, `excluded:osPlatform`). */
+  details?: Record<string, number>;
 }
 export interface ConnectorAnswer<Key extends ConnectorKey = ConnectorKey> {
   settings: ConnectorSettings[Key];
   status: ConnectorStatus | null;
   hasSecret: boolean;
+  /** Which of its secrets are saved (never their values). */
+  secrets: string[];
+}
+
+export interface ConnectionTest {
+  ok: boolean;
+  error: string;
+  /** How many devices the first page gave (tasks, for Greenbone). */
+  count: number;
+  /** The first few names, to see it is the right system. */
+  sample: string[];
+  details: Record<string, number>;
+  /** The scanner's version. */
+  version: string;
 }

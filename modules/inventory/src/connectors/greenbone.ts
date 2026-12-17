@@ -14,9 +14,11 @@ export interface GmpSession {
   send(command: string): Promise<string>;
   close(): void;
 }
-export type GmpConnect = (settings: ConnectorSettings['greenbone']) => Promise<GmpSession>;
+/** The three secrets: the Greenbone password, and for SSH the account's password or key and the key's passphrase. */
+export interface GmpSecrets { password: string; ssh: string; passphrase: string }
+export type GmpConnect = (settings: ConnectorSettings['greenbone'], secrets: GmpSecrets) => Promise<GmpSession>;
 
-const ALLOWED = new Set(['authenticate', 'get_tasks', 'get_reports']);
+const ALLOWED = new Set(['authenticate', 'get_version', 'get_tasks', 'get_reports']);
 const PAGE = 1000;
 const MAX_TASKS = 500;
 const MAX_BYTES = 50 * 1024 * 1024;
@@ -33,7 +35,7 @@ export function answerComplete(buffer: string): boolean {
   return open[0].endsWith('/>') || buffer.trimEnd().endsWith(`</${open[1]}>`);
 }
 
-export const connectGmp = (settings: ConnectorSettings['greenbone'], open: typeof connect = connect): Promise<GmpSession> => new Promise((resolve, reject) => {
+export const connectGmp = (settings: ConnectorSettings['greenbone'], _secrets?: GmpSecrets, open: typeof connect = connect): Promise<GmpSession> => new Promise((resolve, reject) => {
   let buffer = '';
   let waiting: { resolve(value: string): void; reject(error: Error): void } | null = null;
   // Once the connection fails, nothing sent afterwards would ever be answered.
@@ -95,20 +97,21 @@ async function ask(session: GmpSession, command: string): Promise<{ xml: string;
 /** A task's latest finished report, before it is fetched. */
 export interface LatestReport { taskId: string; taskName: string; reportId: string; scanEnd: string }
 
-async function latestReports(session: GmpSession): Promise<LatestReport[]> {
+async function latestReports(session: GmpSession): Promise<{ tasks: number; latest: LatestReport[] }> {
   const { answer } = await ask(session, '<get_tasks details="1" filter="rows=-1 first=1"/>');
   const tasks = list(answer.task);
   // The scanner can cap a list even when every row is asked for.
   const declared = Number(text(node(answer.task_count).filtered));
   if (Number.isFinite(declared) && tasks.length < declared) throw new ConnectorError(`Greenbone returned ${tasks.length} of ${declared} tasks. Raise its maximum rows per page.`);
   if (tasks.length > MAX_TASKS) throw new ConnectorError('Greenbone has more tasks than expected.');
-  return tasks.flatMap((task) => {
+  const latest = tasks.flatMap((task) => {
     const report = node(node(task.last_report).report);
     const reportId = String(report['@_id'] ?? '');
     // Only an identifier goes back into a command.
     if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(reportId)) return [];
     return [{ taskId: String(task['@_id'] ?? ''), taskName: text(task.name), reportId, scanEnd: isoOf(text(report.scan_end)) }];
   });
+  return { tasks: tasks.length, latest };
 }
 
 /** A whole report, read page by page: the scanner gives at most a thousand results at a time. */
@@ -138,19 +141,45 @@ async function fetchReport(session: GmpSession, reportId: string): Promise<ScanR
 }
 
 export interface GreenboneRead {
+  /** How many tasks the scanner has. */
+  tasks: number;
   reports: ScanReport[];
   /** Tasks whose latest report could not be read, with the reason. */
   failed: { taskName: string; reason: string }[];
 }
 
-/** The latest report of every task that is not loaded yet, oldest first. */
-export async function readGreenbone(settings: ConnectorSettings['greenbone'], password: string, known: (taskId: string, scanEnd: string) => boolean, open: GmpConnect): Promise<GreenboneRead> {
+async function login(settings: ConnectorSettings['greenbone'], secrets: GmpSecrets, open: GmpConnect): Promise<GmpSession> {
   if (!settings.host || !settings.username) throw new ConnectorError('The Greenbone server and user are needed.');
-  const session = await open(settings);
+  if (settings.transport === 'ssh' && !settings.sshUsername) throw new ConnectorError('The Linux account for SSH is needed.');
+  if (settings.transport === 'ssh' && !secrets.ssh) throw new ConnectorError(`The ${settings.sshAuth === 'key' ? 'private key' : 'password'} of the Linux account is missing: type it again and save.`);
+  const session = await open(settings, secrets);
   try {
-    await ask(session, `<authenticate><credentials><username>${escapeXml(settings.username)}</username><password>${escapeXml(password)}</password></credentials></authenticate>`);
-    const read: GreenboneRead = { reports: [], failed: [] };
-    for (const latest of await latestReports(session)) {
+    await ask(session, `<authenticate><credentials><username>${escapeXml(settings.username)}</username><password>${escapeXml(secrets.password)}</password></credentials></authenticate>`);
+    return session;
+  } catch (error) {
+    session.close();
+    throw error;
+  }
+}
+
+/** Connection test: signs in and counts the tasks. Nothing is stored. */
+export async function testGreenbone(settings: ConnectorSettings['greenbone'], secrets: GmpSecrets, open: GmpConnect): Promise<{ version: string; tasks: number }> {
+  const session = await login(settings, secrets, open);
+  try {
+    const { answer } = await ask(session, '<get_version/>');
+    return { version: text(answer.version), tasks: (await latestReports(session)).tasks };
+  } finally {
+    session.close();
+  }
+}
+
+/** The latest report of every task that is not loaded yet, oldest first. */
+export async function readGreenbone(settings: ConnectorSettings['greenbone'], secrets: GmpSecrets, known: (taskId: string, scanEnd: string) => boolean, open: GmpConnect): Promise<GreenboneRead> {
+  const session = await login(settings, secrets, open);
+  try {
+    const found = await latestReports(session);
+    const read: GreenboneRead = { tasks: found.tasks, reports: [], failed: [] };
+    for (const latest of found.latest) {
       if (latest.scanEnd && known(latest.taskId, latest.scanEnd)) continue;
       try {
         read.reports.push(await fetchReport(session, latest.reportId));

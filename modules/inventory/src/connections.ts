@@ -2,6 +2,7 @@ import { ActiveDirectory, type DirectoryComputer, PowerShellRunner } from '@plat
 import { join } from 'node:path';
 import type { AdConnector } from './connector-model.js';
 import { connectGmp, type GmpConnect } from './connectors/greenbone.js';
+import { connectSsh } from './connectors/greenbone-ssh.js';
 import { type Http, realHttp } from './connectors/http.js';
 
 /** What the module reads from the systems by itself. Read only: there is nothing here that writes to them. */
@@ -22,7 +23,7 @@ export const realConnections: Connections = {
     return { computers: () => directory.computers() };
   },
   http: realHttp,
-  greenbone: connectGmp,
+  greenbone: (settings, secrets) => (settings.transport === 'ssh' ? connectSsh(settings, secrets) : connectGmp(settings, secrets)),
 };
 
 let current: Connections = realConnections;
