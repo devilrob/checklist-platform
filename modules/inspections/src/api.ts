@@ -296,10 +296,10 @@ class InspectionsController {
       if (!field || !value) throw new BadRequestException({ error: 'invalid_answers' });
       return { field, value };
     });
-    // A record with no answer at all says nothing; V7 refused it too.
-    if (!chosen.length) throw new BadRequestException({ error: 'no_fields' });
     const early = refusal(known, chosen.map(({ field }) => ({ fieldId: field.id, name: field.name, label: '', color: '' })));
     if (early) throw new BadRequestException({ error: early.code, fieldId: early.fieldId });
+    // A record with no answer at all says nothing; V7 refused it too. A missing required field is named first.
+    if (!chosen.length) throw new BadRequestException({ error: 'no_fields' });
     const ids = [...new Set(input.fileIds)];
     if (ids.length > settings.maxPhotos) throw new BadRequestException({ error: 'too_many_photos' });
     const attached = ids.length
