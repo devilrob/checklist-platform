@@ -1,5 +1,8 @@
 const en = {
   title: 'Closet inspections', run: 'Inspect', history: 'History', compliance: 'Compliance', closets: 'Closets', fields: 'Fields', settings: 'Settings',
+  moveUp: 'Move up', moveDown: 'Move down', shortcuts: 'Date shortcuts', today: 'Today', last7: 'Last 7 days', last30days: 'Last 30 days', allTime: 'All',
+  addStarter: 'Add a starter set (door, cleanliness, UPS battery)', starter: { door: 'Door', cleanliness: 'Cleanliness', upsBattery: 'UPS battery', closed: 'Closed', open: 'Open', clean: 'Clean', dirty: 'Dirty', good: 'Good', replace: 'Replace' },
+  byField: 'Field', weekdaysFilter: 'Weekdays', exportExcel: 'Excel with colours', summary: 'Summary', summaryBy: 'By {{by}}', period: 'Any period', groupBy: 'Group by', trend: 'Trend', planned: 'Planned', doneCol: 'Done', bucket: { day: 'Day', week: 'Week', month: 'Month' },
   closet: 'Closet', readOnly: 'Your role can read the history but not inspect.', noClosets: 'There is no closet to inspect yet.', noClosetsAdmin: 'Add the first one under Closets.',
   doneToday: 'Inspected today: {{codes}}', nothingToday: 'Nothing inspected yet today', nextUp: 'next: {{codes}}', floorOf: 'Floor {{floor}}',
   suggested: 'This is the closet that has waited longest. Choose another one above if you need to.',
@@ -41,7 +44,7 @@ const en = {
   reportTitle: 'Report email', recipients: 'Recipients (one per line)', subject: 'Subject start', other: 'Other', unit: 'Show temperatures in', maxPhotos: 'Photos per inspection',
   retention: 'Months to keep inspections', retentionHint: 'Older ones are deleted every day.',
   errors: {
-    field_required: 'Answer every required field.', invalid_answers: 'Some answers are not valid any more. Reload and answer again.', closet_inactive: 'This closet is switched off.',
+    no_fields: 'Choose at least one value before sending.', field_required: 'Answer every required field.', invalid_answers: 'Some answers are not valid any more. Reload and answer again.', closet_inactive: 'This closet is switched off.',
     too_many_photos: 'There are more photos than allowed.', photo_missing: 'Some photos are no longer on the server. Add them again.',
     already_inspected_today: 'This closet was already inspected today.', submission_id_used: 'This was already sent with different answers. Reload the page.',
     code_in_use: 'Another closet has this code.', name_in_use: 'Another field has this name.', invalid_range: 'Choose a range of at most 62 days.',
@@ -54,6 +57,9 @@ const en = {
 
 const es: typeof en = {
   title: 'Inspecciones de closets', run: 'Inspeccionar', history: 'Historial', compliance: 'Cumplimiento', closets: 'Closets', fields: 'Campos', settings: 'Ajustes',
+  moveUp: 'Subir', moveDown: 'Bajar', shortcuts: 'Atajos de fecha', today: 'Hoy', last7: 'Últimos 7 días', last30days: 'Últimos 30 días', allTime: 'Todo',
+  addStarter: 'Agregar un juego inicial (puerta, limpieza, batería del UPS)', starter: { door: 'Puerta', cleanliness: 'Limpieza', upsBattery: 'Batería del UPS', closed: 'Cerrada', open: 'Abierta', clean: 'Limpio', dirty: 'Sucio', good: 'Buena', replace: 'Reemplazar' },
+  byField: 'Campo', weekdaysFilter: 'Días de la semana', exportExcel: 'Excel con colores', summary: 'Resumen', summaryBy: 'Por {{by}}', period: 'Cualquier período', groupBy: 'Agrupar por', trend: 'Tendencia', planned: 'Planificadas', doneCol: 'Realizadas', bucket: { day: 'Día', week: 'Semana', month: 'Mes' },
   closet: 'Closet', readOnly: 'Tu rol puede ver el historial pero no inspeccionar.', noClosets: 'Todavía no hay closets para inspeccionar.', noClosetsAdmin: 'Agrega el primero en Closets.',
   doneToday: 'Inspeccionados hoy: {{codes}}', nothingToday: 'Hoy todavía no se ha inspeccionado nada', nextUp: 'sigue: {{codes}}', floorOf: 'Piso {{floor}}',
   suggested: 'Este es el closet que lleva más tiempo sin inspección. Elige otro arriba si lo necesitas.',
@@ -95,7 +101,7 @@ const es: typeof en = {
   reportTitle: 'Correo del reporte', recipients: 'Destinatarios (uno por línea)', subject: 'Inicio del asunto', other: 'Otros', unit: 'Mostrar temperaturas en', maxPhotos: 'Fotos por inspección',
   retention: 'Meses que se guardan las inspecciones', retentionHint: 'Las más antiguas se borran cada día.',
   errors: {
-    field_required: 'Responde todos los campos obligatorios.', invalid_answers: 'Algunas respuestas ya no son válidas. Recarga y responde otra vez.', closet_inactive: 'Este closet está apagado.',
+    no_fields: 'Elige al menos un valor antes de enviar.', field_required: 'Responde todos los campos obligatorios.', invalid_answers: 'Algunas respuestas ya no son válidas. Recarga y responde otra vez.', closet_inactive: 'Este closet está apagado.',
     too_many_photos: 'Hay más fotos de las permitidas.', photo_missing: 'Algunas fotos ya no están en el servidor. Agrégalas otra vez.',
     already_inspected_today: 'Este closet ya se inspeccionó hoy.', submission_id_used: 'Esto ya se envió con otras respuestas. Recarga la página.',
     code_in_use: 'Otro closet tiene este código.', name_in_use: 'Otro campo tiene este nombre.', invalid_range: 'Elige un rango de 62 días como máximo.',
