@@ -260,119 +260,119 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | PL-157 | core/metrics.js:26 | `sanitizeRoute`: quita parámetros de la ruta y cambia números y ids hexadecimales por :id para agrupar — las métricas propias se quitaron (PL-028) | drop | yes |  |  | dropped |
 | PL-158 | core/metrics.js:33 | `inferModuleId`: deduce el módulo por el prefijo de la ruta (cuatro módulos conocidos, el resto core) — las métricas propias se quitaron (PL-028) | drop | yes |  |  | dropped |
 | PL-159 | core/metrics.js:42 | `incrementMap`: suma uno a un contador de un mapa — las métricas propias se quitaron (PL-028) | drop | yes |  |  | dropped |
-| PL-160 | core/metrics.js:47 | `pushLimited`: agrega a una lista con tope | keep | | | | read |
-| PL-161 | core/metrics.js:52 | `recordRequest`: registra una petición: total, por ruta y método, por estado y por módulo; si pasa de SLOW_REQUEST_MS (1 s) la guarda como lenta (máximo 100) y emite request.slow | improve | | | | read |
-| PL-162 | core/metrics.js:76 | `recordAuthFailure`: cuenta un fallo de acceso, lo anota como error y emite auth.failed | keep | | | | read |
-| PL-163 | core/metrics.js:83 | `recordRateLimit`: cuenta un bloqueo por límite, lo anota como error y emite rate_limit.hit | keep | | | | read |
-| PL-164 | core/metrics.js:90 | `recordBackgroundJobFailure`: cuenta un fallo de trabajo en segundo plano y emite job.failed | keep | | | | read |
-| PL-165 | core/metrics.js:96 | `recordError`: guarda un error reciente (máximo 100) con módulo, evento, ruta, ids, estado y mensaje | keep | | | | read |
-| PL-166 | core/metrics.js:109 | `recordModuleHealth`: guarda el estado de salud de cada módulo | keep | | | | read |
-| PL-167 | core/metrics.js:119 | `incrementEventCounter`: incrementa un contador de evento | keep | | | | read |
-| PL-168 | core/metrics.js:123 | `emitEvent`: emite un evento al bus sin romper si falla | drop | | | | read |
-| PL-169 | core/metrics.js:129 | `mapToObject`: convierte un mapa en objeto ordenado | drop | | | | read |
-| PL-170 | core/metrics.js:133 | `snapshot`: instantánea: inicio, tiempo activo, memoria, peticiones, lentas, fallos, errores, salud por módulo y contadores | improve | | | | read |
-| PL-171 | core/metrics.js:160 | `resetForTests`: reinicia contadores para pruebas | drop | | | | read |
-| PL-172 | core/metricsHistory.js:14 | `ensureDir`: crea la carpeta de logs | drop | | | | read |
-| PL-173 | core/metricsHistory.js:18 | `compactSnapshot`: resume una instantánea: hora, tiempo activo, memoria, total de peticiones, de errores, bloqueos, resumen de salud y alertas activas | keep | | | | read |
-| PL-174 | core/metricsHistory.js:32 | `writeSnapshot`: agrega una línea al archivo metrics-history.jsonl | improve | | | | read |
-| PL-175 | core/metricsHistory.js:40 | `start`: arranca un temporizador (cada 60 s por entorno) que escribe una instantánea; los errores se ignoran | improve | | | | read |
-| PL-176 | core/metricsHistory.js:53 | `stop`: detiene el temporizador | keep | | | | read |
-| PL-177 | core/metricsHistory.js:59 | `status`: si corre, última instantánea, ruta y tamaño | keep | | | | read |
-| PL-178 | core/metricsHistory.js:67 | `query`: lee todo el archivo, filtra por fecha, toma las últimas hasta 1000 y las devuelve de la más nueva a la más vieja (carga el archivo completo en memoria) | improve | | | | read |
-| PL-179 | core/metricsHistory.js:84 | `setHistoryPathForTests`: cambia la ruta para pruebas | drop | | | | read |
-| PL-180 | core/moduleFlags.js:126 | `envFlag`: lee una variable de entorno booleana (true, 1, yes, on, enabled y sus contrarios); si falta o es inválida usa el valor por defecto y avisa por consola | drop | | | | read |
-| PL-181 | core/moduleFlags.js:138 | `getModuleDefinition`: busca la definición de un módulo por id | drop | | | | read |
-| PL-182 | core/moduleFlags.js:147 | `moduleBasePaths`: devuelve todas las rutas que posee un módulo (basePaths si existe, si no basePath) | drop | | | | read |
-| PL-183 | core/moduleFlags.js:161 | `isModuleEnabled`: un módulo está activo al arrancar según su variable de entorno; solo decide si se carga o no | improve | | | | read |
-| PL-184 | core/moduleFlags.js:176 | `isModuleLiveEnabled`: estado en vivo: activo al arrancar Y sin apagado por el administrador; un apagado solo puede reducir, nunca activar un módulo no cargado | improve | | | | read |
-| PL-185 | core/moduleFlags.js:189 | `requiresModuleRestart`: indica que activar un módulo que no se cargó al arrancar exige reiniciar el servicio | improve | | | | read |
-| PL-186 | core/moduleFlags.js:196 | `getModuleFlags`: lista los módulos con su estado de arranque y rutas públicas | drop | | | | read |
-| PL-187 | core/moduleFlags.js:204 | `getDisabledModuleBasePaths`: rutas base de los módulos apagados al arrancar | drop | | | | read |
-| PL-188 | core/moduleFlags.js:210 | `getDisabledModuleRoutes`: rutas (base y públicas) de módulos apagados al arrancar, sin repetir | drop | | | | read |
-| PL-189 | core/moduleFlags.js:222 | `getEnabledModulePublicConfig`: mapa de módulos activos en vivo con su clave pública para el menú del navegador (alimenta /api/config/public) | improve | | | | read |
-| PL-190 | core/moduleFlags.js:232 | `getModuleFlagsLive`: lista completa para Admin > Module Management: estado al arrancar, en vivo, apagado guardado (quién y cuándo) y si requiere reinicio | improve | | | | read |
-| PL-191 | core/moduleRegistry.js:6 | `nowIso`: hora actual ISO | drop | | | | read |
-| PL-192 | core/moduleRegistry.js:10 | `normalizeStatus`: estados válidos healthy, degraded, unhealthy, unknown; cualquier otro es unknown | keep | | | | read |
-| PL-193 | core/moduleRegistry.js:15 | `normalizeHealth`: normaliza la salud de un módulo: id, nombre, rutas, estado, comprobaciones, detalle y hora | keep | | | | read |
-| PL-194 | core/moduleRegistry.js:29 | `aggregateStatus`: estado global: unhealthy si alguno lo es; degraded si alguno es degraded o unknown; si no healthy | keep | | | | read |
-| PL-195 | core/moduleRegistry.js:37 | `validateModule`: valida la definición de un módulo: objeto, id y nombre en texto, y funciones mount, health, start y stop si existen | keep | | | | read |
-| PL-196 | core/moduleRegistry.js:61 | `withTimeout`: limita una promesa a un tiempo máximo y falla con el nombre de la operación | keep | | | | read |
-| PL-197 | core/moduleRegistry.js:74 | `createModuleRegistry`: crea el registro de módulos con tiempo máximo de 2,5 s por operación y un registrador | improve | | | | read |
-| PL-198 | core/moduleRegistry.js:80 | `emitEvent`: emite un evento al bus sin romper si falla | drop | | | | read |
-| PL-199 | core/moduleRegistry.js:86 | `register`: registra un módulo (error si el id ya existe) con rutas, políticas de límite y de acceso, dependencias, almacenes y funciones de ciclo de vida | improve | | | | read |
-| PL-200 | core/moduleRegistry.js:115 | `getModule`: busca un módulo registrado | keep | | | | read |
-| PL-201 | core/moduleRegistry.js:119 | `getModules`: lista los módulos registrados con su estado montado y arrancado | keep | | | | read |
-| PL-202 | core/moduleRegistry.js:138 | `mountAll`: monta cada módulo una sola vez en la aplicación y lo registra | improve | | | | read |
-| PL-203 | core/moduleRegistry.js:147 | `startAll`: arranca cada módulo en orden con límite de tiempo; un fallo se registra, emite job.failed y no detiene a los demás | improve | | | | read |
-| PL-204 | core/moduleRegistry.js:169 | `stopAll`: detiene los módulos en orden inverso con límite de tiempo; los fallos se registran y emiten job.failed | improve | | | | read |
-| PL-205 | core/moduleRegistry.js:192 | `health`: consulta la salud de cada módulo con límite de tiempo, avisa con module.health.changed cuando cambia, y devuelve estado global, hora y módulos; un módulo sin función de salud queda unknown | improve | | | | read |
-| PL-206 | core/moduleSettings.js:23 | `getOverrides`: lee data/module-settings.json (falla si está corrupto) | improve | | | | read |
-| PL-207 | core/moduleSettings.js:27 | `getOverride`: apagado guardado de un módulo o ninguno | improve | | | | read |
-| PL-208 | core/moduleSettings.js:36 | `setOverride`: guarda o borra (con null) el apagado de un módulo con quién y cuándo | improve | | | | read |
-| PL-209 | core/operationsSchedule.js:30 | `loadSettings`: lee ajustes de operaciones: copia diaria (apagada, hora 2, conservar 14, carpeta extra) y alertas por correo (apagadas, destinatarios) | improve | | | | read |
-| PL-210 | core/operationsSchedule.js:35 | `loadState`: lee el estado de la última copia y del último aviso | keep | | | | read |
-| PL-211 | core/operationsSchedule.js:36 | `saveState`: actualiza el estado guardado | keep | | | | read |
-| PL-212 | core/operationsSchedule.js:38 | `invalid`: crea un error OPERATIONS_INVALID | drop | | | | read |
-| PL-213 | core/operationsSchedule.js:42 | `wholeNumber`: valida un entero en un rango con mensaje | keep | | | | read |
-| PL-214 | core/operationsSchedule.js:48 | `copyFolder`: valida la carpeta de copia extra: ruta completa y fuera de la carpeta de la aplicación | keep | | | | read |
-| PL-215 | core/operationsSchedule.js:57 | `saveSettings`: guarda ajustes: hasta 20 correos válidos, al menos uno si las alertas se activan, hora 0-23, copias 1-365, carpeta válida | improve | | | | read |
-| PL-216 | core/operationsSchedule.js:78 | `prune`: conserva solo las N copias programadas más recientes (solo nombres de copia programada; las manuales y de seguridad no se tocan) | keep | | | | read |
-| PL-217 | core/operationsSchedule.js:83 | `copyElsewhere`: copia el zip a otra carpeta mediante archivo parcial y renombrado, y poda ahí | keep | | | | read |
-| PL-218 | core/operationsSchedule.js:91 | `problem`: registra un error de copia y levanta una alerta crítica | keep | | | | read |
-| PL-219 | core/operationsSchedule.js:96 | `localDay`: día local como texto | drop | | | | read |
-| PL-220 | core/operationsSchedule.js:98 | `runDueBackup`: si toca (activado, hora alcanzada, no hecha hoy, sin intento en la última hora): crea la copia programada con la versión, poda y resuelve alertas; si falla guarda el error y alerta; copia a la carpeta extra si hay | improve | | | | read |
-| PL-221 | core/operationsSchedule.js:130 | `notifyAlerts`: envía un solo correo con las alertas activas no avisadas (no informativas) usando el SMTP de config.json (descifrando la contraseña); si falla guarda el error y reintenta luego; si va bien las marca avisadas | improve | | | | read |
-| PL-222 | core/operationsSchedule.js:159 | `tick`: cada 5 min: ejecuta la copia pendiente y, si las alertas están activas, evalúa y avisa; evita solaparse | improve | | | | read |
-| PL-223 | core/operationsSchedule.js:175 | `start`: arranca el temporizador de 5 min | improve | | | | read |
-| PL-224 | core/operationsSchedule.js:181 | `stop`: detiene el temporizador | keep | | | | read |
-| PL-225 | core/operationsSchedule.js:186 | `status`: ajustes y estado actuales | keep | | | | read |
-| PL-226 | core/rateLimits.js:22 | `createRateLimiter`: crea un limitador de peticiones por política con ventana y máximo; la clave es la IP canónica (sin puerto); al excederse cuenta la métrica, registra y responde 429 JSON con la política | improve | | | | read |
-| PL-227 | core/retentionManager.js:19 | `cutoffMs`: límite de fecha en milisegundos | drop | | | | read |
-| PL-228 | core/retentionManager.js:23 | `fileTimestamp`: fecha de un archivo rotado por su nombre o por su fecha de modificación | keep | | | | read |
-| PL-229 | core/retentionManager.js:30 | `rotatePath`: nombre de un archivo rotado con marca de tiempo | keep | | | | read |
-| PL-230 | core/retentionManager.js:35 | `rotateIfLarge`: rota un archivo si pasa del tamaño máximo (25 MB por defecto): lo renombra a .rotated y crea uno vacío; admite simulación | improve | | | | read |
-| PL-231 | core/retentionManager.js:51 | `cleanupOldRotations`: borra los archivos rotados más viejos que los días de retención; admite simulación | keep | | | | read |
-| PL-232 | core/retentionManager.js:70 | `runRetention`: recorre los archivos configurados: rota, borra viejos y compacta; junta errores y calcula bytes liberados; registra el resultado | improve | | | | read |
-| PL-233 | core/retentionManager.js:102 | `start`: cada hora (por entorno) ejecuta la retención | improve | | | | read |
-| PL-234 | core/retentionManager.js:115 | `stop`: detiene el temporizador | keep | | | | read |
-| PL-235 | core/retentionManager.js:121 | `status`: estado: última ejecución, configuración y tamaño de cada archivo | keep | | | | read |
-| PL-236 | core/serviceControl.js:6 | `restartSupported`: decide si reiniciar la aplicación desde la interfaz es posible: se declara con CHECKLIST_RESTART_SUPPORTED o se detecta PM2 o un proceso con canal IPC (node-windows) | improve | | | | read |
-| PL-237 | core/sessionStore.js:14 | `parsePositiveInteger`: entero positivo o valor por defecto | drop | | | | read |
-| PL-238 | core/sessionStore.js:19 | `resolveSessionDbConfig`: configura la base de sesiones: carpeta y archivo por entorno (el archivo debe ser un nombre, no una ruta), limpieza cada 15 min y vida 8 h por defecto | improve | | | | read |
-| PL-239 | core/sessionStore.js:34 | `getCookieExpiryMs`: caducidad de la cookie de una sesión | keep | | | | read |
-| PL-240 | core/sessionStore.js:45 | `callCallback`: llama un callback si existe | drop | | | | read |
-| PL-241 | core/sessionStore.js:49 | `createSessionStore`: crea el almacén de sesiones en SQLite (tabla sessions con sid, datos y caducidad) con WAL; limpia al arrancar y cada 15 min | improve | | | | read |
-| PL-242 | core/sessionStore.js:100 | `expiryFor`: caducidad de una sesión: la de la cookie o la vida por defecto | keep | | | | read |
-| PL-243 | core/sessionStore.js:104 | `get`: lee una sesión; si caducó la borra | keep | | | | read |
-| PL-244 | core/sessionStore.js:118 | `set`: guarda una sesión salvo que acabe de cerrarse (una petición iniciada antes del cierre no la resucita) | keep | | | | read |
-| PL-245 | core/sessionStore.js:130 | `touch`: solo alarga la caducidad conservando los datos guardados (la copia de la petición puede ser vieja) | keep | | | | read |
-| PL-246 | core/sessionStore.js:143 | `destroy`: borra una sesión y recuerda su id durante una hora para que peticiones en vuelo no la reescriban | keep | | | | read |
-| PL-247 | core/sessionStore.js:153 | `clear`: borra todas las sesiones con la misma protección | keep | | | | read |
-| PL-248 | core/sessionStore.js:164 | `length`: cuenta sesiones vigentes | keep | | | | read |
-| PL-249 | core/sessionStore.js:173 | `all`: lista las sesiones vigentes | improve | | | | read |
-| PL-250 | core/sessionStore.js:182 | `reapExpired`: borra caducadas y olvida los cierres recordados vencidos | keep | | | | read |
-| PL-251 | core/sessionStore.js:194 | `close`: cierra la base y el temporizador | keep | | | | read |
-| PL-252 | core/sessionStore.js:200 | `status`: motor, archivo, ruta y tabla del almacén | drop | | | | read |
-| PL-253 | core/sessionUserGuard.js:10 | `sameGroups`: compara dos listas de grupos sin importar el orden | drop | | | | read |
-| PL-254 | core/sessionUserGuard.js:14 | `createSessionUserGuard`: en cada petición de una cuenta local vuelve a leer el usuario: si ya no existe cierra la sesión (la regenera) y registra auth.session.revoked; si sus grupos cambiaron actualiza la sesión; las sesiones de AD las gobierna el directorio; una sesión antigua sin origen se considera local solo si es el usuario admin o AD está apagado | improve | | | | read |
-| PL-255 | core/smtp.js:5 | `validateSmtpConfig`: valida SMTP: servidor obligatorio, puerto 1-65535, usuario y contraseña juntos o ninguno | keep | | | | read |
-| PL-256 | core/smtp.js:17 | `buildSafeTransportOptions`: arma opciones de transporte con tiempos 10, 10 y 15 s y rechazo de certificados inválidos salvo permiso (variante distinta de la de mailProvider) | drop | | | | read |
-| PL-257 | core/smtp.js:35 | `verifyWithTimeout`: verifica la conexión con límite de tiempo (5 s) y devuelve tiempo y código de error | keep | | | | read |
-| PL-258 | core/smtp.js:62 | `safeSmtpLogPayload`: sanea una carga antes de registrarla | keep | | | | read |
-| PL-259 | core/sqliteAdapter.js:6 | `normalizeRunInfo`: normaliza el resultado de una escritura (id y cambios) | drop | | | | read |
-| PL-260 | core/sqliteAdapter.js:13 | `open`: abre una base SQLite con WAL, 5 s de espera y synchronous NORMAL, con adaptador de promesas | drop | | | | read |
-| PL-261 | core/sqliteAdapter.js:17 | `close`: cierra la base | drop | | | | read |
-| PL-262 | core/sqliteAdapter.js:21 | `run`: ejecuta una escritura con parámetros | drop | | | | read |
-| PL-263 | core/sqliteAdapter.js:24 | `get`: lee una fila | drop | | | | read |
-| PL-264 | core/sqliteAdapter.js:27 | `all`: lee todas las filas | drop | | | | read |
-| PL-265 | core/sqliteAdapter.js:30 | `exec`: ejecuta SQL libre | drop | | | | read |
-| PL-266 | core/sqliteAdapter.js:34 | `transaction`: ejecuta trabajo dentro de una transacción inmediata con commit o rollback | drop | | | | read |
-| PL-267 | core/sqliteAdapter.js:45 | `health`: estado de la base: SELECT 1, espera, journal y claves foráneas | drop | | | | read |
-| PL-268 | core/sqliteAdapter.js:57 | `migrate`: aplica migraciones pendientes registradas en schema_migrations, cada una en su transacción | drop | | | | read |
-| PL-269 | core/sqliteAdapter.js:78 | `migrationPlan`: plan de migración de las bases a otro motor (texto para el panel de estado) | drop | | | | read |
-| PL-270 | core/trustProxy.js:8 | `parseTrustProxy`: interpreta TRUST_PROXY: vacío es loopback; false apaga; verdadero, * o números de saltos se rechazan; se aceptan rangos privados con nombre o IP/CIDR válidos | keep | | | | read |
-| PL-271 | core/trustProxy.js:31 | `buildTrustProxy`: compila la lista de proxies de confianza o false si está apagado | keep | | | | read |
-| PL-272 | core/updateCenter/downloader.js:10 | `sha256Hex`: calcula el SHA256 de un buffer | drop | | | | read |
+| PL-160 | core/metrics.js:47 | `pushLimited`: agrega a una lista con tope — las métricas propias se quitaron (PL-028) | drop | yes |  |  | dropped |
+| PL-161 | core/metrics.js:52 | `recordRequest`: registra una petición: total, por ruta y método, por estado y por módulo; si pasa de SLOW_REQUEST_MS (1 s) la guarda como lenta (máximo 100) y emite request.slow — las métricas propias se quitaron (PL-028) | drop | yes |  |  | dropped |
+| PL-162 | core/metrics.js:76 | `recordAuthFailure`: cuenta un fallo de acceso, lo anota como error y emite auth.failed — las métricas propias se quitaron (PL-028) | drop | yes |  |  | dropped |
+| PL-163 | core/metrics.js:83 | `recordRateLimit`: cuenta un bloqueo por límite, lo anota como error y emite rate_limit.hit — las métricas propias se quitaron (PL-028) | drop | yes |  |  | dropped |
+| PL-164 | core/metrics.js:90 | `recordBackgroundJobFailure`: cuenta un fallo de trabajo en segundo plano y emite job.failed — las métricas propias se quitaron (PL-028) | drop | yes |  |  | dropped |
+| PL-165 | core/metrics.js:96 | `recordError`: guarda un error reciente (máximo 100) con módulo, evento, ruta, ids, estado y mensaje — las métricas propias se quitaron (PL-028) | drop | yes |  |  | dropped |
+| PL-166 | core/metrics.js:109 | `recordModuleHealth`: guarda el estado de salud de cada módulo — las métricas propias se quitaron (PL-028) | drop | yes |  |  | dropped |
+| PL-167 | core/metrics.js:119 | `incrementEventCounter`: incrementa un contador de evento — las métricas propias se quitaron (PL-028) | drop | yes |  |  | dropped |
+| PL-168 | core/metrics.js:123 | `emitEvent`: emite un evento al bus sin romper si falla — sobra al quitar las métricas | drop | eng |  |  | dropped |
+| PL-169 | core/metrics.js:129 | `mapToObject`: convierte un mapa en objeto ordenado — sobra al quitar las métricas | drop | eng |  |  | dropped |
+| PL-170 | core/metrics.js:133 | `snapshot`: instantánea: inicio, tiempo activo, memoria, peticiones, lentas, fallos, errores, salud por módulo y contadores — las métricas propias se quitaron (PL-028) | drop | yes |  |  | dropped |
+| PL-171 | core/metrics.js:160 | `resetForTests`: reinicia contadores para pruebas — sobra al quitar las métricas | drop | eng |  |  | dropped |
+| PL-172 | core/metricsHistory.js:14 | `ensureDir`: crea la carpeta de logs — el historial de métricas se quitó (PL-035) | drop | yes |  |  | dropped |
+| PL-173 | core/metricsHistory.js:18 | `compactSnapshot`: resume una instantánea: hora, tiempo activo, memoria, total de peticiones, de errores, bloqueos, resumen de salud y alertas activas — el historial de métricas se quitó (PL-035) | drop | yes |  |  | dropped |
+| PL-174 | core/metricsHistory.js:32 | `writeSnapshot`: agrega una línea al archivo metrics-history.jsonl — el historial de métricas se quitó (PL-035) | drop | yes |  |  | dropped |
+| PL-175 | core/metricsHistory.js:40 | `start`: arranca un temporizador (cada 60 s por entorno) que escribe una instantánea; los errores se ignoran — el historial de métricas se quitó (PL-035) | drop | yes |  |  | dropped |
+| PL-176 | core/metricsHistory.js:53 | `stop`: detiene el temporizador — el historial de métricas se quitó (PL-035) | drop | yes |  |  | dropped |
+| PL-177 | core/metricsHistory.js:59 | `status`: si corre, última instantánea, ruta y tamaño — el historial de métricas se quitó (PL-035) | drop | yes |  |  | dropped |
+| PL-178 | core/metricsHistory.js:67 | `query`: lee todo el archivo, filtra por fecha, toma las últimas hasta 1000 y las devuelve de la más nueva a la más vieja (carga el archivo completo en memoria) — el historial de métricas se quitó (PL-035) | drop | yes |  |  | dropped |
+| PL-179 | core/metricsHistory.js:84 | `setHistoryPathForTests`: cambia la ruta para pruebas — el historial de métricas se quitó (PL-035) | drop | yes |  |  | dropped |
+| PL-180 | core/moduleFlags.js:126 | `envFlag`: lee una variable de entorno booleana (true, 1, yes, on, enabled y sus contrarios); si falta o es inválida usa el valor por defecto y avisa por consola — los módulos se activan por organización, no por variables de entorno | drop | eng |  |  | dropped |
+| PL-181 | core/moduleFlags.js:138 | `getModuleDefinition`: busca la definición de un módulo por id — los módulos se activan por organización, no por variables de entorno | drop | eng |  |  | dropped |
+| PL-182 | core/moduleFlags.js:147 | `moduleBasePaths`: devuelve todas las rutas que posee un módulo (basePaths si existe, si no basePath) — los módulos se activan por organización, no por variables de entorno | drop | eng |  |  | dropped |
+| PL-183 | core/moduleFlags.js:161 | `isModuleEnabled`: un módulo está activo al arrancar según su variable de entorno; solo decide si se carga o no — el estado del módulo se lee de los ajustes de la organización | keep | eng | packages/core/src/modules.ts:6 |  | implemented |
+| PL-184 | core/moduleFlags.js:176 | `isModuleLiveEnabled`: estado en vivo: activo al arrancar Y sin apagado por el administrador; un apagado solo puede reducir, nunca activar un módulo no cargado — el estado del módulo se lee de los ajustes de la organización | keep | eng | packages/core/src/modules.ts:6 |  | implemented |
+| PL-185 | core/moduleFlags.js:189 | `requiresModuleRestart`: indica que activar un módulo que no se cargó al arrancar exige reiniciar el servicio — en V8 activar un módulo no necesita reiniciar | drop | eng |  |  | dropped |
+| PL-186 | core/moduleFlags.js:196 | `getModuleFlags`: lista los módulos con su estado de arranque y rutas públicas — los módulos se activan por organización, no por variables de entorno | drop | eng |  |  | dropped |
+| PL-187 | core/moduleFlags.js:204 | `getDisabledModuleBasePaths`: rutas base de los módulos apagados al arrancar — los módulos se activan por organización, no por variables de entorno | drop | eng |  |  | dropped |
+| PL-188 | core/moduleFlags.js:210 | `getDisabledModuleRoutes`: rutas (base y públicas) de módulos apagados al arrancar, sin repetir — los módulos se activan por organización, no por variables de entorno | drop | eng |  |  | dropped |
+| PL-189 | core/moduleFlags.js:222 | `getEnabledModulePublicConfig`: mapa de módulos activos en vivo con su clave pública para el menú del navegador (alimenta /api/config/public) — me devuelve los módulos activos | keep | eng | apps/api/src/controllers/auth.ts:78 |  | implemented |
+| PL-190 | core/moduleFlags.js:232 | `getModuleFlagsLive`: lista completa para Admin > Module Management: estado al arrancar, en vivo, apagado guardado (quién y cuándo) y si requiere reinicio — lista de módulos con su estado para el administrador | keep | eng | apps/api/src/controllers/settings.ts:99 |  | implemented |
+| PL-191 | core/moduleRegistry.js:6 | `nowIso`: hora actual ISO — sobra | drop | eng |  |  | dropped |
+| PL-192 | core/moduleRegistry.js:10 | `normalizeStatus`: estados válidos healthy, degraded, unhealthy, unknown; cualquier otro es unknown — para la salud ampliada (PL-012) | keep | eng | apps/api/src/controllers/health.ts:11 |  | decided |
+| PL-193 | core/moduleRegistry.js:15 | `normalizeHealth`: normaliza la salud de un módulo: id, nombre, rutas, estado, comprobaciones, detalle y hora — para la salud ampliada (PL-012) | keep | eng | apps/api/src/controllers/health.ts:11 |  | decided |
+| PL-194 | core/moduleRegistry.js:29 | `aggregateStatus`: estado global: unhealthy si alguno lo es; degraded si alguno es degraded o unknown; si no healthy — para la salud ampliada (PL-012) | keep | eng | apps/api/src/controllers/health.ts:11 |  | decided |
+| PL-195 | core/moduleRegistry.js:37 | `validateModule`: valida la definición de un módulo: objeto, id y nombre en texto, y funciones mount, health, start y stop si existen — el manifiesto de módulo está tipado en TypeScript | drop | eng |  |  | dropped |
+| PL-196 | core/moduleRegistry.js:61 | `withTimeout`: limita una promesa a un tiempo máximo y falla con el nombre de la operación — para la salud ampliada (PL-012) | keep | eng | apps/api/src/controllers/health.ts:11 |  | decided |
+| PL-197 | core/moduleRegistry.js:74 | `createModuleRegistry`: crea el registro de módulos con tiempo máximo de 2,5 s por operación y un registrador — NestJS monta, arranca y detiene los módulos | drop | eng |  |  | dropped |
+| PL-198 | core/moduleRegistry.js:80 | `emitEvent`: emite un evento al bus sin romper si falla — NestJS monta, arranca y detiene los módulos | drop | eng |  |  | dropped |
+| PL-199 | core/moduleRegistry.js:86 | `register`: registra un módulo (error si el id ya existe) con rutas, políticas de límite y de acceso, dependencias, almacenes y funciones de ciclo de vida — cada módulo se registra con su manifiesto | keep | eng | apps/api/src/modules.ts:20 |  | implemented |
+| PL-200 | core/moduleRegistry.js:115 | `getModule`: busca un módulo registrado — NestJS monta, arranca y detiene los módulos | drop | eng |  |  | dropped |
+| PL-201 | core/moduleRegistry.js:119 | `getModules`: lista los módulos registrados con su estado montado y arrancado — NestJS monta, arranca y detiene los módulos | drop | eng |  |  | dropped |
+| PL-202 | core/moduleRegistry.js:138 | `mountAll`: monta cada módulo una sola vez en la aplicación y lo registra — NestJS monta, arranca y detiene los módulos | drop | eng |  |  | dropped |
+| PL-203 | core/moduleRegistry.js:147 | `startAll`: arranca cada módulo en orden con límite de tiempo; un fallo se registra, emite job.failed y no detiene a los demás — NestJS monta, arranca y detiene los módulos | drop | eng |  |  | dropped |
+| PL-204 | core/moduleRegistry.js:169 | `stopAll`: detiene los módulos en orden inverso con límite de tiempo; los fallos se registran y emiten job.failed — NestJS monta, arranca y detiene los módulos | drop | eng |  |  | dropped |
+| PL-205 | core/moduleRegistry.js:192 | `health`: consulta la salud de cada módulo con límite de tiempo, avisa con module.health.changed cuando cambia, y devuelve estado global, hora y módulos; un módulo sin función de salud queda unknown — salud por módulo para el panel de sistema (PL-027) | improve | eng |  |  | decided |
+| PL-206 | core/moduleSettings.js:23 | `getOverrides`: lee data/module-settings.json (falla si está corrupto) — el apagado queda en ajustes por organización y en auditoría | keep | eng | apps/api/src/controllers/settings.ts:105 |  | implemented |
+| PL-207 | core/moduleSettings.js:27 | `getOverride`: apagado guardado de un módulo o ninguno — el apagado queda en ajustes por organización y en auditoría | keep | eng | apps/api/src/controllers/settings.ts:105 |  | implemented |
+| PL-208 | core/moduleSettings.js:36 | `setOverride`: guarda o borra (con null) el apagado de un módulo con quién y cuándo — el apagado queda en ajustes por organización y en auditoría | keep | eng | apps/api/src/controllers/settings.ts:105 |  | implemented |
+| PL-209 | core/operationsSchedule.js:30 | `loadSettings`: lee ajustes de operaciones: copia diaria (apagada, hora 2, conservar 14, carpeta extra) y alertas por correo (apagadas, destinatarios) — pantalla de copias programadas: hora, cuántas conservar, carpeta extra y avisos; hoy el worker tiene hora y cantidad fijas | improve | eng |  |  | decided |
+| PL-210 | core/operationsSchedule.js:35 | `loadState`: lee el estado de la última copia y del último aviso — la última copia se ve en el estado del sistema | keep | eng | apps/api/src/controllers/system.ts:17 |  | implemented |
+| PL-211 | core/operationsSchedule.js:36 | `saveState`: actualiza el estado guardado — el estado sale de los archivos de copia | drop | eng |  |  | dropped |
+| PL-212 | core/operationsSchedule.js:38 | `invalid`: crea un error OPERATIONS_INVALID — sobra | drop | eng |  |  | dropped |
+| PL-213 | core/operationsSchedule.js:42 | `wholeNumber`: valida un entero en un rango con mensaje — pantalla de copias programadas: hora, cuántas conservar, carpeta extra y avisos; hoy el worker tiene hora y cantidad fijas | improve | eng |  |  | decided |
+| PL-214 | core/operationsSchedule.js:48 | `copyFolder`: valida la carpeta de copia extra: ruta completa y fuera de la carpeta de la aplicación — pantalla de copias programadas: hora, cuántas conservar, carpeta extra y avisos; hoy el worker tiene hora y cantidad fijas | improve | eng |  |  | decided |
+| PL-215 | core/operationsSchedule.js:57 | `saveSettings`: guarda ajustes: hasta 20 correos válidos, al menos uno si las alertas se activan, hora 0-23, copias 1-365, carpeta válida — pantalla de copias programadas: hora, cuántas conservar, carpeta extra y avisos; hoy el worker tiene hora y cantidad fijas | improve | eng |  |  | decided |
+| PL-216 | core/operationsSchedule.js:78 | `prune`: conserva solo las N copias programadas más recientes (solo nombres de copia programada; las manuales y de seguridad no se tocan) — solo se podan las copias programadas | keep | eng | packages/ops/src/backup.ts:63 |  | implemented |
+| PL-217 | core/operationsSchedule.js:83 | `copyElsewhere`: copia el zip a otra carpeta mediante archivo parcial y renombrado, y poda ahí — copiar también a otra carpeta, con archivo parcial y renombrado | keep | eng |  |  | decided |
+| PL-218 | core/operationsSchedule.js:91 | `problem`: registra un error de copia y levanta una alerta crítica — un fallo de copia levanta una alerta crítica (PL-032) | keep | eng |  |  | decided |
+| PL-219 | core/operationsSchedule.js:96 | `localDay`: día local como texto — pg-boss usa cron | drop | eng |  |  | dropped |
+| PL-220 | core/operationsSchedule.js:98 | `runDueBackup`: si toca (activado, hora alcanzada, no hecha hoy, sin intento en la última hora): crea la copia programada con la versión, poda y resuelve alertas; si falla guarda el error y alerta; copia a la carpeta extra si hay — V8 ya hace la copia diaria a las 2:00 y poda a 14; faltan hora configurable y alerta si falla | improve | eng | apps/worker/src/worker.ts:74 |  | decided |
+| PL-221 | core/operationsSchedule.js:130 | `notifyAlerts`: envía un solo correo con las alertas activas no avisadas (no informativas) usando el SMTP de config.json (descifrando la contraseña); si falla guarda el error y reintenta luego; si va bien las marca avisadas — un correo con las alertas activas no avisadas, con el SMTP de la organización | keep | eng |  |  | decided |
+| PL-222 | core/operationsSchedule.js:159 | `tick`: cada 5 min: ejecuta la copia pendiente y, si las alertas están activas, evalúa y avisa; evita solaparse — pg-boss programa los trabajos; no hay temporizador propio | drop | eng |  |  | dropped |
+| PL-223 | core/operationsSchedule.js:175 | `start`: arranca el temporizador de 5 min — pg-boss programa los trabajos; no hay temporizador propio | drop | eng |  |  | dropped |
+| PL-224 | core/operationsSchedule.js:181 | `stop`: detiene el temporizador — pg-boss programa los trabajos; no hay temporizador propio | drop | eng |  |  | dropped |
+| PL-225 | core/operationsSchedule.js:186 | `status`: ajustes y estado actuales — el estado va en el panel de sistema | drop | eng |  |  | dropped |
+| PL-226 | core/rateLimits.js:22 | `createRateLimiter`: crea un limitador de peticiones por política con ventana y máximo; la clave es la IP canónica (sin puerto); al excederse cuenta la métrica, registra y responde 429 JSON con la política — V8 solo limita el inicio de sesión; falta un límite por política sobre el resto de la API | improve | eng |  |  | decided |
+| PL-227 | core/retentionManager.js:19 | `cutoffMs`: límite de fecha en milisegundos — sin archivos de registro que rotar | drop | eng |  |  | dropped |
+| PL-228 | core/retentionManager.js:23 | `fileTimestamp`: fecha de un archivo rotado por su nombre o por su fecha de modificación — sin archivos de registro que rotar | drop | eng |  |  | dropped |
+| PL-229 | core/retentionManager.js:30 | `rotatePath`: nombre de un archivo rotado con marca de tiempo — sin archivos de registro que rotar | drop | eng |  |  | dropped |
+| PL-230 | core/retentionManager.js:35 | `rotateIfLarge`: rota un archivo si pasa del tamaño máximo (25 MB por defecto): lo renombra a .rotated y crea uno vacío; admite simulación — sin archivos de registro que rotar | drop | eng |  |  | dropped |
+| PL-231 | core/retentionManager.js:51 | `cleanupOldRotations`: borra los archivos rotados más viejos que los días de retención; admite simulación — sin archivos de registro que rotar | drop | eng |  |  | dropped |
+| PL-232 | core/retentionManager.js:70 | `runRetention`: recorre los archivos configurados: rota, borra viejos y compacta; junta errores y calcula bytes liberados; registra el resultado — la retención es un trabajo diario del worker (PL-001, PL-036) | improve | eng |  |  | decided |
+| PL-233 | core/retentionManager.js:102 | `start`: cada hora (por entorno) ejecuta la retención — la retención es un trabajo diario del worker (PL-001, PL-036) | improve | eng |  |  | decided |
+| PL-234 | core/retentionManager.js:115 | `stop`: detiene el temporizador — sin temporizador propio | drop | eng |  |  | dropped |
+| PL-235 | core/retentionManager.js:121 | `status`: estado: última ejecución, configuración y tamaño de cada archivo — la retención es un trabajo diario del worker (PL-001, PL-036) | improve | eng |  |  | decided |
+| PL-236 | core/serviceControl.js:6 | `restartSupported`: decide si reiniciar la aplicación desde la interfaz es posible: se declara con CHECKLIST_RESTART_SUPPORTED o se detecta PM2 o un proceso con canal IPC (node-windows) — reiniciar el servicio desde la pantalla de sistema, solo si hay servicio de Windows que lo vuelva a levantar | improve | eng |  |  | decided |
+| PL-237 | core/sessionStore.js:14 | `parsePositiveInteger`: entero positivo o valor por defecto — las sesiones son una tabla de Postgres, sin archivo SQLite | drop | eng |  |  | dropped |
+| PL-238 | core/sessionStore.js:19 | `resolveSessionDbConfig`: configura la base de sesiones: carpeta y archivo por entorno (el archivo debe ser un nombre, no una ruta), limpieza cada 15 min y vida 8 h por defecto — las sesiones son una tabla de Postgres, sin archivo SQLite | drop | eng |  |  | dropped |
+| PL-239 | core/sessionStore.js:34 | `getCookieExpiryMs`: caducidad de la cookie de una sesión — la sesión caduca a las 12 horas | keep | eng | apps/api/src/sessions.ts:14 |  | implemented |
+| PL-240 | core/sessionStore.js:45 | `callCallback`: llama un callback si existe — las sesiones son una tabla de Postgres, sin archivo SQLite | drop | eng |  |  | dropped |
+| PL-241 | core/sessionStore.js:49 | `createSessionStore`: crea el almacén de sesiones en SQLite (tabla sessions con sid, datos y caducidad) con WAL; limpia al arrancar y cada 15 min — las sesiones son una tabla de Postgres, sin archivo SQLite | drop | eng |  |  | dropped |
+| PL-242 | core/sessionStore.js:100 | `expiryFor`: caducidad de una sesión: la de la cookie o la vida por defecto — la sesión caduca a las 12 horas | keep | eng | apps/api/src/sessions.ts:14 |  | implemented |
+| PL-243 | core/sessionStore.js:104 | `get`: lee una sesión; si caducó la borra — una sesión caducada no se encuentra | keep | eng | apps/api/src/sessions.ts:19 |  | implemented |
+| PL-244 | core/sessionStore.js:118 | `set`: guarda una sesión salvo que acabe de cerrarse (una petición iniciada antes del cierre no la resucita) — una petición en vuelo no puede resucitar una sesión: borrar la fila basta | drop | eng |  |  | dropped |
+| PL-245 | core/sessionStore.js:130 | `touch`: solo alarga la caducidad conservando los datos guardados (la copia de la petición puede ser vieja) — la actividad solo actualiza lastSeenAt | keep | eng | apps/api/src/sessions.ts:29 |  | implemented |
+| PL-246 | core/sessionStore.js:143 | `destroy`: borra una sesión y recuerda su id durante una hora para que peticiones en vuelo no la reescriban — cerrar sesión borra la fila | keep | eng | apps/api/src/sessions.ts:43 |  | implemented |
+| PL-247 | core/sessionStore.js:153 | `clear`: borra todas las sesiones con la misma protección — cerrar todas las sesiones de un usuario ya existe; falta cerrar todas tras restaurar una copia | improve | eng | apps/api/src/sessions.ts:43 |  | decided |
+| PL-248 | core/sessionStore.js:164 | `length`: cuenta sesiones vigentes — lista de sesiones abiertas por organización para el administrador | improve | eng |  |  | decided |
+| PL-249 | core/sessionStore.js:173 | `all`: lista las sesiones vigentes — lista de sesiones abiertas por organización para el administrador | improve | eng |  |  | decided |
+| PL-250 | core/sessionStore.js:182 | `reapExpired`: borra caducadas y olvida los cierres recordados vencidos — trabajo que borra sesiones caducadas; hoy las filas se quedan | improve | eng |  |  | decided |
+| PL-251 | core/sessionStore.js:194 | `close`: cierra la base y el temporizador — las sesiones son una tabla de Postgres, sin archivo SQLite | drop | eng |  |  | dropped |
+| PL-252 | core/sessionStore.js:200 | `status`: motor, archivo, ruta y tabla del almacén — las sesiones son una tabla de Postgres, sin archivo SQLite | drop | eng |  |  | dropped |
+| PL-253 | core/sessionUserGuard.js:10 | `sameGroups`: compara dos listas de grupos sin importar el orden — sobra | drop | eng |  |  | dropped |
+| PL-254 | core/sessionUserGuard.js:14 | `createSessionUserGuard`: en cada petición de una cuenta local vuelve a leer el usuario: si ya no existe cierra la sesión (la regenera) y registra auth.session.revoked; si sus grupos cambiaron actualiza la sesión; las sesiones de AD las gobierna el directorio; una sesión antigua sin origen se considera local solo si es el usuario admin o AD está apagado — cada petición vuelve a leer al usuario: si está inactivo o ya no existe, no hay sesión; los permisos se calculan en cada petición | keep | eng | apps/api/src/sessions.ts:19 |  | implemented |
+| PL-255 | core/smtp.js:5 | `validateSmtpConfig`: valida SMTP: servidor obligatorio, puerto 1-65535, usuario y contraseña juntos o ninguno — ajustes SMTP validados con Zod | keep | eng | packages/contracts/src/index.ts:78 |  | implemented |
+| PL-256 | core/smtp.js:17 | `buildSafeTransportOptions`: arma opciones de transporte con tiempos 10, 10 y 15 s y rechazo de certificados inválidos salvo permiso (variante distinta de la de mailProvider) — segunda variante duplicada del transporte | drop | eng |  |  | dropped |
+| PL-257 | core/smtp.js:35 | `verifyWithTimeout`: verifica la conexión con límite de tiempo (5 s) y devuelve tiempo y código de error — la prueba SMTP ya existe; añadir tiempo de respuesta y código de error | improve | eng | apps/api/src/controllers/settings.ts:85 |  | decided |
+| PL-258 | core/smtp.js:62 | `safeSmtpLogPayload`: sanea una carga antes de registrarla — el registro oculta contraseñas y tokens | keep | eng | packages/core/src/logger.ts:8 |  | implemented |
+| PL-259 | core/sqliteAdapter.js:6 | `normalizeRunInfo`: normaliza el resultado de una escritura (id y cambios) — V8 usa PostgreSQL con Drizzle, no SQLite | drop | eng |  |  | dropped |
+| PL-260 | core/sqliteAdapter.js:13 | `open`: abre una base SQLite con WAL, 5 s de espera y synchronous NORMAL, con adaptador de promesas — V8 usa PostgreSQL con Drizzle, no SQLite | drop | eng |  |  | dropped |
+| PL-261 | core/sqliteAdapter.js:17 | `close`: cierra la base — V8 usa PostgreSQL con Drizzle, no SQLite | drop | eng |  |  | dropped |
+| PL-262 | core/sqliteAdapter.js:21 | `run`: ejecuta una escritura con parámetros — V8 usa PostgreSQL con Drizzle, no SQLite | drop | eng |  |  | dropped |
+| PL-263 | core/sqliteAdapter.js:24 | `get`: lee una fila — V8 usa PostgreSQL con Drizzle, no SQLite | drop | eng |  |  | dropped |
+| PL-264 | core/sqliteAdapter.js:27 | `all`: lee todas las filas — V8 usa PostgreSQL con Drizzle, no SQLite | drop | eng |  |  | dropped |
+| PL-265 | core/sqliteAdapter.js:30 | `exec`: ejecuta SQL libre — V8 usa PostgreSQL con Drizzle, no SQLite | drop | eng |  |  | dropped |
+| PL-266 | core/sqliteAdapter.js:34 | `transaction`: ejecuta trabajo dentro de una transacción inmediata con commit o rollback — V8 usa PostgreSQL con Drizzle, no SQLite | drop | eng |  |  | dropped |
+| PL-267 | core/sqliteAdapter.js:45 | `health`: estado de la base: SELECT 1, espera, journal y claves foráneas — V8 usa PostgreSQL con Drizzle, no SQLite | drop | eng |  |  | dropped |
+| PL-268 | core/sqliteAdapter.js:57 | `migrate`: aplica migraciones pendientes registradas en schema_migrations, cada una en su transacción — V8 usa PostgreSQL con Drizzle, no SQLite | drop | eng |  |  | dropped |
+| PL-269 | core/sqliteAdapter.js:78 | `migrationPlan`: plan de migración de las bases a otro motor (texto para el panel de estado) — V8 usa PostgreSQL con Drizzle, no SQLite | drop | eng |  |  | dropped |
+| PL-270 | core/trustProxy.js:8 | `parseTrustProxy`: interpreta TRUST_PROXY: vacío es loopback; false apaga; verdadero, * o números de saltos se rechazan; se aceptan rangos privados con nombre o IP/CIDR válidos — TRUST_PROXY con loopback por defecto | keep | eng | packages/core/src/config.ts:9 |  | implemented |
+| PL-271 | core/trustProxy.js:31 | `buildTrustProxy`: compila la lista de proxies de confianza o false si está apagado — TRUST_PROXY con loopback por defecto | keep | eng | packages/core/src/config.ts:9 |  | implemented |
+| PL-272 | core/updateCenter/downloader.js:10 | `sha256Hex`: calcula el SHA256 de un buffer — sobra | drop | eng |  |  | dropped |
 | PL-273 | core/updateCenter/downloader.js:18 | `downloadAndVerifyArtifact`: descarga el zip del manifiesto desde hosts permitidos (máximo 500 MB), verifica el SHA256 contra el manifiesto antes de escribir nada y lo guarda en la carpeta temporal; si no coincide falla con UPDATE_SHA256_MISMATCH | improve | | | | read |
 | PL-274 | core/updateCenter/downloader.js:36 | `extractZip`: extrae el zip verificado en la carpeta de la versión: rechaza entradas con datos operativos y rutas que escapen del destino (zip-slip) | improve | | | | read |
 | PL-275 | core/updateCenter/installer.js:60 | `defaultUpdateRoot`: raíz de actualizaciones: ajuste o CHECKLIST_UPDATE_ROOT | platform | | | | read |
