@@ -48,20 +48,20 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | routes/admin.js | 689 | 1-400,401-689 | read |
 | routes/adminUpdates.js | 251 | 1-251 | read |
 | routes/config.js | 31 | 1-31 | read |
-| utils/logger.js | 184 | | unread |
-| utils/crypto.js | 42 | | unread |
-| utils/password.js | 35 | | unread |
-| utils/totpSecret.js | 21 | | unread |
-| utils/sealedValue.js | 15 | | unread |
-| utils/db.js | 78 | | unread |
-| utils/dataUtil.js | 123 | | unread |
-| utils/validators.js | 76 | | unread |
-| utils/clientIp.js | 32 | | unread |
-| utils/idleMinutes.js | 15 | | unread |
-| utils/auth.js | 102 | | unread |
-| utils/mailUtil.js | 153 | | unread |
-| utils/emailAttachmentPolicy.js | 115 | | unread |
-| utils/attachmentPolicy.js | 101 | | unread |
+| utils/logger.js | 184 | 1-184 | read |
+| utils/crypto.js | 42 | 1-42 | read |
+| utils/password.js | 35 | 1-35 | read |
+| utils/totpSecret.js | 21 | 1-21 | read |
+| utils/sealedValue.js | 15 | 1-15 | read |
+| utils/db.js | 78 | 1-78 | read |
+| utils/dataUtil.js | 123 | 1-123 | read |
+| utils/validators.js | 76 | 1-76 | read |
+| utils/clientIp.js | 32 | 1-32 | read |
+| utils/idleMinutes.js | 15 | 1-15 | read |
+| utils/auth.js | 102 | 1-102 | read |
+| utils/mailUtil.js | 153 | 1-153 | read |
+| utils/emailAttachmentPolicy.js | 115 | 1-115 | read |
+| utils/attachmentPolicy.js | 101 | 1-101 | read |
 | server/secure-uploads.js | 67 | | unread |
 | scripts/build-release-zip.js | 133 | | unread |
 | scripts/generate-release-key.js | 29 | | unread |
@@ -570,77 +570,77 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | PL-467 | routes/adminUpdates.js:215 | `POST /updates/history/cleanup`: POST limpia historial por 30, 90, 180 días o todo, con opción de borrar logs | improve | | | | read |
 | PL-468 | routes/adminUpdates.js:244 | `GET /updates/logs/:id`: GET texto del log de una actualización | keep | | | | read |
 | PL-469 | routes/config.js:17 | `GET /public`: GET /api/config/public (sin sesión): nombre del proyecto, asunto de correo, logo, versión, minutos de inactividad, nombre de la aplicación, módulos activos y si AD está activo; alimenta el menú del navegador | improve | | | | read |
-| PL-470 | utils/logger.js:20 | `ensure` | | | | | unread |
-| PL-471 | utils/logger.js:24 | `rotateSyncIfNeeded` | | | | | unread |
-| PL-472 | utils/logger.js:37 | `logError` | | | | | unread |
-| PL-473 | utils/logger.js:45 | `normalizeError` | | | | | unread |
-| PL-474 | utils/logger.js:54 | `sanitizeLogData` | | | | | unread |
-| PL-475 | utils/logger.js:73 | `sanitizeUrlForLog` | | | | | unread |
-| PL-476 | utils/logger.js:94 | `sanitizeRouteForLog` | | | | | unread |
-| PL-477 | utils/logger.js:98 | `appendJsonLine` | | | | | unread |
-| PL-478 | utils/logger.js:104 | `logEvent` | | | | | unread |
-| PL-479 | utils/logger.js:117 | `createModuleLogger` | | | | | unread |
-| PL-480 | utils/logger.js:118 | `write` | | | | | unread |
-| PL-481 | utils/logger.js:129 | `getRequestAuthContext` | | | | | unread |
-| PL-482 | utils/logger.js:154 | `logRequest` | | | | | unread |
-| PL-483 | utils/logger.js:169 | `logAuthEvent` | | | | | unread |
-| PL-484 | utils/crypto.js:9 | `derive` | | | | | unread |
-| PL-485 | utils/crypto.js:11 | `getKeys` | | | | | unread |
-| PL-486 | utils/crypto.js:19 | `encrypt` | | | | | unread |
-| PL-487 | utils/crypto.js:29 | `decrypt` | | | | | unread |
-| PL-488 | utils/password.js:8 | `isStrongPassword` | | | | | unread |
-| PL-489 | utils/totpSecret.js:12 | `sealStoredSecrets` | | | | | unread |
-| PL-490 | utils/sealedValue.js:10 | `isSealed` | | | | | unread |
-| PL-491 | utils/sealedValue.js:11 | `seal` | | | | | unread |
-| PL-492 | utils/sealedValue.js:13 | `open` | | | | | unread |
-| PL-493 | utils/db.js:56 | `nowMs` | | | | | unread |
-| PL-494 | utils/db.js:58 | `kvGet` | | | | | unread |
-| PL-495 | utils/db.js:64 | `kvSet` | | | | | unread |
-| PL-496 | utils/dataUtil.js:22 | `ensureDirFor` | | | | | unread |
-| PL-497 | utils/dataUtil.js:27 | `isDataJson` | | | | | unread |
-| PL-498 | utils/dataUtil.js:34 | `keyFor` | | | | | unread |
-| PL-499 | utils/dataUtil.js:39 | `readPhysicalJson` | | | | | unread |
-| PL-500 | utils/dataUtil.js:53 | `bootstrapKvFromPhysical` | | | | | unread |
-| PL-501 | utils/dataUtil.js:63 | `shouldThrowOnCorrupt` | | | | | unread |
-| PL-502 | utils/dataUtil.js:68 | `readJsonSafe` | | | | | unread |
-| PL-503 | utils/dataUtil.js:96 | `writeJson` | | | | | unread |
-| PL-504 | utils/dataUtil.js:113 | `updateDataJson` | | | | | unread |
-| PL-505 | utils/validators.js:9 | `sanitizeString` | | | | | unread |
-| PL-506 | utils/validators.js:14 | `plainText` | | | | | unread |
-| PL-507 | utils/validators.js:21 | `handleValidation` | | | | | unread |
-| PL-508 | utils/clientIp.js:7 | `normalizeClientIp` | | | | | unread |
-| PL-509 | utils/clientIp.js:24 | `getClientIp` | | | | | unread |
-| PL-510 | utils/idleMinutes.js:6 | `isIdleMinutes` | | | | | unread |
-| PL-511 | utils/idleMinutes.js:9 | `resolveIdleMinutes` | | | | | unread |
-| PL-512 | utils/auth.js:4 | `normalizeGroup` | | | | | unread |
-| PL-513 | utils/auth.js:10 | `normalizeGroups` | | | | | unread |
-| PL-514 | utils/auth.js:15 | `publicUser` | | | | | unread |
-| PL-515 | utils/auth.js:33 | `sessionUser` | | | | | unread |
-| PL-516 | utils/auth.js:42 | `setSessionUser` | | | | | unread |
-| PL-517 | utils/auth.js:51 | `regenerateSessionUser` | | | | | unread |
-| PL-518 | utils/auth.js:71 | `getAuthenticatedUser` | | | | | unread |
-| PL-519 | utils/auth.js:75 | `hasOnboardingSession` | | | | | unread |
-| PL-520 | utils/auth.js:79 | `hasAnyGroup` | | | | | unread |
-| PL-521 | utils/auth.js:86 | `requireLocalAuth` | | | | | unread |
-| PL-522 | utils/mailUtil.js:10 | `normalizeSmtpConfig` | | | | | unread |
-| PL-523 | utils/mailUtil.js:35 | `buildTransportOptions` | | | | | unread |
-| PL-524 | utils/mailUtil.js:64 | `createTransporter` | | | | | unread |
-| PL-525 | utils/mailUtil.js:68 | `verifySmtp` | | | | | unread |
-| PL-526 | utils/mailUtil.js:92 | `normalizeFrom` | | | | | unread |
-| PL-527 | utils/mailUtil.js:109 | `sendMail` | | | | | unread |
-| PL-528 | utils/emailAttachmentPolicy.js:5 | `bytesHuman` | | | | | unread |
-| PL-529 | utils/emailAttachmentPolicy.js:13 | `makeHttpError` | | | | | unread |
-| PL-530 | utils/emailAttachmentPolicy.js:21 | `isControlledHttpError` | | | | | unread |
-| PL-531 | utils/emailAttachmentPolicy.js:25 | `toErrorPayload` | | | | | unread |
-| PL-532 | utils/emailAttachmentPolicy.js:44 | `buildAttachmentPolicyDecision` | | | | | unread |
-| PL-533 | utils/emailAttachmentPolicy.js:84 | `makeAttachmentLimitExceededError` | | | | | unread |
-| PL-534 | utils/emailAttachmentPolicy.js:88 | `makeSmtpAttachmentRejectedError` | | | | | unread |
-| PL-535 | utils/emailAttachmentPolicy.js:92 | `isPolicyError` | | | | | unread |
-| PL-536 | utils/emailAttachmentPolicy.js:97 | `logBusinessWarn` | | | | | unread |
-| PL-537 | utils/attachmentPolicy.js:10 | `bytesHuman` | | | | | unread |
-| PL-538 | utils/attachmentPolicy.js:18 | `inspectFile` | | | | | unread |
-| PL-539 | utils/attachmentPolicy.js:42 | `estimateMimeMessageBytes` | | | | | unread |
-| PL-540 | utils/attachmentPolicy.js:47 | `evaluateAttachments` | | | | | unread |
+| PL-470 | utils/logger.js:20 | `ensure`: crea la carpeta logs | drop | | | | read |
+| PL-471 | utils/logger.js:24 | `rotateSyncIfNeeded`: rota un archivo de log al pasar de 50 MB conservando 5 archivos (por entorno) | platform | | | | read |
+| PL-472 | utils/logger.js:37 | `logError`: escribe un error en error.log y en consola | improve | | | | read |
+| PL-473 | utils/logger.js:45 | `normalizeError`: resume un error: mensaje, código y pila | keep | | | | read |
+| PL-474 | utils/logger.js:54 | `sanitizeLogData`: sanea datos para el log: oculta claves con password, pass, secret, token, cookie, authorization, csrf o session; maneja ciclos y errores | keep | | | | read |
+| PL-475 | utils/logger.js:73 | `sanitizeUrlForLog`: sanea una URL: quita parámetros sensibles y deja solo los de una lista (page, limit, status, type, moduleid, action, outcome, since, compact), valor máx. 80 caracteres | keep | | | | read |
+| PL-476 | utils/logger.js:94 | `sanitizeRouteForLog`: ruta saneada de una petición | keep | | | | read |
+| PL-477 | utils/logger.js:98 | `appendJsonLine`: agrega una línea JSON a un archivo con rotación | improve | | | | read |
+| PL-478 | utils/logger.js:104 | `logEvent`: registra un evento (hora, nivel, evento, datos saneados) en app.log y en consola | improve | | | | read |
+| PL-479 | utils/logger.js:117 | `createModuleLogger`: crea un registrador por módulo con niveles debug, info, warn, error | keep | | | | read |
+| PL-480 | utils/logger.js:118 | `write`: escribe con el módulo como dato | drop | | | | read |
+| PL-481 | utils/logger.js:129 | `getRequestAuthContext`: contexto de autenticación de una petición: autenticado, onboarding o anónimo, con usuario | keep | | | | read |
+| PL-482 | utils/logger.js:154 | `logRequest`: registra un evento de petición con requestId, correlationId, ruta, método, usuario, contexto e IP | keep | | | | read |
+| PL-483 | utils/logger.js:169 | `logAuthEvent`: registra un evento de autenticación en auth.log | keep | | | | read |
+| PL-484 | utils/crypto.js:9 | `derive`: deriva una clave de 32 bytes con SHA-256 | improve | | | | read |
+| PL-485 | utils/crypto.js:11 | `getKeys`: toma las claves: APP_SECRET_KEY (mínimo 32 caracteres) primero y SESSION_SECRET como respaldo; falla si no hay ninguna | improve | | | | read |
+| PL-486 | utils/crypto.js:19 | `encrypt`: cifra con AES-256-GCM (iv 12, etiqueta 16) en base64; un valor vacío da null | improve | | | | read |
+| PL-487 | utils/crypto.js:29 | `decrypt`: descifra probando cada clave; devuelve null si ninguna sirve | improve | | | | read |
+| PL-488 | utils/password.js:8 | `isStrongPassword`: valida contraseña fuerte: mínimo 12 (PASSWORD_MIN_LEN), mayúscula, minúscula, número, símbolo, sin el usuario, no común, sin secuencias (1234, abcd, qwerty, asdf, zxcv, password) y sin tres caracteres iguales seguidos; mensajes en español | improve | | | | read |
+| PL-489 | utils/totpSecret.js:12 | `sealStoredSecrets`: cifra los secretos 2FA guardados en claro al arrancar y devuelve cuántos cambió | drop | | | | read |
+| PL-490 | utils/sealedValue.js:10 | `isSealed`: indica si un valor ya está sellado (prefijo enc:v1:) | platform | | | | read |
+| PL-491 | utils/sealedValue.js:11 | `seal`: sella un valor con el cifrado de la aplicación; si ya está sellado lo deja | platform | | | | read |
+| PL-492 | utils/sealedValue.js:13 | `open`: abre un valor sellado; si no se puede leer queda vacío; un valor viejo sin sellar se devuelve igual | platform | | | | read |
+| PL-493 | utils/db.js:56 | `nowMs`: hora actual en milisegundos | drop | | | | read |
+| PL-494 | utils/db.js:58 | `kvGet`: lee un valor JSON por clave de la tabla kv_json | drop | | | | read |
+| PL-495 | utils/db.js:64 | `kvSet`: guarda un valor JSON por clave (inserta o actualiza con fecha) | drop | | | | read |
+| PL-496 | utils/dataUtil.js:22 | `ensureDirFor`: crea la carpeta del archivo | drop | | | | read |
+| PL-497 | utils/dataUtil.js:27 | `isDataJson`: decide si un archivo es uno de los JSON de data (config, users, kb, kb_files, ips, heartbeat, heartbeat_log, history) que se redirigen a SQLite | drop | | | | read |
+| PL-498 | utils/dataUtil.js:34 | `keyFor`: clave kv de un archivo | drop | | | | read |
+| PL-499 | utils/dataUtil.js:39 | `readPhysicalJson`: lee un JSON del disco; si está corrupto falla con INVALID_JSON | drop | | | | read |
+| PL-500 | utils/dataUtil.js:53 | `bootstrapKvFromPhysical`: la primera lectura copia el archivo físico a la base | drop | | | | read |
+| PL-501 | utils/dataUtil.js:63 | `shouldThrowOnCorrupt`: decide si un error de JSON corrupto debe lanzarse | drop | | | | read |
+| PL-502 | utils/dataUtil.js:68 | `readJsonSafe`: lee un JSON seguro: los archivos de data salen de SQLite (con arranque desde el archivo físico), el resto del disco; si falla devuelve el valor por defecto salvo que se pida lanzar | drop | | | | read |
+| PL-503 | utils/dataUtil.js:96 | `writeJson`: escribe un JSON: los de data en SQLite, el resto en disco | drop | | | | read |
+| PL-504 | utils/dataUtil.js:113 | `updateDataJson`: actualización atómica de un JSON de data dentro de una transacción inmediata | drop | | | | read |
+| PL-505 | utils/validators.js:9 | `sanitizeString`: quita todo HTML de un texto y lo recorta | improve | | | | read |
+| PL-506 | utils/validators.js:14 | `plainText`: texto plano: cambia caracteres de control por espacios, recorta y limita el largo; los textos se guardan tal cual y se escapan al mostrar | keep | | | | read |
+| PL-507 | utils/validators.js:21 | `handleValidation`: responde 400 con detalles si falla la validación | improve | | | | read |
+| PL-508 | utils/clientIp.js:7 | `normalizeClientIp`: normaliza una IP: primer valor de una lista, IPv4 con puerto, IPv6 entre corchetes; si no es válida devuelve 'unknown' | keep | | | | read |
+| PL-509 | utils/clientIp.js:24 | `getClientIp`: IP del cliente desde req.ip o el socket | keep | | | | read |
+| PL-510 | utils/idleMinutes.js:6 | `isIdleMinutes`: valida minutos de inactividad (entero 1..480) | keep | | | | read |
+| PL-511 | utils/idleMinutes.js:9 | `resolveIdleMinutes`: minutos que aplica el navegador: lo elegido (15 por defecto) sin pasar del límite del servidor SESSION_IDLE_MINUTES | improve | | | | read |
+| PL-512 | utils/auth.js:4 | `normalizeGroup`: normaliza un grupo (minúsculas; refill pasa a fill) | improve | | | | read |
+| PL-513 | utils/auth.js:10 | `normalizeGroups`: normaliza una lista de grupos sin repetidos | improve | | | | read |
+| PL-514 | utils/auth.js:15 | `publicUser`: vista pública de un usuario sin hash, 2FA ni claves; con nombre visible, correo y grupos | keep | | | | read |
+| PL-515 | utils/auth.js:33 | `sessionUser`: usuario de sesión: una sesión de AD conserva la identidad y el rol que dio el directorio | improve | | | | read |
+| PL-516 | utils/auth.js:42 | `setSessionUser`: asigna el usuario a la sesión y borra el 2FA pendiente | keep | | | | read |
+| PL-517 | utils/auth.js:51 | `regenerateSessionUser`: regenera la sesión en un acceso nuevo y guarda solo lo recién autenticado | keep | | | | read |
+| PL-518 | utils/auth.js:71 | `getAuthenticatedUser`: usuario autenticado de la petición | keep | | | | read |
+| PL-519 | utils/auth.js:75 | `hasOnboardingSession`: indica si hay un onboarding en curso | keep | | | | read |
+| PL-520 | utils/auth.js:79 | `hasAnyGroup`: indica si el usuario tiene alguno de los grupos pedidos | improve | | | | read |
+| PL-521 | utils/auth.js:86 | `requireLocalAuth`: exige sesión (401 si no) | keep | | | | read |
+| PL-522 | utils/mailUtil.js:10 | `normalizeSmtpConfig`: normaliza la configuración SMTP (acepta claves con o sin prefijo smtp; autofirmados por ajuste o por SMTP_TLS_REJECT_UNAUTH) | improve | | | | read |
+| PL-523 | utils/mailUtil.js:35 | `buildTransportOptions`: arma las opciones de transporte: STARTTLS si no es seguro, tiempos 15, 15 y 20 s, TLS, depuración por entorno, nombre EHLO y pool por entorno | improve | | | | read |
+| PL-524 | utils/mailUtil.js:64 | `createTransporter`: crea el transporte de nodemailer | drop | | | | read |
+| PL-525 | utils/mailUtil.js:68 | `verifySmtp`: verifica el SMTP con 5 s de límite y registra | improve | | | | read |
+| PL-526 | utils/mailUtil.js:92 | `normalizeFrom`: si el remitente preferido no coincide con el dominio del usuario SMTP, usa el usuario como From y mueve el preferido a Reply-To | keep | | | | read |
+| PL-527 | utils/mailUtil.js:109 | `sendMail`: envía el correo con sobre alineado al usuario SMTP; éxito si hay aceptados o respuesta 2xx; devuelve aceptados, rechazados, respuesta y sobre | improve | | | | read |
+| PL-528 | utils/emailAttachmentPolicy.js:5 | `bytesHuman`: formatea bytes legibles | drop | | | | read |
+| PL-529 | utils/emailAttachmentPolicy.js:13 | `makeHttpError`: crea un error con estado HTTP y código | keep | | | | read |
+| PL-530 | utils/emailAttachmentPolicy.js:21 | `isControlledHttpError`: indica si un error es controlado (estado 4xx o 5xx con código) | keep | | | | read |
+| PL-531 | utils/emailAttachmentPolicy.js:25 | `toErrorPayload`: arma la respuesta de error con código, mensaje, motivos, tamaños, resumen e id de inspección | keep | | | | read |
+| PL-532 | utils/emailAttachmentPolicy.js:44 | `buildAttachmentPolicyDecision`: decide si los adjuntos caben: presupuesto de 25 MB por adjunto y total, tamaño MIME estimado con factor 1,37, adjuntos vacíos rechazados; devuelve permitido, motivos y tamaños | improve | | | | read |
+| PL-533 | utils/emailAttachmentPolicy.js:84 | `makeAttachmentLimitExceededError`: error ATTACHMENT_LIMIT_EXCEEDED (400) | keep | | | | read |
+| PL-534 | utils/emailAttachmentPolicy.js:88 | `makeSmtpAttachmentRejectedError`: error SMTP_ATTACHMENT_REJECTED (400) | keep | | | | read |
+| PL-535 | utils/emailAttachmentPolicy.js:92 | `isPolicyError`: detecta que el servidor SMTP rechazó por política o tamaño (554, 5.1.x, message size, too large) | keep | | | | read |
+| PL-536 | utils/emailAttachmentPolicy.js:97 | `logBusinessWarn`: escribe un aviso de negocio en consola | drop | | | | read |
+| PL-537 | utils/attachmentPolicy.js:10 | `bytesHuman`: formatea bytes legibles | drop | | | | read |
+| PL-538 | utils/attachmentPolicy.js:18 | `inspectFile`: revisa un archivo: nombre, existencia, tamaño y error | keep | | | | read |
+| PL-539 | utils/attachmentPolicy.js:42 | `estimateMimeMessageBytes`: estima el tamaño del correo MIME: bytes por 1,37 más 256 KB fijos | improve | | | | read |
+| PL-540 | utils/attachmentPolicy.js:47 | `evaluateAttachments`: evalúa adjuntos: faltan o están vacíos los requeridos, un adjunto grande, total sobre el presupuesto (24 MB) y tamaño MIME sobre el límite SMTP; devuelve si se puede adjuntar y motivos | improve | | | | read |
 | PL-541 | server/secure-uploads.js:19 | `sanitizeFile` | | | | | unread |
 | PL-542 | server/secure-uploads.js:28 | `sendFile` | | | | | unread |
 | PL-543 | server/secure-uploads.js:44 | `handler` | | | | | unread |
@@ -1027,3 +1027,13 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | PL-924 | routes/admin.js:224 | `rutas /api/admin`: toda la sección se protege con requireRole('admin') en el montaje y de nuevo por ruta; no hay permisos finos por acción (cambiar usuarios, copias y SMTP exige lo mismo) | improve | | | | read |
 | PL-925 | routes/admin.js:16 | `secretos en config.json`: contraseña SMTP, de bind AD y token de LibreNMS van cifrados con una clave derivada de SESSION_SECRET (hallazgo de auditoría) | improve | | | | read |
 | PL-926 | routes/admin.js:44 | `configuración global única`: SMTP, logo, AD y LibreNMS son de toda la instalación; V8 las separa por organización | improve | | | | read |
+| PL-927 | utils/logger.js:1 | `registros en archivos`: app.log, auth.log y error.log escritos de forma síncrona en el proceso; sin organización ni nivel configurable en tiempo de ejecución | improve | | | | read |
+| PL-928 | utils/db.js:13 | `base principal`: data/app.sqlite3 con WAL, synchronous NORMAL y checkpoint pasivo cada 5 min | drop | | | | read |
+| PL-929 | utils/db.js:28 | `kv_json`: tabla clave y valor JSON donde viven configuración, usuarios, KB, IPs e historial como blobs completos | drop | | | | read |
+| PL-930 | utils/db.js:42 | `ping_samples`: historial de solo lectura de Ping Manager, ya sin escritor; se importa solo si el dueño lo pide | drop | | | | read |
+| PL-931 | utils/dataUtil.js:1 | `persistencia por blobs`: usuarios, KB e historial se leen y reescriben enteros; V8 usa tablas con transacciones por fila | improve | | | | read |
+| PL-932 | utils/validators.js:34 | `validateFormStructure`: el formulario del checklist debe ser un arreglo de filas con etiqueta, estimado entero, enlace, requerido y tipo de entrada permitido (manual, librenms_pdu_environment, librenms_network_watch) | moved | | | | read |
+| PL-933 | utils/validators.js:46 | `validateSubmission`: el envío del checklist trae `fields` como texto JSON, un arreglo de objetos con etiqueta | moved | | | | read |
+| PL-934 | utils/auth.js:1 | `grupos = roles`: en V7 un usuario tiene una lista de 'grupos' que en realidad son 3 roles fijos (admin, fill, viewer); ADR 0018 los reemplaza por grupos reales con permisos | improve | | | | read |
+| PL-935 | utils/mailUtil.js:1 | `tres capas de correo`: mailUtil, core/mailProvider y core/smtp hacen casi lo mismo con valores distintos (tiempos 15/10 s, autofirmados); cada módulo agrega la suya; V8 tiene un solo paquete `mailer` | improve | | | | read |
+| PL-936 | utils/emailAttachmentPolicy.js:1 | `dos políticas de adjuntos`: este archivo y utils/attachmentPolicy.js calculan el tamaño de formas distintas (24 MB o 25 MB, sobrecarga 1,37 con o sin 256 KB fijos); V8 tiene una sola | improve | | | | read |
