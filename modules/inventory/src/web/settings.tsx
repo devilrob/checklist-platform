@@ -2,6 +2,7 @@ import { api, Button, Card, Field, Notice, Page, TextArea } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { SCOPES } from '../scanner-health.js';
 import { BUCKETS, EXPECTED_COLUMNS, type ExpectedColumn, MATRIX_KEYS, NOTE_ISSUES, type Settings } from '../model.js';
 import { Problem, Tabs } from './common.js';
 import { Connectors } from './connectors.js';
@@ -87,6 +88,16 @@ function Form({ initial }: { initial: Settings }) {
           <Field label={t('inventory.vulns.warnPercent')} type="number" min={1} max={99} value={form.vulnerabilities.warnPercent} onChange={(event) => rules({ warnPercent: Number(event.target.value) })} />
           <Field label={t('inventory.vulns.riskMaxDays')} type="number" min={1} max={3650} value={form.vulnerabilities.riskMaxDays} onChange={(event) => rules({ riskMaxDays: Number(event.target.value) })} />
         </div>
+        <p className="text-sm font-medium">{t('inventory.vulns.evidenceDays')}</p>
+        <div className="grid gap-3 sm:grid-cols-5">
+          {SCOPES.map((scope) => <Field key={scope} label={t(`inventory.vulns.scopes.${scope}`)} type="number" min={1} max={3650} value={form.vulnerabilities.evidenceDays[scope]} onChange={(event) => rules({ evidenceDays: { ...form.vulnerabilities.evidenceDays, [scope]: Number(event.target.value) } })} />)}
+        </div>
+        <p className="text-sm font-medium">{t('inventory.vulns.scannerHealth')}</p>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label={t('inventory.vulns.dropPercent')} type="number" min={1} max={99} value={form.vulnerabilities.scannerHealth.dropPercent} onChange={(event) => rules({ scannerHealth: { ...form.vulnerabilities.scannerHealth, dropPercent: Number(event.target.value) } })} />
+          <Field label={t('inventory.vulns.dropHosts')} type="number" min={1} max={100000} value={form.vulnerabilities.scannerHealth.dropHosts} onChange={(event) => rules({ scannerHealth: { ...form.vulnerabilities.scannerHealth, dropHosts: Number(event.target.value) } })} />
+          <Field label={t('inventory.vulns.healthHistory')} type="number" min={1} max={20} value={form.vulnerabilities.scannerHealth.history} onChange={(event) => rules({ scannerHealth: { ...form.vulnerabilities.scannerHealth, history: Number(event.target.value) } })} />
+        </div>
         <p className="text-sm font-medium">{t('inventory.vulns.slaDays')}</p>
         <div className="grid gap-3 sm:grid-cols-4">
           {BUCKETS.map((bucket) => <Field key={bucket} label={t(`inventory.vulns.buckets.${bucket}`)} type="number" min={1} max={3650} value={form.vulnerabilities.slaDays[bucket]} onChange={(event) => rules({ slaDays: { ...form.vulnerabilities.slaDays, [bucket]: Number(event.target.value) } })} />)}
@@ -99,14 +110,64 @@ function Form({ initial }: { initial: Settings }) {
   );
 }
 
+const RESET_PARTS = ['classification', 'expectations', 'notes', 'vulnerabilities'] as const;
+interface Tested { assetClass: string; subClass: string; matrixKey: string; evidence: string; expected: ExpectedColumn[] }
+
+/** Back to the factory values, one part at a time, and a way to see what the saved rules do to one device. */
+function Defaults({ onReset }: { onReset: () => void }) {
+  const { t } = useTranslation();
+  const queries = useQueryClient();
+  const [asking, setAsking] = useState<(typeof RESET_PARTS)[number] | null>(null);
+  const [probe, setProbe] = useState({ type: '', os: '', name: '' });
+  const reset = useMutation({
+    mutationFn: (part: string) => api('POST', '/api/inventory/settings/reset', { part }),
+    onSuccess: () => { setAsking(null); void queries.invalidateQueries({ queryKey: ['inventory'] }); onReset(); },
+  });
+  const test = useMutation({ mutationFn: () => api<Tested>('POST', '/api/inventory/settings/test-classification', probe) });
+  return (
+    <Card title={t('inventory.defaults.title')}>
+      <p className="text-sm opacity-80">{t('inventory.defaults.help')}</p>
+      <div className="flex flex-wrap gap-2">
+        {RESET_PARTS.map((part) => <Button key={part} variant="secondary" onClick={() => setAsking(part)}>{t(`inventory.defaults.parts.${part}`)}</Button>)}
+      </div>
+      {asking && (
+        <div className="space-y-2">
+          <p>{t('inventory.defaults.confirm', { part: t(`inventory.defaults.parts.${asking}`) })}</p>
+          <div className="flex gap-2">
+            <Button onClick={() => reset.mutate(asking)} disabled={reset.isPending}>{t('inventory.defaults.now')}</Button>
+            <Button variant="secondary" onClick={() => setAsking(null)}>{t('inventory.cancel')}</Button>
+          </div>
+        </div>
+      )}
+      <Problem error={reset.error} />
+      <h3 className="font-semibold">{t('inventory.defaults.testTitle')}</h3>
+      <form className="grid gap-2 sm:grid-cols-3" onSubmit={(event) => { event.preventDefault(); test.mutate(); }}>
+        <Field label={t('inventory.fields.type')} value={probe.type} onChange={(event) => setProbe({ ...probe, type: event.target.value })} />
+        <Field label={t('inventory.fields.os')} value={probe.os} onChange={(event) => setProbe({ ...probe, os: event.target.value })} />
+        <Field label={t('inventory.defaults.deviceName')} value={probe.name} onChange={(event) => setProbe({ ...probe, name: event.target.value })} />
+        <div><Button type="submit" disabled={test.isPending}>{t('inventory.defaults.test')}</Button></div>
+      </form>
+      <Problem error={test.error} />
+      {test.data && (
+        <p role="status">{t('inventory.defaults.result', {
+          kind: t(`inventory.matrix.${test.data.matrixKey}`, { defaultValue: test.data.matrixKey }),
+          expected: test.data.expected.length ? test.data.expected.map((column) => t(`inventory.columns.${column}`)).join(', ') : '—',
+        })}</p>
+      )}
+    </Card>
+  );
+}
+
 export function SettingsPage({ permissions }: { permissions: string[] }) {
   const { t } = useTranslation();
+  const [fresh, setFresh] = useState(0);
   const settings = useQuery({ queryKey: ['inventory', 'settings'], queryFn: () => api<Settings>('GET', '/api/inventory/settings') });
   return (
     <Page title={t('inventory.title')}>
       <Tabs permissions={permissions} current="/inventory/settings" />
       <Problem error={settings.error} />
-      {settings.data && <Form initial={settings.data} />}
+      {settings.data && <Form key={fresh} initial={settings.data} />}
+      {permissions.includes('inventory.manage') && <Defaults onReset={() => setFresh(fresh + 1)} />}
       <Connectors />
     </Page>
   );

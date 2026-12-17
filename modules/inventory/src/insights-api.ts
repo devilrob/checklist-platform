@@ -5,6 +5,7 @@ import { type CurrentSession, DB, Permission, RequestId, RequiresModule, Session
 import type { Db } from '@platform/db';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
+import { monthlyName } from './report-name.js';
 import { type Analytics, analyse } from './analytics.js';
 import { coverageOf, ownersIn } from './coverage.js';
 import { DOCX_MIME, type DocumentKind, type FindingFacts, hashOf, remediationContent, renderDocx, riskContent } from './documents.js';
@@ -50,7 +51,7 @@ export class InsightsController {
     const now = Date.now();
     const views = new Map(rows.map((row) => [row.id, view(row, settings.vulnerabilities, new Set(), now)]));
     return analyse(
-      rows.map((row) => ({ id: row.id, bucket: row.bucket, firstSeen: row.firstSeen, status: row.status, slaState: views.get(row.id)!.sla.state })),
+      rows.map((row) => ({ id: row.id, bucket: row.bucket, firstSeen: row.firstSeen, status: row.status, slaState: views.get(row.id)!.sla.state, hostname: row.hostname, oid: row.oid, risk: row.risk ? { status: row.risk.status, expiresAt: row.risk.expiresAt } : null })),
       events, new Map(reports.map((report) => [report.id, report.scanEnd])), reports.map((report) => report.scanEnd), settings.vulnerabilities.slaDays, new Date(now),
     );
   }
@@ -81,7 +82,7 @@ export class InsightsController {
     await audit(this.db, { orgId, actor: session.email, action: 'inventory.export', detail: { devices: assets.length, findings: rows.length }, requestId });
     reply
       .header('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-      .header('content-disposition', `attachment; filename="inventory-${now.toISOString().slice(0, 10)}.xlsx"`)
+      .header('content-disposition', `attachment; filename="${monthlyName(now)}"`)
       .header('cache-control', 'no-store')
       .send(content);
   }

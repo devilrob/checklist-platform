@@ -8,7 +8,7 @@ const D = (value: string) => new Date(`${value}T10:00:00Z`);
 
 describe('analytics', () => {
   const slaDays = { critical: 7, high: 30, medium: 90, low: 180 };
-  const finding = (id: string, firstSeen: string, status: string, bucket = 'high' as const) => ({ id, bucket, firstSeen: D(firstSeen), status, slaState: 'on_track' as const });
+  const finding = (id: string, firstSeen: string, status: string, bucket = 'high' as const) => ({ id, bucket, firstSeen: D(firstSeen), status, slaState: 'on_track' as const, hostname: `host-${id}`, oid: `oid-${id}`, risk: null as { status: 'pending' | 'approved'; expiresAt: string } | null });
   const reports = new Map([['r1', D('2026-01-05')], ['r2', D('2026-01-12')], ['r3', D('2026-01-19')]]);
 
   it('replays what was open at the end of each scan, dating scanner events by their report', () => {
@@ -163,5 +163,28 @@ describe('spreadsheet cells', () => {
     expect(safe('plain')).toBe('plain');
     expect(safe(42)).toBe(42);
     expect(safe(null)).toBe('');
+  });
+});
+
+describe('what comes back, and what ends soon', () => {
+  const D = (text: string) => new Date(`${text}T00:00:00.000Z`);
+  const base = (id: string, status: string, risk: { status: 'pending' | 'approved'; expiresAt: string } | null = null) => ({ id, bucket: 'high' as const, firstSeen: D('2026-01-01'), status, slaState: 'on_track' as const, hostname: `host-${id}`, oid: `oid-${id}`, risk });
+  const fixed = (id: string) => ({ findingId: id, fromStatus: 'PENDING_VALIDATION', toStatus: 'REMEDIATED', rule: 'FINDING_ABSENT_CONSECUTIVE_SCANS', detail: {}, at: D('2026-01-10'), reportId: null });
+  const back = (id: string) => ({ findingId: id, fromStatus: 'REMEDIATED', toStatus: 'REOPENED', rule: 'FINDING_REOPENED_BY_SCANNER', detail: {}, at: D('2026-01-20'), reportId: null });
+
+  it('counts the findings the scanner found again, among those that were fixed', () => {
+    const result = analyse([base('a', 'REOPENED'), base('b', 'REMEDIATED'), base('c', 'REMEDIATED')], [fixed('a'), back('a'), fixed('b'), fixed('c')], new Map(), [], { critical: 7, high: 30, medium: 90, low: 180 }, D('2026-02-01'));
+    expect(result.reopen).toMatchObject({ fixed: 3, reopened: 1, rate: 33.3, hosts: [{ name: 'host-a', count: 1 }], oids: [{ name: 'oid-a', count: 1 }] });
+    expect(analyse([], [], new Map(), [], { critical: 7, high: 30, medium: 90, low: 180 }, D('2026-02-01')).reopen.rate).toBeNull();
+  });
+
+  it('puts accepted risks on a calendar and counts the requests waiting', () => {
+    const day = (n: number) => new Date(D('2026-02-01').getTime() + n * 86_400_000).toISOString();
+    const result = analyse([
+      base('a', 'RISK_ACCEPTED', { status: 'approved', expiresAt: day(-1) }), base('b', 'RISK_ACCEPTED', { status: 'approved', expiresAt: day(5) }),
+      base('c', 'RISK_ACCEPTED', { status: 'approved', expiresAt: day(20) }), base('d', 'RISK_ACCEPTED', { status: 'approved', expiresAt: day(45) }),
+      base('e', 'RISK_ACCEPTED', { status: 'approved', expiresAt: day(300) }), base('f', 'OPEN', { status: 'pending', expiresAt: day(30) }),
+    ], [], new Map(), [], { critical: 7, high: 30, medium: 90, low: 180 }, D('2026-02-01'));
+    expect(result.riskCalendar).toEqual({ overdue: 1, within7: 1, within30: 1, within60: 1, later: 1, pending: 1 });
   });
 });

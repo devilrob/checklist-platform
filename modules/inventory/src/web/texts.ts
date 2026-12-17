@@ -72,9 +72,20 @@ const en = {
       defender: { tenantId: 'Empty, with the client ID, uses Intune’s application.', clientId: 'Empty, with the tenant ID, uses Intune’s application.' },
     },
   },
+  defaults: {
+    title: 'Factory values', help: 'Go back to the values the product ships with, one part at a time. Nothing else changes.',
+    parts: { classification: 'Name patterns', expectations: 'What each kind of device must be in', notes: 'Note rules', vulnerabilities: 'Vulnerability thresholds' },
+    confirm: 'Replace the saved {{part}} with the factory values?', now: 'Restore', testTitle: 'Try the rules on one device', test: 'Test', deviceName: 'Device name',
+    result: 'Treated as {{kind}}. It must be in: {{expected}}.',
+  },
+  trace: {
+    title: 'Why each system', system: 'System', state: 'State', seen: 'Last seen',
+    states: { present: 'Present', stale: 'Present, not seen recently', missing: 'Missing, and it should be there', not_expected: 'Not there, and not expected', present_not_expected: 'There, though not expected' },
+  },
+  detect: { title: 'Not sure which source a file is from?', help: 'Choose a file and the columns and name tell which source it looks like. Nothing is loaded until you confirm.', choose: 'Choose a file', load: 'Load as {{source}}', none: 'It does not look like any source. Choose the source yourself.', ambiguous: 'It looks like more than one: choose.', confidence: '{{percent}} sure' },
   notes: {
     title: 'Notes', help: 'Say why a device is missing from a system. A note belongs to the device and that set of gaps: when they change, a new note is asked for.',
-    write: 'Write the notes', note: 'Note', status: 'State', statuses: { 'Needs Review': 'Needs review', 'Approved Exception': 'Approved exception' },
+    write: 'Write the notes', useSuggestion: 'Start from: {{text}}', note: 'Note', status: 'State', statuses: { 'Needs Review': 'Needs review', 'Approved Exception': 'Approved exception' },
     views: { pending: 'Without a note', documented: 'With a note, under review', approved: 'Approved exceptions', all: 'All' }, show: 'Show', none: 'Nothing in this view.',
     required: 'A note is required.', stale: 'Under review for over 30 days: confirm it again.', claims: 'The note says it is protected, but the data still shows no MDR. Check the note or the source.',
     by: 'Last changed by {{who}}, {{when}}', history: 'Earlier versions', noHistory: 'This note has not changed.',
@@ -95,7 +106,7 @@ const en = {
     not_a_report: 'This is not a Greenbone report. Export the report as XML.', report_not_finished: 'The scan has not finished: load the report once it is done.', no_task: 'The report does not say which task it belongs to.', no_scan_date: 'The report has no end date.',
     report_already_loading: 'Someone is loading this report right now.', assignee_invalid: 'Choose an active person.', reason_required: 'Write a reason.', assignee_required: 'Assign the finding first.', invalid_transition: 'That action does not fit the state of the finding.',
     risk_expiry_invalid: 'The date must be in the future and inside the longest term.', risk_already_pending: 'A request is already waiting for approval.', risk_request_expired: 'The date of this request has passed: reject it and ask again.', document_not_allowed: 'A record cannot be made for a finding in this state.', evidence_required: 'Record the fix evidence first.', no_pending_risk: 'There is no request to decide.', own_request: 'Someone else must decide on your request.',
-    connector_off: 'Switch the automatic read on and save first.', notes_required: 'Required notes are missing.', key_required: 'Choose a note.', module_disabled: 'This module is switched off.', too_many_requests: 'Too many requests. Wait a minute.',
+    connector_off: 'Switch the automatic read on and save first.', notes_required: 'Required notes are missing.', note_not_meaningful: 'A note must say why: at least 8 letters, and not just "n/a", "test" or the state again.', key_required: 'Choose a note.', module_disabled: 'This module is switched off.', too_many_requests: 'Too many requests. Wait a minute.',
   },
 };
 
@@ -167,9 +178,20 @@ const es: typeof en = {
       defender: { tenantId: 'Vacío, junto al client ID, usa la aplicación de Intune.', clientId: 'Vacío, junto al tenant ID, usa la aplicación de Intune.' },
     },
   },
+  defaults: {
+    title: 'Valores de fábrica', help: 'Vuelve a los valores con los que viene el producto, una parte a la vez. Nada más cambia.',
+    parts: { classification: 'Patrones de nombre', expectations: 'En qué debe estar cada tipo de equipo', notes: 'Reglas de notas', vulnerabilities: 'Umbrales de vulnerabilidades' },
+    confirm: '¿Reemplazar {{part}} guardados por los valores de fábrica?', now: 'Restaurar', testTitle: 'Probar las reglas con un equipo', test: 'Probar', deviceName: 'Nombre del equipo',
+    result: 'Se trata como {{kind}}. Debe estar en: {{expected}}.',
+  },
+  trace: {
+    title: 'Por qué cada sistema', system: 'Sistema', state: 'Estado', seen: 'Visto por última vez',
+    states: { present: 'Presente', stale: 'Presente, sin verse hace tiempo', missing: 'Falta y debería estar', not_expected: 'No está y no se esperaba', present_not_expected: 'Está, aunque no se esperaba' },
+  },
+  detect: { title: '¿No sabes de qué fuente es un archivo?', help: 'Elige un archivo y las columnas y el nombre dicen a qué fuente se parece. No se carga nada hasta que confirmes.', choose: 'Elegir un archivo', load: 'Cargar como {{source}}', none: 'No se parece a ninguna fuente. Elige la fuente tú.', ambiguous: 'Se parece a más de una: elige.', confidence: '{{percent}} de seguridad' },
   notes: {
     title: 'Notas', help: 'Explica por qué un equipo falta en un sistema. La nota es del equipo y de ese conjunto de faltas: si cambian, se pide una nueva.',
-    write: 'Escribir las notas', note: 'Nota', status: 'Estado', statuses: { 'Needs Review': 'En revisión', 'Approved Exception': 'Excepción aprobada' },
+    write: 'Escribir las notas', useSuggestion: 'Empezar con: {{text}}', note: 'Nota', status: 'Estado', statuses: { 'Needs Review': 'En revisión', 'Approved Exception': 'Excepción aprobada' },
     views: { pending: 'Sin nota', documented: 'Con nota, en revisión', approved: 'Excepciones aprobadas', all: 'Todas' }, show: 'Mostrar', none: 'Nada en esta vista.',
     required: 'La nota es obligatoria.', stale: 'Lleva más de 30 días en revisión: confírmala otra vez.', claims: 'La nota dice que está protegido, pero los datos siguen sin MDR. Revisa la nota o la fuente.',
     by: 'Último cambio de {{who}}, {{when}}', history: 'Versiones anteriores', noHistory: 'Esta nota no ha cambiado.',
@@ -190,7 +212,7 @@ const es: typeof en = {
     not_a_report: 'Esto no es un informe de Greenbone. Exporta el informe como XML.', report_not_finished: 'El escaneo no ha terminado: carga el informe cuando acabe.', no_task: 'El informe no dice a qué tarea pertenece.', no_scan_date: 'El informe no tiene fecha de fin.',
     report_already_loading: 'Alguien está cargando este informe ahora mismo.', assignee_invalid: 'Elige una persona activa.', reason_required: 'Escribe un motivo.', assignee_required: 'Asigna primero el hallazgo.', invalid_transition: 'Esa acción no encaja con el estado del hallazgo.',
     risk_expiry_invalid: 'La fecha debe ser futura y dentro del plazo máximo.', risk_already_pending: 'Ya hay una solicitud esperando aprobación.', risk_request_expired: 'La fecha de esta solicitud ya pasó: recházala y pídela otra vez.', document_not_allowed: 'No se puede crear la constancia con el hallazgo en este estado.', evidence_required: 'Registra primero la evidencia de la corrección.', no_pending_risk: 'No hay solicitud que decidir.', own_request: 'Otra persona debe decidir sobre tu solicitud.',
-    connector_off: 'Activa la lectura automática y guarda primero.', notes_required: 'Faltan notas obligatorias.', key_required: 'Elige una nota.', module_disabled: 'Este módulo está apagado.', too_many_requests: 'Demasiadas solicitudes. Espera un minuto.',
+    connector_off: 'Activa la lectura automática y guarda primero.', notes_required: 'Faltan notas obligatorias.', note_not_meaningful: 'Una nota debe decir por qué: al menos 8 letras, y no solo "n/a", "test" ni el estado otra vez.', key_required: 'Elige una nota.', module_disabled: 'Este módulo está apagado.', too_many_requests: 'Demasiadas solicitudes. Espera un minuto.',
   },
 };
 

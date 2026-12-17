@@ -256,11 +256,11 @@ export class VulnerabilitiesController {
   @Get('coverage')
   @Permission('inventory.vulns.read')
   async coverage(@Session() session: CurrentSession, @Query('q') q?: string, @Query('state') state?: string, @Query('page') pageText?: string): Promise<CoveragePage> {
-    const { rows, reports, unmatched } = await coverageOf(this.db, session.orgId);
+    const { rows, reports, scanners, unmatched } = await coverageOf(this.db, session.orgId);
     const summary = Object.fromEntries(COVERAGE_STATES.map((name) => [name, rows.filter((row) => row.state === name).length])) as Record<CoverageState, number>;
     const needle = one(q).toLowerCase();
     const filtered = rows.filter((row) => (!state || row.state === state) && (!needle || [row.name, row.ip].some((value) => value.toLowerCase().includes(needle))));
     const page = Math.max(1, Math.floor(Number(pageText)) || 1);
-    return { items: filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total: filtered.length, page, pageSize: PAGE_SIZE, summary, reports, unmatched: unmatched.slice(0, 100) };
+    return { items: filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total: filtered.length, page, pageSize: PAGE_SIZE, summary, reports, scanners, unmatched: unmatched.slice(0, 100) };
   }
 }

@@ -1,3 +1,4 @@
+import { suggestNote } from './suggest-note.js';
 import type { Asset, ExpectedColumn, NoteIssue, NotePolicy, NoteStatus } from './model.js';
 
 /**
@@ -41,6 +42,8 @@ export interface NoteItem {
   note: string;
   updatedBy: string;
   updatedAt: string;
+  /** Words to start a note from, built from the data: never saved by itself. */
+  suggestion: string;
   /** There is a note that says why. */
   satisfied: boolean;
   /** The policy asks for a note about one of these gaps. */
@@ -74,6 +77,7 @@ export function noteItems(assets: Asset[], saved: Map<string, SavedNote>, policy
     const closed = status === 'Approved Exception' && policy.excludeApproved;
     return [{
       key, asset, issues, problem: labels.join(', '), status, note, updatedBy: stored?.updatedBy ?? '', updatedAt: stored?.updatedAt ?? '',
+      suggestion: suggestNote({ name: asset.name, missing: asset.missing, hasIp: !noIp, presence: asset.presence, staleIn: asset.staleIn, possibleSophos: asset.possibleSophos }),
       satisfied: Boolean(note.trim()),
       required: kinds.some((issue) => policy.required.includes(issue)),
       closed,

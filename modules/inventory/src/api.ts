@@ -5,10 +5,14 @@ import { audit, writeSetting } from '@platform/core';
 import { type CurrentSession, DB, Permission, RequestId, RequiresModule, Session, Validate } from '@platform/core/nest';
 import type { Db } from '@platform/db';
 import { and, desc, eq } from 'drizzle-orm';
+import { z } from 'zod';
+import { classify } from './classify.js';
+import { traceOf } from './trace.js';
+import { detectSource } from './source-detector.js';
 import { consolidate, issuesOf, summarize, suggestSophos } from './consolidate.js';
 import { manifest } from './manifest.js';
 import {
-  type Asset, type AssetPage, type ExpectedColumn, type Issue, PAGE_SIZE, SETTINGS_KEY, type Settings, settingsSchema, SOURCES, type SnapshotInfo, type SourceKey,
+  type Asset, type AssetPage, DEFAULT_SETTINGS, type ExpectedColumn, EXPECTED_COLUMNS, type Issue, PAGE_SIZE, SETTINGS_KEY, type Settings, settingsSchema, SOURCES, type SnapshotInfo, type SourceKey,
   type SourceRecord, type SourceStatus, sourceParam,
 } from './model.js';
 import { MAX_FILE_BYTES, readTable, Refused } from './readers.js';
@@ -29,6 +33,10 @@ interface UploadRequest {
 }
 
 const DAY = 86_400_000;
+const RESET_PARTS = ['classification', 'expectations', 'notes', 'vulnerabilities'] as const;
+type ResetPart = (typeof RESET_PARTS)[number];
+const resetSchema = z.object({ part: z.enum(RESET_PARTS) });
+const testSchema = z.object({ type: z.string().trim().max(100), os: z.string().trim().max(200), name: z.string().trim().max(200) });
 const notFound = () => new NotFoundException({ error: 'not_found' });
 const one = (value: string | undefined) => (value ?? '').trim();
 
@@ -52,6 +60,53 @@ class InventoryController {
   }
 
   /** A file is read, checked and kept as the newest upload of its source, or refused with the reason. */
+  /** Reads a file only far enough to say which source it looks like. Nothing is stored. */
+  @Post('snapshots/detect')
+  @HttpCode(200)
+  @Permission('inventory.upload')
+  async detect(@Req() request: UploadRequest) {
+    const part = await request.file();
+    if (!part) throw new BadRequestException({ error: 'file_required' });
+    const content = await part.toBuffer().catch((error: { statusCode?: number }) => {
+      if (error.statusCode === 413) throw new PayloadTooLargeException({ error: 'file_too_large' });
+      throw error;
+    });
+    if (content.length > MAX_FILE_BYTES) throw new PayloadTooLargeException({ error: 'file_too_large' });
+    try {
+      const rows = await readTable(content, part.filename);
+      return detectSource(Object.keys(rows[0] ?? {}), part.filename);
+    } catch (error) {
+      if (error instanceof Refused) throw new BadRequestException({ error: error.code });
+      throw error;
+    }
+  }
+
+  @Post('settings/reset')
+  @HttpCode(200)
+  @Permission('inventory.manage')
+  async reset(@Body(new Validate(resetSchema)) input: { part: ResetPart }, @Session() session: CurrentSession, @RequestId() requestId: string) {
+    const settings = await readSettings(this.db, session.orgId);
+    const next: Settings = { ...settings };
+    if (input.part === 'classification') next.hostnamePatterns = DEFAULT_SETTINGS.hostnamePatterns;
+    else if (input.part === 'expectations') next.expectations = DEFAULT_SETTINGS.expectations;
+    else if (input.part === 'notes') next.notes = DEFAULT_SETTINGS.notes;
+    else next.vulnerabilities = DEFAULT_SETTINGS.vulnerabilities;
+    await writeSetting(this.db, session.orgId, SETTINGS_KEY, next);
+    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'inventory.settings.reset', detail: { part: input.part }, requestId });
+    return next;
+  }
+
+  /** How a device would be classified, and what would be expected of it, with the rules as saved. */
+  @Post('settings/test-classification')
+  @HttpCode(200)
+  @Permission('inventory.read')
+  async testClassification(@Body(new Validate(testSchema)) input: { type: string; os: string; name: string }, @Session() session: CurrentSession) {
+    const settings = await readSettings(this.db, session.orgId);
+    const found = classify(input, settings.hostnamePatterns);
+    const expected = EXPECTED_COLUMNS.filter((column) => settings.expectations[found.matrixKey][column]);
+    return { ...found, expected };
+  }
+
   @Post('snapshots')
   @Permission('inventory.upload')
   async upload(@Query('source') sourceText: string | undefined, @Req() request: UploadRequest, @Session() session: CurrentSession, @RequestId() requestId: string): Promise<SnapshotInfo> {
@@ -132,7 +187,7 @@ class InventoryController {
     const { assets, records } = await this.assets(session);
     const asset = assets.find((entry) => entry.key === key);
     if (!asset) throw notFound();
-    return { asset: suggestSophos(assets, [asset])[0]!, issues: issuesOf(asset), records: records.flatMap(({ source, records: list }) => { const record = list.find((entry) => entry.name === key); return record ? [{ source, record }] : []; }) };
+    return { asset: suggestSophos(assets, [asset])[0]!, issues: issuesOf(asset), trace: traceOf(asset), records: records.flatMap(({ source, records: list }) => { const record = list.find((entry) => entry.name === key); return record ? [{ source, record }] : []; }) };
   }
 
   @Get('settings')

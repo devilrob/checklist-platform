@@ -1,7 +1,12 @@
 import { BUCKETS, type Bucket } from './model.js';
 import type { SlaState } from './lifecycle.js';
 
-export interface FindingFacts { id: string; bucket: Bucket; firstSeen: Date; status: string; slaState: SlaState }
+export interface FindingFacts {
+  id: string; bucket: Bucket; firstSeen: Date; status: string; slaState: SlaState;
+  /** The device and the check the finding is about, to say which come back most. */
+  hostname: string; oid: string;
+  risk: { status: 'pending' | 'approved'; expiresAt: string } | null;
+}
 export interface EventFacts { findingId: string; fromStatus: string | null; toStatus: string; rule: string; detail: Record<string, unknown>; at: Date; reportId: string | null }
 
 export interface Analytics {
@@ -13,6 +18,10 @@ export interface Analytics {
   sla: Record<Bucket, Record<SlaState, number>>;
   /** Fixed findings: how many, how long they took from first sighting, and how many met their term. */
   remediation: Record<Bucket, { count: number; meanDays: number | null; withinTerm: number }>;
+  /** Of the findings that were ever fixed, how many the scanner found again, and which devices and checks most often. */
+  reopen: { fixed: number; reopened: number; rate: number | null; hosts: { name: string; count: number }[]; oids: { name: string; count: number }[] };
+  /** Accepted risks by when they end, and the requests waiting for approval. */
+  riskCalendar: { overdue: number; within7: number; within30: number; within60: number; later: number; pending: number };
 }
 
 const DAY = 86_400_000;
@@ -94,5 +103,35 @@ export function analyse(findings: FindingFacts[], events: EventFacts[], reportDa
     if (age <= 30) aging.upTo30 += 1; else if (age <= 90) aging.upTo90 += 1; else if (age <= 180) aging.upTo180 += 1; else aging.over180 += 1;
   }
   for (const bucket of BUCKETS) if (remediation[bucket].count) remediation[bucket].meanDays = Math.round((totals[bucket] / remediation[bucket].count) * 10) / 10;
-  return { trend, aging, sla, remediation };
+  return { trend, aging, sla, remediation, reopen: reopenOf(findings, events), riskCalendar: calendarOf(findings, now) };
+}
+
+const TOP = 5;
+const top = (counts: Map<string, number>) => [...counts.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)).slice(0, TOP);
+
+/** "Fixed" is counted once per finding that ever left the fixed state's door; "reopened" once per finding the scanner brought back. */
+function reopenOf(findings: FindingFacts[], events: EventFacts[]): Analytics['reopen'] {
+  const fixed = new Set(events.filter((event) => event.toStatus === 'REMEDIATED' && event.fromStatus !== 'REMEDIATED').map((event) => event.findingId));
+  const back = new Set(events.filter((event) => event.rule === 'FINDING_REOPENED_BY_SCANNER').map((event) => event.findingId));
+  const hosts = new Map<string, number>();
+  const oids = new Map<string, number>();
+  for (const finding of findings.filter((entry) => back.has(entry.id))) {
+    hosts.set(finding.hostname, (hosts.get(finding.hostname) ?? 0) + 1);
+    oids.set(finding.oid, (oids.get(finding.oid) ?? 0) + 1);
+  }
+  // A reopened finding was fixed first, so it is always inside the fixed ones.
+  const reopened = [...back].filter((id) => fixed.has(id)).length;
+  return { fixed: fixed.size, reopened, rate: fixed.size ? Math.round((reopened / fixed.size) * 1000) / 10 : null, hosts: top(hosts), oids: top(oids) };
+}
+
+function calendarOf(findings: FindingFacts[], now: Date): Analytics['riskCalendar'] {
+  const calendar = { overdue: 0, within7: 0, within30: 0, within60: 0, later: 0, pending: 0 };
+  for (const finding of findings) {
+    if (!finding.risk || finding.status === 'REMEDIATED') continue;
+    if (finding.risk.status === 'pending') { calendar.pending += 1; continue; }
+    const days = (Date.parse(finding.risk.expiresAt) - now.getTime()) / DAY;
+    if (!Number.isFinite(days)) continue;
+    if (days < 0) calendar.overdue += 1; else if (days <= 7) calendar.within7 += 1; else if (days <= 30) calendar.within30 += 1; else if (days <= 60) calendar.within60 += 1; else calendar.later += 1;
+  }
+  return calendar;
 }

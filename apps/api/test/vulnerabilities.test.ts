@@ -265,6 +265,25 @@ describe('coverage', () => {
     const view = (await admin.call('GET', '/api/inventory/vulnerabilities/coverage')).body;
     expect(view.items.find((item: { name: string }) => item.name === 'SRV-1').state).toBe('stale');
   });
+
+  it('says what to do about a stale or unscanned device, and how healthy each scan task is', async () => {
+    const view = (await admin.call('GET', '/api/inventory/vulnerabilities/coverage')).body;
+    const row = (name: string) => view.items.find((item: { name: string }) => item.name === name);
+    expect(row('SRV-1')).toMatchObject({ scope: 'server', action: 'rescan' });
+    expect(row('LPT-1').action).toMatch(/add_to_scan|fix_address|check_scanner/);
+    expect(view.scanners.map((scanner: { taskId: string }) => scanner.taskId).sort()).toEqual(['task-1', 'task-2', 'task-3']);
+    // task-3 listed 1 host of the 2 it expected: its report is not to be trusted.
+    expect(view.scanners.find((scanner: { taskId: string }) => scanner.taskId === 'task-3').state).toBe('incomplete');
+  });
+
+  it('judges how old a scan may be by the kind of device', async () => {
+    const settings = (await admin.call('GET', '/api/inventory/settings')).body;
+    const longer = { ...settings, vulnerabilities: { ...settings.vulnerabilities, evidenceDays: { ...settings.vulnerabilities.evidenceDays, server: 1000 } } };
+    expect((await admin.call('PUT', '/api/inventory/settings', longer)).status).toBe(200);
+    const view = (await admin.call('GET', '/api/inventory/vulnerabilities/coverage')).body;
+    expect(view.items.find((item: { name: string }) => item.name === 'SRV-1').state).toBe('findings');
+    await admin.call('PUT', '/api/inventory/settings', settings);
+  });
 });
 
 describe('keeping the evidence honest', () => {

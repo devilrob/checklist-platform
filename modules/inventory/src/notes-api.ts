@@ -6,6 +6,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { manifest } from './manifest.js';
 import { MAX_NOTE_LENGTH, NOTE_STATUSES, type NotesAnswer } from './model.js';
+import { placeholderReason } from './note-quality.js';
 import { missingRequired, noteItems, resolvedNotes } from './notes.js';
 import { noteRevisions, notes } from './schema.js';
 import { loadAssets, loadNotes, readSettings } from './store.js';
@@ -49,6 +50,12 @@ export class NotesController {
     const { saved, items } = await this.current(orgId);
     const known = new Map(items.map((item) => [item.key, item]));
     const approves = session.permissions.includes('inventory.notes.approve');
+    // A note that says nothing is refused, unless it is one already kept sent back as it was.
+    for (const entry of input.entries) {
+      // A key nobody can write to is reported as unknown below, not as a bad note.
+      const reason = !known.has(entry.key) && !saved.has(entry.key) ? null : saved.get(entry.key)?.note === entry.note ? null : placeholderReason(entry.note, entry.status);
+      if (reason) throw new BadRequestException({ error: 'note_not_meaningful', reason, key: entry.key });
+    }
     const awaitingApproval: string[] = [];
     const unknown: string[] = [];
     let changed = 0;
