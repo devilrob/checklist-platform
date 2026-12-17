@@ -336,6 +336,7 @@ export interface CoverageRow {
   state: CoverageState;
   scannedAt: string | null;
   activeFindings: number;
+  bySeverity: Record<Bucket, number>;
   /** The kind of device the evidence age is judged by. */
   scope: ScopeKey;
   /** What to do about it. */

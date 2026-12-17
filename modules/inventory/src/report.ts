@@ -191,7 +191,7 @@ export function summary(input: ReportInput, actions: ActionSheet[], extra: { fin
   const index: [string, number, string][] = [
     ['Main Devices', endpoints.length, DEVICE_SHEET], ['Network Infrastructure', input.network.length, NETWORK_SHEET],
     ...actions.map((sheet): [string, number, string] => [sheet.name.replace(/^Action - /, ''), sheet.rows.length, sheet.name]),
-    ['Coverage', extra.coverageRows, 'Coverage'], ['Findings', extra.findingRows, 'Findings'],
+    ['Vulnerability Coverage', extra.coverageRows, 'Vulnerability Coverage'], ['Findings', extra.findingRows, 'Findings'],
   ];
   const distribution = (values: string[]) => counted(values).map(([name, count]): Cell[] => [name, count, percent(count, total)]);
   const byFamily = (values: string[]) => counted(values).map(([name, count]): Cell[] => [name, count, percent(count, endpoints.length)]);

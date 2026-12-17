@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Asset } from '../src/model.js';
 import { placeholderReason } from '../src/note-quality.js';
 import { actionFor, healthOf, median, scopeOf } from '../src/scanner-health.js';
+import { coverageSheet, exceptionsSheet } from '../src/coverage-sheets.js';
 import { monthlyName } from '../src/report-name.js';
 import { detectSource } from '../src/source-detector.js';
 import { suggestNote } from '../src/suggest-note.js';
@@ -95,5 +96,28 @@ describe('scanner health', () => {
     expect(actionFor('not_scanned', false)).toBe('fix_address');
     expect(actionFor('unknown', true)).toBe('check_scanner');
     expect(actionFor('clean', true)).toBe('none');
+  });
+});
+
+describe('the coverage sheets', () => {
+  const row = (name: string, scope: 'server' | 'workstation', state: 'clean' | 'findings' | 'stale' | 'not_scanned' | 'unknown', ip = '10.0.0.1') => ({
+    key: name, name, ip, assetClass: 'endpoint', state, scannedAt: state === 'not_scanned' ? null : '2026-12-01T00:00:00.000Z', activeFindings: 0,
+    bySeverity: { critical: 1, high: 0, medium: 0, low: 0 }, scope, action: actionFor(state, Boolean(ip)),
+  });
+  const scanners = [{ taskId: 't1', taskName: 'Servers', scope: 'server' as const, state: 'incomplete' as const, hosts: 3, usual: 40, scanEnd: '2026-12-01T00:00:00.000Z' }];
+
+  it('counts how many devices have a valid scan, overall and by kind, and carries the scanner health', () => {
+    const { metrics, devices } = coverageSheet([row('A', 'server', 'clean'), row('B', 'server', 'not_scanned'), row('C', 'workstation', 'findings'), row('D', 'workstation', 'stale')], scanners);
+    expect(metrics.rows[0]).toEqual(['All devices', 4, 2, '50.0%', '']);
+    expect(metrics.rows).toContainEqual(['Servers', 2, 1, '50.0%', 'Incomplete']);
+    expect(metrics.rows).toContainEqual(['Workstations', 2, 1, '50.0%', 'No earlier report']);
+    expect(devices.rows[0]!.slice(0, 5)).toEqual(['A', 'Servers', '10.0.0.1', 'Scanned, clean', '2026-12-01T00:00:00.000Z']);
+    expect(devices.rows[0]!.slice(5, 9)).toEqual([1, 0, 0, 0]);
+  });
+
+  it('lists only the devices nobody can vouch for, by why, with what to do', () => {
+    const { rows } = exceptionsSheet([row('A', 'server', 'clean'), row('B', 'server', 'not_scanned'), row('C', 'workstation', 'unknown'), row('D', 'workstation', 'stale'), row('E', 'server', 'not_scanned', '')]);
+    expect(rows.map((entry) => [entry[0], entry[1]])).toEqual([['No evidence in any report', 'B'], ['No evidence in any report', 'E'], ['Old evidence', 'D'], ['Report incomplete', 'C']]);
+    expect(rows.find((entry) => entry[1] === 'E')![5]).toBe('It has no address: fix it first');
   });
 });

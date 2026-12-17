@@ -1,6 +1,6 @@
 import type { Db } from '@platform/db';
 import { and, desc, eq, ne } from 'drizzle-orm';
-import { type Asset, type CoverageRow, type CoverageState, type ScannerRow } from './model.js';
+import { type Asset, type Bucket, type CoverageRow, type CoverageState, type ScannerRow } from './model.js';
 import { actionFor, healthOf, scopeOf, type ScopeKey } from './scanner-health.js';
 import { hostMatcher, respellings } from './reconcile.js';
 import { findings, scanReports } from './schema.js';
@@ -24,7 +24,7 @@ export async function coverageOf(db: Pick<Db, 'select'>, orgId: string): Promise
     const [settings, assets, reportRows, openFindings] = await Promise.all([
       readSettings(db, orgId), loadAssets(db, orgId),
       db.select().from(scanReports).where(eq(scanReports.orgId, orgId)).orderBy(desc(scanReports.scanEnd)),
-      db.select({ assetKey: findings.assetKey, ip: findings.ip, hostname: findings.hostname }).from(findings).where(and(eq(findings.orgId, orgId), ne(findings.status, 'REMEDIATED'))),
+      db.select({ assetKey: findings.assetKey, ip: findings.ip, hostname: findings.hostname, bucket: findings.bucket }).from(findings).where(and(eq(findings.orgId, orgId), ne(findings.status, 'REMEDIATED'))),
     ]);
     // Only the newest report of each task says what that task covers today.
     const latest = new Map<string, (typeof reportRows)[number]>();
@@ -69,18 +69,21 @@ export async function coverageOf(db: Pick<Db, 'select'>, orgId: string): Promise
       else if (health.state === 'incomplete') unsure.add(scope);
       return { taskId: report.taskId, taskName: report.taskName, scope, state: health.state, hosts: health.hosts, usual: health.usual, scanEnd: report.scanEnd.toISOString() };
     });
-    const counts = new Map<string, number>();
+    const counts = new Map<string, Record<Bucket, number>>();
     for (const finding of openFindings) {
       const owner = ownerOf(finding);
-      counts.set(owner, (counts.get(owner) ?? 0) + 1);
+      const sums = counts.get(owner) ?? { critical: 0, high: 0, medium: 0, low: 0 };
+      sums[finding.bucket] += 1;
+      counts.set(owner, sums);
     }
     const now = Date.now();
     const rows: CoverageRow[] = assets.map((asset) => {
       const at = scanned.get(asset.key);
-      const active = counts.get(asset.key) ?? 0;
+      const bySeverity = counts.get(asset.key) ?? { critical: 0, high: 0, medium: 0, low: 0 };
+      const active = bySeverity.critical + bySeverity.high + bySeverity.medium + bySeverity.low;
       const scope = scopeOf(asset.matrixKey);
       const rowState: CoverageState = at === undefined ? (unsureAll || unsure.has(scope) ? 'unknown' : 'not_scanned') : now - at > settings.vulnerabilities.evidenceDays[scope] * DAY ? 'stale' : active ? 'findings' : 'clean';
-      return { key: asset.key, name: asset.name, ip: asset.ip, assetClass: asset.assetClass, state: rowState, scannedAt: at === undefined ? null : new Date(at).toISOString(), activeFindings: active, scope, action: actionFor(rowState, Boolean(asset.ip)) };
+      return { key: asset.key, name: asset.name, ip: asset.ip, assetClass: asset.assetClass, state: rowState, scannedAt: at === undefined ? null : new Date(at).toISOString(), activeFindings: active, bySeverity, scope, action: actionFor(rowState, Boolean(asset.ip)) };
     });
   return { rows, reports: latest.size, scanners, unmatched: [...unmatched.values()] };
 }
