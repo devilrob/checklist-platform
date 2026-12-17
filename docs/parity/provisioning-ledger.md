@@ -1,0 +1,1006 @@
+# Function ledger: CU
+
+Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this file>`.
+
+## Files
+
+| File | Lines | Read ranges | State |
+|---|---|---|---|
+| create-user-hybrid/backend/README.md | 113 | | unread |
+| create-user-hybrid/backend/db.js | 152 | | unread |
+| create-user-hybrid/backend/middleware/stepUp.js | 182 | | unread |
+| create-user-hybrid/backend/migrations/001_init.sql | 87 | | unread |
+| create-user-hybrid/backend/module.js | 236 | | unread |
+| create-user-hybrid/backend/routes/ad.js | 15 | | unread |
+| create-user-hybrid/backend/routes/audit.js | 32 | | unread |
+| create-user-hybrid/backend/routes/auth.js | 112 | | unread |
+| create-user-hybrid/backend/routes/cloud.js | 53 | | unread |
+| create-user-hybrid/backend/routes/health.js | 61 | | unread |
+| create-user-hybrid/backend/routes/membership-review.js | 285 | | unread |
+| create-user-hybrid/backend/routes/membership-writes.js | 211 | | unread |
+| create-user-hybrid/backend/routes/pending-cloud.js | 33 | | unread |
+| create-user-hybrid/backend/routes/stepup.js | 195 | | unread |
+| create-user-hybrid/backend/routes/users.js | 184 | | unread |
+| create-user-hybrid/backend/scripts/add-ad-group-membership.ps1 | 33 | | unread |
+| create-user-hybrid/backend/scripts/apply-cloud-item.ps1 | 323 | | unread |
+| create-user-hybrid/backend/scripts/create-ad-user.ps1 | 74 | | unread |
+| create-user-hybrid/backend/scripts/get-ad-group-protection.ps1 | 19 | | unread |
+| create-user-hybrid/backend/scripts/get-ad-membership-state.ps1 | 52 | | unread |
+| create-user-hybrid/backend/scripts/get-ad-ous.ps1 | 11 | | unread |
+| create-user-hybrid/backend/scripts/get-ad-user.ps1 | 169 | | unread |
+| create-user-hybrid/backend/scripts/get-ad-users.ps1 | 40 | | unread |
+| create-user-hybrid/backend/scripts/get-membership-exchange-recipient-readiness.ps1 | 51 | | unread |
+| create-user-hybrid/backend/scripts/probe-exchange-readiness.ps1 | 218 | | unread |
+| create-user-hybrid/backend/scripts/remove-ad-group-membership.ps1 | 22 | | unread |
+| create-user-hybrid/backend/scripts/search-ad-groups.ps1 | 19 | | unread |
+| create-user-hybrid/backend/scripts/sync-shared-mailbox-catalog.ps1 | 54 | | unread |
+| create-user-hybrid/backend/scripts/sync-shared-mailbox-permissions.ps1 | 455 | | unread |
+| create-user-hybrid/backend/scripts/test-ad-credential.ps1 | 16 | | unread |
+| create-user-hybrid/backend/services/adAuthService.js | 9 | | unread |
+| create-user-hybrid/backend/services/adGroupService.js | 9 | | unread |
+| create-user-hybrid/backend/services/adLoginThrottle.js | 75 | | unread |
+| create-user-hybrid/backend/services/adService.js | 661 | | unread |
+| create-user-hybrid/backend/services/adUserService.js | 14 | | unread |
+| create-user-hybrid/backend/services/auditService.js | 256 | | unread |
+| create-user-hybrid/backend/services/cloudService.js | 1188 | | unread |
+| create-user-hybrid/backend/services/cloudWorkerService.js | 14 | | unread |
+| create-user-hybrid/backend/services/exchangeMembershipAdapter.js | 557 | | unread |
+| create-user-hybrid/backend/services/exchangeOnlineService.js | 5 | | unread |
+| create-user-hybrid/backend/services/exchangeService.js | 10 | | unread |
+| create-user-hybrid/backend/services/graphService.js | 288 | | unread |
+| create-user-hybrid/backend/services/membershipGuardService.js | 187 | | unread |
+| create-user-hybrid/backend/services/membershipReadinessService.js | 83 | | unread |
+| create-user-hybrid/backend/services/membershipReviewService.js | 449 | | unread |
+| create-user-hybrid/backend/services/membershipWritePolicy.js | 99 | | unread |
+| create-user-hybrid/backend/services/membershipWriteService.js | 293 | | unread |
+| create-user-hybrid/backend/services/microsoftAuthService.js | 447 | | unread |
+| create-user-hybrid/backend/services/msalScopes.js | 47 | | unread |
+| create-user-hybrid/backend/services/pendingCloudService.js | 162 | | unread |
+| create-user-hybrid/backend/services/powershellService.js | 137 | | unread |
+| create-user-hybrid/backend/services/privilegedGroupService.js | 159 | | unread |
+| create-user-hybrid/backend/services/provisioningService.js | 500 | | unread |
+| create-user-hybrid/backend/services/sharedMailboxCatalogService.js | 175 | | unread |
+| create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js | 321 | | unread |
+| create-user-hybrid/backend/services/stepUpService.js | 413 | | unread |
+| create-user-hybrid/backend/services/validationService.js | 249 | | unread |
+| create-user-hybrid/backend/worker.js | 405 | | unread |
+| public/create-user-hybrid/css/create-user-hybrid.css | 648 | | unread |
+| public/create-user-hybrid/js/create-user-hybrid.js | 2619 | | unread |
+| public/create-user-hybrid/js/membership-review-workspace.js | 1035 | | unread |
+| public/create-user-hybrid/js/provisioning-plan-model.js | 190 | | unread |
+| test/create-user-hybrid/apply-cloud-item-boolean-state.test.js | 206 | | unread |
+| test/create-user-hybrid/credential-reset-behaviour.test.js | 323 | | unread |
+| test/create-user-hybrid/enterprise-contract.test.js | 76 | | unread |
+| test/create-user-hybrid/exchange-legacy-characterization.test.js | 129 | | unread |
+| test/create-user-hybrid/exchange-membership-adapter.test.js | 284 | | unread |
+| test/create-user-hybrid/exchange-readiness-production-gates.test.js | 74 | | unread |
+| test/create-user-hybrid/frontend.test.js | 470 | | unread |
+| test/create-user-hybrid/graph-error-classification.test.js | 70 | | unread |
+| test/create-user-hybrid/lot1-writes-and-privileges.test.js | 189 | | unread |
+| test/create-user-hybrid/lot8-queue-identity-and-sync.test.js | 201 | | unread |
+| test/create-user-hybrid/membership-review-classification.test.js | 269 | | unread |
+| test/create-user-hybrid/membership-review-license-readiness.test.js | 84 | | unread |
+| test/create-user-hybrid/membership-review-mount.test.js | 125 | | unread |
+| test/create-user-hybrid/membership-review-phase8c.test.js | 169 | | unread |
+| test/create-user-hybrid/membership-review-phase8d.test.js | 249 | | unread |
+| test/create-user-hybrid/membership-review-phase8e.test.js | 213 | | unread |
+| test/create-user-hybrid/membership-review-phase8f.test.js | 94 | | unread |
+| test/create-user-hybrid/membership-review-phasea-semantics.test.js | 65 | | unread |
+| test/create-user-hybrid/membership-review-release-scope.test.js | 130 | | unread |
+| test/create-user-hybrid/membership-review-routes.test.js | 414 | | unread |
+| test/create-user-hybrid/membership-review-ux-phase8b.test.js | 65 | | unread |
+| test/create-user-hybrid/membership-review-write-readiness-ui.test.js | 271 | | unread |
+| test/create-user-hybrid/membership-write-policy.test.js | 337 | | unread |
+| test/create-user-hybrid/membership-writes.test.js | 401 | | unread |
+| test/create-user-hybrid/microsoft-reauth.test.js | 168 | | unread |
+| test/create-user-hybrid/pending-detail-persistence.test.js | 267 | | unread |
+| test/create-user-hybrid/phase8f2-production-audit.test.js | 66 | | unread |
+| test/create-user-hybrid/powershell.test.js | 58 | | unread |
+| test/create-user-hybrid/review-fixes-round3.test.js | 133 | | unread |
+| test/create-user-hybrid/review-fixes.test.js | 118 | | unread |
+| test/create-user-hybrid/routes-audit.test.js | 1868 | | unread |
+| test/create-user-hybrid/security-reset.test.js | 77 | | unread |
+| test/create-user-hybrid/sensitive-input.test.js | 101 | | unread |
+| test/create-user-hybrid/stepup-foundation.test.js | 338 | | unread |
+| test/create-user-hybrid/stepup-middleware.test.js | 227 | | unread |
+| test/create-user-hybrid/stepup-mount.test.js | 271 | | unread |
+| test/create-user-hybrid/stepup-ui.test.js | 57 | | unread |
+| test/create-user-hybrid/worker-app-only.test.js | 421 | | unread |
+| test/create-user-hybrid/worker-auth-classification.test.js | 184 | | unread |
+| test/create-user-hybrid/worker-exchange-authority-regression.test.js | 179 | | unread |
+| test/create-user-hybrid/worker-recommendations-scopes.test.js | 1112 | | unread |
+| test/v7-lot10.test.js | 443 | | unread |
+| test/v7-lot7.test.js | 397 | | unread |
+| public/create-user-hybrid/dashboard.html | 545 | | unread |
+
+## Functions
+
+| ID | V7 (file:line) | What it does | Decision | Approved | V8 | Test | Status |
+|---|---|---|---|---|---|---|---|
+| CU-001 | create-user-hybrid/backend/db.js:9 | `resolveDbPath` | | | | | unread |
+| CU-002 | create-user-hybrid/backend/db.js:16 | `init` | | | | | unread |
+| CU-003 | create-user-hybrid/backend/db.js:128 | `resetForTests` | | | | | unread |
+| CU-004 | create-user-hybrid/backend/middleware/stepUp.js:18 | `actorOf` | | | | | unread |
+| CU-005 | create-user-hybrid/backend/middleware/stepUp.js:26 | `deny` | | | | | unread |
+| CU-006 | create-user-hybrid/backend/middleware/stepUp.js:44 | `requireChecklistRole` | | | | | unread |
+| CU-007 | create-user-hybrid/backend/middleware/stepUp.js:61 | `requireStepUp` | | | | | unread |
+| CU-008 | create-user-hybrid/backend/middleware/stepUp.js:106 | `requireResourceLock` | | | | | unread |
+| CU-009 | create-user-hybrid/backend/middleware/stepUp.js:128 | `release` | | | | | unread |
+| CU-010 | create-user-hybrid/backend/middleware/stepUp.js:141 | `requireIdempotency` | | | | | unread |
+| CU-011 | create-user-hybrid/backend/module.js:29 | `isAuthenticated` | | | | | unread |
+| CU-012 | create-user-hybrid/backend/module.js:30 | `isAdmin` | | | | | unread |
+| CU-013 | create-user-hybrid/backend/module.js:33 | `recordDenied` | | | | | unread |
+| CU-014 | create-user-hybrid/backend/module.js:42 | `requireAuth` | | | | | unread |
+| CU-015 | create-user-hybrid/backend/module.js:49 | `requireAdmin` | | | | | unread |
+| CU-016 | create-user-hybrid/backend/module.js:59 | `requireMicrosoft` | | | | | unread |
+| CU-017 | create-user-hybrid/backend/module.js:65 | `asyncRoute` | | | | | unread |
+| CU-018 | create-user-hybrid/backend/module.js:67 | `createApiRouter` | | | | | unread |
+| CU-019 | create-user-hybrid/backend/module.js:143 | `createCreateUserHybridModule` | | | | | unread |
+| CU-020 | create-user-hybrid/backend/module.js:148 | `GET /` | | | | | unread |
+| CU-021 | create-user-hybrid/backend/module.js:153 | `GET /dashboard` | | | | | unread |
+| CU-022 | create-user-hybrid/backend/module.js:157 | `GET /dashboard.html` | | | | | unread |
+| CU-023 | create-user-hybrid/backend/module.js:162 | `attachTo` | | | | | unread |
+| CU-024 | create-user-hybrid/backend/module.js:164 | `start` | | | | | unread |
+| CU-025 | create-user-hybrid/backend/module.js:169 | `stop` | | | | | unread |
+| CU-026 | create-user-hybrid/backend/module.js:174 | `health` | | | | | unread |
+| CU-027 | create-user-hybrid/backend/routes/ad.js:8 | `GET /ad/status` | | | | | unread |
+| CU-028 | create-user-hybrid/backend/routes/ad.js:9 | `GET /ad/users/search` | | | | | unread |
+| CU-029 | create-user-hybrid/backend/routes/ad.js:10 | `GET /ad/users/:sam` | | | | | unread |
+| CU-030 | create-user-hybrid/backend/routes/ad.js:11 | `GET /ad/scopes` | | | | | unread |
+| CU-031 | create-user-hybrid/backend/routes/ad.js:12 | `GET /ad/groups/search` | | | | | unread |
+| CU-032 | create-user-hybrid/backend/routes/ad.js:13 | `GET /ad/ous` | | | | | unread |
+| CU-033 | create-user-hybrid/backend/routes/audit.js:10 | `GET /audit/summary` | | | | | unread |
+| CU-034 | create-user-hybrid/backend/routes/audit.js:14 | `GET /audit` | | | | | unread |
+| CU-035 | create-user-hybrid/backend/routes/audit.js:20 | `GET /audit/operator` | | | | | unread |
+| CU-036 | create-user-hybrid/backend/routes/audit.js:24 | `GET /audit/cloud` | | | | | unread |
+| CU-037 | create-user-hybrid/backend/routes/audit.js:28 | `GET /audit/sessions` | | | | | unread |
+| CU-038 | create-user-hybrid/backend/routes/auth.js:12 | `esc` | | | | | unread |
+| CU-039 | create-user-hybrid/backend/routes/auth.js:16 | `sendPopupHtml` | | | | | unread |
+| CU-040 | create-user-hybrid/backend/routes/auth.js:36 | `notify` | | | | | unread |
+| CU-041 | create-user-hybrid/backend/routes/auth.js:37 | `closeNow` | | | | | unread |
+| CU-042 | create-user-hybrid/backend/routes/auth.js:41 | `setTimeout` | | | | | unread |
+| CU-043 | create-user-hybrid/backend/routes/auth.js:54 | `microsoftCallback` | | | | | unread |
+| CU-044 | create-user-hybrid/backend/routes/auth.js:81 | `GET /auth/status` | | | | | unread |
+| CU-045 | create-user-hybrid/backend/routes/auth.js:82 | `POST /auth/microsoft/start` | | | | | unread |
+| CU-046 | create-user-hybrid/backend/routes/auth.js:83 | `GET /auth/microsoft/callback` | | | | | unread |
+| CU-047 | create-user-hybrid/backend/routes/auth.js:84 | `GET /cloud/oauth/callback` | | | | | unread |
+| CU-048 | create-user-hybrid/backend/routes/auth.js:85 | `POST /auth/logout` | | | | | unread |
+| CU-049 | create-user-hybrid/backend/routes/auth.js:90 | `POST /auth/ad/login` | | | | | unread |
+| CU-050 | create-user-hybrid/backend/routes/auth.js:106 | `POST /auth/ad/logout` | | | | | unread |
+| CU-051 | create-user-hybrid/backend/routes/cloud.js:11 | `GET /cloud/status` | | | | | unread |
+| CU-052 | create-user-hybrid/backend/routes/cloud.js:12 | `GET /cloud/session` | | | | | unread |
+| CU-053 | create-user-hybrid/backend/routes/cloud.js:21 | `GET /cloud/me` | | | | | unread |
+| CU-054 | create-user-hybrid/backend/routes/cloud.js:22 | `GET /cloud/users` | | | | | unread |
+| CU-055 | create-user-hybrid/backend/routes/cloud.js:23 | `GET /cloud/groups` | | | | | unread |
+| CU-056 | create-user-hybrid/backend/routes/cloud.js:24 | `GET /cloud/groups/search` | | | | | unread |
+| CU-057 | create-user-hybrid/backend/routes/cloud.js:26 | `GET /cloud/unified-search` | | | | | unread |
+| CU-058 | create-user-hybrid/backend/routes/cloud.js:39 | `POST /cloud/shared-mailboxes/sync` | | | | | unread |
+| CU-059 | create-user-hybrid/backend/routes/cloud.js:40 | `GET /cloud/graph-test` | | | | | unread |
+| CU-060 | create-user-hybrid/backend/routes/cloud.js:48 | `GET /user/:sam/cloud-groups` | | | | | unread |
+| CU-061 | create-user-hybrid/backend/routes/health.js:16 | `GET /health/details` | | | | | unread |
+| CU-062 | create-user-hybrid/backend/routes/health.js:56 | `POST /health/exchange-check` | | | | | unread |
+| CU-063 | create-user-hybrid/backend/routes/membership-review.js:36 | `assertSafeIdentity` | | | | | unread |
+| CU-064 | create-user-hybrid/backend/routes/membership-review.js:47 | `sourceResult` | | | | | unread |
+| CU-065 | create-user-hybrid/backend/routes/membership-review.js:70 | `GET /membership-review/search` | | | | | unread |
+| CU-066 | create-user-hybrid/backend/routes/membership-review.js:94 | `GET /membership-review/resources/search` | | | | | unread |
+| CU-067 | create-user-hybrid/backend/routes/membership-review.js:147 | `GET /membership-review/user/:identity` | | | | | unread |
+| CU-068 | create-user-hybrid/backend/routes/membership-writes.js:22 | `assertIdentifiers` | | | | | unread |
+| CU-069 | create-user-hybrid/backend/routes/membership-writes.js:27 | `parseBody` | | | | | unread |
+| CU-070 | create-user-hybrid/backend/routes/membership-writes.js:53 | `GET /membership-review/:source/operation-preview` | | | | | unread |
+| CU-071 | create-user-hybrid/backend/routes/membership-writes.js:68 | `POST /membership-review/${spec.source}/memberships/${spec.action}` | | | | | unread |
+| CU-072 | create-user-hybrid/backend/routes/pending-cloud.js:10 | `GET /pending-cloud` | | | | | unread |
+| CU-073 | create-user-hybrid/backend/routes/pending-cloud.js:11 | `GET /pending-cloud/:id` | | | | | unread |
+| CU-074 | create-user-hybrid/backend/routes/pending-cloud.js:12 | `POST /pending-cloud/:id/retry` | | | | | unread |
+| CU-075 | create-user-hybrid/backend/routes/pending-cloud.js:17 | `POST /pending-cloud/:id/run` | | | | | unread |
+| CU-076 | create-user-hybrid/backend/routes/pending-cloud.js:22 | `POST /pending-cloud/:id/cancel` | | | | | unread |
+| CU-077 | create-user-hybrid/backend/routes/pending-cloud.js:27 | `DELETE /pending-cloud/:id` | | | | | unread |
+| CU-078 | create-user-hybrid/backend/routes/stepup.js:33 | `requiredAuthSource` | | | | | unread |
+| CU-079 | create-user-hybrid/backend/routes/stepup.js:47 | `parseRequest` | | | | | unread |
+| CU-080 | create-user-hybrid/backend/routes/stepup.js:63 | `recordIssued` | | | | | unread |
+| CU-081 | create-user-hybrid/backend/routes/stepup.js:85 | `POST /stepup/ad` | | | | | unread |
+| CU-082 | create-user-hybrid/backend/routes/stepup.js:126 | `POST /stepup/microsoft` | | | | | unread |
+| CU-083 | create-user-hybrid/backend/routes/stepup.js:173 | `GET /stepup/:grantId` | | | | | unread |
+| CU-084 | create-user-hybrid/backend/routes/stepup.js:181 | `DELETE /stepup/:grantId` | | | | | unread |
+| CU-085 | create-user-hybrid/backend/routes/users.js:9 | `logPreviewDuration` | | | | | unread |
+| CU-086 | create-user-hybrid/backend/routes/users.js:19 | `phaseSummary` | | | | | unread |
+| CU-087 | create-user-hybrid/backend/routes/users.js:33 | `sendMainPreview` | | | | | unread |
+| CU-088 | create-user-hybrid/backend/routes/users.js:95 | `POST /users/preview` | | | | | unread |
+| CU-089 | create-user-hybrid/backend/routes/users.js:96 | `POST /users/preview/shared-mailbox` | | | | | unread |
+| CU-090 | create-user-hybrid/backend/routes/users.js:159 | `GET /debug/cloud-template-user` | | | | | unread |
+| CU-091 | create-user-hybrid/backend/routes/users.js:167 | `sendCreate` | | | | | unread |
+| CU-092 | create-user-hybrid/backend/routes/users.js:172 | `POST /users/create` | | | | | unread |
+| CU-093 | create-user-hybrid/backend/routes/users.js:173 | `POST /preview` | | | | | unread |
+| CU-094 | create-user-hybrid/backend/routes/users.js:174 | `POST /create` | | | | | unread |
+| CU-095 | create-user-hybrid/backend/routes/users.js:175 | `GET /privileged-groups` | | | | | unread |
+| CU-096 | create-user-hybrid/backend/routes/users.js:176 | `POST /privileged-groups/check` | | | | | unread |
+| CU-097 | create-user-hybrid/backend/routes/users.js:180 | `PUT /privileged-groups` | | | | | unread |
+| CU-098 | create-user-hybrid/backend/scripts/sync-shared-mailbox-permissions.ps1:95 | `foreach` | | | | | unread |
+| CU-099 | create-user-hybrid/backend/scripts/sync-shared-mailbox-permissions.ps1:133 | `foreach` | | | | | unread |
+| CU-100 | create-user-hybrid/backend/scripts/sync-shared-mailbox-permissions.ps1:185 | `foreach` | | | | | unread |
+| CU-101 | create-user-hybrid/backend/scripts/sync-shared-mailbox-permissions.ps1:310 | `foreach` | | | | | unread |
+| CU-102 | create-user-hybrid/backend/scripts/sync-shared-mailbox-permissions.ps1:374 | `foreach` | | | | | unread |
+| CU-103 | create-user-hybrid/backend/scripts/sync-shared-mailbox-permissions.ps1:422 | `foreach` | | | | | unread |
+| CU-104 | create-user-hybrid/backend/services/adAuthService.js:5 | `status` | | | | | unread |
+| CU-105 | create-user-hybrid/backend/services/adLoginThrottle.js:12 | `canonicalAccount` | | | | | unread |
+| CU-106 | create-user-hybrid/backend/services/adLoginThrottle.js:15 | `keyFor` | | | | | unread |
+| CU-107 | create-user-hybrid/backend/services/adLoginThrottle.js:19 | `prune` | | | | | unread |
+| CU-108 | create-user-hybrid/backend/services/adLoginThrottle.js:23 | `blocked` | | | | | unread |
+| CU-109 | create-user-hybrid/backend/services/adLoginThrottle.js:29 | `failed` | | | | | unread |
+| CU-110 | create-user-hybrid/backend/services/adLoginThrottle.js:35 | `cleared` | | | | | unread |
+| CU-111 | create-user-hybrid/backend/services/adLoginThrottle.js:45 | `check` | | | | | unread |
+| CU-112 | create-user-hybrid/backend/services/adService.js:7 | `baseDnFromDomain` | | | | | unread |
+| CU-113 | create-user-hybrid/backend/services/adService.js:10 | `config` | | | | | unread |
+| CU-114 | create-user-hybrid/backend/services/adService.js:24 | `cnFromDn` | | | | | unread |
+| CU-115 | create-user-hybrid/backend/services/adService.js:28 | `parentDn` | | | | | unread |
+| CU-116 | create-user-hybrid/backend/services/adService.js:29 | `escapeFilter` | | | | | unread |
+| CU-117 | create-user-hybrid/backend/services/adService.js:32 | `adPathNode` | | | | | unread |
+| CU-118 | create-user-hybrid/backend/services/adService.js:35 | `firstPresent` | | | | | unread |
+| CU-119 | create-user-hybrid/backend/services/adService.js:38 | `groupTypeFromEquivalent` | | | | | unread |
+| CU-120 | create-user-hybrid/backend/services/adService.js:47 | `normalizeAdGroupRecord` | | | | | unread |
+| CU-121 | create-user-hybrid/backend/services/adService.js:74 | `mergeAdGroupRecords` | | | | | unread |
+| CU-122 | create-user-hybrid/backend/services/adService.js:85 | `reconcileAdMembershipEvidence` | | | | | unread |
+| CU-123 | create-user-hybrid/backend/services/adService.js:88 | `addMembership` | | | | | unread |
+| CU-124 | create-user-hybrid/backend/services/adService.js:108 | `resolveAdInheritanceRecords` | | | | | unread |
+| CU-125 | create-user-hybrid/backend/services/adService.js:163 | `secureLdapClient` | | | | | unread |
+| CU-126 | create-user-hybrid/backend/services/adService.js:180 | `canUseLdapBind` | | | | | unread |
+| CU-127 | create-user-hybrid/backend/services/adService.js:183 | `psArray` | | | | | unread |
+| CU-128 | create-user-hybrid/backend/services/adService.js:189 | `psUser` | | | | | unread |
+| CU-129 | create-user-hybrid/backend/services/adService.js:213 | `psActiveUsers` | | | | | unread |
+| CU-130 | create-user-hybrid/backend/services/adService.js:219 | `ambiguousUser` | | | | | unread |
+| CU-131 | create-user-hybrid/backend/services/adService.js:224 | `psOneUser` | | | | | unread |
+| CU-132 | create-user-hybrid/backend/services/adService.js:239 | `withClient` | | | | | unread |
+| CU-133 | create-user-hybrid/backend/services/adService.js:258 | `status` | | | | | unread |
+| CU-134 | create-user-hybrid/backend/services/adService.js:270 | `activeUsers` | | | | | unread |
+| CU-135 | create-user-hybrid/backend/services/adService.js:279 | `readActiveUsers` | | | | | unread |
+| CU-136 | create-user-hybrid/backend/services/adService.js:305 | `searchUsers` | | | | | unread |
+| CU-137 | create-user-hybrid/backend/services/adService.js:330 | `userBySam` | | | | | unread |
+| CU-138 | create-user-hybrid/backend/services/adService.js:401 | `existingTargetUser` | | | | | unread |
+| CU-139 | create-user-hybrid/backend/services/adService.js:422 | `scopes` | | | | | unread |
+| CU-140 | create-user-hybrid/backend/services/adService.js:432 | `searchGroups` | | | | | unread |
+| CU-141 | create-user-hybrid/backend/services/adService.js:459 | `groupsByDn` | | | | | unread |
+| CU-142 | create-user-hybrid/backend/services/adService.js:476 | `proxyAddresses` | | | | | unread |
+| CU-143 | create-user-hybrid/backend/services/adService.js:503 | `asciiJson` | | | | | unread |
+| CU-144 | create-user-hybrid/backend/services/adService.js:505 | `createUser` | | | | | unread |
+| CU-145 | create-user-hybrid/backend/services/adService.js:523 | `addGroups` | | | | | unread |
+| CU-146 | create-user-hybrid/backend/services/adService.js:532 | `writeCredential` | | | | | unread |
+| CU-147 | create-user-hybrid/backend/services/adService.js:539 | `parseScriptObject` | | | | | unread |
+| CU-148 | create-user-hybrid/backend/services/adService.js:547 | `membershipState` | | | | | unread |
+| CU-149 | create-user-hybrid/backend/services/adService.js:557 | `addGroupMember` | | | | | unread |
+| CU-150 | create-user-hybrid/backend/services/adService.js:567 | `removeGroupMember` | | | | | unread |
+| CU-151 | create-user-hybrid/backend/services/adService.js:584 | `friendlyLdapError` | | | | | unread |
+| CU-152 | create-user-hybrid/backend/services/adService.js:590 | `searchOUs` | | | | | unread |
+| CU-153 | create-user-hybrid/backend/services/adService.js:610 | `assertAllowedAdminUsername` | | | | | unread |
+| CU-154 | create-user-hybrid/backend/services/adService.js:621 | `validateCredentials` | | | | | unread |
+| CU-155 | create-user-hybrid/backend/services/auditService.js:20 | `defaultCategory` | | | | | unread |
+| CU-156 | create-user-hybrid/backend/services/auditService.js:49 | `isLowLevel` | | | | | unread |
+| CU-157 | create-user-hybrid/backend/services/auditService.js:65 | `hasMeaningfulAction` | | | | | unread |
+| CU-158 | create-user-hybrid/backend/services/auditService.js:97 | `actionLabel` | | | | | unread |
+| CU-159 | create-user-hybrid/backend/services/auditService.js:103 | `actor` | | | | | unread |
+| CU-160 | create-user-hybrid/backend/services/auditService.js:119 | `normalizeActor` | | | | | unread |
+| CU-161 | create-user-hybrid/backend/services/auditService.js:125 | `sessionId` | | | | | unread |
+| CU-162 | create-user-hybrid/backend/services/auditService.js:131 | `rowToRecord` | | | | | unread |
+| CU-163 | create-user-hybrid/backend/services/auditService.js:151 | `record` | | | | | unread |
+| CU-164 | create-user-hybrid/backend/services/auditService.js:176 | `clampLimit` | | | | | unread |
+| CU-165 | create-user-hybrid/backend/services/auditService.js:180 | `list` | | | | | unread |
+| CU-166 | create-user-hybrid/backend/services/auditService.js:192 | `listSessions` | | | | | unread |
+| CU-167 | create-user-hybrid/backend/services/auditService.js:230 | `summary` | | | | | unread |
+| CU-168 | create-user-hybrid/backend/services/cloudService.js:20 | `logBackgroundError` | | | | | unread |
+| CU-169 | create-user-hybrid/backend/services/cloudService.js:30 | `isInfoOnly` | | | | | unread |
+| CU-170 | create-user-hybrid/backend/services/cloudService.js:34 | `isGraphManageable` | | | | | unread |
+| CU-171 | create-user-hybrid/backend/services/cloudService.js:41 | `itemLabel` | | | | | unread |
+| CU-172 | create-user-hybrid/backend/services/cloudService.js:44 | `progress` | | | | | unread |
+| CU-173 | create-user-hybrid/backend/services/cloudService.js:47 | `withRuntime` | | | | | unread |
+| CU-174 | create-user-hybrid/backend/services/cloudService.js:55 | `appliedKeys` | | | | | unread |
+| CU-175 | create-user-hybrid/backend/services/cloudService.js:60 | `exchangeCommandFor` | | | | | unread |
+| CU-176 | create-user-hybrid/backend/services/cloudService.js:67 | `assertExchangeBypass` | | | | | unread |
+| CU-177 | create-user-hybrid/backend/services/cloudService.js:76 | `logExchangeCommand` | | | | | unread |
+| CU-178 | create-user-hybrid/backend/services/cloudService.js:95 | `logExchangePowerShell` | | | | | unread |
+| CU-179 | create-user-hybrid/backend/services/cloudService.js:112 | `exoPowerShellOptions` | | | | | unread |
+| CU-180 | create-user-hybrid/backend/services/cloudService.js:115 | `discoverExchangeOrganization` | | | | | unread |
+| CU-181 | create-user-hybrid/backend/services/cloudService.js:118 | `psArray` | | | | | unread |
+| CU-182 | create-user-hybrid/backend/services/cloudService.js:124 | `sharedMailboxPermissionScriptHash` | | | | | unread |
+| CU-183 | create-user-hybrid/backend/services/cloudService.js:129 | `sharedMailboxPermissionDiagnostics` | | | | | unread |
+| CU-184 | create-user-hybrid/backend/services/cloudService.js:200 | `readSharedMailboxPermissionDiagnostics` | | | | | unread |
+| CU-185 | create-user-hybrid/backend/services/cloudService.js:208 | `preview` | | | | | unread |
+| CU-186 | create-user-hybrid/backend/services/cloudService.js:211 | `logSharedMailboxFullAccessSkipped` | | | | | unread |
+| CU-187 | create-user-hybrid/backend/services/cloudService.js:224 | `shouldReadSharedMailboxPermissions` | | | | | unread |
+| CU-188 | create-user-hybrid/backend/services/cloudService.js:227 | `shouldReadSharedMailboxSendAs` | | | | | unread |
+| CU-189 | create-user-hybrid/backend/services/cloudService.js:230 | `sharedMailboxReadTimeoutMs` | | | | | unread |
+| CU-190 | create-user-hybrid/backend/services/cloudService.js:236 | `templateMemberships` | | | | | unread |
+| CU-191 | create-user-hybrid/backend/services/cloudService.js:278 | `sharedMailboxTemplateMemberships` | | | | | unread |
+| CU-192 | create-user-hybrid/backend/services/cloudService.js:427 | `debugCloudTemplateUser` | | | | | unread |
+| CU-193 | create-user-hybrid/backend/services/cloudService.js:485 | `exoStdinOptions` | | | | | unread |
+| CU-194 | create-user-hybrid/backend/services/cloudService.js:488 | `exoArgs` | | | | | unread |
+| CU-195 | create-user-hybrid/backend/services/cloudService.js:495 | `holdSimulatedTask` | | | | | unread |
+| CU-196 | create-user-hybrid/backend/services/cloudService.js:499 | `applyPendingTask` | | | | | unread |
+| CU-197 | create-user-hybrid/backend/services/cloudService.js:684 | `syncSharedMailboxCatalog` | | | | | unread |
+| CU-198 | create-user-hybrid/backend/services/cloudService.js:766 | `syncSharedMailboxPermissionCache` | | | | | unread |
+| CU-199 | create-user-hybrid/backend/services/cloudService.js:979 | `maybeStartSharedMailboxPermissionCacheSync` | | | | | unread |
+| CU-200 | create-user-hybrid/backend/services/cloudService.js:1070 | `maybeStartSharedMailboxCatalogSync` | | | | | unread |
+| CU-201 | create-user-hybrid/backend/services/cloudService.js:1108 | `logCloudApply` | | | | | unread |
+| CU-202 | create-user-hybrid/backend/services/cloudService.js:1124 | `isAlreadyMemberError` | | | | | unread |
+| CU-203 | create-user-hybrid/backend/services/cloudService.js:1127 | `isExchangeRoleError` | | | | | unread |
+| CU-204 | create-user-hybrid/backend/services/cloudService.js:1130 | `classifyExchangeError` | | | | | unread |
+| CU-205 | create-user-hybrid/backend/services/cloudService.js:1133 | `isExchangeTransientError` | | | | | unread |
+| CU-206 | create-user-hybrid/backend/services/cloudService.js:1136 | `queue` | | | | | unread |
+| CU-207 | create-user-hybrid/backend/services/cloudService.js:1139 | `createPendingTask` | | | | | unread |
+| CU-208 | create-user-hybrid/backend/services/cloudService.js:1148 | `retryPending` | | | | | unread |
+| CU-209 | create-user-hybrid/backend/services/cloudService.js:1157 | `retryPendingClaimed` | | | | | unread |
+| CU-210 | create-user-hybrid/backend/services/cloudService.js:1167 | `isUserNotFound` | | | | | unread |
+| CU-211 | create-user-hybrid/backend/services/cloudService.js:1178 | `nextRetryAt` | | | | | unread |
+| CU-212 | create-user-hybrid/backend/services/cloudService.js:1183 | `applyMemberships` | | | | | unread |
+| CU-213 | create-user-hybrid/backend/services/cloudWorkerService.js:7 | `status` | | | | | unread |
+| CU-214 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:37 | `featureFlags` | | | | | unread |
+| CU-215 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:50 | `exchangeConfiguration` | | | | | unread |
+| CU-216 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:74 | `requireManualConfiguration` | | | | | unread |
+| CU-217 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:87 | `requireWorkerConfiguration` | | | | | unread |
+| CU-218 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:99 | `exoArgs` | | | | | unread |
+| CU-219 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:107 | `exoStdinOptions` | | | | | unread |
+| CU-220 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:114 | `powerShellOptions` | | | | | unread |
+| CU-221 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:124 | `discoverOrganization` | | | | | unread |
+| CU-222 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:136 | `permissionFor` | | | | | unread |
+| CU-223 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:145 | `normalizeContext` | | | | | unread |
+| CU-224 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:186 | `classifyAuthority` | | | | | unread |
+| CU-225 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:199 | `flagAllows` | | | | | unread |
+| CU-226 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:207 | `canApply` | | | | | unread |
+| CU-227 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:214 | `canonicalState` | | | | | unread |
+| CU-228 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:233 | `computeFingerprint` | | | | | unread |
+| CU-229 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:238 | `safePreview` | | | | | unread |
+| CU-230 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:242 | `technicalError` | | | | | unread |
+| CU-231 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:246 | `messageOf` | | | | | unread |
+| CU-232 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:250 | `isAlreadyDesiredError` | | | | | unread |
+| CU-233 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:259 | `isRoleError` | | | | | unread |
+| CU-234 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:285 | `authorityRejectionReason` | | | | | unread |
+| CU-235 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:293 | `classifyError` | | | | | unread |
+| CU-236 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:307 | `structuredOutput` | | | | | unread |
+| CU-237 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:322 | `getRecipientReadiness` | | | | | unread |
+| CU-238 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:332 | `getRecipientReadinessUncached` | | | | | unread |
+| CU-239 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:367 | `readinessSnapshot` | | | | | unread |
+| CU-240 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:387 | `probeReadiness` | | | | | unread |
+| CU-241 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:412 | `resetReadinessForTests` | | | | | unread |
+| CU-242 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:417 | `itemFor` | | | | | unread |
+| CU-243 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:428 | `run` | | | | | unread |
+| CU-244 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:455 | `sanitizeResult` | | | | | unread |
+| CU-245 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:462 | `getCurrentState` | | | | | unread |
+| CU-246 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:477 | `execute` | | | | | unread |
+| CU-247 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:527 | `add` | | | | | unread |
+| CU-248 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:528 | `remove` | | | | | unread |
+| CU-249 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:529 | `verifyDesiredState` | | | | | unread |
+| CU-250 | create-user-hybrid/backend/services/exchangeMembershipAdapter.js:536 | `commandFor` | | | | | unread |
+| CU-251 | create-user-hybrid/backend/services/exchangeOnlineService.js:4 | `isExchangeManaged` | | | | | unread |
+| CU-252 | create-user-hybrid/backend/services/graphService.js:6 | `graph` | | | | | unread |
+| CU-253 | create-user-hybrid/backend/services/graphService.js:37 | `appOnlyGraph` | | | | | unread |
+| CU-254 | create-user-hybrid/backend/services/graphService.js:46 | `collectPages` | | | | | unread |
+| CU-255 | create-user-hybrid/backend/services/graphService.js:60 | `graphPages` | | | | | unread |
+| CU-256 | create-user-hybrid/backend/services/graphService.js:63 | `appOnlyGraphPages` | | | | | unread |
+| CU-257 | create-user-hybrid/backend/services/graphService.js:66 | `escapeId` | | | | | unread |
+| CU-258 | create-user-hybrid/backend/services/graphService.js:69 | `classifyGroupType` | | | | | unread |
+| CU-259 | create-user-hybrid/backend/services/graphService.js:77 | `classifyGraphError` | | | | | unread |
+| CU-260 | create-user-hybrid/backend/services/graphService.js:102 | `graphPathNode` | | | | | unread |
+| CU-261 | create-user-hybrid/backend/services/graphService.js:106 | `resolveGroupInheritancePaths` | | | | | unread |
+| CU-262 | create-user-hybrid/backend/services/graphService.js:163 | `userMemberships` | | | | | unread |
+| CU-263 | create-user-hybrid/backend/services/graphService.js:180 | `user` | | | | | unread |
+| CU-264 | create-user-hybrid/backend/services/graphService.js:183 | `me` | | | | | unread |
+| CU-265 | create-user-hybrid/backend/services/graphService.js:186 | `users` | | | | | unread |
+| CU-266 | create-user-hybrid/backend/services/graphService.js:189 | `groups` | | | | | unread |
+| CU-267 | create-user-hybrid/backend/services/graphService.js:192 | `searchGroups` | | | | | unread |
+| CU-268 | create-user-hybrid/backend/services/graphService.js:195 | `searchGroupsAppOnly` | | | | | unread |
+| CU-269 | create-user-hybrid/backend/services/graphService.js:198 | `searchGroupsWith` | | | | | unread |
+| CU-270 | create-user-hybrid/backend/services/graphService.js:222 | `groupRefusal` | | | | | unread |
+| CU-271 | create-user-hybrid/backend/services/graphService.js:228 | `writableGroup` | | | | | unread |
+| CU-272 | create-user-hybrid/backend/services/graphService.js:250 | `addMember` | | | | | unread |
+| CU-273 | create-user-hybrid/backend/services/graphService.js:257 | `addMemberReference` | | | | | unread |
+| CU-274 | create-user-hybrid/backend/services/graphService.js:265 | `graphMembershipState` | | | | | unread |
+| CU-275 | create-user-hybrid/backend/services/graphService.js:268 | `referenceExists` | | | | | unread |
+| CU-276 | create-user-hybrid/backend/services/graphService.js:277 | `addMemberAppOnly` | | | | | unread |
+| CU-277 | create-user-hybrid/backend/services/graphService.js:281 | `removeMemberAppOnly` | | | | | unread |
+| CU-278 | create-user-hybrid/backend/services/membershipGuardService.js:40 | `normalizeMembership` | | | | | unread |
+| CU-279 | create-user-hybrid/backend/services/membershipGuardService.js:60 | `computeFingerprint` | | | | | unread |
+| CU-280 | create-user-hybrid/backend/services/membershipGuardService.js:78 | `compareExpectedFingerprint` | | | | | unread |
+| CU-281 | create-user-hybrid/backend/services/membershipGuardService.js:89 | `assertMembershipType` | | | | | unread |
+| CU-282 | create-user-hybrid/backend/services/membershipGuardService.js:107 | `assertSourceAuthority` | | | | | unread |
+| CU-283 | create-user-hybrid/backend/services/membershipGuardService.js:125 | `assertStillRemovable` | | | | | unread |
+| CU-284 | create-user-hybrid/backend/services/membershipGuardService.js:148 | `describeRemovability` | | | | | unread |
+| CU-285 | create-user-hybrid/backend/services/membershipGuardService.js:160 | `revalidate` | | | | | unread |
+| CU-286 | create-user-hybrid/backend/services/membershipReadinessService.js:9 | `graphUserReadiness` | | | | | unread |
+| CU-287 | create-user-hybrid/backend/services/membershipReadinessService.js:40 | `unavailableGraphReadiness` | | | | | unread |
+| CU-288 | create-user-hybrid/backend/services/membershipReadinessService.js:49 | `adIdentityReadiness` | | | | | unread |
+| CU-289 | create-user-hybrid/backend/services/membershipReadinessService.js:54 | `normalizeExchangeReadiness` | | | | | unread |
+| CU-290 | create-user-hybrid/backend/services/membershipReadinessService.js:74 | `build` | | | | | unread |
+| CU-291 | create-user-hybrid/backend/services/membershipReviewService.js:40 | `ridOf` | | | | | unread |
+| CU-292 | create-user-hybrid/backend/services/membershipReviewService.js:48 | `isProtectedAdGroup` | | | | | unread |
+| CU-293 | create-user-hybrid/backend/services/membershipReviewService.js:56 | `cnFromDn` | | | | | unread |
+| CU-294 | create-user-hybrid/backend/services/membershipReviewService.js:63 | `adGroupKind` | | | | | unread |
+| CU-295 | create-user-hybrid/backend/services/membershipReviewService.js:70 | `canonicalInheritancePath` | | | | | unread |
+| CU-296 | create-user-hybrid/backend/services/membershipReviewService.js:85 | `finalize` | | | | | unread |
+| CU-297 | create-user-hybrid/backend/services/membershipReviewService.js:139 | `classifyAdMembership` | | | | | unread |
+| CU-298 | create-user-hybrid/backend/services/membershipReviewService.js:229 | `classifyAdMemberships` | | | | | unread |
+| CU-299 | create-user-hybrid/backend/services/membershipReviewService.js:235 | `graphGroupType` | | | | | unread |
+| CU-300 | create-user-hybrid/backend/services/membershipReviewService.js:246 | `classifyGraphMembership` | | | | | unread |
+| CU-301 | create-user-hybrid/backend/services/membershipReviewService.js:327 | `classifyGraphMemberships` | | | | | unread |
+| CU-302 | create-user-hybrid/backend/services/membershipReviewService.js:338 | `buildExchangeSection` | | | | | unread |
+| CU-303 | create-user-hybrid/backend/services/membershipReviewService.js:391 | `exchangeStateMessage` | | | | | unread |
+| CU-304 | create-user-hybrid/backend/services/membershipReviewService.js:413 | `categoryFor` | | | | | unread |
+| CU-305 | create-user-hybrid/backend/services/membershipReviewService.js:419 | `groupByCategory` | | | | | unread |
+| CU-306 | create-user-hybrid/backend/services/membershipReviewService.js:429 | `summarize` | | | | | unread |
+| CU-307 | create-user-hybrid/backend/services/membershipWritePolicy.js:26 | `bool` | | | | | unread |
+| CU-308 | create-user-hybrid/backend/services/membershipWritePolicy.js:28 | `globalWritesEnabled` | | | | | unread |
+| CU-309 | create-user-hybrid/backend/services/membershipWritePolicy.js:32 | `providerFlagName` | | | | | unread |
+| CU-310 | create-user-hybrid/backend/services/membershipWritePolicy.js:40 | `providerWritesEnabled` | | | | | unread |
+| CU-311 | create-user-hybrid/backend/services/membershipWritePolicy.js:52 | `status` | | | | | unread |
+| CU-312 | create-user-hybrid/backend/services/membershipWritePolicy.js:75 | `assertWritesAllowed` | | | | | unread |
+| CU-313 | create-user-hybrid/backend/services/membershipWriteService.js:22 | `wait` | | | | | unread |
+| CU-314 | create-user-hybrid/backend/services/membershipWriteService.js:24 | `isDesiredState` | | | | | unread |
+| CU-315 | create-user-hybrid/backend/services/membershipWriteService.js:30 | `loadVerifiedState` | | | | | unread |
+| CU-316 | create-user-hybrid/backend/services/membershipWriteService.js:48 | `configuredCriticalAdGroups` | | | | | unread |
+| CU-317 | create-user-hybrid/backend/services/membershipWriteService.js:53 | `adStateToMembership` | | | | | unread |
+| CU-318 | create-user-hybrid/backend/services/membershipWriteService.js:89 | `graphStateToMembership` | | | | | unread |
+| CU-319 | create-user-hybrid/backend/services/membershipWriteService.js:104 | `exchangeStateToMembership` | | | | | unread |
+| CU-320 | create-user-hybrid/backend/services/membershipWriteService.js:130 | `stale` | | | | | unread |
+| CU-321 | create-user-hybrid/backend/services/membershipWriteService.js:136 | `assertExchangeRecipientReady` | | | | | unread |
+| CU-322 | create-user-hybrid/backend/services/membershipWriteService.js:152 | `assertKnownResource` | | | | | unread |
+| CU-323 | create-user-hybrid/backend/services/membershipWriteService.js:158 | `assertAddable` | | | | | unread |
+| CU-324 | create-user-hybrid/backend/services/membershipWriteService.js:185 | `assertRemovable` | | | | | unread |
+| CU-325 | create-user-hybrid/backend/services/membershipWriteService.js:201 | `load` | | | | | unread |
+| CU-326 | create-user-hybrid/backend/services/membershipWriteService.js:213 | `preview` | | | | | unread |
+| CU-327 | create-user-hybrid/backend/services/membershipWriteService.js:235 | `execute` | | | | | unread |
+| CU-328 | create-user-hybrid/backend/services/microsoftAuthService.js:11 | `base64url` | | | | | unread |
+| CU-329 | create-user-hybrid/backend/services/microsoftAuthService.js:14 | `credentialConfig` | | | | | unread |
+| CU-330 | create-user-hybrid/backend/services/microsoftAuthService.js:21 | `config` | | | | | unread |
+| CU-331 | create-user-hybrid/backend/services/microsoftAuthService.js:45 | `configured` | | | | | unread |
+| CU-332 | create-user-hybrid/backend/services/microsoftAuthService.js:53 | `safeLog` | | | | | unread |
+| CU-333 | create-user-hybrid/backend/services/microsoftAuthService.js:63 | `microsoftErrorMessage` | | | | | unread |
+| CU-334 | create-user-hybrid/backend/services/microsoftAuthService.js:71 | `cacheKey` | | | | | unread |
+| CU-335 | create-user-hybrid/backend/services/microsoftAuthService.js:74 | `cacheMicrosoftSession` | | | | | unread |
+| CU-336 | create-user-hybrid/backend/services/microsoftAuthService.js:89 | `getCachedMicrosoftSession` | | | | | unread |
+| CU-337 | create-user-hybrid/backend/services/microsoftAuthService.js:104 | `clearCachedMicrosoftSession` | | | | | unread |
+| CU-338 | create-user-hybrid/backend/services/microsoftAuthService.js:110 | `start` | | | | | unread |
+| CU-339 | create-user-hybrid/backend/services/microsoftAuthService.js:145 | `decodeJwtClaims` | | | | | unread |
+| CU-340 | create-user-hybrid/backend/services/microsoftAuthService.js:160 | `isSpecificTenant` | | | | | unread |
+| CU-341 | create-user-hybrid/backend/services/microsoftAuthService.js:165 | `callback` | | | | | unread |
+| CU-342 | create-user-hybrid/backend/services/microsoftAuthService.js:262 | `appOnlyRequest` | | | | | unread |
+| CU-343 | create-user-hybrid/backend/services/microsoftAuthService.js:265 | `isAppOnlyRequest` | | | | | unread |
+| CU-344 | create-user-hybrid/backend/services/microsoftAuthService.js:272 | `appOnlyConfigured` | | | | | unread |
+| CU-345 | create-user-hybrid/backend/services/microsoftAuthService.js:277 | `canUseGraph` | | | | | unread |
+| CU-346 | create-user-hybrid/backend/services/microsoftAuthService.js:285 | `ensureAccessToken` | | | | | unread |
+| CU-347 | create-user-hybrid/backend/services/microsoftAuthService.js:342 | `ensureAppAccessTokenForResource` | | | | | unread |
+| CU-348 | create-user-hybrid/backend/services/microsoftAuthService.js:380 | `ensureAppAccessToken` | | | | | unread |
+| CU-349 | create-user-hybrid/backend/services/microsoftAuthService.js:388 | `appAuthStatus` | | | | | unread |
+| CU-350 | create-user-hybrid/backend/services/microsoftAuthService.js:395 | `ensureExchangeAccessToken` | | | | | unread |
+| CU-351 | create-user-hybrid/backend/services/microsoftAuthService.js:425 | `status` | | | | | unread |
+| CU-352 | create-user-hybrid/backend/services/microsoftAuthService.js:436 | `requireSession` | | | | | unread |
+| CU-353 | create-user-hybrid/backend/services/microsoftAuthService.js:441 | `logout` | | | | | unread |
+| CU-354 | create-user-hybrid/backend/services/msalScopes.js:27 | `graphScopeString` | | | | | unread |
+| CU-355 | create-user-hybrid/backend/services/msalScopes.js:31 | `loginScopeString` | | | | | unread |
+| CU-356 | create-user-hybrid/backend/services/msalScopes.js:35 | `safeScopeLog` | | | | | unread |
+| CU-357 | create-user-hybrid/backend/services/pendingCloudService.js:8 | `membershipKey` | | | | | unread |
+| CU-358 | create-user-hybrid/backend/services/pendingCloudService.js:17 | `dedupeMemberships` | | | | | unread |
+| CU-359 | create-user-hybrid/backend/services/pendingCloudService.js:27 | `progressFromResult` | | | | | unread |
+| CU-360 | create-user-hybrid/backend/services/pendingCloudService.js:37 | `messageFor` | | | | | unread |
+| CU-361 | create-user-hybrid/backend/services/pendingCloudService.js:51 | `parseTimestamp` | | | | | unread |
+| CU-362 | create-user-hybrid/backend/services/pendingCloudService.js:56 | `isStaleWorker` | | | | | unread |
+| CU-363 | create-user-hybrid/backend/services/pendingCloudService.js:64 | `fromRow` | | | | | unread |
+| CU-364 | create-user-hybrid/backend/services/pendingCloudService.js:94 | `create` | | | | | unread |
+| CU-365 | create-user-hybrid/backend/services/pendingCloudService.js:109 | `list` | | | | | unread |
+| CU-366 | create-user-hybrid/backend/services/pendingCloudService.js:113 | `get` | | | | | unread |
+| CU-367 | create-user-hybrid/backend/services/pendingCloudService.js:122 | `claim` | | | | | unread |
+| CU-368 | create-user-hybrid/backend/services/pendingCloudService.js:128 | `release` | | | | | unread |
+| CU-369 | create-user-hybrid/backend/services/pendingCloudService.js:130 | `update` | | | | | unread |
+| CU-370 | create-user-hybrid/backend/services/pendingCloudService.js:149 | `cancel` | | | | | unread |
+| CU-371 | create-user-hybrid/backend/services/pendingCloudService.js:155 | `remove` | | | | | unread |
+| CU-372 | create-user-hybrid/backend/services/powershellService.js:40 | `readsDirectory` | | | | | unread |
+| CU-373 | create-user-hybrid/backend/services/powershellService.js:42 | `executable` | | | | | unread |
+| CU-374 | create-user-hybrid/backend/services/powershellService.js:47 | `scriptPath` | | | | | unread |
+| CU-375 | create-user-hybrid/backend/services/powershellService.js:52 | `assertArgs` | | | | | unread |
+| CU-376 | create-user-hybrid/backend/services/powershellService.js:61 | `mask` | | | | | unread |
+| CU-377 | create-user-hybrid/backend/services/powershellService.js:66 | `killProcessTree` | | | | | unread |
+| CU-378 | create-user-hybrid/backend/services/powershellService.js:74 | `runScriptFile` | | | | | unread |
+| CU-379 | create-user-hybrid/backend/services/powershellService.js:107 | `runScript` | | | | | unread |
+| CU-380 | create-user-hybrid/backend/services/privilegedGroupService.js:31 | `key` | | | | | unread |
+| CU-381 | create-user-hybrid/backend/services/privilegedGroupService.js:33 | `table` | | | | | unread |
+| CU-382 | create-user-hybrid/backend/services/privilegedGroupService.js:46 | `allowList` | | | | | unread |
+| CU-383 | create-user-hybrid/backend/services/privilegedGroupService.js:53 | `classify` | | | | | unread |
+| CU-384 | create-user-hybrid/backend/services/privilegedGroupService.js:75 | `canManage` | | | | | unread |
+| CU-385 | create-user-hybrid/backend/services/privilegedGroupService.js:79 | `verifySecondFactor` | | | | | unread |
+| CU-386 | create-user-hybrid/backend/services/privilegedGroupService.js:100 | `requireDeliberateSuperAdmin` | | | | | unread |
+| CU-387 | create-user-hybrid/backend/services/privilegedGroupService.js:110 | `authorize` | | | | | unread |
+| CU-388 | create-user-hybrid/backend/services/privilegedGroupService.js:131 | `replaceAllowList` | | | | | unread |
+| CU-389 | create-user-hybrid/backend/services/privilegedGroupService.js:152 | `resetForTests` | | | | | unread |
+| CU-390 | create-user-hybrid/backend/services/provisioningService.js:14 | `cloudItemKey` | | | | | unread |
+| CU-391 | create-user-hybrid/backend/services/provisioningService.js:19 | `decisionForCoverage` | | | | | unread |
+| CU-392 | create-user-hybrid/backend/services/provisioningService.js:24 | `matchTier` | | | | | unread |
+| CU-393 | create-user-hybrid/backend/services/provisioningService.js:48 | `adGroupRecommendations` | | | | | unread |
+| CU-394 | create-user-hybrid/backend/services/provisioningService.js:90 | `cloudRecommendationsFromSimilar` | | | | | unread |
+| CU-395 | create-user-hybrid/backend/services/provisioningService.js:202 | `buildPreview` | | | | | unread |
+| CU-396 | create-user-hybrid/backend/services/provisioningService.js:324 | `keep` | | | | | unread |
+| CU-397 | create-user-hybrid/backend/services/provisioningService.js:374 | `creationFailure` | | | | | unread |
+| CU-398 | create-user-hybrid/backend/services/provisioningService.js:382 | `create` | | | | | unread |
+| CU-399 | create-user-hybrid/backend/services/provisioningService.js:421 | `recordPrivileged` | | | | | unread |
+| CU-400 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:9 | `rowToApi` | | | | | unread |
+| CU-401 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:23 | `canonical` | | | | | unread |
+| CU-402 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:37 | `upsert` | | | | | unread |
+| CU-403 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:74 | `replace` | | | | | unread |
+| CU-404 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:86 | `list` | | | | | unread |
+| CU-405 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:91 | `identities` | | | | | unread |
+| CU-406 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:103 | `search` | | | | | unread |
+| CU-407 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:123 | `ensureState` | | | | | unread |
+| CU-408 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:132 | `status` | | | | | unread |
+| CU-409 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:146 | `updateState` | | | | | unread |
+| CU-410 | create-user-hybrid/backend/services/sharedMailboxCatalogService.js:166 | `isStale` | | | | | unread |
+| CU-411 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:10 | `syncTimeoutMs` | | | | | unread |
+| CU-412 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:16 | `ensureState` | | | | | unread |
+| CU-413 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:25 | `parseMeta` | | | | | unread |
+| CU-414 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:34 | `normalizeIdentity` | | | | | unread |
+| CU-415 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:38 | `identityKeys` | | | | | unread |
+| CU-416 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:41 | `add` | | | | | unread |
+| CU-417 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:60 | `rowTrusteeKeys` | | | | | unread |
+| CU-418 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:67 | `status` | | | | | unread |
+| CU-419 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:123 | `clearStaleLock` | | | | | unread |
+| CU-420 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:142 | `updateState` | | | | | unread |
+| CU-421 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:176 | `canonical` | | | | | unread |
+| CU-422 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:192 | `replace` | | | | | unread |
+| CU-423 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:217 | `list` | | | | | unread |
+| CU-424 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:226 | `combinedIdentityKeys` | | | | | unread |
+| CU-425 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:232 | `matchDiagnostics` | | | | | unread |
+| CU-426 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:281 | `findForUser` | | | | | unread |
+| CU-427 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:301 | `isStale` | | | | | unread |
+| CU-428 | create-user-hybrid/backend/services/sharedMailboxPermissionCacheService.js:311 | `partialWarning` | | | | | unread |
+| CU-429 | create-user-hybrid/backend/services/stepUpService.js:27 | `envMs` | | | | | unread |
+| CU-430 | create-user-hybrid/backend/services/stepUpService.js:41 | `nowIso` | | | | | unread |
+| CU-431 | create-user-hybrid/backend/services/stepUpService.js:42 | `clampTtl` | | | | | unread |
+| CU-432 | create-user-hybrid/backend/services/stepUpService.js:46 | `randomId` | | | | | unread |
+| CU-433 | create-user-hybrid/backend/services/stepUpService.js:50 | `sha256` | | | | | unread |
+| CU-434 | create-user-hybrid/backend/services/stepUpService.js:56 | `canonicalize` | | | | | unread |
+| CU-435 | create-user-hybrid/backend/services/stepUpService.js:61 | `fingerprint` | | | | | unread |
+| CU-436 | create-user-hybrid/backend/services/stepUpService.js:65 | `sessionFingerprint` | | | | | unread |
+| CU-437 | create-user-hybrid/backend/services/stepUpService.js:70 | `ensureSchema` | | | | | unread |
+| CU-438 | create-user-hybrid/backend/services/stepUpService.js:122 | `purgeExpired` | | | | | unread |
+| CU-439 | create-user-hybrid/backend/services/stepUpService.js:138 | `rowToGrant` | | | | | unread |
+| CU-440 | create-user-hybrid/backend/services/stepUpService.js:164 | `publicGrant` | | | | | unread |
+| CU-441 | create-user-hybrid/backend/services/stepUpService.js:178 | `issueGrant` | | | | | unread |
+| CU-442 | create-user-hybrid/backend/services/stepUpService.js:223 | `getGrant` | | | | | unread |
+| CU-443 | create-user-hybrid/backend/services/stepUpService.js:231 | `assertGrantUsable` | | | | | unread |
+| CU-444 | create-user-hybrid/backend/services/stepUpService.js:237 | `mismatch` | | | | | unread |
+| CU-445 | create-user-hybrid/backend/services/stepUpService.js:248 | `bound` | | | | | unread |
+| CU-446 | create-user-hybrid/backend/services/stepUpService.js:273 | `consumeGrant` | | | | | unread |
+| CU-447 | create-user-hybrid/backend/services/stepUpService.js:284 | `revokeGrant` | | | | | unread |
+| CU-448 | create-user-hybrid/backend/services/stepUpService.js:292 | `lockKey` | | | | | unread |
+| CU-449 | create-user-hybrid/backend/services/stepUpService.js:299 | `acquireLock` | | | | | unread |
+| CU-450 | create-user-hybrid/backend/services/stepUpService.js:318 | `releaseLock` | | | | | unread |
+| CU-451 | create-user-hybrid/backend/services/stepUpService.js:324 | `withLock` | | | | | unread |
+| CU-452 | create-user-hybrid/backend/services/stepUpService.js:337 | `beginIdempotent` | | | | | unread |
+| CU-453 | create-user-hybrid/backend/services/stepUpService.js:384 | `completeIdempotent` | | | | | unread |
+| CU-454 | create-user-hybrid/backend/services/stepUpService.js:393 | `failIdempotent` | | | | | unread |
+| CU-455 | create-user-hybrid/backend/services/stepUpService.js:399 | `resetForTests` | | | | | unread |
+| CU-456 | create-user-hybrid/backend/services/validationService.js:20 | `stripAnsi` | | | | | unread |
+| CU-457 | create-user-hybrid/backend/services/validationService.js:25 | `clean` | | | | | unread |
+| CU-458 | create-user-hybrid/backend/services/validationService.js:26 | `norm` | | | | | unread |
+| CU-459 | create-user-hybrid/backend/services/validationService.js:27 | `httpError` | | | | | unread |
+| CU-460 | create-user-hybrid/backend/services/validationService.js:28 | `boolEnv` | | | | | unread |
+| CU-461 | create-user-hybrid/backend/services/validationService.js:33 | `moduleEnabled` | | | | | unread |
+| CU-462 | create-user-hybrid/backend/services/validationService.js:34 | `dryRun` | | | | | unread |
+| CU-463 | create-user-hybrid/backend/services/validationService.js:38 | `requiredText` | | | | | unread |
+| CU-464 | create-user-hybrid/backend/services/validationService.js:44 | `optionalText` | | | | | unread |
+| CU-465 | create-user-hybrid/backend/services/validationService.js:50 | `username` | | | | | unread |
+| CU-466 | create-user-hybrid/backend/services/validationService.js:57 | `dn` | | | | | unread |
+| CU-467 | create-user-hybrid/backend/services/validationService.js:63 | `identity` | | | | | unread |
+| CU-468 | create-user-hybrid/backend/services/validationService.js:68 | `cloudType` | | | | | unread |
+| CU-469 | create-user-hybrid/backend/services/validationService.js:74 | `cloudObject` | | | | | unread |
+| CU-470 | create-user-hybrid/backend/services/validationService.js:100 | `asciiName` | | | | | unread |
+| CU-471 | create-user-hybrid/backend/services/validationService.js:103 | `generateSam` | | | | | unread |
+| CU-472 | create-user-hybrid/backend/services/validationService.js:110 | `generatePassword` | | | | | unread |
+| CU-473 | create-user-hybrid/backend/services/validationService.js:125 | `isSensitiveKey` | | | | | unread |
+| CU-474 | create-user-hybrid/backend/services/validationService.js:134 | `consumeSensitiveInput` | | | | | unread |
+| CU-475 | create-user-hybrid/backend/services/validationService.js:144 | `clearSensitiveObject` | | | | | unread |
+| CU-476 | create-user-hybrid/backend/services/validationService.js:153 | `userPayload` | | | | | unread |
+| CU-477 | create-user-hybrid/backend/services/validationService.js:183 | `redact` | | | | | unread |
+| CU-478 | create-user-hybrid/backend/services/validationService.js:203 | `collectSensitiveValues` | | | | | unread |
+| CU-479 | create-user-hybrid/backend/services/validationService.js:219 | `discoveredSecrets` | | | | | unread |
+| CU-480 | create-user-hybrid/backend/services/validationService.js:232 | `sanitizeValueForPersistence` | | | | | unread |
+| CU-481 | create-user-hybrid/backend/services/validationService.js:244 | `sanitizeForPersistence` | | | | | unread |
+| CU-482 | create-user-hybrid/backend/worker.js:23 | `isCloudReady` | | | | | unread |
+| CU-483 | create-user-hybrid/backend/worker.js:43 | `taskNeedsGraphSession` | | | | | unread |
+| CU-484 | create-user-hybrid/backend/worker.js:48 | `taskNeedsCloudReadiness` | | | | | unread |
+| CU-485 | create-user-hybrid/backend/worker.js:66 | `workerAppOnlyPreferred` | | | | | unread |
+| CU-486 | create-user-hybrid/backend/worker.js:87 | `workerReqForTask` | | | | | unread |
+| CU-487 | create-user-hybrid/backend/worker.js:108 | `retryDue` | | | | | unread |
+| CU-488 | create-user-hybrid/backend/worker.js:114 | `processTask` | | | | | unread |
+| CU-489 | create-user-hybrid/backend/worker.js:198 | `isUserNotFound` | | | | | unread |
+| CU-490 | create-user-hybrid/backend/worker.js:237 | `runOnce` | | | | | unread |
+| CU-491 | create-user-hybrid/backend/worker.js:238 | `shouldRetryPartial` | | | | | unread |
+| CU-492 | create-user-hybrid/backend/worker.js:302 | `normalizeAuthBlockedTasks` | | | | | unread |
+| CU-493 | create-user-hybrid/backend/worker.js:356 | `start` | | | | | unread |
+| CU-494 | create-user-hybrid/backend/worker.js:385 | `stop` | | | | | unread |
+| CU-495 | create-user-hybrid/backend/worker.js:391 | `status` | | | | | unread |
+| CU-496 | public/create-user-hybrid/js/create-user-hybrid.js:51 | `$` | | | | | unread |
+| CU-497 | public/create-user-hybrid/js/create-user-hybrid.js:52 | `$$` | | | | | unread |
+| CU-498 | public/create-user-hybrid/js/create-user-hybrid.js:54 | `toast` | | | | | unread |
+| CU-499 | public/create-user-hybrid/js/create-user-hybrid.js:62 | `setButtonLoading` | | | | | unread |
+| CU-500 | public/create-user-hybrid/js/create-user-hybrid.js:82 | `statusTarget` | | | | | unread |
+| CU-501 | public/create-user-hybrid/js/create-user-hybrid.js:95 | `setActionStatus` | | | | | unread |
+| CU-502 | public/create-user-hybrid/js/create-user-hybrid.js:105 | `withButtonLoading` | | | | | unread |
+| CU-503 | public/create-user-hybrid/js/create-user-hybrid.js:118 | `api` | | | | | unread |
+| CU-504 | public/create-user-hybrid/js/create-user-hybrid.js:135 | `esc` | | | | | unread |
+| CU-505 | public/create-user-hybrid/js/create-user-hybrid.js:139 | `table` | | | | | unread |
+| CU-506 | public/create-user-hybrid/js/create-user-hybrid.js:144 | `setView` | | | | | unread |
+| CU-507 | public/create-user-hybrid/js/create-user-hybrid.js:163 | `formJson` | | | | | unread |
+| CU-508 | public/create-user-hybrid/js/create-user-hybrid.js:165 | `healthItems` | | | | | unread |
+| CU-509 | public/create-user-hybrid/js/create-user-hybrid.js:179 | `exchangeReadinessItems` | | | | | unread |
+| CU-510 | public/create-user-hybrid/js/create-user-hybrid.js:199 | `loadHealth` | | | | | unread |
+| CU-511 | public/create-user-hybrid/js/create-user-hybrid.js:220 | `reconcileStepUpIdentity` | | | | | unread |
+| CU-512 | public/create-user-hybrid/js/create-user-hybrid.js:231 | `showLogin` | | | | | unread |
+| CU-513 | public/create-user-hybrid/js/create-user-hybrid.js:238 | `showApp` | | | | | unread |
+| CU-514 | public/create-user-hybrid/js/create-user-hybrid.js:244 | `adLogin` | | | | | unread |
+| CU-515 | public/create-user-hybrid/js/create-user-hybrid.js:269 | `microsoftLogin` | | | | | unread |
+| CU-516 | public/create-user-hybrid/js/create-user-hybrid.js:289 | `onConnected` | | | | | unread |
+| CU-517 | public/create-user-hybrid/js/create-user-hybrid.js:297 | `finalCheck` | | | | | unread |
+| CU-518 | public/create-user-hybrid/js/create-user-hybrid.js:338 | `microsoftPopupProgress` | | | | | unread |
+| CU-519 | public/create-user-hybrid/js/create-user-hybrid.js:345 | `logout` | | | | | unread |
+| CU-520 | public/create-user-hybrid/js/create-user-hybrid.js:354 | `adLogout` | | | | | unread |
+| CU-521 | public/create-user-hybrid/js/create-user-hybrid.js:364 | `progressiveUsers` | | | | | unread |
+| CU-522 | public/create-user-hybrid/js/create-user-hybrid.js:371 | `loadScopes` | | | | | unread |
+| CU-523 | public/create-user-hybrid/js/create-user-hybrid.js:378 | `loadOUs` | | | | | unread |
+| CU-524 | public/create-user-hybrid/js/create-user-hybrid.js:385 | `refreshScopeLists` | | | | | unread |
+| CU-525 | public/create-user-hybrid/js/create-user-hybrid.js:395 | `copyText` | | | | | unread |
+| CU-526 | public/create-user-hybrid/js/create-user-hybrid.js:404 | `showCredentialModal` | | | | | unread |
+| CU-527 | public/create-user-hybrid/js/create-user-hybrid.js:424 | `cleanupAndReset` | | | | | unread |
+| CU-528 | public/create-user-hybrid/js/create-user-hybrid.js:441 | `handleBackdrop` | | | | | unread |
+| CU-529 | public/create-user-hybrid/js/create-user-hybrid.js:445 | `handleKeydown` | | | | | unread |
+| CU-530 | public/create-user-hybrid/js/create-user-hybrid.js:467 | `showAdPasswordModal` | | | | | unread |
+| CU-531 | public/create-user-hybrid/js/create-user-hybrid.js:494 | `clearAndClose` | | | | | unread |
+| CU-532 | public/create-user-hybrid/js/create-user-hybrid.js:501 | `handleConfirm` | | | | | unread |
+| CU-533 | public/create-user-hybrid/js/create-user-hybrid.js:514 | `handleCancel` | | | | | unread |
+| CU-534 | public/create-user-hybrid/js/create-user-hybrid.js:516 | `handleKeydown` | | | | | unread |
+| CU-535 | public/create-user-hybrid/js/create-user-hybrid.js:524 | `handleBackdrop` | | | | | unread |
+| CU-536 | public/create-user-hybrid/js/create-user-hybrid.js:528 | `handleToggle` | | | | | unread |
+| CU-537 | public/create-user-hybrid/js/create-user-hybrid.js:535 | `cleanup` | | | | | unread |
+| CU-538 | public/create-user-hybrid/js/create-user-hybrid.js:560 | `resetAdAttributeState` | | | | | unread |
+| CU-539 | public/create-user-hybrid/js/create-user-hybrid.js:576 | `handleTemplateSelected` | | | | | unread |
+| CU-540 | public/create-user-hybrid/js/create-user-hybrid.js:598 | `handleIdentityChanged` | | | | | unread |
+| CU-541 | public/create-user-hybrid/js/create-user-hybrid.js:604 | `handleAttributeChanged` | | | | | unread |
+| CU-542 | public/create-user-hybrid/js/create-user-hybrid.js:617 | `resolveProvisioningValues` | | | | | unread |
+| CU-543 | public/create-user-hybrid/js/create-user-hybrid.js:620 | `resolve` | | | | | unread |
+| CU-544 | public/create-user-hybrid/js/create-user-hybrid.js:637 | `updateFieldBadge` | | | | | unread |
+| CU-545 | public/create-user-hybrid/js/create-user-hybrid.js:656 | `updateFieldBadges` | | | | | unread |
+| CU-546 | public/create-user-hybrid/js/create-user-hybrid.js:660 | `canResolveAdAttributes` | | | | | unread |
+| CU-547 | public/create-user-hybrid/js/create-user-hybrid.js:667 | `updateAdAttributesSummary` | | | | | unread |
+| CU-548 | public/create-user-hybrid/js/create-user-hybrid.js:679 | `shouldAutoExpandAdAttributes` | | | | | unread |
+| CU-549 | public/create-user-hybrid/js/create-user-hybrid.js:687 | `setAdAttributesOpen` | | | | | unread |
+| CU-550 | public/create-user-hybrid/js/create-user-hybrid.js:696 | `updateAdAttributesDisclosure` | | | | | unread |
+| CU-551 | public/create-user-hybrid/js/create-user-hybrid.js:703 | `resolveAdAttributesFromTemplateIfReady` | | | | | unread |
+| CU-552 | public/create-user-hybrid/js/create-user-hybrid.js:722 | `updateGeneratedAccountPreview` | | | | | unread |
+| CU-553 | public/create-user-hybrid/js/create-user-hybrid.js:728 | `set` | | | | | unread |
+| CU-554 | public/create-user-hybrid/js/create-user-hybrid.js:770 | `resetGeneratedAccountPreview` | | | | | unread |
+| CU-555 | public/create-user-hybrid/js/create-user-hybrid.js:790 | `buildPreviewPayload` | | | | | unread |
+| CU-556 | public/create-user-hybrid/js/create-user-hybrid.js:810 | `buildCreatePayload` | | | | | unread |
+| CU-557 | public/create-user-hybrid/js/create-user-hybrid.js:819 | `requiredMissing` | | | | | unread |
+| CU-558 | public/create-user-hybrid/js/create-user-hybrid.js:830 | `requiredForCreate` | | | | | unread |
+| CU-559 | public/create-user-hybrid/js/create-user-hybrid.js:837 | `setPlanStatus` | | | | | unread |
+| CU-560 | public/create-user-hybrid/js/create-user-hybrid.js:845 | `schedulePreview` | | | | | unread |
+| CU-561 | public/create-user-hybrid/js/create-user-hybrid.js:873 | `manualCloudStatusText` | | | | | unread |
+| CU-562 | public/create-user-hybrid/js/create-user-hybrid.js:889 | `runProvisioningPreview` | | | | | unread |
+| CU-563 | public/create-user-hybrid/js/create-user-hybrid.js:978 | `cloudKey` | | | | | unread |
+| CU-564 | public/create-user-hybrid/js/create-user-hybrid.js:982 | `planEdits` | | | | | unread |
+| CU-565 | public/create-user-hybrid/js/create-user-hybrid.js:988 | `createBlocked` | | | | | unread |
+| CU-566 | public/create-user-hybrid/js/create-user-hybrid.js:994 | `updateCreateGate` | | | | | unread |
+| CU-567 | public/create-user-hybrid/js/create-user-hybrid.js:1001 | `privilegedConfirmation` | | | | | unread |
+| CU-568 | public/create-user-hybrid/js/create-user-hybrid.js:1008 | `privilegedBlocked` | | | | | unread |
+| CU-569 | public/create-user-hybrid/js/create-user-hybrid.js:1018 | `clearPrivilegedInputs` | | | | | unread |
+| CU-570 | public/create-user-hybrid/js/create-user-hybrid.js:1023 | `renderPrivilegedBox` | | | | | unread |
+| CU-571 | public/create-user-hybrid/js/create-user-hybrid.js:1030 | `names` | | | | | unread |
+| CU-572 | public/create-user-hybrid/js/create-user-hybrid.js:1043 | `refreshPrivileged` | | | | | unread |
+| CU-573 | public/create-user-hybrid/js/create-user-hybrid.js:1070 | `sharedMailboxGroupKey` | | | | | unread |
+| CU-574 | public/create-user-hybrid/js/create-user-hybrid.js:1074 | `isSharedMailboxWarning` | | | | | unread |
+| CU-575 | public/create-user-hybrid/js/create-user-hybrid.js:1079 | `warningText` | | | | | unread |
+| CU-576 | public/create-user-hybrid/js/create-user-hybrid.js:1083 | `mergeWarnings` | | | | | unread |
+| CU-577 | public/create-user-hybrid/js/create-user-hybrid.js:1094 | `templateIdentityHints` | | | | | unread |
+| CU-578 | public/create-user-hybrid/js/create-user-hybrid.js:1104 | `loadSharedMailboxPreview` | | | | | unread |
+| CU-579 | public/create-user-hybrid/js/create-user-hybrid.js:1138 | `stopSharedMailboxPolling` | | | | | unread |
+| CU-580 | public/create-user-hybrid/js/create-user-hybrid.js:1144 | `shouldPollSharedMailbox` | | | | | unread |
+| CU-581 | public/create-user-hybrid/js/create-user-hybrid.js:1150 | `updateSharedMailboxPolling` | | | | | unread |
+| CU-582 | public/create-user-hybrid/js/create-user-hybrid.js:1159 | `sharedMailboxStatusHtml` | | | | | unread |
+| CU-583 | public/create-user-hybrid/js/create-user-hybrid.js:1212 | `compactDecisionBadges` | | | | | unread |
+| CU-584 | public/create-user-hybrid/js/create-user-hybrid.js:1226 | `compactAdItem` | | | | | unread |
+| CU-585 | public/create-user-hybrid/js/create-user-hybrid.js:1235 | `compactCloudItem` | | | | | unread |
+| CU-586 | public/create-user-hybrid/js/create-user-hybrid.js:1245 | `compactSharedMailboxGroup` | | | | | unread |
+| CU-587 | public/create-user-hybrid/js/create-user-hybrid.js:1256 | `buildCollapsibleSection` | | | | | unread |
+| CU-588 | public/create-user-hybrid/js/create-user-hybrid.js:1262 | `buildCloudSectionsByType` | | | | | unread |
+| CU-589 | public/create-user-hybrid/js/create-user-hybrid.js:1267 | `isShared` | | | | | unread |
+| CU-590 | public/create-user-hybrid/js/create-user-hybrid.js:1296 | `bindCollapsibles` | | | | | unread |
+| CU-591 | public/create-user-hybrid/js/create-user-hybrid.js:1311 | `bindRemoveButtons` | | | | | unread |
+| CU-592 | public/create-user-hybrid/js/create-user-hybrid.js:1332 | `bindAdAddControls` | | | | | unread |
+| CU-593 | public/create-user-hybrid/js/create-user-hybrid.js:1368 | `bindCloudAddControls` | | | | | unread |
+| CU-594 | public/create-user-hybrid/js/create-user-hybrid.js:1412 | `renderPlan` | | | | | unread |
+| CU-595 | public/create-user-hybrid/js/create-user-hybrid.js:1476 | `initCreateUserWorkflow` | | | | | unread |
+| CU-596 | public/create-user-hybrid/js/create-user-hybrid.js:1539 | `createUser` | | | | | unread |
+| CU-597 | public/create-user-hybrid/js/create-user-hybrid.js:1565 | `resetAfterSuccess` | | | | | unread |
+| CU-598 | public/create-user-hybrid/js/create-user-hybrid.js:1608 | `renderPrivilegedList` | | | | | unread |
+| CU-599 | public/create-user-hybrid/js/create-user-hybrid.js:1626 | `loadPrivilegedList` | | | | | unread |
+| CU-600 | public/create-user-hybrid/js/create-user-hybrid.js:1636 | `bindPrivilegedList` | | | | | unread |
+| CU-601 | public/create-user-hybrid/js/create-user-hybrid.js:1676 | `cloudTypeLabel` | | | | | unread |
+| CU-602 | public/create-user-hybrid/js/create-user-hybrid.js:1681 | `permissionLabel` | | | | | unread |
+| CU-603 | public/create-user-hybrid/js/create-user-hybrid.js:1690 | `renderTaskView` | | | | | unread |
+| CU-604 | public/create-user-hybrid/js/create-user-hybrid.js:1698 | `memberRow` | | | | | unread |
+| CU-605 | public/create-user-hybrid/js/create-user-hybrid.js:1765 | `pendingBlockingCondition` | | | | | unread |
+| CU-606 | public/create-user-hybrid/js/create-user-hybrid.js:1784 | `pendingDiagnostics` | | | | | unread |
+| CU-607 | public/create-user-hybrid/js/create-user-hybrid.js:1804 | `isPendingActive` | | | | | unread |
+| CU-608 | public/create-user-hybrid/js/create-user-hybrid.js:1805 | `isPendingCompleted` | | | | | unread |
+| CU-609 | public/create-user-hybrid/js/create-user-hybrid.js:1806 | `isPendingFailed` | | | | | unread |
+| CU-610 | public/create-user-hybrid/js/create-user-hybrid.js:1808 | `pendingTasksHaveActiveStatus` | | | | | unread |
+| CU-611 | public/create-user-hybrid/js/create-user-hybrid.js:1815 | `stopPendingPolling` | | | | | unread |
+| CU-612 | public/create-user-hybrid/js/create-user-hybrid.js:1820 | `updatePendingPolling` | | | | | unread |
+| CU-613 | public/create-user-hybrid/js/create-user-hybrid.js:1847 | `pendingActionButtons` | | | | | unread |
+| CU-614 | public/create-user-hybrid/js/create-user-hybrid.js:1877 | `clearStepUpPassword` | | | | | unread |
+| CU-615 | public/create-user-hybrid/js/create-user-hybrid.js:1883 | `discardStepUpGrant` | | | | | unread |
+| CU-616 | public/create-user-hybrid/js/create-user-hybrid.js:1887 | `setStepUpError` | | | | | unread |
+| CU-617 | public/create-user-hybrid/js/create-user-hybrid.js:1894 | `closeStepUp` | | | | | unread |
+| CU-618 | public/create-user-hybrid/js/create-user-hybrid.js:1912 | `requestStepUp` | | | | | unread |
+| CU-619 | public/create-user-hybrid/js/create-user-hybrid.js:1947 | `applyGrant` | | | | | unread |
+| CU-620 | public/create-user-hybrid/js/create-user-hybrid.js:1953 | `submitAdStepUp` | | | | | unread |
+| CU-621 | public/create-user-hybrid/js/create-user-hybrid.js:1979 | `requestAdStepUpDirect` | | | | | unread |
+| CU-622 | public/create-user-hybrid/js/create-user-hybrid.js:1999 | `startMicrosoftStepUp` | | | | | unread |
+| CU-623 | public/create-user-hybrid/js/create-user-hybrid.js:2035 | `wireStepUp` | | | | | unread |
+| CU-624 | public/create-user-hybrid/js/create-user-hybrid.js:2063 | `initMembershipReview` | | | | | unread |
+| CU-625 | public/create-user-hybrid/js/create-user-hybrid.js:2096 | `pendingDrawerEls` | | | | | unread |
+| CU-626 | public/create-user-hybrid/js/create-user-hybrid.js:2104 | `renderPendingDetail` | | | | | unread |
+| CU-627 | public/create-user-hybrid/js/create-user-hybrid.js:2130 | `openPendingDetail` | | | | | unread |
+| CU-628 | public/create-user-hybrid/js/create-user-hybrid.js:2153 | `closePendingDetail` | | | | | unread |
+| CU-629 | public/create-user-hybrid/js/create-user-hybrid.js:2165 | `wirePendingDrawer` | | | | | unread |
+| CU-630 | public/create-user-hybrid/js/create-user-hybrid.js:2177 | `renderPendingList` | | | | | unread |
+| CU-631 | public/create-user-hybrid/js/create-user-hybrid.js:2188 | `fBtn` | | | | | unread |
+| CU-632 | public/create-user-hybrid/js/create-user-hybrid.js:2192 | `taskBadge` | | | | | unread |
+| CU-633 | public/create-user-hybrid/js/create-user-hybrid.js:2196 | `taskProgress` | | | | | unread |
+| CU-634 | public/create-user-hybrid/js/create-user-hybrid.js:2203 | `taskDetail` | | | | | unread |
+| CU-635 | public/create-user-hybrid/js/create-user-hybrid.js:2251 | `loadPendingCloudTasks` | | | | | unread |
+| CU-636 | public/create-user-hybrid/js/create-user-hybrid.js:2264 | `activityLabel` | | | | | unread |
+| CU-637 | public/create-user-hybrid/js/create-user-hybrid.js:2268 | `resultBadgeClass` | | | | | unread |
+| CU-638 | public/create-user-hybrid/js/create-user-hybrid.js:2276 | `normalizeActor` | | | | | unread |
+| CU-639 | public/create-user-hybrid/js/create-user-hybrid.js:2281 | `activityDetailHtml` | | | | | unread |
+| CU-640 | public/create-user-hybrid/js/create-user-hybrid.js:2309 | `renderOperatorActivity` | | | | | unread |
+| CU-641 | public/create-user-hybrid/js/create-user-hybrid.js:2323 | `renderSessionTimeline` | | | | | unread |
+| CU-642 | public/create-user-hybrid/js/create-user-hybrid.js:2345 | `renderCloudActions` | | | | | unread |
+| CU-643 | public/create-user-hybrid/js/create-user-hybrid.js:2358 | `renderSystemTrace` | | | | | unread |
+| CU-644 | public/create-user-hybrid/js/create-user-hybrid.js:2359 | `applyFilters` | | | | | unread |
+| CU-645 | public/create-user-hybrid/js/create-user-hybrid.js:2384 | `loadActivitySummary` | | | | | unread |
+| CU-646 | public/create-user-hybrid/js/create-user-hybrid.js:2389 | `fmtTime` | | | | | unread |
+| CU-647 | public/create-user-hybrid/js/create-user-hybrid.js:2413 | `loadActivity` | | | | | unread |
+| CU-648 | public/create-user-hybrid/js/create-user-hybrid.js:2468 | `bootstrap` | | | | | unread |
+| CU-649 | public/create-user-hybrid/js/membership-review-workspace.js:8 | `$` | | | | | unread |
+| CU-650 | public/create-user-hybrid/js/membership-review-workspace.js:9 | `$$` | | | | | unread |
+| CU-651 | public/create-user-hybrid/js/membership-review-workspace.js:10 | `esc` | | | | | unread |
+| CU-652 | public/create-user-hybrid/js/membership-review-workspace.js:42 | `setStatus` | | | | | unread |
+| CU-653 | public/create-user-hybrid/js/membership-review-workspace.js:49 | `focusable` | | | | | unread |
+| CU-654 | public/create-user-hybrid/js/membership-review-workspace.js:54 | `trapFocus` | | | | | unread |
+| CU-655 | public/create-user-hybrid/js/membership-review-workspace.js:64 | `allMemberships` | | | | | unread |
+| CU-656 | public/create-user-hybrid/js/membership-review-workspace.js:74 | `membershipTargetId` | | | | | unread |
+| CU-657 | public/create-user-hybrid/js/membership-review-workspace.js:81 | `resourceTypeOf` | | | | | unread |
+| CU-658 | public/create-user-hybrid/js/membership-review-workspace.js:82 | `discoverySourceOf` | | | | | unread |
+| CU-659 | public/create-user-hybrid/js/membership-review-workspace.js:83 | `writeAuthorityOf` | | | | | unread |
+| CU-660 | public/create-user-hybrid/js/membership-review-workspace.js:86 | `relationshipOf` | | | | | unread |
+| CU-661 | public/create-user-hybrid/js/membership-review-workspace.js:96 | `manualWritesAllowed` | | | | | unread |
+| CU-662 | public/create-user-hybrid/js/membership-review-workspace.js:100 | `actionReadinessExplanation` | | | | | unread |
+| CU-663 | public/create-user-hybrid/js/membership-review-workspace.js:121 | `canOfferRemove` | | | | | unread |
+| CU-664 | public/create-user-hybrid/js/membership-review-workspace.js:133 | `readOnlyReason` | | | | | unread |
+| CU-665 | public/create-user-hybrid/js/membership-review-workspace.js:160 | `renderPolicyStatus` | | | | | unread |
+| CU-666 | public/create-user-hybrid/js/membership-review-workspace.js:179 | `sourceCounts` | | | | | unread |
+| CU-667 | public/create-user-hybrid/js/membership-review-workspace.js:188 | `renderUser` | | | | | unread |
+| CU-668 | public/create-user-hybrid/js/membership-review-workspace.js:230 | `renderSourceWarnings` | | | | | unread |
+| CU-669 | public/create-user-hybrid/js/membership-review-workspace.js:242 | `renderSummary` | | | | | unread |
+| CU-670 | public/create-user-hybrid/js/membership-review-workspace.js:258 | `tabMatches` | | | | | unread |
+| CU-671 | public/create-user-hybrid/js/membership-review-workspace.js:264 | `filteredMemberships` | | | | | unread |
+| CU-672 | public/create-user-hybrid/js/membership-review-workspace.js:281 | `compactStatus` | | | | | unread |
+| CU-673 | public/create-user-hybrid/js/membership-review-workspace.js:288 | `categoryPagination` | | | | | unread |
+| CU-674 | public/create-user-hybrid/js/membership-review-workspace.js:300 | `membershipRow` | | | | | unread |
+| CU-675 | public/create-user-hybrid/js/membership-review-workspace.js:312 | `sharedMailboxRow` | | | | | unread |
+| CU-676 | public/create-user-hybrid/js/membership-review-workspace.js:323 | `renderMemberships` | | | | | unread |
+| CU-677 | public/create-user-hybrid/js/membership-review-workspace.js:352 | `open` | | | | | unread |
+| CU-678 | public/create-user-hybrid/js/membership-review-workspace.js:385 | `renderWorkspace` | | | | | unread |
+| CU-679 | public/create-user-hybrid/js/membership-review-workspace.js:400 | `findMembership` | | | | | unread |
+| CU-680 | public/create-user-hybrid/js/membership-review-workspace.js:404 | `selectUser` | | | | | unread |
+| CU-681 | public/create-user-hybrid/js/membership-review-workspace.js:433 | `changeUser` | | | | | unread |
+| CU-682 | public/create-user-hybrid/js/membership-review-workspace.js:447 | `searchUsers` | | | | | unread |
+| CU-683 | public/create-user-hybrid/js/membership-review-workspace.js:463 | `detailRows` | | | | | unread |
+| CU-684 | public/create-user-hybrid/js/membership-review-workspace.js:468 | `renderDetail` | | | | | unread |
+| CU-685 | public/create-user-hybrid/js/membership-review-workspace.js:518 | `openDetail` | | | | | unread |
+| CU-686 | public/create-user-hybrid/js/membership-review-workspace.js:529 | `openUserDetail` | | | | | unread |
+| CU-687 | public/create-user-hybrid/js/membership-review-workspace.js:555 | `closeDetail` | | | | | unread |
+| CU-688 | public/create-user-hybrid/js/membership-review-workspace.js:563 | `operationContext` | | | | | unread |
+| CU-689 | public/create-user-hybrid/js/membership-review-workspace.js:578 | `previewUrl` | | | | | unread |
+| CU-690 | public/create-user-hybrid/js/membership-review-workspace.js:584 | `authorizeAndExecute` | | | | | unread |
+| CU-691 | public/create-user-hybrid/js/membership-review-workspace.js:661 | `removeContextHtml` | | | | | unread |
+| CU-692 | public/create-user-hybrid/js/membership-review-workspace.js:673 | `clearRemoveCredentials` | | | | | unread |
+| CU-693 | public/create-user-hybrid/js/membership-review-workspace.js:680 | `resetRemoveForm` | | | | | unread |
+| CU-694 | public/create-user-hybrid/js/membership-review-workspace.js:693 | `syncRemoveAdCredentialGate` | | | | | unread |
+| CU-695 | public/create-user-hybrid/js/membership-review-workspace.js:700 | `openRemove` | | | | | unread |
+| CU-696 | public/create-user-hybrid/js/membership-review-workspace.js:715 | `removeFocusFallback` | | | | | unread |
+| CU-697 | public/create-user-hybrid/js/membership-review-workspace.js:721 | `closeRemove` | | | | | unread |
+| CU-698 | public/create-user-hybrid/js/membership-review-workspace.js:733 | `refreshSelectedMembershipContext` | | | | | unread |
+| CU-699 | public/create-user-hybrid/js/membership-review-workspace.js:751 | `confirmRemove` | | | | | unread |
+| CU-700 | public/create-user-hybrid/js/membership-review-workspace.js:818 | `configureExchangeAdd` | | | | | unread |
+| CU-701 | public/create-user-hybrid/js/membership-review-workspace.js:826 | `configureAdGraphSourceAvailability` | | | | | unread |
+| CU-702 | public/create-user-hybrid/js/membership-review-workspace.js:835 | `selectEnabledAddSource` | | | | | unread |
+| CU-703 | public/create-user-hybrid/js/membership-review-workspace.js:844 | `openAdd` | | | | | unread |
+| CU-704 | public/create-user-hybrid/js/membership-review-workspace.js:864 | `closeAdd` | | | | | unread |
+| CU-705 | public/create-user-hybrid/js/membership-review-workspace.js:874 | `updateAddPermission` | | | | | unread |
+| CU-706 | public/create-user-hybrid/js/membership-review-workspace.js:880 | `clearAddCredentials` | | | | | unread |
+| CU-707 | public/create-user-hybrid/js/membership-review-workspace.js:887 | `searchResources` | | | | | unread |
+| CU-708 | public/create-user-hybrid/js/membership-review-workspace.js:919 | `confirmAdd` | | | | | unread |
+| CU-709 | public/create-user-hybrid/js/membership-review-workspace.js:973 | `wireDialog` | | | | | unread |
+| CU-710 | public/create-user-hybrid/js/membership-review-workspace.js:982 | `init` | | | | | unread |
+| CU-711 | public/create-user-hybrid/js/provisioning-plan-model.js:19 | `escapeHtml` | | | | | unread |
+| CU-712 | public/create-user-hybrid/js/provisioning-plan-model.js:25 | `sharedMailboxKey` | | | | | unread |
+| CU-713 | public/create-user-hybrid/js/provisioning-plan-model.js:30 | `membershipKey` | | | | | unread |
+| CU-714 | public/create-user-hybrid/js/provisioning-plan-model.js:40 | `createPlanEdits` | | | | | unread |
+| CU-715 | public/create-user-hybrid/js/provisioning-plan-model.js:47 | `isMailbox` | | | | | unread |
+| CU-716 | public/create-user-hybrid/js/provisioning-plan-model.js:49 | `add` | | | | | unread |
+| CU-717 | public/create-user-hybrid/js/provisioning-plan-model.js:55 | `remove` | | | | | unread |
+| CU-718 | public/create-user-hybrid/js/provisioning-plan-model.js:60 | `removeMailbox` | | | | | unread |
+| CU-719 | public/create-user-hybrid/js/provisioning-plan-model.js:64 | `clearRemovals` | | | | | unread |
+| CU-720 | public/create-user-hybrid/js/provisioning-plan-model.js:67 | `apply` | | | | | unread |
+| CU-721 | public/create-user-hybrid/js/provisioning-plan-model.js:81 | `permissionLabel` | | | | | unread |
+| CU-722 | public/create-user-hybrid/js/provisioning-plan-model.js:89 | `permissionBadges` | | | | | unread |
+| CU-723 | public/create-user-hybrid/js/provisioning-plan-model.js:94 | `categoryForMembership` | | | | | unread |
+| CU-724 | public/create-user-hybrid/js/provisioning-plan-model.js:109 | `tabForMembership` | | | | | unread |
+| CU-725 | public/create-user-hybrid/js/provisioning-plan-model.js:116 | `groupMemberships` | | | | | unread |
+| CU-726 | public/create-user-hybrid/js/provisioning-plan-model.js:126 | `groupSharedMailboxes` | | | | | unread |
+| CU-727 | public/create-user-hybrid/js/provisioning-plan-model.js:136 | `categoryForPlanItem` | | | | | unread |
+| CU-728 | public/create-user-hybrid/js/provisioning-plan-model.js:147 | `consistencyCounts` | | | | | unread |
+| CU-729 | public/create-user-hybrid/js/provisioning-plan-model.js:148 | `countRows` | | | | | unread |
+| CU-730 | public/create-user-hybrid/js/provisioning-plan-model.js:173 | `buildAccordion` | | | | | unread |
+| CU-731 | test/create-user-hybrid/apply-cloud-item-boolean-state.test.js:19 | `psLiteral` | | | | | unread |
+| CU-732 | test/create-user-hybrid/apply-cloud-item-boolean-state.test.js:23 | `fullAccessRow` | | | | | unread |
+| CU-733 | test/create-user-hybrid/apply-cloud-item-boolean-state.test.js:33 | `runFullAccessFixture` | | | | | unread |
+| CU-734 | test/create-user-hybrid/apply-cloud-item-boolean-state.test.js:80 | `workerContext` | | | | | unread |
+| CU-735 | test/create-user-hybrid/apply-cloud-item-boolean-state.test.js:91 | `psResultFromFixture` | | | | | unread |
+| CU-736 | test/create-user-hybrid/credential-reset-behaviour.test.js:44 | `extractFunction` | | | | | unread |
+| CU-737 | test/create-user-hybrid/credential-reset-behaviour.test.js:57 | `makeElement` | | | | | unread |
+| CU-738 | test/create-user-hybrid/credential-reset-behaviour.test.js:74 | `addEventListener` | | | | | unread |
+| CU-739 | test/create-user-hybrid/credential-reset-behaviour.test.js:81 | `__dispatch` | | | | | unread |
+| CU-740 | test/create-user-hybrid/credential-reset-behaviour.test.js:87 | `makeDom` | | | | | unread |
+| CU-741 | test/create-user-hybrid/credential-reset-behaviour.test.js:96 | `addEventListener` | | | | | unread |
+| CU-742 | test/create-user-hybrid/credential-reset-behaviour.test.js:101 | `__dispatch` | | | | | unread |
+| CU-743 | test/create-user-hybrid/credential-reset-behaviour.test.js:115 | `loadCredentialModal` | | | | | unread |
+| CU-744 | test/create-user-hybrid/credential-reset-behaviour.test.js:246 | `loadResolveProvisioningValues` | | | | | unread |
+| CU-745 | test/create-user-hybrid/enterprise-contract.test.js:22 | `app` | | | | | unread |
+| CU-746 | test/create-user-hybrid/enterprise-contract.test.js:35 | `withServer` | | | | | unread |
+| CU-747 | test/create-user-hybrid/exchange-legacy-characterization.test.js:31 | `makeTask` | | | | | unread |
+| CU-748 | test/create-user-hybrid/exchange-legacy-characterization.test.js:35 | `withPowerShell` | | | | | unread |
+| CU-749 | test/create-user-hybrid/exchange-membership-adapter.test.js:31 | `setFlags` | | | | | unread |
+| CU-750 | test/create-user-hybrid/exchange-membership-adapter.test.js:32 | `setManualIdentity` | | | | | unread |
+| CU-751 | test/create-user-hybrid/exchange-membership-adapter.test.js:33 | `setWorkerIdentity` | | | | | unread |
+| CU-752 | test/create-user-hybrid/exchange-membership-adapter.test.js:39 | `context` | | | | | unread |
+| CU-753 | test/create-user-hybrid/exchange-membership-adapter.test.js:43 | `state` | | | | | unread |
+| CU-754 | test/create-user-hybrid/exchange-readiness-production-gates.test.js:10 | `read` | | | | | unread |
+| CU-755 | test/create-user-hybrid/lot1-writes-and-privileges.test.js:32 | `setup` | | | | | unread |
+| CU-756 | test/create-user-hybrid/lot1-writes-and-privileges.test.js:57 | `request` | | | | | unread |
+| CU-757 | test/create-user-hybrid/lot1-writes-and-privileges.test.js:58 | `account` | | | | | unread |
+| CU-758 | test/create-user-hybrid/lot1-writes-and-privileges.test.js:62 | `confirmation` | | | | | unread |
+| CU-759 | test/create-user-hybrid/lot1-writes-and-privileges.test.js:64 | `authorizeGroups` | | | | | unread |
+| CU-760 | test/create-user-hybrid/lot1-writes-and-privileges.test.js:70 | `attempt` | | | | | unread |
+| CU-761 | test/create-user-hybrid/lot1-writes-and-privileges.test.js:176 | `failOn` | | | | | unread |
+| CU-762 | test/create-user-hybrid/lot1-writes-and-privileges.test.js:177 | `attempt` | | | | | unread |
+| CU-763 | test/create-user-hybrid/lot8-queue-identity-and-sync.test.js:31 | `read` | | | | | unread |
+| CU-764 | test/create-user-hybrid/lot8-queue-identity-and-sync.test.js:33 | `withEnv` | | | | | unread |
+| CU-765 | test/create-user-hybrid/lot8-queue-identity-and-sync.test.js:35 | `apply` | | | | | unread |
+| CU-766 | test/create-user-hybrid/lot8-queue-identity-and-sync.test.js:44 | `replace` | | | | | unread |
+| CU-767 | test/create-user-hybrid/lot8-queue-identity-and-sync.test.js:52 | `newAccount` | | | | | unread |
+| CU-768 | test/create-user-hybrid/lot8-queue-identity-and-sync.test.js:127 | `url` | | | | | unread |
+| CU-769 | test/create-user-hybrid/lot8-queue-identity-and-sync.test.js:148 | `row` | | | | | unread |
+| CU-770 | test/create-user-hybrid/lot8-queue-identity-and-sync.test.js:176 | `warned` | | | | | unread |
+| CU-771 | test/create-user-hybrid/membership-review-classification.test.js:25 | `adCtx` | | | | | unread |
+| CU-772 | test/create-user-hybrid/membership-review-classification.test.js:107 | `graphCtx` | | | | | unread |
+| CU-773 | test/create-user-hybrid/membership-review-license-readiness.test.js:10 | `read` | | | | | unread |
+| CU-774 | test/create-user-hybrid/membership-review-mount.test.js:34 | `makeApp` | | | | | unread |
+| CU-775 | test/create-user-hybrid/membership-review-mount.test.js:48 | `withServer` | | | | | unread |
+| CU-776 | test/create-user-hybrid/membership-review-mount.test.js:55 | `get` | | | | | unread |
+| CU-777 | test/create-user-hybrid/membership-review-phase8c.test.js:11 | `read` | | | | | unread |
+| CU-778 | test/create-user-hybrid/membership-review-phase8c.test.js:24 | `loadModel` | | | | | unread |
+| CU-779 | test/create-user-hybrid/membership-review-phase8d.test.js:11 | `read` | | | | | unread |
+| CU-780 | test/create-user-hybrid/membership-review-phase8d.test.js:16 | `group` | | | | | unread |
+| CU-781 | test/create-user-hybrid/membership-review-phase8d.test.js:121 | `makeWorkspaceHarness` | | | | | unread |
+| CU-782 | test/create-user-hybrid/membership-review-phase8d.test.js:168 | `submit` | | | | | unread |
+| CU-783 | test/create-user-hybrid/membership-review-phase8e.test.js:11 | `read` | | | | | unread |
+| CU-784 | test/create-user-hybrid/membership-review-phase8e.test.js:17 | `directContext` | | | | | unread |
+| CU-785 | test/create-user-hybrid/membership-review-phase8e.test.js:18 | `richAd` | | | | | unread |
+| CU-786 | test/create-user-hybrid/membership-review-phase8e.test.js:24 | `graphGroup` | | | | | unread |
+| CU-787 | test/create-user-hybrid/membership-review-phase8f.test.js:10 | `read` | | | | | unread |
+| CU-788 | test/create-user-hybrid/membership-review-phasea-semantics.test.js:12 | `read` | | | | | unread |
+| CU-789 | test/create-user-hybrid/membership-review-release-scope.test.js:12 | `read` | | | | | unread |
+| CU-790 | test/create-user-hybrid/membership-review-release-scope.test.js:33 | `app` | | | | | unread |
+| CU-791 | test/create-user-hybrid/membership-review-release-scope.test.js:41 | `asyncRoute` | | | | | unread |
+| CU-792 | test/create-user-hybrid/membership-review-release-scope.test.js:47 | `withServer` | | | | | unread |
+| CU-793 | test/create-user-hybrid/membership-review-routes.test.js:22 | `asyncRoute` | | | | | unread |
+| CU-794 | test/create-user-hybrid/membership-review-routes.test.js:24 | `buildApp` | | | | | unread |
+| CU-795 | test/create-user-hybrid/membership-review-routes.test.js:28 | `requireAdmin` | | | | | unread |
+| CU-796 | test/create-user-hybrid/membership-review-routes.test.js:34 | `withServer` | | | | | unread |
+| CU-797 | test/create-user-hybrid/membership-review-routes.test.js:41 | `get` | | | | | unread |
+| CU-798 | test/create-user-hybrid/membership-review-write-readiness-ui.test.js:26 | `read` | | | | | unread |
+| CU-799 | test/create-user-hybrid/membership-review-write-readiness-ui.test.js:30 | `directContext` | | | | | unread |
+| CU-800 | test/create-user-hybrid/membership-review-write-readiness-ui.test.js:31 | `richAd` | | | | | unread |
+| CU-801 | test/create-user-hybrid/membership-review-write-readiness-ui.test.js:37 | `graphGroup` | | | | | unread |
+| CU-802 | test/create-user-hybrid/membership-review-write-readiness-ui.test.js:43 | `loadWorkspace` | | | | | unread |
+| CU-803 | test/create-user-hybrid/membership-review-write-readiness-ui.test.js:55 | `uiElement` | | | | | unread |
+| CU-804 | test/create-user-hybrid/membership-review-write-readiness-ui.test.js:62 | `adMembership` | | | | | unread |
+| CU-805 | test/create-user-hybrid/membership-review-write-readiness-ui.test.js:66 | `graphMembership` | | | | | unread |
+| CU-806 | test/create-user-hybrid/membership-review-write-readiness-ui.test.js:70 | `exchangeDlMembership` | | | | | unread |
+| CU-807 | test/create-user-hybrid/membership-review-write-readiness-ui.test.js:74 | `readyExchangeReadiness` | | | | | unread |
+| CU-808 | test/create-user-hybrid/membership-write-policy.test.js:31 | `restoreEnv` | | | | | unread |
+| CU-809 | test/create-user-hybrid/membership-write-policy.test.js:37 | `clearAll` | | | | | unread |
+| CU-810 | test/create-user-hybrid/membership-write-policy.test.js:38 | `set` | | | | | unread |
+| CU-811 | test/create-user-hybrid/membership-write-policy.test.js:42 | `deniedReason` | | | | | unread |
+| CU-812 | test/create-user-hybrid/membership-write-policy.test.js:290 | `makeApp` | | | | | unread |
+| CU-813 | test/create-user-hybrid/membership-write-policy.test.js:298 | `withServer` | | | | | unread |
+| CU-814 | test/create-user-hybrid/membership-writes.test.js:25 | `makeApp` | | | | | unread |
+| CU-815 | test/create-user-hybrid/membership-writes.test.js:34 | `withServer` | | | | | unread |
+| CU-816 | test/create-user-hybrid/membership-writes.test.js:41 | `issueAdGrant` | | | | | unread |
+| CU-817 | test/create-user-hybrid/membership-writes.test.js:50 | `writeBody` | | | | | unread |
+| CU-818 | test/create-user-hybrid/microsoft-reauth.test.js:26 | `makeApp` | | | | | unread |
+| CU-819 | test/create-user-hybrid/microsoft-reauth.test.js:43 | `withServer` | | | | | unread |
+| CU-820 | test/create-user-hybrid/microsoft-reauth.test.js:50 | `request` | | | | | unread |
+| CU-821 | test/create-user-hybrid/microsoft-reauth.test.js:71 | `jwt` | | | | | unread |
+| CU-822 | test/create-user-hybrid/microsoft-reauth.test.js:75 | `oauthFetch` | | | | | unread |
+| CU-823 | test/create-user-hybrid/microsoft-reauth.test.js:90 | `countGrants` | | | | | unread |
+| CU-824 | test/create-user-hybrid/pending-detail-persistence.test.js:30 | `extractFunction` | | | | | unread |
+| CU-825 | test/create-user-hybrid/pending-detail-persistence.test.js:48 | `makeEl` | | | | | unread |
+| CU-826 | test/create-user-hybrid/pending-detail-persistence.test.js:64 | `querySelector` | | | | | unread |
+| CU-827 | test/create-user-hybrid/pending-detail-persistence.test.js:83 | `makeSandbox` | | | | | unread |
+| CU-828 | test/create-user-hybrid/phase8f2-production-audit.test.js:10 | `read` | | | | | unread |
+| CU-829 | test/create-user-hybrid/review-fixes-round3.test.js:9 | `svc` | | | | | unread |
+| CU-830 | test/create-user-hybrid/review-fixes-round3.test.js:28 | `attempt` | | | | | unread |
+| CU-831 | test/create-user-hybrid/review-fixes.test.js:13 | `fmt` | | | | | unread |
+| CU-832 | test/create-user-hybrid/review-fixes.test.js:52 | `fail` | | | | | unread |
+| CU-833 | test/create-user-hybrid/routes-audit.test.js:51 | `makeApp` | | | | | unread |
+| CU-834 | test/create-user-hybrid/routes-audit.test.js:62 | `GET /create-user-hybrid/api/csrf` | | | | | unread |
+| CU-835 | test/create-user-hybrid/routes-audit.test.js:76 | `withServer` | | | | | unread |
+| CU-836 | test/create-user-hybrid/routes-audit.test.js:83 | `cookieFrom` | | | | | unread |
+| CU-837 | test/create-user-hybrid/routes-audit.test.js:87 | `csrf` | | | | | unread |
+| CU-838 | test/create-user-hybrid/routes-audit.test.js:122 | `GET /session-dump` | | | | | unread |
+| CU-839 | test/create-user-hybrid/routes-audit.test.js:1790 | `attempt` | | | | | unread |
+| CU-840 | test/create-user-hybrid/routes-audit.test.js:1816 | `peer` | | | | | unread |
+| CU-841 | test/create-user-hybrid/security-reset.test.js:15 | `readSource` | | | | | unread |
+| CU-842 | test/create-user-hybrid/stepup-foundation.test.js:19 | `reqFor` | | | | | unread |
+| CU-843 | test/create-user-hybrid/stepup-foundation.test.js:23 | `baseGrantInput` | | | | | unread |
+| CU-844 | test/create-user-hybrid/stepup-foundation.test.js:36 | `expectationFor` | | | | | unread |
+| CU-845 | test/create-user-hybrid/stepup-middleware.test.js:22 | `buildApp` | | | | | unread |
+| CU-846 | test/create-user-hybrid/stepup-middleware.test.js:28 | `POST /sensitive` | | | | | unread |
+| CU-847 | test/create-user-hybrid/stepup-middleware.test.js:33 | `POST /locked` | | | | | unread |
+| CU-848 | test/create-user-hybrid/stepup-middleware.test.js:37 | `POST /idempotent` | | | | | unread |
+| CU-849 | test/create-user-hybrid/stepup-middleware.test.js:45 | `withServer` | | | | | unread |
+| CU-850 | test/create-user-hybrid/stepup-middleware.test.js:52 | `post` | | | | | unread |
+| CU-851 | test/create-user-hybrid/stepup-middleware.test.js:57 | `grantFor` | | | | | unread |
+| CU-852 | test/create-user-hybrid/stepup-mount.test.js:39 | `grantCount` | | | | | unread |
+| CU-853 | test/create-user-hybrid/stepup-mount.test.js:43 | `makeApp` | | | | | unread |
+| CU-854 | test/create-user-hybrid/stepup-mount.test.js:59 | `withServer` | | | | | unread |
+| CU-855 | test/create-user-hybrid/stepup-mount.test.js:66 | `post` | | | | | unread |
+| CU-856 | test/create-user-hybrid/stepup-mount.test.js:69 | `get` | | | | | unread |
+| CU-857 | test/create-user-hybrid/worker-app-only.test.js:39 | `makeGraphTask` | | | | | unread |
+| CU-858 | test/create-user-hybrid/worker-app-only.test.js:61 | `withAppOnlyConfigured` | | | | | unread |
+| CU-859 | test/create-user-hybrid/worker-app-only.test.js:67 | `withAppOnlyUnavailable` | | | | | unread |
+| CU-860 | test/create-user-hybrid/worker-auth-classification.test.js:48 | `makeGraphTask` | | | | | unread |
+| CU-861 | test/create-user-hybrid/worker-auth-classification.test.js:58 | `signedInAdmin` | | | | | unread |
+| CU-862 | test/create-user-hybrid/worker-auth-classification.test.js:62 | `withLicensedGraphUser` | | | | | unread |
+| CU-863 | test/create-user-hybrid/worker-exchange-authority-regression.test.js:60 | `makeExchangeTask` | | | | | unread |
+| CU-864 | test/create-user-hybrid/worker-exchange-authority-regression.test.js:72 | `mockAuthorityRejection` | | | | | unread |
+| CU-865 | test/create-user-hybrid/worker-exchange-authority-regression.test.js:81 | `runWorkerAgainstAuthorityRejection` | | | | | unread |
+| CU-866 | test/create-user-hybrid/worker-recommendations-scopes.test.js:30 | `app` | | | | | unread |
+| CU-867 | test/create-user-hybrid/worker-recommendations-scopes.test.js:43 | `withServer` | | | | | unread |
+| CU-868 | test/create-user-hybrid/worker-recommendations-scopes.test.js:1005 | `clearRedirectEnv` | | | | | unread |
+| CU-869 | test/v7-lot10.test.js:17 | `read` | | | | | unread |
+| CU-870 | test/v7-lot10.test.js:50 | `serve` | | | | | unread |
+| CU-871 | test/v7-lot10.test.js:58 | `call` | | | | | unread |
+| CU-872 | test/v7-lot10.test.js:70 | `keepFiles` | | | | | unread |
+| CU-873 | test/v7-lot10.test.js:78 | `checklist` | | | | | unread |
+| CU-874 | test/v7-lot10.test.js:99 | `fakeLibreNms` | | | | | unread |
+| CU-875 | test/v7-lot10.test.js:112 | `powerRoutes` | | | | | unread |
+| CU-876 | test/v7-lot10.test.js:152 | `chunk` | | | | | unread |
+| CU-877 | test/v7-lot10.test.js:345 | `color` | | | | | unread |
+| CU-878 | test/v7-lot10.test.js:346 | `rgb` | | | | | unread |
+| CU-879 | test/v7-lot10.test.js:347 | `luminance` | | | | | unread |
+| CU-880 | test/v7-lot10.test.js:375 | `idfApp` | | | | | unread |
+| CU-881 | test/v7-lot10.test.js:426 | `control` | | | | | unread |
+| CU-882 | test/v7-lot7.test.js:53 | `temporary` | | | | | unread |
+| CU-883 | test/v7-lot7.test.js:59 | `preserve` | | | | | unread |
+| CU-884 | test/v7-lot7.test.js:64 | `setEnv` | | | | | unread |
+| CU-885 | test/v7-lot7.test.js:87 | `line` | | | | | unread |
+| CU-886 | test/v7-lot7.test.js:245 | `run` | | | | | unread |
+| CU-887 | test/v7-lot7.test.js:267 | `send` | | | | | unread |
