@@ -74,7 +74,7 @@ const en = {
   },
   defaults: {
     title: 'Factory values', help: 'Go back to the values the product ships with, one part at a time. Nothing else changes.',
-    parts: { classification: 'Name patterns', expectations: 'What each kind of device must be in', notes: 'Note rules', vulnerabilities: 'Vulnerability rules' },
+    parts: { classification: 'Name patterns', expectations: 'What each kind of device must be in', notes: 'Note rules', vulnerabilities: 'Vulnerability thresholds' },
     confirm: 'Replace the saved {{part}} with the factory values?', now: 'Restore', testTitle: 'Try the rules on one device', test: 'Test', deviceName: 'Device name',
     result: 'Treated as {{kind}}. It must be in: {{expected}}.',
   },
@@ -180,7 +180,7 @@ const es: typeof en = {
   },
   defaults: {
     title: 'Valores de fábrica', help: 'Vuelve a los valores con los que viene el producto, una parte a la vez. Nada más cambia.',
-    parts: { classification: 'Patrones de nombre', expectations: 'En qué debe estar cada tipo de equipo', notes: 'Reglas de notas', vulnerabilities: 'Reglas de vulnerabilidades' },
+    parts: { classification: 'Patrones de nombre', expectations: 'En qué debe estar cada tipo de equipo', notes: 'Reglas de notas', vulnerabilities: 'Umbrales de vulnerabilidades' },
     confirm: '¿Reemplazar {{part}} guardados por los valores de fábrica?', now: 'Restaurar', testTitle: 'Probar las reglas con un equipo', test: 'Probar', deviceName: 'Nombre del equipo',
     result: 'Se trata como {{kind}}. Debe estar en: {{expected}}.',
   },
