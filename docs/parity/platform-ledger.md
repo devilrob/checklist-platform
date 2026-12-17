@@ -62,17 +62,17 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | utils/mailUtil.js | 153 | 1-153 | read |
 | utils/emailAttachmentPolicy.js | 115 | 1-115 | read |
 | utils/attachmentPolicy.js | 101 | 1-101 | read |
-| server/secure-uploads.js | 67 | | unread |
-| scripts/build-release-zip.js | 133 | | unread |
-| scripts/generate-release-key.js | 29 | | unread |
-| scripts/generate-version.js | 39 | | unread |
-| scripts/recover-admin.js | 32 | | unread |
-| scripts/run-node-tests.js | 50 | | unread |
-| scripts/smoke_system.js | 104 | | unread |
-| scripts/test-sandbox.js | 120 | | unread |
-| scripts/update-release-manifests.js | 98 | | unread |
-| scripts/updater/backup-data.js | 41 | | unread |
-| scripts/updater/run-update.ps1 | 980 | | unread |
+| server/secure-uploads.js | 67 | 1-67 | read |
+| scripts/build-release-zip.js | 133 | 1-133 | read |
+| scripts/generate-release-key.js | 29 | 1-29 | read |
+| scripts/generate-version.js | 39 | 1-39 | read |
+| scripts/recover-admin.js | 32 | 1-32 | read |
+| scripts/run-node-tests.js | 50 | 1-50 | read |
+| scripts/smoke_system.js | 104 | 1-104 | read |
+| scripts/test-sandbox.js | 120 | 1-120 | read |
+| scripts/update-release-manifests.js | 98 | 1-98 | read |
+| scripts/updater/backup-data.js | 41 | 1-41 | read |
+| scripts/updater/run-update.ps1 | 980 | 1-400,401-800,801-980 | read |
 | tools/create-local-admin.mjs | 70 | | unread |
 | tools/migrate-to-sqlite.mjs | 57 | | unread |
 | tools/normalize-from-kv.mjs | 5 | | unread |
@@ -641,55 +641,46 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | PL-538 | utils/attachmentPolicy.js:18 | `inspectFile`: revisa un archivo: nombre, existencia, tamaño y error | keep | | | | read |
 | PL-539 | utils/attachmentPolicy.js:42 | `estimateMimeMessageBytes`: estima el tamaño del correo MIME: bytes por 1,37 más 256 KB fijos | improve | | | | read |
 | PL-540 | utils/attachmentPolicy.js:47 | `evaluateAttachments`: evalúa adjuntos: faltan o están vacíos los requeridos, un adjunto grande, total sobre el presupuesto (24 MB) y tamaño MIME sobre el límite SMTP; devuelve si se puede adjuntar y motivos | improve | | | | read |
-| PL-541 | server/secure-uploads.js:19 | `sanitizeFile` | | | | | unread |
-| PL-542 | server/secure-uploads.js:28 | `sendFile` | | | | | unread |
-| PL-543 | server/secure-uploads.js:44 | `handler` | | | | | unread |
-| PL-544 | server/secure-uploads.js:63 | `GET /:dir/:file` | | | | | unread |
-| PL-545 | server/secure-uploads.js:64 | `GET /:dir/:dir2/:file` | | | | | unread |
-| PL-546 | scripts/build-release-zip.js:49 | `sha256Hex` | | | | | unread |
-| PL-547 | scripts/build-release-zip.js:53 | `listTrackedFiles` | | | | | unread |
-| PL-548 | scripts/build-release-zip.js:63 | `isExcludedPath` | | | | | unread |
-| PL-549 | scripts/build-release-zip.js:73 | `selectReleaseFiles` | | | | | unread |
-| PL-550 | scripts/build-release-zip.js:85 | `buildReleaseZipBuffer` | | | | | unread |
-| PL-551 | scripts/build-release-zip.js:109 | `main` | | | | | unread |
-| PL-552 | scripts/generate-release-key.js:11 | `generate` | | | | | unread |
-| PL-553 | scripts/generate-version.js:16 | `safeExec` | | | | | unread |
-| PL-554 | scripts/generate-version.js:20 | `main` | | | | | unread |
-| PL-555 | scripts/recover-admin.js:13 | `recoverAdmin` | | | | | unread |
-| PL-556 | scripts/run-node-tests.js:12 | `walk` | | | | | unread |
-| PL-557 | scripts/smoke_system.js:13 | `delay` | | | | | unread |
-| PL-558 | scripts/smoke_system.js:17 | `request` | | | | | unread |
-| PL-559 | scripts/smoke_system.js:39 | `withBaseUrl` | | | | | unread |
-| PL-560 | scripts/smoke_system.js:63 | `assertStatus` | | | | | unread |
-| PL-561 | scripts/smoke_system.js:68 | `main` | | | | | unread |
-| PL-562 | scripts/smoke_system.js:71 | `check` | | | | | unread |
-| PL-563 | scripts/test-sandbox.js:19 | `isPrivatePath` | | | | | unread |
-| PL-564 | scripts/test-sandbox.js:28 | `sandboxEnv` | | | | | unread |
-| PL-565 | scripts/test-sandbox.js:41 | `gitList` | | | | | unread |
-| PL-566 | scripts/test-sandbox.js:47 | `copyFile` | | | | | unread |
-| PL-567 | scripts/test-sandbox.js:54 | `copyCheckout` | | | | | unread |
-| PL-568 | scripts/test-sandbox.js:69 | `copyInstallation` | | | | | unread |
-| PL-569 | scripts/test-sandbox.js:81 | `createSandbox` | | | | | unread |
-| PL-570 | scripts/test-sandbox.js:89 | `removeSandbox` | | | | | unread |
-| PL-571 | scripts/test-sandbox.js:98 | `runInSandbox` | | | | | unread |
-| PL-572 | scripts/test-sandbox.js:115 | `isSandboxed` | | | | | unread |
-| PL-573 | scripts/update-release-manifests.js:11 | `required` | | | | | unread |
-| PL-574 | scripts/update-release-manifests.js:17 | `safeManifestFileName` | | | | | unread |
-| PL-575 | scripts/update-release-manifests.js:21 | `githubAssetApiUrl` | | | | | unread |
-| PL-576 | scripts/update-release-manifests.js:25 | `buildManifest` | | | | | unread |
-| PL-577 | scripts/update-release-manifests.js:56 | `writeReleaseManifests` | | | | | unread |
-| PL-578 | scripts/update-release-manifests.js:66 | `main` | | | | | unread |
-| PL-579 | scripts/updater/backup-data.js:13 | `main` | | | | | unread |
-| PL-580 | scripts/updater/backup-data.js:15 | `option` | | | | | unread |
-| PL-581 | scripts/updater/run-update.ps1:130 | `foreach` | | | | | unread |
-| PL-582 | scripts/updater/run-update.ps1:538 | `foreach` | | | | | unread |
-| PL-583 | scripts/updater/run-update.ps1:551 | `foreach` | | | | | unread |
-| PL-584 | scripts/updater/run-update.ps1:605 | `foreach` | | | | | unread |
-| PL-585 | scripts/updater/run-update.ps1:676 | `foreach` | | | | | unread |
-| PL-586 | scripts/updater/run-update.ps1:679 | `foreach` | | | | | unread |
-| PL-587 | scripts/updater/run-update.ps1:726 | `foreach` | | | | | unread |
-| PL-588 | scripts/updater/run-update.ps1:737 | `foreach` | | | | | unread |
-| PL-589 | scripts/updater/run-update.ps1:766 | `foreach` | | | | | unread |
+| PL-541 | server/secure-uploads.js:19 | `sanitizeFile`: valida un nombre de archivo: solo el nombre base sin rutas y con caracteres de nombre habituales | keep | | | | read |
+| PL-542 | server/secure-uploads.js:28 | `sendFile`: envía el archivo: 404 si no existe; PDF en línea y el resto como descarga (o dl=1); nosniff y sin caché | improve | | | | read |
+| PL-543 | server/secure-uploads.js:44 | `handler`: resuelve el directorio permitido (pdfs, zips, kb y extras) y el archivo; rechaza lo demás | improve | | | | read |
+| PL-544 | server/secure-uploads.js:63 | `GET /:dir/:file`: GET /api/uploads/:dir/:file entrega un archivo de la carpeta de subidas con sesión | improve | | | | read |
+| PL-545 | server/secure-uploads.js:64 | `GET /:dir/:dir2/:file`: GET variante con directorio duplicado por error (pdfs/pdfs/archivo) | drop | | | | read |
+| PL-546 | scripts/build-release-zip.js:49 | `sha256Hex`: SHA256 de un buffer | drop | | | | read |
+| PL-547 | scripts/build-release-zip.js:53 | `listTrackedFiles`: lista los archivos versionados en git de una referencia | platform | | | | read |
+| PL-548 | scripts/build-release-zip.js:63 | `isExcludedPath`: decide si una ruta se excluye de la versión por segmento (.git, node_modules, data, uploads, logs, backups, releases, current, daemon, .env, bases de datos) | platform | | | | read |
+| PL-549 | scripts/build-release-zip.js:73 | `selectReleaseFiles`: separa archivos incluidos y excluidos | platform | | | | read |
+| PL-550 | scripts/build-release-zip.js:85 | `buildReleaseZipBuffer`: arma en memoria el zip de la versión desde git y verifica con el mismo escáner del Update Center que no lleve datos operativos | platform | | | | read |
+| PL-551 | scripts/build-release-zip.js:109 | `main`: línea de comandos: --ref y --out; escribe el zip y muestra cantidad y SHA256 | platform | | | | read |
+| PL-552 | scripts/generate-release-key.js:11 | `generate`: crea el par de claves Ed25519 de firma de versiones: la privada se escribe fuera del repositorio con permisos 600 y nunca se imprime; muestra la pública para el .env del servidor | platform | | | | read |
+| PL-553 | scripts/generate-version.js:16 | `safeExec`: ejecuta un comando de git sin fallar | drop | | | | read |
+| PL-554 | scripts/generate-version.js:20 | `main`: genera VERSION.json con versión (de package.json), build, commit, rama y fecha, solo en CI | platform | | | | read |
+| PL-555 | scripts/recover-admin.js:13 | `recoverAdmin`: recuperación por consola: devuelve el rol admin a una cuenta local existente sin crear cuentas ni tocar contraseñas o 2FA | platform | | | | read |
+| PL-556 | scripts/run-node-tests.js:12 | `walk`: busca los *.test.js bajo test y los ejecuta con node --test dentro de una copia desechable | drop | | | | read |
+| PL-557 | scripts/smoke_system.js:13 | `delay`: espera | drop | | | | read |
+| PL-558 | scripts/smoke_system.js:17 | `request`: petición con 3 reintentos y límite de tiempo | platform | | | | read |
+| PL-559 | scripts/smoke_system.js:39 | `withBaseUrl`: levanta el servidor en un puerto libre (o usa BASE_URL) para la prueba | platform | | | | read |
+| PL-560 | scripts/smoke_system.js:63 | `assertStatus`: compara un estado HTTP con lo esperado | drop | | | | read |
+| PL-561 | scripts/smoke_system.js:68 | `main`: comprobaciones: /health, /healthz, /readyz con módulos, rutas de sistema denegadas sin sesión, login.html, cliente de API y panel protegido | platform | | | | read |
+| PL-562 | scripts/smoke_system.js:71 | `check`: una comprobación individual | drop | | | | read |
+| PL-563 | scripts/test-sandbox.js:19 | `isPrivatePath`: decide qué rutas son privadas (datos, secretos, certificados, journals) para no copiarlas al entorno de prueba | platform | | | | read |
+| PL-564 | scripts/test-sandbox.js:28 | `sandboxEnv`: arma el entorno de prueba sin variables que apunten a sistemas reales (AD, Graph, SMTP, LibreNMS, Sophos, etc.) y con la lectura de directorio apagada | platform | | | | read |
+| PL-565 | scripts/test-sandbox.js:41 | `gitList`: lista archivos de git | drop | | | | read |
+| PL-566 | scripts/test-sandbox.js:47 | `copyFile`: copia un archivo creando carpetas | drop | | | | read |
+| PL-567 | scripts/test-sandbox.js:54 | `copyCheckout`: clona el repositorio y superpone el árbol de trabajo sin datos ni secretos | platform | | | | read |
+| PL-568 | scripts/test-sandbox.js:69 | `copyInstallation`: copia una instalación sin git dejando datos y secretos | drop | | | | read |
+| PL-569 | scripts/test-sandbox.js:81 | `createSandbox`: crea la carpeta temporal desechable | platform | | | | read |
+| PL-570 | scripts/test-sandbox.js:89 | `removeSandbox`: borra la copia temporal | platform | | | | read |
+| PL-571 | scripts/test-sandbox.js:98 | `runInSandbox`: ejecuta node dentro de la copia y devuelve el código de salida | platform | | | | read |
+| PL-572 | scripts/test-sandbox.js:115 | `isSandboxed`: indica si el proceso ya corre dentro de la copia | drop | | | | read |
+| PL-573 | scripts/update-release-manifests.js:11 | `required`: exige un campo no vacío | drop | | | | read |
+| PL-574 | scripts/update-release-manifests.js:17 | `safeManifestFileName`: nombre seguro del manifiesto por versión | platform | | | | read |
+| PL-575 | scripts/update-release-manifests.js:21 | `githubAssetApiUrl`: URL de la API de activos de GitHub | platform | | | | read |
+| PL-576 | scripts/update-release-manifests.js:25 | `buildManifest`: arma el manifiesto: app, canal, versión, commit, rama, fecha, ejecución de CI, URL del artefacto, SHA256 de 64 hex y resultado de pruebas | platform | | | | read |
+| PL-577 | scripts/update-release-manifests.js:56 | `writeReleaseManifests`: escribe el manifiesto de la versión y latest.manifest.json | platform | | | | read |
+| PL-578 | scripts/update-release-manifests.js:66 | `main`: firma el manifiesto si hay clave de firma (si no, avisa que no está firmado) y escribe manifest.json | platform | | | | read |
+| PL-579 | scripts/updater/backup-data.js:13 | `main`: copia de datos antes de actualizar: guarda las bases (sin sesiones) y los JSON en data/backups con el actualizador parado; no toca las subidas | platform | | | | read |
+| PL-580 | scripts/updater/backup-data.js:15 | `option`: lee una opción de la línea de comandos | drop | | | | read |
 | PL-590 | tools/create-local-admin.mjs:14 | `readUsers` | | | | | unread |
 | PL-591 | tools/create-local-admin.mjs:24 | `writeUsers` | | | | | unread |
 | PL-592 | tools/create-local-admin.mjs:29 | `main` | | | | | unread |
@@ -1037,3 +1028,32 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | PL-934 | utils/auth.js:1 | `grupos = roles`: en V7 un usuario tiene una lista de 'grupos' que en realidad son 3 roles fijos (admin, fill, viewer); ADR 0018 los reemplaza por grupos reales con permisos | improve | | | | read |
 | PL-935 | utils/mailUtil.js:1 | `tres capas de correo`: mailUtil, core/mailProvider y core/smtp hacen casi lo mismo con valores distintos (tiempos 15/10 s, autofirmados); cada módulo agrega la suya; V8 tiene un solo paquete `mailer` | improve | | | | read |
 | PL-936 | utils/emailAttachmentPolicy.js:1 | `dos políticas de adjuntos`: este archivo y utils/attachmentPolicy.js calculan el tamaño de formas distintas (24 MB o 25 MB, sobrecarga 1,37 con o sin 256 KB fijos); V8 tiene una sola | improve | | | | read |
+| PL-937 | server/secure-uploads.js:14 | `subidas sin organización`: cualquier usuario con sesión puede leer cualquier archivo por nombre; en V8 el archivo pertenece a una organización y exige el permiso de su módulo | improve | | | | read |
+| PL-938 | scripts/test-sandbox.js:1 | `causa de este archivo`: probar V7 podía borrar datos reales de la instalación (T8, T10-T12); V8 usa Postgres embebido y datos sintéticos desde el inicio | keep | | | | read |
+| PL-939 | scripts/updater/run-update.ps1:1 | `actualizador externo`: script de PowerShell que corre fuera de Node: valida la versión descargada, instala dependencias, para el servicio, copia los datos, reemplaza el código, arranca, comprueba y revierte solo si falla; escribe el resultado final (success, failed o rolled_back) en el historial | platform | | | | read |
+| PL-940 | scripts/updater/run-update.ps1:83 | `listas de datos operativos`: carpetas (data, uploads, logs, storage, backups, audit-backups, releases, current, update-cache, daemon), carpeta anidada inspect-idf\uploads, bases de módulos y patrones de archivos de base de datos que nunca se despliegan ni se borran | platform | | | | read |
+| PL-941 | scripts/updater/run-update.ps1:110 | `Write-Log`: escribe cada línea con hora en el log de la actualización y en pantalla | platform | | | | read |
+| PL-942 | scripts/updater/run-update.ps1:117 | `Update-HistoryEntry`: actualiza la entrada del historial JSON con estado, duración, reversión disponible y error | platform | | | | read |
+| PL-943 | scripts/updater/run-update.ps1:139 | `Resolve-RequiredPath` y `Assert-UnderUpdateRoot`: resuelven una ruta y se niegan a tocar algo fuera de la raíz de actualización | platform | | | | read |
+| PL-944 | scripts/updater/run-update.ps1:153 | `Invoke-ServiceAction`: para o arranca el servicio con nssm, pm2, el servicio de Windows (envoltorio daemon\checklistapp.exe) o comandos personalizados, y espera 5 s | platform | | | | read |
+| PL-945 | scripts/updater/run-update.ps1:185 | `Get-AppUrl` y `Get-AppVersion`: dirección de la aplicación y versión leída del package.json de una carpeta | platform | | | | read |
+| PL-946 | scripts/updater/run-update.ps1:204 | `Test-ReadinessRequired`: si la aplicación ya respondía 503 antes de actualizar, solo exige que esté viva y con la versión nueva (un módulo roto ajeno no debe revertir la corrección) | platform | | | | read |
+| PL-947 | scripts/updater/run-update.ps1:217 | `Test-Smoke`: hasta 20 intentos cada 3 s: la dirección de salud responde y /api/config/public sirve la versión esperada | platform | | | | read |
+| PL-948 | scripts/updater/run-update.ps1:238 | `Get-ServiceDaemonDir` y `Assert-ServiceWrapperPresent`: comprueban que sigan existiendo checklistapp.exe y .xml del servicio tras desplegar (un despliegue plano borró esa carpeta en un incidente real) | platform | | | | read |
+| PL-949 | scripts/updater/run-update.ps1:289 | `Get-CurrentTarget` y `Set-CurrentTarget`: la carpeta current es una junction a releases\versión, verificada; si no es transitable se copia como carpeta real | platform | | | | read |
+| PL-950 | scripts/updater/run-update.ps1:347 | `Get-OperationalDataExclusionDirs`: exclusiones de robocopy por ruta completa (nunca por nombre suelto, que rompía paquetes con carpetas storage o data) | platform | | | | read |
+| PL-951 | scripts/updater/run-update.ps1:361 | `Invoke-Robocopy`: copia con códigos de salida menores a 8 y una segunda pasada solo de lista para comprobar que todo llegó | platform | | | | read |
+| PL-952 | scripts/updater/run-update.ps1:372 | `Copy-ApplicationTree`: copia node_modules sin exclusiones y el resto sin datos operativos, para que una copia restaurada funcione sin reinstalar | platform | | | | read |
+| PL-953 | scripts/updater/run-update.ps1:391 | `New-BackupPath` y `Backup-CurrentRelease` y `Backup-FlatRoot`: copia del código actual en backups\<fecha>_<versión> | platform | | | | read |
+| PL-954 | scripts/updater/run-update.ps1:414 | `Assert-RuntimeDependenciesPresent`: exige node-windows y multer en la carpeta destino | platform | | | | read |
+| PL-955 | scripts/updater/run-update.ps1:435 | `Invoke-NpmCiOmitDev`: npm ci --omit=dev en la versión nueva mientras el servicio sigue arriba; solo manda el código de salida (los avisos en stderr no fallan) | platform | | | | read |
+| PL-956 | scripts/updater/run-update.ps1:458 | `Copy-FlatReleaseToRoot` y `Restore-FlatBackupToRoot`: despliegue plano con /MIR sobre la raíz y restauración sin tocar los datos | platform | | | | read |
+| PL-957 | scripts/updater/run-update.ps1:474 | `Save-DataSnapshot`: copia verificada de las bases y ajustes (backup-data.js) antes de reemplazar nada; sin ella no se reemplaza | platform | | | | read |
+| PL-958 | scripts/updater/run-update.ps1:491 | `Restore-PreviousFlatRelease`: detiene, restaura la copia, comprueba dependencias, arranca y verifica; marca rolled_back o failed | platform | | | | read |
+| PL-959 | scripts/updater/run-update.ps1:510 | `Sync-PersistentDataBack` y `Copy-ModuleData`: devuelven o llevan datos de módulos (bases SQLite y carpeta de fotos de Inspect IDF) entre versiones con comprobación de tamaño | platform | | | | read |
+| PL-960 | scripts/updater/run-update.ps1:557 | `Remove-Folder` y `Remove-OldCopies`: borran copias, descargas y paquetes viejos conservando las últimas 5 (solo tras éxito, sin fallar la actualización) | platform | | | | read |
+| PL-961 | scripts/updater/run-update.ps1:599 | `Select-RollbackBackup`: elige la copia más reciente con una versión distinta de la que corre | platform | | | | read |
+| PL-962 | scripts/updater/run-update.ps1:612 | `Ensure-PersistentDataLinks`: enlaza data, uploads y logs persistentes dentro de la versión que pasa a ser current y copia el .env | platform | | | | read |
+| PL-963 | scripts/updater/run-update.ps1:663 | `Assert-NoOperationalDataInRelease`: rechaza una versión que traiga datos operativos (ignora node_modules) | platform | | | | read |
+| PL-964 | scripts/updater/run-update.ps1:706 | `Get-ServiceRecoveryDiagnostics`: junta estado del servicio, eventos del Service Control Manager, procesos node y registros del envoltorio para diagnosticar un fallo de recuperación | platform | | | | read |
+| PL-965 | scripts/updater/run-update.ps1:783 | `flujo principal`: valida, instala dependencias, para el servicio, guarda copia de datos, respalda código, despliega, arranca y comprueba; si falla después de parar, restaura y arranca; si falla antes de parar, deja el servicio como estaba; siempre escribe el estado final en el historial | platform | | | | read |
