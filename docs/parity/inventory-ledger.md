@@ -6,20 +6,20 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 
 | File | Lines | Read ranges | State |
 |---|---|---|---|
-| inventory-master/backend/email-renderer.js | 79 | | unread |
-| inventory-master/backend/endpoint-notes.js | 650 | | unread |
+| inventory-master/backend/email-renderer.js | 79 | 1-79 | read |
+| inventory-master/backend/endpoint-notes.js | 650 | 1-650 | read |
 | inventory-master/backend/greenbone-client.js | 557 | | unread |
 | inventory-master/backend/greenbone-secret.js | 163 | | unread |
 | inventory-master/backend/greenbone-transport-ssh.js | 250 | | unread |
-| inventory-master/backend/history-store.js | 245 | | unread |
+| inventory-master/backend/history-store.js | 245 | 1-245 | read |
 | inventory-master/backend/live-inventory.js | 354 | | unread |
 | inventory-master/backend/location-logic-client.js | 72 | | unread |
 | inventory-master/backend/location-logic-secret.js | 30 | | unread |
-| inventory-master/backend/mailBridge.js | 112 | | unread |
+| inventory-master/backend/mailBridge.js | 112 | 1-112 | read |
 | inventory-master/backend/manageengine-client.js | 155 | | unread |
 | inventory-master/backend/manageengine-secret.js | 67 | | unread |
 | inventory-master/backend/module.js | 4578 | | unread |
-| inventory-master/backend/note-store.js | 194 | | unread |
+| inventory-master/backend/note-store.js | 194 | 1-194 | read |
 | inventory-master/backend/pipeline/classifier.js | 739 | | unread |
 | inventory-master/backend/pipeline/consolidator.js | 692 | | unread |
 | inventory-master/backend/pipeline/excel-exporter.js | 571 | | unread |
@@ -34,8 +34,8 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | inventory-master/backend/pipeline/summary-builder.js | 849 | | unread |
 | inventory-master/backend/pipeline/vulnerability-coverage-sheets.js | 355 | | unread |
 | inventory-master/backend/pipeline/vulnerability-coverage.js | 2522 | | unread |
-| inventory-master/backend/report-naming.js | 28 | | unread |
-| inventory-master/backend/settings-validators.js | 368 | | unread |
+| inventory-master/backend/report-naming.js | 28 | 1-28 | read |
+| inventory-master/backend/settings-validators.js | 368 | 1-368 | read |
 | inventory-master/backend/sophos-secret.js | 30 | | unread |
 | inventory-master/backend/source-adapters/ad-live.js | 66 | | unread |
 | inventory-master/backend/source-adapters/ad-manual.js | 10 | | unread |
@@ -45,7 +45,7 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | inventory-master/backend/source-adapters/location-logic-api.js | 134 | | unread |
 | inventory-master/backend/source-adapters/manageengine-api.js | 62 | | unread |
 | inventory-master/backend/source-adapters/sophos-api.js | 294 | | unread |
-| inventory-master/backend/source-settings.js | 547 | | unread |
+| inventory-master/backend/source-settings.js | 547 | 1-547 | read |
 | inventory-master/backend/vulnerability-analytics.js | 727 | | unread |
 | inventory-master/backend/vulnerability-automation.js | 126 | | unread |
 | inventory-master/backend/vulnerability-coverage-notes.js | 390 | | unread |
@@ -112,44 +112,44 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | IM-003 | inventory-master/backend/email-renderer.js:20 | `effectiveDisplayPolicy`: ayudas de HTML y de política de secciones del correo; React y la plantilla de correo de la plataforma las reemplazan | drop | eng |  |  | dropped |
 | IM-004 | inventory-master/backend/email-renderer.js:27 | `renderEmailBody`: arma el correo mensual con secciones elegibles (resumen ejecutivo, cola de acciones, cobertura, excepciones aprobadas, salud de vulnerabilidades, principales abiertos), con libro adjunto o enlace protegido; V8 no envía el reporte por correo. Propongo agregar el envío con las secciones elegibles y el libro adjunto | improve | ask | modules/inventory/src/report.ts:21 |  | read |
 | IM-005 | inventory-master/backend/email-renderer.js:61 | `sectionKey`: clave de sección del correo según su título | drop | eng |  |  | dropped |
-| IM-006 | inventory-master/backend/endpoint-notes.js:93 | `normalizeSummaryPolicy` | | | | | unread |
-| IM-007 | inventory-master/backend/endpoint-notes.js:120 | `validateSummaryPolicy` | | | | | unread |
-| IM-008 | inventory-master/backend/endpoint-notes.js:138 | `boolYes` | | | | | unread |
-| IM-009 | inventory-master/backend/endpoint-notes.js:139 | `hasValue` | | | | | unread |
-| IM-010 | inventory-master/backend/endpoint-notes.js:140 | `normalizePart` | | | | | unread |
-| IM-011 | inventory-master/backend/endpoint-notes.js:143 | `issueKey` | | | | | unread |
-| IM-012 | inventory-master/backend/endpoint-notes.js:147 | `groupedIssueKey` | | | | | unread |
-| IM-013 | inventory-master/backend/endpoint-notes.js:151 | `normalizeNoteStatus` | | | | | unread |
-| IM-014 | inventory-master/backend/endpoint-notes.js:160 | `validateEndpointNoteEntries` | | | | | unread |
-| IM-015 | inventory-master/backend/endpoint-notes.js:174 | `isClosedStatus` | | | | | unread |
-| IM-016 | inventory-master/backend/endpoint-notes.js:178 | `isNoteSatisfied` | | | | | unread |
-| IM-017 | inventory-master/backend/endpoint-notes.js:182 | `formatEndpointNote` | | | | | unread |
-| IM-018 | inventory-master/backend/endpoint-notes.js:192 | `presentSystems` | | | | | unread |
-| IM-019 | inventory-master/backend/endpoint-notes.js:208 | `introducedBySystems` | | | | | unread |
-| IM-020 | inventory-master/backend/endpoint-notes.js:221 | `expectedSystemsForDevice` | | | | | unread |
-| IM-021 | inventory-master/backend/endpoint-notes.js:232 | `expectedSystemCodesForDevice` | | | | | unread |
-| IM-022 | inventory-master/backend/endpoint-notes.js:243 | `determineExpectedSources` | | | | | unread |
-| IM-023 | inventory-master/backend/endpoint-notes.js:247 | `determinePresentSources` | | | | | unread |
-| IM-024 | inventory-master/backend/endpoint-notes.js:256 | `classifyMissingSystems` | | | | | unread |
-| IM-025 | inventory-master/backend/endpoint-notes.js:274 | `canonicalIssueCategory` | | | | | unread |
-| IM-026 | inventory-master/backend/endpoint-notes.js:284 | `issueForMissingSource` | | | | | unread |
-| IM-027 | inventory-master/backend/endpoint-notes.js:294 | `canonicalIssue` | | | | | unread |
-| IM-028 | inventory-master/backend/endpoint-notes.js:316 | `buildCanonicalIssuesForDevice` | | | | | unread |
-| IM-029 | inventory-master/backend/endpoint-notes.js:404 | `canonicalIssueToken` | | | | | unread |
-| IM-030 | inventory-master/backend/endpoint-notes.js:422 | `canonicalIssueSet` | | | | | unread |
-| IM-031 | inventory-master/backend/endpoint-notes.js:426 | `noteIssueCandidates` | | | | | unread |
-| IM-032 | inventory-master/backend/endpoint-notes.js:435 | `sameIssueSet` | | | | | unread |
-| IM-033 | inventory-master/backend/endpoint-notes.js:441 | `compatibleStoredNoteForGroup` | | | | | unread |
-| IM-034 | inventory-master/backend/endpoint-notes.js:458 | `legacyNoteForGroup` | | | | | unread |
-| IM-035 | inventory-master/backend/endpoint-notes.js:479 | `noteAgeDays` | | | | | unread |
-| IM-036 | inventory-master/backend/endpoint-notes.js:488 | `noteEvidenceWarning` | | | | | unread |
-| IM-037 | inventory-master/backend/endpoint-notes.js:496 | `buildEndpointNoteItems` | | | | | unread |
-| IM-038 | inventory-master/backend/endpoint-notes.js:561 | `statusRank` | | | | | unread |
-| IM-039 | inventory-master/backend/endpoint-notes.js:568 | `buildSavedResolvedExceptions` | | | | | unread |
-| IM-040 | inventory-master/backend/endpoint-notes.js:602 | `itemHasCategory` | | | | | unread |
-| IM-041 | inventory-master/backend/endpoint-notes.js:606 | `requiredItems` | | | | | unread |
-| IM-042 | inventory-master/backend/endpoint-notes.js:611 | `missingRequiredItems` | | | | | unread |
-| IM-043 | inventory-master/backend/endpoint-notes.js:615 | `includeInSummary` | | | | | unread |
+| IM-006 | inventory-master/backend/endpoint-notes.js:93 | `normalizeSummaryPolicy`: política del resumen y de notas: categorías con nota obligatoria, categorías prioritarias, umbrales de cobertura, sección de excepciones aprobadas, resumen de red, nota en bloque y estado de excepción aprobada; V8 conserva obligatorias, prioritarias, umbrales, bloquear el reporte sin nota y excluir lo aprobado, y no tiene los interruptores de nota en bloque, de estado "excepción aprobada", de mostrar la sección de excepciones aprobadas ni los del resumen de red. Propongo mantener lo de V8 | keep | ask | modules/inventory/src/model.ts:86 |  | read |
+| IM-007 | inventory-master/backend/endpoint-notes.js:120 | `validateSummaryPolicy`: política del resumen y de notas: categorías con nota obligatoria, categorías prioritarias, umbrales de cobertura, sección de excepciones aprobadas, resumen de red, nota en bloque y estado de excepción aprobada; V8 conserva obligatorias, prioritarias, umbrales, bloquear el reporte sin nota y excluir lo aprobado, y no tiene los interruptores de nota en bloque, de estado "excepción aprobada", de mostrar la sección de excepciones aprobadas ni los del resumen de red. Propongo mantener lo de V8 | keep | ask | modules/inventory/src/model.ts:86 |  | read |
+| IM-008 | inventory-master/backend/endpoint-notes.js:138 | `boolYes`: ayudas de lectura: Sí/No, valor vacío y nombre de equipo normalizado | keep | eng | modules/inventory/src/notes.ts:57 |  | implemented |
+| IM-009 | inventory-master/backend/endpoint-notes.js:139 | `hasValue`: ayudas de lectura: Sí/No, valor vacío y nombre de equipo normalizado | keep | eng | modules/inventory/src/notes.ts:57 |  | implemented |
+| IM-010 | inventory-master/backend/endpoint-notes.js:140 | `normalizePart`: ayudas de lectura: Sí/No, valor vacío y nombre de equipo normalizado | keep | eng | modules/inventory/src/notes.ts:57 |  | implemented |
+| IM-011 | inventory-master/backend/endpoint-notes.js:143 | `issueKey`: clave de la nota por equipo y conjunto de problemas, en mayúsculas y ordenados | keep | eng | modules/inventory/src/notes.ts:57 |  | implemented |
+| IM-012 | inventory-master/backend/endpoint-notes.js:147 | `groupedIssueKey`: clave de la nota por equipo y conjunto de problemas, en mayúsculas y ordenados | keep | eng | modules/inventory/src/notes.ts:57 |  | implemented |
+| IM-013 | inventory-master/backend/endpoint-notes.js:151 | `normalizeNoteStatus`: estados antiguos (Open, Remediated, False Positive, Retired, Not Applicable) pasan a los dos vigentes; V8 solo importa notas de V7 por el importador | keep | eng | modules/inventory/src/notes.ts:57 |  | implemented |
+| IM-014 | inventory-master/backend/endpoint-notes.js:160 | `validateEndpointNoteEntries`: valida notas guardadas: estado, texto obligatorio y límite de 5.000 caracteres y 5.000 notas | keep | eng | modules/inventory/src/notes.ts:57 |  | implemented |
+| IM-015 | inventory-master/backend/endpoint-notes.js:174 | `isClosedStatus`: una excepción aprobada se cierra según la política; una nota vale si tiene estado y texto | keep | eng | modules/inventory/src/notes.ts:100 |  | implemented |
+| IM-016 | inventory-master/backend/endpoint-notes.js:178 | `isNoteSatisfied`: una excepción aprobada se cierra según la política; una nota vale si tiene estado y texto | keep | eng | modules/inventory/src/notes.ts:100 |  | implemented |
+| IM-017 | inventory-master/backend/endpoint-notes.js:182 | `formatEndpointNote`: una excepción aprobada se cierra según la política; una nota vale si tiene estado y texto | keep | eng | modules/inventory/src/notes.ts:100 |  | implemented |
+| IM-018 | inventory-master/backend/endpoint-notes.js:192 | `presentSystems`: qué sistemas ven al equipo | keep | eng | modules/inventory/src/notes.ts:7 |  | implemented |
+| IM-019 | inventory-master/backend/endpoint-notes.js:208 | `introducedBySystems`: qué sistemas ven al equipo | keep | eng | modules/inventory/src/notes.ts:7 |  | implemented |
+| IM-020 | inventory-master/backend/endpoint-notes.js:221 | `expectedSystemsForDevice`: qué sistemas se esperan de un equipo y cuáles faltan de verdad frente a los que no aplican | keep | eng | modules/inventory/src/notes.ts:7 |  | implemented |
+| IM-021 | inventory-master/backend/endpoint-notes.js:232 | `expectedSystemCodesForDevice`: qué sistemas se esperan de un equipo y cuáles faltan de verdad frente a los que no aplican | keep | eng | modules/inventory/src/notes.ts:7 |  | implemented |
+| IM-022 | inventory-master/backend/endpoint-notes.js:243 | `determineExpectedSources`: qué sistemas se esperan de un equipo y cuáles faltan de verdad frente a los que no aplican | keep | eng | modules/inventory/src/notes.ts:7 |  | implemented |
+| IM-023 | inventory-master/backend/endpoint-notes.js:247 | `determinePresentSources`: qué sistemas se esperan de un equipo y cuáles faltan de verdad frente a los que no aplican | keep | eng | modules/inventory/src/notes.ts:7 |  | implemented |
+| IM-024 | inventory-master/backend/endpoint-notes.js:256 | `classifyMissingSystems`: qué sistemas se esperan de un equipo y cuáles faltan de verdad frente a los que no aplican | keep | eng | modules/inventory/src/notes.ts:7 |  | implemented |
+| IM-025 | inventory-master/backend/endpoint-notes.js:274 | `canonicalIssueCategory`: problemas del equipo: falta AD, Location Logic, ManageEngine, MDR, Intune, IP válida y cobertura de vulnerabilidades, con si bloquean el reporte | keep | eng | modules/inventory/src/notes.ts:62 |  | implemented |
+| IM-026 | inventory-master/backend/endpoint-notes.js:284 | `issueForMissingSource`: problemas del equipo: falta AD, Location Logic, ManageEngine, MDR, Intune, IP válida y cobertura de vulnerabilidades, con si bloquean el reporte | keep | eng | modules/inventory/src/notes.ts:62 |  | implemented |
+| IM-027 | inventory-master/backend/endpoint-notes.js:294 | `canonicalIssue`: problemas del equipo: falta AD, Location Logic, ManageEngine, MDR, Intune, IP válida y cobertura de vulnerabilidades, con si bloquean el reporte | keep | eng | modules/inventory/src/notes.ts:62 |  | implemented |
+| IM-028 | inventory-master/backend/endpoint-notes.js:316 | `buildCanonicalIssuesForDevice`: problemas del equipo: falta AD, Location Logic, ManageEngine, MDR, Intune, IP válida y cobertura de vulnerabilidades, con si bloquean el reporte | keep | eng | modules/inventory/src/notes.ts:62 |  | implemented |
+| IM-029 | inventory-master/backend/endpoint-notes.js:404 | `canonicalIssueToken`: nota compatible con el mismo equipo si cambió el orden o el nombre de los problemas | keep | eng | modules/inventory/src/notes.ts:57 |  | implemented |
+| IM-030 | inventory-master/backend/endpoint-notes.js:422 | `canonicalIssueSet`: nota compatible con el mismo equipo si cambió el orden o el nombre de los problemas | keep | eng | modules/inventory/src/notes.ts:57 |  | implemented |
+| IM-031 | inventory-master/backend/endpoint-notes.js:426 | `noteIssueCandidates`: nota compatible con el mismo equipo si cambió el orden o el nombre de los problemas | keep | eng | modules/inventory/src/notes.ts:57 |  | implemented |
+| IM-032 | inventory-master/backend/endpoint-notes.js:435 | `sameIssueSet`: nota compatible con el mismo equipo si cambió el orden o el nombre de los problemas | keep | eng | modules/inventory/src/notes.ts:57 |  | implemented |
+| IM-033 | inventory-master/backend/endpoint-notes.js:441 | `compatibleStoredNoteForGroup`: nota compatible con el mismo equipo si cambió el orden o el nombre de los problemas | keep | eng | modules/inventory/src/notes.ts:57 |  | implemented |
+| IM-034 | inventory-master/backend/endpoint-notes.js:458 | `legacyNoteForGroup`: nota compatible con el mismo equipo si cambió el orden o el nombre de los problemas | keep | eng | modules/inventory/src/notes.ts:57 |  | implemented |
+| IM-035 | inventory-master/backend/endpoint-notes.js:479 | `noteAgeDays`: edad de la nota (aviso a los 30 días) y aviso si dice que ya hay protección cuando el dato dice que no | keep | eng | modules/inventory/src/notes.ts:18 |  | implemented |
+| IM-036 | inventory-master/backend/endpoint-notes.js:488 | `noteEvidenceWarning`: edad de la nota (aviso a los 30 días) y aviso si dice que ya hay protección cuando el dato dice que no | keep | eng | modules/inventory/src/notes.ts:18 |  | implemented |
+| IM-037 | inventory-master/backend/endpoint-notes.js:496 | `buildEndpointNoteItems`: arma los elementos de nota por equipo con tipo, SO, IP, sistemas presentes y faltantes, estado y quién y cuándo; ordena primero lo que falta | keep | eng | modules/inventory/src/notes.ts:62 |  | implemented |
+| IM-038 | inventory-master/backend/endpoint-notes.js:561 | `statusRank`: arma los elementos de nota por equipo con tipo, SO, IP, sistemas presentes y faltantes, estado y quién y cuándo; ordena primero lo que falta | keep | eng | modules/inventory/src/notes.ts:62 |  | implemented |
+| IM-039 | inventory-master/backend/endpoint-notes.js:568 | `buildSavedResolvedExceptions`: notas guardadas que ya no tienen problema actual, sin duplicados y archivadas a los 90 días | keep | eng | modules/inventory/src/notes.ts:91 |  | implemented |
+| IM-040 | inventory-master/backend/endpoint-notes.js:602 | `itemHasCategory`: notas obligatorias faltantes y qué entra al resumen | keep | eng | modules/inventory/src/notes.ts:100 |  | implemented |
+| IM-041 | inventory-master/backend/endpoint-notes.js:606 | `requiredItems`: notas obligatorias faltantes y qué entra al resumen | keep | eng | modules/inventory/src/notes.ts:100 |  | implemented |
+| IM-042 | inventory-master/backend/endpoint-notes.js:611 | `missingRequiredItems`: notas obligatorias faltantes y qué entra al resumen | keep | eng | modules/inventory/src/notes.ts:100 |  | implemented |
+| IM-043 | inventory-master/backend/endpoint-notes.js:615 | `includeInSummary`: notas obligatorias faltantes y qué entra al resumen | keep | eng | modules/inventory/src/notes.ts:100 |  | implemented |
 | IM-044 | inventory-master/backend/greenbone-client.js:43 | `parseGmpXml` | | | | | unread |
 | IM-045 | inventory-master/backend/greenbone-client.js:51 | `escapeXml` | | | | | unread |
 | IM-046 | inventory-master/backend/greenbone-client.js:65 | `isXmlDocumentComplete` | | | | | unread |
@@ -201,26 +201,26 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | IM-092 | inventory-master/backend/greenbone-transport-ssh.js:144 | `fail` | | | | | unread |
 | IM-093 | inventory-master/backend/greenbone-transport-ssh.js:156 | `send` | | | | | unread |
 | IM-094 | inventory-master/backend/greenbone-transport-ssh.js:230 | `close` | | | | | unread |
-| IM-095 | inventory-master/backend/history-store.js:11 | `getDb` | | | | | unread |
-| IM-096 | inventory-master/backend/history-store.js:65 | `closeDb` | | | | | unread |
-| IM-097 | inventory-master/backend/history-store.js:72 | `setDbPathForTests` | | | | | unread |
-| IM-098 | inventory-master/backend/history-store.js:83 | `createRun` | | | | | unread |
-| IM-099 | inventory-master/backend/history-store.js:105 | `updateRun` | | | | | unread |
-| IM-100 | inventory-master/backend/history-store.js:145 | `rowToRun` | | | | | unread |
-| IM-101 | inventory-master/backend/history-store.js:169 | `getRun` | | | | | unread |
-| IM-102 | inventory-master/backend/history-store.js:178 | `listRuns` | | | | | unread |
-| IM-103 | inventory-master/backend/history-store.js:187 | `getAllRuns` | | | | | unread |
-| IM-104 | inventory-master/backend/history-store.js:191 | `clearRuns` | | | | | unread |
-| IM-105 | inventory-master/backend/history-store.js:195 | `saveSourceRun` | | | | | unread |
-| IM-106 | inventory-master/backend/history-store.js:202 | `sourceRunRow` | | | | | unread |
-| IM-107 | inventory-master/backend/history-store.js:203 | `getSourceRun` | | | | | unread |
-| IM-108 | inventory-master/backend/history-store.js:204 | `listSourceRuns` | | | | | unread |
-| IM-109 | inventory-master/backend/history-store.js:206 | `listAllSourceRuns` | | | | | unread |
-| IM-110 | inventory-master/backend/history-store.js:208 | `discardExpiredSourceData` | | | | | unread |
-| IM-111 | inventory-master/backend/history-store.js:212 | `getSetting` | | | | | unread |
-| IM-112 | inventory-master/backend/history-store.js:218 | `getSettingRecord` | | | | | unread |
-| IM-113 | inventory-master/backend/history-store.js:225 | `setSetting` | | | | | unread |
-| IM-114 | inventory-master/backend/history-store.js:237 | `inTransaction` | | | | | unread |
+| IM-095 | inventory-master/backend/history-store.js:11 | `getDb`: base SQLite propia del historial; V8 usa PostgreSQL con la organización | platform | eng | modules/inventory/src/schema.ts:7 |  | implemented |
+| IM-096 | inventory-master/backend/history-store.js:65 | `closeDb`: base SQLite propia del historial; V8 usa PostgreSQL con la organización | platform | eng | modules/inventory/src/schema.ts:7 |  | implemented |
+| IM-097 | inventory-master/backend/history-store.js:72 | `setDbPathForTests`: base SQLite propia del historial; V8 usa PostgreSQL con la organización | platform | eng | modules/inventory/src/schema.ts:7 |  | implemented |
+| IM-098 | inventory-master/backend/history-store.js:83 | `createRun`: historial de ejecuciones del reporte mensual: quién, cuándo, estado, archivos usados, conteos, resumen, libro guardado, error, duración y estado del correo; se puede listar (el administrador ve todas) y borrar. V8 no guarda ejecuciones: genera el libro al pedirlo desde la última carga de cada fuente. Propongo agregar una lista de reportes generados que guarde el libro, quién lo pidió y con qué cargas, para poder bajarlo de nuevo | improve | ask | modules/inventory/src/insights-api.ts:59 |  | read |
+| IM-099 | inventory-master/backend/history-store.js:105 | `updateRun`: historial de ejecuciones del reporte mensual: quién, cuándo, estado, archivos usados, conteos, resumen, libro guardado, error, duración y estado del correo; se puede listar (el administrador ve todas) y borrar. V8 no guarda ejecuciones: genera el libro al pedirlo desde la última carga de cada fuente. Propongo agregar una lista de reportes generados que guarde el libro, quién lo pidió y con qué cargas, para poder bajarlo de nuevo | improve | ask | modules/inventory/src/insights-api.ts:59 |  | read |
+| IM-100 | inventory-master/backend/history-store.js:145 | `rowToRun`: historial de ejecuciones del reporte mensual: quién, cuándo, estado, archivos usados, conteos, resumen, libro guardado, error, duración y estado del correo; se puede listar (el administrador ve todas) y borrar. V8 no guarda ejecuciones: genera el libro al pedirlo desde la última carga de cada fuente. Propongo agregar una lista de reportes generados que guarde el libro, quién lo pidió y con qué cargas, para poder bajarlo de nuevo | improve | ask | modules/inventory/src/insights-api.ts:59 |  | read |
+| IM-101 | inventory-master/backend/history-store.js:169 | `getRun`: historial de ejecuciones del reporte mensual: quién, cuándo, estado, archivos usados, conteos, resumen, libro guardado, error, duración y estado del correo; se puede listar (el administrador ve todas) y borrar. V8 no guarda ejecuciones: genera el libro al pedirlo desde la última carga de cada fuente. Propongo agregar una lista de reportes generados que guarde el libro, quién lo pidió y con qué cargas, para poder bajarlo de nuevo | improve | ask | modules/inventory/src/insights-api.ts:59 |  | read |
+| IM-102 | inventory-master/backend/history-store.js:178 | `listRuns`: historial de ejecuciones del reporte mensual: quién, cuándo, estado, archivos usados, conteos, resumen, libro guardado, error, duración y estado del correo; se puede listar (el administrador ve todas) y borrar. V8 no guarda ejecuciones: genera el libro al pedirlo desde la última carga de cada fuente. Propongo agregar una lista de reportes generados que guarde el libro, quién lo pidió y con qué cargas, para poder bajarlo de nuevo | improve | ask | modules/inventory/src/insights-api.ts:59 |  | read |
+| IM-103 | inventory-master/backend/history-store.js:187 | `getAllRuns`: historial de ejecuciones del reporte mensual: quién, cuándo, estado, archivos usados, conteos, resumen, libro guardado, error, duración y estado del correo; se puede listar (el administrador ve todas) y borrar. V8 no guarda ejecuciones: genera el libro al pedirlo desde la última carga de cada fuente. Propongo agregar una lista de reportes generados que guarde el libro, quién lo pidió y con qué cargas, para poder bajarlo de nuevo | improve | ask | modules/inventory/src/insights-api.ts:59 |  | read |
+| IM-104 | inventory-master/backend/history-store.js:191 | `clearRuns`: historial de ejecuciones del reporte mensual: quién, cuándo, estado, archivos usados, conteos, resumen, libro guardado, error, duración y estado del correo; se puede listar (el administrador ve todas) y borrar. V8 no guarda ejecuciones: genera el libro al pedirlo desde la última carga de cada fuente. Propongo agregar una lista de reportes generados que guarde el libro, quién lo pidió y con qué cargas, para poder bajarlo de nuevo | improve | ask | modules/inventory/src/insights-api.ts:59 |  | read |
+| IM-105 | inventory-master/backend/history-store.js:195 | `saveSourceRun`: copia temporal de los datos de las fuentes de una ejecución con vencimiento; V8 conserva las cargas por días de retención y siempre la más reciente de cada fuente | improve | eng | modules/inventory/src/schema.ts:7 |  | implemented |
+| IM-106 | inventory-master/backend/history-store.js:202 | `sourceRunRow`: copia temporal de los datos de las fuentes de una ejecución con vencimiento; V8 conserva las cargas por días de retención y siempre la más reciente de cada fuente | improve | eng | modules/inventory/src/schema.ts:7 |  | implemented |
+| IM-107 | inventory-master/backend/history-store.js:203 | `getSourceRun`: copia temporal de los datos de las fuentes de una ejecución con vencimiento; V8 conserva las cargas por días de retención y siempre la más reciente de cada fuente | improve | eng | modules/inventory/src/schema.ts:7 |  | implemented |
+| IM-108 | inventory-master/backend/history-store.js:204 | `listSourceRuns`: copia temporal de los datos de las fuentes de una ejecución con vencimiento; V8 conserva las cargas por días de retención y siempre la más reciente de cada fuente | improve | eng | modules/inventory/src/schema.ts:7 |  | implemented |
+| IM-109 | inventory-master/backend/history-store.js:206 | `listAllSourceRuns`: copia temporal de los datos de las fuentes de una ejecución con vencimiento; V8 conserva las cargas por días de retención y siempre la más reciente de cada fuente | improve | eng | modules/inventory/src/schema.ts:7 |  | implemented |
+| IM-110 | inventory-master/backend/history-store.js:208 | `discardExpiredSourceData`: copia temporal de los datos de las fuentes de una ejecución con vencimiento; V8 conserva las cargas por días de retención y siempre la más reciente de cada fuente | improve | eng | modules/inventory/src/schema.ts:7 |  | implemented |
+| IM-111 | inventory-master/backend/history-store.js:212 | `getSetting`: ajustes del módulo guardados como clave y valor con quién y cuándo; V8 los guarda como ajustes de la organización con auditoría | platform | eng | modules/inventory/src/api.ts:156 |  | implemented |
+| IM-112 | inventory-master/backend/history-store.js:218 | `getSettingRecord`: ajustes del módulo guardados como clave y valor con quién y cuándo; V8 los guarda como ajustes de la organización con auditoría | platform | eng | modules/inventory/src/api.ts:156 |  | implemented |
+| IM-113 | inventory-master/backend/history-store.js:225 | `setSetting`: ajustes del módulo guardados como clave y valor con quién y cuándo; V8 los guarda como ajustes de la organización con auditoría | platform | eng | modules/inventory/src/api.ts:156 |  | implemented |
+| IM-114 | inventory-master/backend/history-store.js:237 | `inTransaction`: ejecuta varias escrituras en una transacción | platform | eng | modules/inventory/src/schema.ts:7 |  | implemented |
 | IM-115 | inventory-master/backend/live-inventory.js:24 | `splitList` | | | | | unread |
 | IM-116 | inventory-master/backend/live-inventory.js:31 | `noteStatusFor` | | | | | unread |
 | IM-117 | inventory-master/backend/live-inventory.js:44 | `buildLiveRows` | | | | | unread |
@@ -541,15 +541,15 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | IM-432 | inventory-master/backend/module.js:4553 | `health` | | | | | unread |
 | IM-433 | inventory-master/backend/module.js:4554 | `start` | | | | | unread |
 | IM-434 | inventory-master/backend/module.js:4561 | `stop` | | | | | unread |
-| IM-435 | inventory-master/backend/note-store.js:11 | `getDb` | | | | | unread |
-| IM-436 | inventory-master/backend/note-store.js:56 | `closeDb` | | | | | unread |
-| IM-437 | inventory-master/backend/note-store.js:63 | `setDbPathForTests` | | | | | unread |
-| IM-438 | inventory-master/backend/note-store.js:72 | `loadNotes` | | | | | unread |
-| IM-439 | inventory-master/backend/note-store.js:86 | `saveNotes` | | | | | unread |
-| IM-440 | inventory-master/backend/note-store.js:110 | `rowToEndpointNote` | | | | | unread |
-| IM-441 | inventory-master/backend/note-store.js:125 | `loadEndpointNotes` | | | | | unread |
-| IM-442 | inventory-master/backend/note-store.js:134 | `saveEndpointNotes` | | | | | unread |
-| IM-443 | inventory-master/backend/note-store.js:186 | `loadEndpointNoteHistory` | | | | | unread |
+| IM-435 | inventory-master/backend/note-store.js:11 | `getDb`: base SQLite propia de notas; V8 guarda las notas en PostgreSQL con la organización | platform | eng | modules/inventory/src/schema.ts:119 |  | implemented |
+| IM-436 | inventory-master/backend/note-store.js:56 | `closeDb`: base SQLite propia de notas; V8 guarda las notas en PostgreSQL con la organización | platform | eng | modules/inventory/src/schema.ts:119 |  | implemented |
+| IM-437 | inventory-master/backend/note-store.js:63 | `setDbPathForTests`: base SQLite propia de notas; V8 guarda las notas en PostgreSQL con la organización | platform | eng | modules/inventory/src/schema.ts:119 |  | implemented |
+| IM-438 | inventory-master/backend/note-store.js:72 | `loadNotes`: notas antiguas por equipo (nombre del equipo en mayúsculas) y por combinación; V8 guarda una nota por equipo y problema con revisiones | improve | eng | modules/inventory/src/notes-api.ts:19 |  | implemented |
+| IM-439 | inventory-master/backend/note-store.js:86 | `saveNotes`: notas antiguas por equipo (nombre del equipo en mayúsculas) y por combinación; V8 guarda una nota por equipo y problema con revisiones | improve | eng | modules/inventory/src/notes-api.ts:19 |  | implemented |
+| IM-440 | inventory-master/backend/note-store.js:110 | `rowToEndpointNote`: lee notas por problema (equipo, tipo, problema, estado, nota, quién y cuándo) | keep | eng | modules/inventory/src/notes-api.ts:19 |  | implemented |
+| IM-441 | inventory-master/backend/note-store.js:125 | `loadEndpointNotes`: lee notas por problema (equipo, tipo, problema, estado, nota, quién y cuándo) | keep | eng | modules/inventory/src/notes-api.ts:19 |  | implemented |
+| IM-442 | inventory-master/backend/note-store.js:134 | `saveEndpointNotes`: guarda notas por problema con límite de 5.000 caracteres y copia la versión anterior al historial cuando cambian el estado o el texto, en una sola transacción | keep | eng | modules/inventory/src/notes-api.ts:19 |  | implemented |
+| IM-443 | inventory-master/backend/note-store.js:186 | `loadEndpointNoteHistory`: lee el historial de revisiones de una nota | keep | eng | modules/inventory/src/notes-api.ts:86 |  | implemented |
 | IM-444 | inventory-master/backend/pipeline/classifier.js:193 | `low` | | | | | unread |
 | IM-445 | inventory-master/backend/pipeline/classifier.js:196 | `matchedKeywords` | | | | | unread |
 | IM-446 | inventory-master/backend/pipeline/classifier.js:209 | `classifyByType` | | | | | unread |
@@ -943,16 +943,16 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | IM-834 | inventory-master/backend/source-adapters/sophos-api.js:194 | `fetchSophosEndpoints` | | | | | unread |
 | IM-835 | inventory-master/backend/source-adapters/sophos-api.js:207 | `incomplete` | | | | | unread |
 | IM-836 | inventory-master/backend/source-adapters/sophos-api.js:260 | `probe` | | | | | unread |
-| IM-837 | inventory-master/backend/source-settings.js:131 | `normalizePlatformList` | | | | | unread |
-| IM-838 | inventory-master/backend/source-settings.js:137 | `normalizeEnumList` | | | | | unread |
-| IM-839 | inventory-master/backend/source-settings.js:143 | `normalizeStringTagList` | | | | | unread |
-| IM-840 | inventory-master/backend/source-settings.js:149 | `normalizeCountMap` | | | | | unread |
-| IM-841 | inventory-master/backend/source-settings.js:158 | `boundedInteger` | | | | | unread |
-| IM-842 | inventory-master/backend/source-settings.js:163 | `normalizeBaseUrl` | | | | | unread |
-| IM-843 | inventory-master/backend/source-settings.js:177 | `isSafeLlFilterValue` | | | | | unread |
-| IM-844 | inventory-master/backend/source-settings.js:180 | `normalizeLlFilterList` | | | | | unread |
-| IM-845 | inventory-master/backend/source-settings.js:186 | `normalizeSourceSettings` | | | | | unread |
-| IM-846 | inventory-master/backend/source-settings.js:381 | `validateSourceSettings` | | | | | unread |
+| IM-837 | inventory-master/backend/source-settings.js:131 | `normalizePlatformList`: ayudas para limpiar y acotar los ajustes de cada fuente; V8 valida con esquemas Zod | platform | eng | modules/inventory/src/model.ts:177 |  | implemented |
+| IM-838 | inventory-master/backend/source-settings.js:137 | `normalizeEnumList`: ayudas para limpiar y acotar los ajustes de cada fuente; V8 valida con esquemas Zod | platform | eng | modules/inventory/src/model.ts:177 |  | implemented |
+| IM-839 | inventory-master/backend/source-settings.js:143 | `normalizeStringTagList`: ayudas para limpiar y acotar los ajustes de cada fuente; V8 valida con esquemas Zod | platform | eng | modules/inventory/src/model.ts:177 |  | implemented |
+| IM-840 | inventory-master/backend/source-settings.js:149 | `normalizeCountMap`: ayudas para limpiar y acotar los ajustes de cada fuente; V8 valida con esquemas Zod | platform | eng | modules/inventory/src/model.ts:177 |  | implemented |
+| IM-841 | inventory-master/backend/source-settings.js:158 | `boundedInteger`: ayudas para limpiar y acotar los ajustes de cada fuente; V8 valida con esquemas Zod | platform | eng | modules/inventory/src/model.ts:177 |  | implemented |
+| IM-842 | inventory-master/backend/source-settings.js:163 | `normalizeBaseUrl`: ayudas para limpiar y acotar los ajustes de cada fuente; V8 valida con esquemas Zod | platform | eng | modules/inventory/src/model.ts:177 |  | implemented |
+| IM-843 | inventory-master/backend/source-settings.js:177 | `isSafeLlFilterValue`: ayudas para limpiar y acotar los ajustes de cada fuente; V8 valida con esquemas Zod | platform | eng | modules/inventory/src/model.ts:177 |  | implemented |
+| IM-844 | inventory-master/backend/source-settings.js:180 | `normalizeLlFilterList`: ayudas para limpiar y acotar los ajustes de cada fuente; V8 valida con esquemas Zod | platform | eng | modules/inventory/src/model.ts:177 |  | implemented |
+| IM-845 | inventory-master/backend/source-settings.js:186 | `normalizeSourceSettings`: ajustes por fuente con conexión directa: Sophos, ManageEngine, Intune, Defender, Location Logic y Greenbone (API y SSH), además de AD en vivo, con probar conexión, estado de la última sincronización y sincronizar al generar el reporte; V8 solo lee AD en vivo y las demás fuentes se suben como archivo. Propongo construir los conectores de lectura uno por uno, cada uno apagado por defecto (las ramas de conectores pausadas #45 y #46 se retoman) | improve | ask | modules/inventory/src/connections.ts:6 |  | read |
+| IM-846 | inventory-master/backend/source-settings.js:381 | `validateSourceSettings`: ajustes por fuente con conexión directa: Sophos, ManageEngine, Intune, Defender, Location Logic y Greenbone (API y SSH), además de AD en vivo, con probar conexión, estado de la última sincronización y sincronizar al generar el reporte; V8 solo lee AD en vivo y las demás fuentes se suben como archivo. Propongo construir los conectores de lectura uno por uno, cada uno apagado por defecto (las ramas de conectores pausadas #45 y #46 se retoman) | improve | ask | modules/inventory/src/connections.ts:6 |  | read |
 | IM-847 | inventory-master/backend/vulnerability-analytics.js:113 | `parseDate` | | | | | unread |
 | IM-848 | inventory-master/backend/vulnerability-analytics.js:117 | `iso` | | | | | unread |
 | IM-849 | inventory-master/backend/vulnerability-analytics.js:118 | `round` | | | | | unread |
