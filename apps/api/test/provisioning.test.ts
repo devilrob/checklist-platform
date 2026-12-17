@@ -48,6 +48,8 @@ const cloudOf = new Map<string, CloudGroup[]>();
 let cloudBroken = false;
 let cloudCatalog: CloudGroup[] = [];
 const exchange = new FakeExchange();
+/** How many licenses Microsoft says each account holds; unlisted means it did not say. */
+const licensesOf = new Map<string, number>();
 
 const connections: Connections = {
   async directory(_org, settings) {
@@ -64,7 +66,7 @@ const connections: Connections = {
       memberships: async (upn) => {
         if (cloudBroken) throw new Error('Microsoft is down');
         const groups = cloudOf.get(upn);
-        return groups ? { userId: upn, upn, direct: groups.map((group) => group.id), groups } : null;
+        return groups ? { userId: upn, upn, direct: groups.map((group) => group.id), groups, ...(licensesOf.has(upn) && { licenses: licensesOf.get(upn)! }) } : null;
       },
       searchGroups: async (query) => { if (cloudBroken) throw new Error('Microsoft is down'); return cloudCatalog.filter((group) => group.name.toLowerCase().includes(query.toLowerCase())); },
     };
@@ -538,6 +540,21 @@ describe('activity and health', () => {
     expect(people.summary.lastPerson.actor).toBe('admin@example.com');
     expect((await admin.call('GET', '/api/provisioning/activity?view=all&page=999')).body.items).toEqual([]);
   });
+
+  it('filters the activity by text in the event, the person or the target, and by whether it went well', async () => {
+    const ask = async (query: string) => (await admin.call('GET', `/api/provisioning/activity?view=all&${query}`)).body;
+    const everything = await ask('');
+    const exchangeOnly = await ask('q=exchange');
+    expect(exchangeOnly.total).toBeGreaterThan(0);
+    expect(exchangeOnly.total).toBeLessThan(everything.total);
+    expect(exchangeOnly.items.every((row: { action: string; actor: string; detail: object }) => JSON.stringify(row).toLowerCase().includes('exchange'))).toBe(true);
+    expect((await ask('q=admin%40example.com')).items.every((row: { actor: string }) => row.actor === 'admin@example.com')).toBe(true);
+    expect((await ask('q=%25')).total).toBe(0);
+    const failed = await ask('result=failed');
+    const well = await ask('result=ok');
+    expect(failed.total + well.total).toBe(everything.total);
+    expect(failed.items.every((row: { action: string }) => /\.(failed|rejected|uncertain)$/.test(row.action))).toBe(true);
+  });
 });
 
 describe('reading Microsoft 365 groups', () => {
@@ -930,6 +947,36 @@ describe('cloud groups', () => {
     await applyCloudTasks(context, 'test');
     expect((await tasksOf(id)).map((task) => task.status)).toEqual(['applied', 'applied']);
     expect((await detail(id)).open).toBe(0);
+  });
+
+  it('waits for the Microsoft 365 license before giving the groups, unless the company turned that off', async () => {
+    cloudCalls.length = 0;
+    cloudAnswer = { result: 'added' };
+    const id = (await make({ firstName: 'Cloud', lastName: 'Licensed', cloudItems: [group(GUID, 'All staff')] })).body.id as string;
+    await run(id);
+    const upn = ((await sql<{ upn: string }>('select upn from provisioning_requests where id = $1', [id]))[0]!).upn;
+    cloudOf.set(upn, []);
+    licensesOf.set(upn, 0);
+    await due();
+    await applyCloudTasks(context, 'test');
+    expect(cloudCalls).toHaveLength(0);
+    expect(await tasksOf(id)).toMatchObject([{ status: 'waiting', attempts: 1, error: 'Waiting for the Microsoft 365 license.' }]);
+    licensesOf.set(upn, 1);
+    await due();
+    await applyCloudTasks(context, 'test');
+    expect(cloudCalls).toHaveLength(1);
+    expect((await tasksOf(id)).map((task) => task.status)).toEqual(['applied']);
+    // Turned off, the groups are given as soon as the account exists.
+    const other = (await make({ firstName: 'Cloud', lastName: 'Unlicensed', cloudItems: [group(GUID, 'All staff')] })).body.id as string;
+    await run(other);
+    const otherUpn = ((await sql<{ upn: string }>('select upn from provisioning_requests where id = $1', [other]))[0]!).upn;
+    cloudOf.set(otherUpn, []);
+    licensesOf.set(otherUpn, 0);
+    await settings({ mode: 'live', waitForLicense: false });
+    await due();
+    await applyCloudTasks(context, 'test');
+    expect(cloudCalls).toHaveLength(2);
+    await settings({ mode: 'live' });
   });
 
   it('stops after a refusal, and a person can retry or cancel it', async () => {

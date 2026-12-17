@@ -30,7 +30,12 @@ export interface ExchangeProbe {
   error: string;
 }
 
+/** What Exchange says about one person: whether it has set them up yet, so that lists and mailboxes can be given. */
+export interface Recipient { found: boolean; mailbox: boolean; type: string; hidden: boolean }
+
 export interface Exchange {
+  /** A read of one recipient. Throws when Exchange cannot be asked at all. */
+  recipient(user: string): Promise<Recipient>;
   probe(): Promise<ExchangeProbe>;
   sharedMailboxes(): Promise<MailboxRead>;
   /** What happened with each grant, by its id. Throws when Exchange cannot be asked at all. */
@@ -49,7 +54,7 @@ export class ExchangeOnline implements Exchange {
   /** Writing gets its own runner: it must give up much sooner than a full read. */
   constructor(private readonly runner: PowerShellRunner, private readonly options: ExchangeOptions, private readonly writer: PowerShellRunner = runner) {}
 
-  private async ask<T>(runner: PowerShellRunner, script: 'shared-mailboxes.ps1' | 'apply-exchange.ps1' | 'probe-exchange.ps1', input: Record<string, unknown>): Promise<Partial<T>> {
+  private async ask<T>(runner: PowerShellRunner, script: 'shared-mailboxes.ps1' | 'apply-exchange.ps1' | 'probe-exchange.ps1' | 'read-recipient.ps1', input: Record<string, unknown>): Promise<Partial<T>> {
     const result = await runner.run(script, { ...this.options, ...input });
     if (!result.ok) {
       const line = (result.stderr || result.stdout).split(/\r?\n/).map((entry) => entry.trim()).find(Boolean);
@@ -67,6 +72,12 @@ export class ExchangeOnline implements Exchange {
     const answer = await this.ask<ExchangeProbe>(this.runner, 'probe-exchange.ps1', {});
     if (!answer.certificate || !answer.reads || !answer.commands) throw new DirectoryError('Exchange answered with something that could not be read.');
     return { moduleVersion: answer.moduleVersion ?? '', certificate: answer.certificate, reads: answer.reads, commands: answer.commands, error: answer.error ?? '' };
+  }
+
+  async recipient(user: string): Promise<Recipient> {
+    const answer = await this.ask<Recipient>(this.runner, 'read-recipient.ps1', { user });
+    if (typeof answer.found !== 'boolean') throw new DirectoryError('Exchange answered with something that could not be read.');
+    return { found: answer.found, mailbox: Boolean(answer.mailbox), type: String(answer.type ?? ''), hidden: Boolean(answer.hidden) };
   }
 
   async sharedMailboxes(): Promise<MailboxRead> {

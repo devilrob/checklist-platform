@@ -205,6 +205,30 @@ describe('Active Directory through the runner', () => {
     }
   }, 60_000);
 
+  it.skipIf(process.platform !== 'win32')('reads one Exchange recipient without running a command that writes', async () => {
+    // The real script against stand-ins: no module is loaded and nothing is contacted.
+    const stand = [
+      'function Import-Module { }', 'function Connect-ExchangeOnline { }', 'function Disconnect-ExchangeOnline { }',
+      "function Get-Recipient { param($Identity) if ($Identity -eq 'new@example.test') { return $null }; [pscustomobject]@{ RecipientTypeDetails = 'UserMailbox'; HiddenFromAddressListsEnabled = $false } }",
+      "function Get-Mailbox { param($Identity) [pscustomobject]@{ Name = 'x' } }",
+      ...['Set-Mailbox', 'Add-DistributionGroupMember', 'Add-MailboxPermission', 'Add-RecipientPermission'].map((name) => `function ${name} { [Console]::Error.WriteLine('WROTE ${name}') }`),
+    ].join('\n');
+    const folder = await mkdtemp(join(tmpdir(), 'recipient-'));
+    try {
+      const file = join(folder, 'recipient.ps1');
+      await writeFile(file, `${stand}\n${SCRIPTS['read-recipient.ps1']}`);
+      const ask = (user: string) => spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', file], {
+        input: Buffer.from(JSON.stringify({ appId: 'a', organization: 'example.onmicrosoft.com', thumbprint: 'A'.repeat(40), user })).toString('base64'), encoding: 'utf8',
+      });
+      const known = ask('ready@example.test');
+      expect(known.stderr).toBe('');
+      expect(JSON.parse(known.stdout)).toEqual({ found: true, mailbox: true, type: 'UserMailbox', hidden: false });
+      expect(JSON.parse(ask('new@example.test').stdout)).toEqual({ found: false, mailbox: false, type: '', hidden: false });
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
+  }, 60_000);
+
   it.skipIf(process.platform !== 'win32')('lists computers with their dates as text, asking only for enabled ones', async () => {
     // The real script against a stand-in: no module is loaded. The server name does not exist, so even without it nothing would answer.
     const stand = [

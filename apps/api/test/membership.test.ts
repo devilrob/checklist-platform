@@ -3,7 +3,7 @@ import { adKind, classifyAd, classifyGraph, protectedBy } from '@modules/provisi
 import { daily } from '@modules/provisioning/tasks';
 import { SecretStore } from '@platform/core';
 import { connect, organizations } from '@platform/db';
-import { type CloudMemberships, DirectoryError, DryRunDirectory, FakeDirectory, type GraphOutcome } from '@platform/directory';
+import { type CloudMemberships, DirectoryError, DryRunDirectory, FakeDirectory, FakeExchange, type GraphOutcome } from '@platform/directory';
 import pg from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { PASSWORD, startPlatform } from './harness.js';
@@ -45,6 +45,8 @@ const directory = {
 const OPERATOR = { username: 'ana-admin@example.test', password: 'Operator-Secret-1' };
 
 let cloudOff = false;
+/** Reads that still show a removal as not done yet, as Microsoft does for a moment. */
+let lagReads = 0;
 let cloudBroken = false;
 let cloudAnswer: GraphOutcome = { result: 'added' };
 const cloudRemoved: string[] = [];
@@ -54,7 +56,11 @@ const catalog: Record<string, CloudMemberships['groups'][number]> = {
   '13131313-3434-5656-7878-909090909090': { id: '13131313-3434-5656-7878-909090909090', name: 'By rule', type: 'M365Group', dynamic: true, syncedFromAd: false },
 };
 let cloudGroups: CloudMemberships | null = null;
+const fakeExchange = new FakeExchange();
 const connections: Connections = {
+  async exchange(_org, settings) {
+    return settings.exchangeAppId ? fakeExchange : null;
+  },
   async directory(_org, settings) {
     return settings.mode === 'live' ? directory : new DryRunDirectory(directory);
   },
@@ -65,7 +71,11 @@ const connections: Connections = {
       group: async (id: string) => catalog[id] ?? null,
       searchGroups: async () => Object.values(catalog),
       removeMember: async (_upn: string, id: string) => { cloudRemoved.push(id); afterWrite?.(); if (cloudAnswer.result === 'added') cloudGroups!.direct = cloudGroups!.direct.filter((entry) => entry !== id); return cloudAnswer; },
-      memberships: async () => { if (cloudBroken) throw new Error('Microsoft is down'); return cloudGroups; },
+      memberships: async () => {
+        if (cloudBroken) throw new Error('Microsoft is down');
+        if (lagReads > 0 && cloudGroups) { lagReads -= 1; return { ...cloudGroups, direct: [...cloudGroups.direct, GUID_A] }; }
+        return cloudGroups;
+      },
     };
   },
 };
@@ -134,6 +144,7 @@ afterEach(() => {
   afterWrite = null;
   cloudOff = false;
   cloudBroken = false;
+  lagReads = 0;
   cloudAnswer = { result: 'added' };
 });
 
@@ -388,6 +399,62 @@ describe('changing memberships', () => {
     expect((await change()).body).toMatchObject({ status: 'applied' });
     expect(fake.writers).toEqual([OPERATOR.username]);
     await sql("delete from login_attempts where key like 'adcred|%'");
+  });
+
+  it('looks at Microsoft again for a moment before calling a change unconfirmed', async () => {
+    resetDirectory();
+    resetCloud();
+    await mode('live');
+    afterWrite = () => { lagReads = 2; };
+    expect((await change({ source: 'graph', name: 'All staff' })).body).toMatchObject({ status: 'applied', message: null });
+    // Active Directory is asked once: a lagging answer there is left as unconfirmed, as before.
+    expect(lagReads).toBe(0);
+  });
+
+  it('allows only the administrator accounts the company named', async () => {
+    resetDirectory();
+    resetCloud();
+    await mode('live', { operatorPattern: '*nobody' });
+    expect((await change()).body).toMatchObject({ error: 'operator_not_allowed' });
+    expect(fake.removed).toHaveLength(0);
+    await mode('live', { operatorPattern: '*-ADMIN@example.test' });
+    expect((await change()).body).toMatchObject({ status: 'applied' });
+    await mode('live');
+    await sql("delete from login_attempts where key like 'adcred|%'");
+  });
+
+  it('refuses a second change to the same membership while the first is being applied, but not a lost one', async () => {
+    resetDirectory();
+    resetCloud();
+    await mode('live');
+    const shown = await review('ana', true);
+    const entry = find(shown, 'Sales');
+    const stuck = crypto.randomUUID();
+    const orgRow = (await sql<{ id: string }>('select id from organizations limit 1'))[0]!;
+    await sql(
+      `insert into provisioning_changes (id, org_id, request_hash, actor, identity, source, action, resource_id, resource_name, reason, status)
+       values ($1, $2, 'h', 'someone', 'ana', 'ad', 'remove', $3, 'Sales', 'first', 'applying')`, [stuck, orgRow.id, entry.resourceId],
+    );
+    expect((await change()).body).toMatchObject({ error: 'change_in_progress' });
+    expect(fake.removed).toHaveLength(0);
+    await sql("update provisioning_changes set created_at = now() - interval '10 minutes' where id = $1", [stuck]);
+    expect((await change()).body).toMatchObject({ status: 'applied' });
+  });
+
+  it('says whether Exchange has set the person up, reading only and only on an explicit review', async () => {
+    resetDirectory();
+    resetCloud();
+    await mode('simulated');
+    expect((await review()).body.exchange).toEqual({ status: 'off', mailbox: false });
+    await mode('simulated', { exchangeAppId: 'app', exchangeOrganization: 'example.onmicrosoft.com', exchangeThumbprint: 'A'.repeat(40) });
+    expect((await review()).body.exchange).toEqual({ status: 'not_provisioned', mailbox: false });
+    fakeExchange.recipients.set('ana@example.test', { found: true, mailbox: true, type: 'UserMailbox', hidden: false });
+    expect((await review()).body.exchange).toEqual({ status: 'ready', mailbox: true });
+    fakeExchange.failWith = new DirectoryError('Exchange is down', 'unavailable');
+    expect((await review()).body.exchange).toEqual({ status: 'unavailable', mailbox: false });
+    fakeExchange.failWith = null;
+    expect(fakeExchange.applied).toHaveLength(0);
+    await mode('simulated');
   });
 
   it('adds to a cloud group only when it takes one person at a time', async () => {
