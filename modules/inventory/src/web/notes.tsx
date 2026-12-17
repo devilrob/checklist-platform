@@ -64,6 +64,7 @@ function Item({ item, canWrite, canApprove, selected, onSelect, saving, onSave }
         <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); onSave({ key: item.key, status, note }); }}>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={selected} onChange={(event) => onSelect(event.target.checked)} />{t('inventory.notes.select', { device: item.device })}</label>
           <TextArea label={t('inventory.notes.note')} rows={2} maxLength={MAX_NOTE_LENGTH} value={note} onChange={(event) => setNote(event.target.value)} />
+          {!note.trim() && item.suggestion && <Button variant="secondary" onClick={() => setNote(item.suggestion)}>{t('inventory.notes.useSuggestion', { text: item.suggestion })}</Button>}
           <Select label={t('inventory.notes.status')} value={status} onChange={(event) => setStatus(event.target.value as NoteStatus)}>
             <option value="Needs Review">{t('inventory.notes.statuses.Needs Review')}</option>
             {(canApprove || item.status === 'Approved Exception') && <option value="Approved Exception">{t('inventory.notes.statuses.Approved Exception')}</option>}

@@ -72,9 +72,20 @@ const en = {
       defender: { tenantId: 'Empty, with the client ID, uses Intune’s application.', clientId: 'Empty, with the tenant ID, uses Intune’s application.' },
     },
   },
+  defaults: {
+    title: 'Factory values', help: 'Go back to the values the product ships with, one part at a time. Nothing else changes.',
+    parts: { classification: 'Name patterns', expectations: 'What each kind of device must be in', notes: 'Note rules', vulnerabilities: 'Vulnerability rules' },
+    confirm: 'Replace the saved {{part}} with the factory values?', now: 'Restore', testTitle: 'Try the rules on one device', test: 'Test', deviceName: 'Device name',
+    result: 'Treated as {{kind}}. It must be in: {{expected}}.',
+  },
+  trace: {
+    title: 'Why each system', system: 'System', state: 'State', seen: 'Last seen',
+    states: { present: 'Present', stale: 'Present, not seen recently', missing: 'Missing, and it should be there', not_expected: 'Not there, and not expected', present_not_expected: 'There, though not expected' },
+  },
+  detect: { title: 'Not sure which source a file is from?', help: 'Choose a file and the columns and name tell which source it looks like. Nothing is loaded until you confirm.', choose: 'Choose a file', load: 'Load as {{source}}', none: 'It does not look like any source. Choose the source yourself.', ambiguous: 'It looks like more than one: choose.', confidence: '{{percent}} sure' },
   notes: {
     title: 'Notes', help: 'Say why a device is missing from a system. A note belongs to the device and that set of gaps: when they change, a new note is asked for.',
-    write: 'Write the notes', note: 'Note', status: 'State', statuses: { 'Needs Review': 'Needs review', 'Approved Exception': 'Approved exception' },
+    write: 'Write the notes', useSuggestion: 'Start from: {{text}}', note: 'Note', status: 'State', statuses: { 'Needs Review': 'Needs review', 'Approved Exception': 'Approved exception' },
     views: { pending: 'Without a note', documented: 'With a note, under review', approved: 'Approved exceptions', all: 'All' }, show: 'Show', none: 'Nothing in this view.',
     required: 'A note is required.', stale: 'Under review for over 30 days: confirm it again.', claims: 'The note says it is protected, but the data still shows no MDR. Check the note or the source.',
     by: 'Last changed by {{who}}, {{when}}', history: 'Earlier versions', noHistory: 'This note has not changed.',
@@ -167,9 +178,20 @@ const es: typeof en = {
       defender: { tenantId: 'Vacío, junto al client ID, usa la aplicación de Intune.', clientId: 'Vacío, junto al tenant ID, usa la aplicación de Intune.' },
     },
   },
+  defaults: {
+    title: 'Valores de fábrica', help: 'Vuelve a los valores con los que viene el producto, una parte a la vez. Nada más cambia.',
+    parts: { classification: 'Patrones de nombre', expectations: 'En qué debe estar cada tipo de equipo', notes: 'Reglas de notas', vulnerabilities: 'Reglas de vulnerabilidades' },
+    confirm: '¿Reemplazar {{part}} guardados por los valores de fábrica?', now: 'Restaurar', testTitle: 'Probar las reglas con un equipo', test: 'Probar', deviceName: 'Nombre del equipo',
+    result: 'Se trata como {{kind}}. Debe estar en: {{expected}}.',
+  },
+  trace: {
+    title: 'Por qué cada sistema', system: 'Sistema', state: 'Estado', seen: 'Visto por última vez',
+    states: { present: 'Presente', stale: 'Presente, sin verse hace tiempo', missing: 'Falta y debería estar', not_expected: 'No está y no se esperaba', present_not_expected: 'Está, aunque no se esperaba' },
+  },
+  detect: { title: '¿No sabes de qué fuente es un archivo?', help: 'Elige un archivo y las columnas y el nombre dicen a qué fuente se parece. No se carga nada hasta que confirmes.', choose: 'Elegir un archivo', load: 'Cargar como {{source}}', none: 'No se parece a ninguna fuente. Elige la fuente tú.', ambiguous: 'Se parece a más de una: elige.', confidence: '{{percent}} de seguridad' },
   notes: {
     title: 'Notas', help: 'Explica por qué un equipo falta en un sistema. La nota es del equipo y de ese conjunto de faltas: si cambian, se pide una nueva.',
-    write: 'Escribir las notas', note: 'Nota', status: 'Estado', statuses: { 'Needs Review': 'En revisión', 'Approved Exception': 'Excepción aprobada' },
+    write: 'Escribir las notas', useSuggestion: 'Empezar con: {{text}}', note: 'Nota', status: 'Estado', statuses: { 'Needs Review': 'En revisión', 'Approved Exception': 'Excepción aprobada' },
     views: { pending: 'Sin nota', documented: 'Con nota, en revisión', approved: 'Excepciones aprobadas', all: 'Todas' }, show: 'Mostrar', none: 'Nada en esta vista.',
     required: 'La nota es obligatoria.', stale: 'Lleva más de 30 días en revisión: confírmala otra vez.', claims: 'La nota dice que está protegido, pero los datos siguen sin MDR. Revisa la nota o la fuente.',
     by: 'Último cambio de {{who}}, {{when}}', history: 'Versiones anteriores', noHistory: 'Esta nota no ha cambiado.',

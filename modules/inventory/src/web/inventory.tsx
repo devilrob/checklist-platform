@@ -2,7 +2,7 @@ import { api, Button, Card, Field, Notice, Page, Select, Table, upload } from '@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type Asset, type AssetPage, EXPECTED_COLUMNS, ISSUES, type Issue, SOURCES, type SnapshotInfo, type SourceKey, type SourceRecord, type SourceStatus } from '../model.js';
+import { type Asset, type AssetPage, EXPECTED_COLUMNS, type ExpectedColumn, ISSUES, type Issue, SOURCES, type SnapshotInfo, type SourceKey, type SourceRecord, type SourceStatus } from '../model.js';
 import { Problem, ReportLink, Tabs, when } from './common.js';
 
 const SOURCE_FIELDS = ['fqdn', 'os', 'osVersion', 'ips', 'lastSeen', 'user', 'type', 'model', 'manufacturer', 'serial', 'assetTag'] as const;
@@ -65,7 +65,7 @@ const first = (value: unknown) => (Array.isArray(value) ? value.join(', ') : Str
 
 function Detail({ assetKey, onClose }: { assetKey: string; onClose: () => void }) {
   const { t, i18n } = useTranslation();
-  const detail = useQuery({ queryKey: ['inventory', 'asset', assetKey], queryFn: () => api<{ asset: Asset; records: { source: SourceKey; record: SourceRecord }[] }>('GET', `/api/inventory/assets/${encodeURIComponent(assetKey)}`) });
+  const detail = useQuery({ queryKey: ['inventory', 'asset', assetKey], queryFn: () => api<{ asset: Asset; trace: { class: string; rows: { system: ExpectedColumn; state: string; lastSeen: string }[] }; records: { source: SourceKey; record: SourceRecord }[] }>('GET', `/api/inventory/assets/${encodeURIComponent(assetKey)}`) });
   // What is shown comes from this answer, so an upload made while it is open refreshes it.
   const asset = detail.data?.asset;
   if (!asset) return <Problem error={detail.error} />;
@@ -76,6 +76,15 @@ function Detail({ assetKey, onClose }: { assetKey: string; onClose: () => void }
       <p>{t('inventory.expectedTitle')}: {asset.expected.length ? asset.expected.map((column) => t(`inventory.columns.${column}`)).join(', ') : '—'}</p>
       {asset.ip && <p>{t('inventory.addressFrom', { source: asset.ipSource ? t(`inventory.sources.${asset.ipSource}`) : '', state: t(`inventory.ipStates.${asset.ipValidation}`) })}: {asset.ip}</p>}
       {asset.os && <p>{t('inventory.osFrom', { source: asset.osSource ? t(`inventory.sources.${asset.osSource}`) : '' })}: {asset.os}</p>}
+      <h3 className="font-semibold">{t('inventory.trace.title')}</h3>
+      <table className="w-full text-sm">
+        <thead><tr><th className="text-left">{t('inventory.trace.system')}</th><th className="text-left">{t('inventory.trace.state')}</th><th className="text-left">{t('inventory.trace.seen')}</th></tr></thead>
+        <tbody>
+          {detail.data!.trace.rows.map((row) => (
+            <tr key={row.system}><td>{t(`inventory.columns.${row.system}`)}</td><td>{t(`inventory.trace.states.${row.state}`)}</td><td>{row.lastSeen ? when(row.lastSeen, i18n.language) : '—'}</td></tr>
+          ))}
+        </tbody>
+      </table>
       <h3 className="font-semibold">{t('inventory.byEachSystem')}</h3>
       {detail.data!.records.map(({ source, record }) => (
         <div key={source} className="rounded border border-slate-300 p-2 dark:border-slate-700">
@@ -88,6 +97,48 @@ function Detail({ assetKey, onClose }: { assetKey: string; onClose: () => void }
         </div>
       ))}
       <Button variant="secondary" onClick={onClose}>{t('inventory.close')}</Button>
+    </Card>
+  );
+}
+
+interface Suggestion { best: { source: SourceKey; confidence: number } | null; candidates: { source: SourceKey; confidence: number }[]; ambiguous: boolean }
+
+/** One file, not yet sent to any source: the columns and the name say which it looks like, and a click loads it there. */
+function Detect() {
+  const { t } = useTranslation();
+  const queries = useQueryClient();
+  const [file, setFile] = useState<File | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const detect = useMutation({ mutationFn: (chosen: File) => upload<Suggestion>('/api/inventory/snapshots/detect', chosen) });
+  const load = useMutation({
+    mutationFn: (source: SourceKey) => upload<SnapshotInfo>(`/api/inventory/snapshots?source=${source}`, file!),
+    onSuccess: () => { setLoaded(true); void queries.invalidateQueries({ queryKey: ['inventory'] }); },
+  });
+  const found = detect.data;
+  return (
+    <Card title={t('inventory.detect.title')}>
+      <p className="text-sm opacity-80">{t('inventory.detect.help')}</p>
+      <label className="cursor-pointer underline">
+        {t('inventory.detect.choose')}
+        <input type="file" accept=".csv,.txt,.xlsx" className="sr-only" aria-label={t('inventory.detect.choose')}
+          onChange={(event) => { const chosen = event.target.files?.[0]; setLoaded(false); load.reset(); if (chosen) { setFile(chosen); detect.mutate(chosen); } event.target.value = ''; }} />
+      </label>
+      {file && <p className="text-sm">{file.name}</p>}
+      <Problem error={detect.error ?? load.error} />
+      {found && (
+        <div className="space-y-2">
+          {!found.best && <p>{t('inventory.detect.none')}</p>}
+          {found.best && found.ambiguous && <p>{t('inventory.detect.ambiguous')}</p>}
+          <div className="flex flex-wrap gap-2">
+            {(found.ambiguous ? found.candidates.slice(0, 3) : found.best ? [found.best] : []).map((candidate) => (
+              <Button key={candidate.source} onClick={() => load.mutate(candidate.source)} disabled={load.isPending}>
+                {t('inventory.detect.load', { source: t(`inventory.sources.${candidate.source}`) })} ({t('inventory.detect.confidence', { percent: `${Math.round(candidate.confidence * 100)}%` })})
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
+      {loaded && !load.error && <Notice tone="success">{t('inventory.uploaded')}</Notice>}
     </Card>
   );
 }
@@ -111,6 +162,7 @@ export function InventoryPage({ permissions }: { permissions: string[] }) {
         <p className="text-sm opacity-80">{t('inventory.uploadHelp')}</p>
         <Problem error={sources.error} />
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {permissions.includes('inventory.upload') && <Detect />}
           {sources.data?.map((status) => <Source key={status.source} status={status} canUpload={permissions.includes('inventory.upload')} />)}
         </div>
       </section>

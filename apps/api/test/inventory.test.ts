@@ -348,3 +348,40 @@ describe('reading the other systems automatically', () => {
     expect((await operator.call('GET', base('intune'))).status).toBe(403);
   });
 });
+
+describe('rules and helpers', () => {
+  it('suggests which source a file is from without storing anything', async () => {
+    const before = ((await admin.call('GET', '/api/inventory/snapshots')).body as unknown[]).length;
+    const found = await admin.upload('/api/inventory/snapshots/detect', 'any.csv', Buffer.from(AD, 'utf8'));
+    expect(found.status).toBe(200);
+    expect(found.body.best.source).toBe('ad');
+    expect(((await admin.call('GET', '/api/inventory/snapshots')).body as unknown[]).length).toBe(before);
+    expect((await viewer.upload('/api/inventory/snapshots/detect', 'any.csv', Buffer.from(AD, 'utf8'))).status).toBe(403);
+    expect((await admin.upload('/api/inventory/snapshots/detect', 'old.xls', Buffer.from('x'))).body.error).toBe('unreadable');
+  });
+
+  it('explains each system of a device, and starts a note from the data', async () => {
+    await upload('ad', AD);
+    await upload('locationLogic', LL);
+    const detail = (await admin.call('GET', `/api/inventory/assets/${encodeURIComponent('LPT-1')}`)).body as { trace: { rows: { system: string; state: string }[] } };
+    expect(detail.trace.rows.map((row) => row.system)).toEqual(['locationLogic', 'ad', 'manageEngine', 'intune', 'mdr'].sort((a, b) => detail.trace.rows.findIndex((r) => r.system === a) - detail.trace.rows.findIndex((r) => r.system === b)));
+    expect(detail.trace.rows.find((row) => row.system === 'ad')!.state).toBe('present');
+    const notes = (await operator.call('GET', '/api/inventory/notes')).body as { items: { device: string; suggestion: string }[] };
+    expect(notes.items.find((item) => item.device === 'LPT-1')!.suggestion).toMatch(/^LPT-1 is missing from .*Reason:$/);
+  });
+
+  it('puts one part of the settings back to the factory values, and tests how a device is treated', async () => {
+    const settings = (await admin.call('GET', '/api/inventory/settings')).body;
+    await admin.call('PUT', '/api/inventory/settings', { ...settings, hostnamePatterns: { laptop: ['^ZZ'], workstation: [], server: [], pos: [] }, staleDays: 45 });
+    expect((await operator.call('POST', '/api/inventory/settings/reset', { part: 'classification' })).status).toBe(403);
+    expect((await admin.call('POST', '/api/inventory/settings/reset', { part: 'nope' })).status).toBe(400);
+    const reset = await admin.call('POST', '/api/inventory/settings/reset', { part: 'classification' });
+    expect(reset.body.hostnamePatterns.laptop).toEqual(['^LPT', '^LT-']);
+    // Only that part: the rest of what was saved stays.
+    expect(reset.body.staleDays).toBe(45);
+    const tested = await operator.call('POST', '/api/inventory/settings/test-classification', { type: '', os: '', name: 'LPT-77' });
+    expect(tested.body).toMatchObject({ matrixKey: 'laptop' });
+    expect(tested.body.expected).toContain('intune');
+    expect((await viewer.call('POST', '/api/inventory/settings/test-classification', { type: '', os: '', name: 'x' })).status).toBe(403);
+  });
+});

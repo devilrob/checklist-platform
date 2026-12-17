@@ -116,6 +116,7 @@ export interface NoteEntry {
   note: string;
   updatedBy: string;
   updatedAt: string;
+  suggestion: string;
   satisfied: boolean;
   required: boolean;
   closed: boolean;
