@@ -1,3 +1,4 @@
+import { DEFAULT_EXCEPTION_POLICY, exceptionPolicySchema } from './exception-policy.js';
 import { z } from 'zod';
 import type { ConnectorStatus } from './connector-model.js';
 import type { CoverageAction, HealthState, ScopeKey } from './scanner-health.js';
@@ -175,6 +176,8 @@ export const settingsSchema = z.object({
     dayOfMonth: z.number().int().min(1).max(28),
     sections: z.object({ summary: z.boolean(), actions: z.boolean(), coverage: z.boolean(), exceptions: z.boolean(), health: z.boolean(), topOpen: z.boolean() }),
   }).default(DEFAULT_REPORT),
+  /** What happens with a device the scanner did not cover, by the way it was not covered. */
+  exceptionPolicy: exceptionPolicySchema.default(DEFAULT_EXCEPTION_POLICY),
   vulnerabilities: z.object({
     /** A scanner result below this quality of detection is not recorded as a finding. */
     minQod: z.number().int().min(0).max(100),
@@ -204,6 +207,7 @@ export const DEFAULT_SETTINGS: Settings = {
   workbook: { actionSheets: true, debug: false },
   notes: DEFAULT_NOTE_POLICY,
   report: DEFAULT_REPORT,
+  exceptionPolicy: DEFAULT_EXCEPTION_POLICY,
   vulnerabilities: { minQod: 70, confirmations: 2, slaDays: { critical: 7, high: 30, medium: 90, low: 180 }, warnPercent: 80, riskMaxDays: 365, evidenceDays: DEFAULT_EVIDENCE_DAYS, scannerHealth: DEFAULT_SCANNER_HEALTH },
 };
 

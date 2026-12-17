@@ -6,6 +6,7 @@ import { BUCKETS, type CoveragePage, type CoverageState, COVERAGE_STATES, type F
 import type { Analytics } from '../analytics.js';
 import { Bars, Trend } from './charts.js';
 import { SCOPES } from '../scanner-health.js';
+import { ExceptionRules } from './exceptions.js';
 import { Problem, ReportLink, Tabs, when } from './common.js';
 
 const KEY = ['inventory', 'vulns'];
@@ -445,7 +446,7 @@ export function VulnerabilitiesPage({ permissions }: { permissions: string[] }) 
         {(['findings', 'coverage', 'analytics', 'reports'] as const).map((name) => <button key={name} type="button" className={`underline ${view === name ? 'font-semibold' : ''}`} aria-pressed={view === name} onClick={() => setView(name)}>{t(`inventory.vulns.${name}`)}</button>)}
       </div>
       {view === 'findings' && <Findings permissions={permissions} />}
-      {view === 'coverage' && <Coverage />}
+      {view === 'coverage' && <><Coverage /><ExceptionRules canManage={permissions.includes('inventory.manage')} canWrite={permissions.includes('inventory.notes.write')} /></>}
       {view === 'analytics' && <Analysis />}
       {view === 'reports' && <Reports canUpload={permissions.includes('inventory.vulns.upload')} />}
     </Page>

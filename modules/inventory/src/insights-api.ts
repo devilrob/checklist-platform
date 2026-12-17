@@ -8,7 +8,7 @@ import { monthlyName } from './report-name.js';
 import type { Analytics } from './analytics.js';
 import { DOCX_MIME, type DocumentKind, type FindingFacts, hashOf, remediationContent, renderDocx, riskContent } from './documents.js';
 import { compute, overview } from './overview.js';
-import { buildWorkbook, ReportBlocked } from './report-build.js';
+import { buildWorkbook, CoverageHeld, ReportBlocked } from './report-build.js';
 import { sha256 as hash } from './hash.js';
 import { manifest } from './manifest.js';
 import { documents, findingEvents, findings, scanReports } from './schema.js';
@@ -64,9 +64,10 @@ export class InsightsController {
   /** Reading: nothing here changes a finding. The file lists the devices, the findings and the coverage as of now. */
   @Get('export.xlsx')
   @Permission('inventory.vulns.read')
-  async exportExcel(@Session() session: CurrentSession, @RequestId() requestId: string, @Res() reply: Reply) {
+  async exportExcel(@Query('confirm') confirm: string | undefined, @Session() session: CurrentSession, @RequestId() requestId: string, @Res() reply: Reply) {
     const orgId = session.orgId;
-    const built = await buildWorkbook(this.db, orgId).catch((error: unknown) => {
+    const built = await buildWorkbook(this.db, orgId, { confirmed: confirm === '1' }).catch((error: unknown) => {
+      if (error instanceof CoverageHeld) throw new ConflictException({ error: error.check.allowed ? 'confirmation_required' : 'coverage_notes_required', check: error.check });
       if (error instanceof ReportBlocked) throw new BadRequestException({ error: 'notes_required', count: error.count, devices: error.devices });
       throw error;
     });

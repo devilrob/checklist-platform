@@ -43,6 +43,13 @@
       "when": 1797544195320,
       "tag": "0005_report_runs",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797545779027,
+      "tag": "0006_coverage_notes",
+      "breakpoints": true
     }
   ]
 }

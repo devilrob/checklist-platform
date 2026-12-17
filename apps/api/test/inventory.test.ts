@@ -136,7 +136,7 @@ describe('notes and approved exceptions', () => {
 
   it('holds the report back while a required note is missing', async () => {
     expect(await read()).toMatchObject({ blocksReport: true });
-    expect((await admin.download('/api/inventory/export.xlsx')).status).toBe(400);
+    expect((await admin.download('/api/inventory/export.xlsx?confirm=1')).status).toBe(400);
     expect((await viewer.call('GET', '/api/inventory/notes')).status).toBe(403);
   });
 
@@ -176,7 +176,7 @@ describe('notes and approved exceptions', () => {
     if (pending.length) await write(admin, pending.map((item) => ({ key: item.key, status: 'Needs Review', note: 'Being fixed' })));
     expect(await read()).toMatchObject({ missingRequired: 0, blocksReport: false });
     const book = new ExcelJS.Workbook();
-    await book.xlsx.load((await admin.download('/api/inventory/export.xlsx')).content as unknown as ArrayBuffer);
+    await book.xlsx.load((await admin.download('/api/inventory/export.xlsx?confirm=1')).content as unknown as ArrayBuffer);
     const cells: string[] = [];
     book.getWorksheet('WS VM SRV LPT POS Devices')!.eachRow((row) => row.eachCell((cell) => cells.push(String(cell.value))));
     expect(cells).toContain('No licence until June');

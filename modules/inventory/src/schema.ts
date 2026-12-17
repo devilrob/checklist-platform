@@ -174,3 +174,12 @@ export const reportRuns = pgTable('inventory_report_runs', {
   /** none: not asked to send; sent, failed, or skipped (with the reason). */
   mail: jsonb('mail').$type<{ state: 'none' | 'sent' | 'failed' | 'skipped'; at: string; to: string[]; reason: string }>().notNull().default({ state: 'none', at: '', to: [], reason: '' }),
 }, (table) => [index('inventory_report_runs_org').on(table.orgId, table.createdAt)]);
+
+/** A note about a device the scanner did not cover, or about a whole kind of device. Keyed by what it is about. */
+export const coverageNotes = pgTable('inventory_coverage_notes', {
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  key: text('key').notNull(),
+  note: text('note').notNull(),
+  updatedBy: text('updated_by').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+}, (table) => [uniqueIndex('inventory_coverage_notes_key').on(table.orgId, table.key)]);

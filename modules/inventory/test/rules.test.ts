@@ -5,6 +5,7 @@ import { actionFor, healthOf, median, scopeOf } from '../src/scanner-health.js';
 import { coverageSheet, exceptionsSheet } from '../src/coverage-sheets.js';
 import type { Analytics } from '../src/analytics.js';
 import { analysisCsv, classHealth, executiveSummary, observations } from '../src/insights.js';
+import { categoryOf, DEFAULT_EXCEPTION_POLICY, effective, exceptionPolicySchema, materialOf, preflight, quickAction } from '../src/exception-policy.js';
 import { renderBody } from '../src/report-mail.js';
 import { matchHost } from '../src/reconcile.js';
 import { monthlyName } from '../src/report-name.js';
@@ -197,5 +198,49 @@ describe('the message of the report', () => {
     expect(short).not.toContain('Summary');
     expect(short).toContain('Approved exceptions: 1');
     expect(short).toContain('Download the workbook from the report history.');
+  });
+});
+
+describe('rules for devices the scanner did not cover', () => {
+  const policy = (changes: Record<string, Record<string, unknown>> = {}) => ({
+    ...DEFAULT_EXCEPTION_POLICY, categories: Object.fromEntries(Object.entries(DEFAULT_EXCEPTION_POLICY.categories).map(([key, row]) => [key, { ...row, ...changes[key] }])) as typeof DEFAULT_EXCEPTION_POLICY.categories,
+  });
+  const none = { NO_REPORT_HOST_EVIDENCE: 0, MATCH_REVIEW: 0, SCAN_INCOMPLETE: 0, STALE: 0 };
+  const item = (category: 'STALE' | 'MATCH_REVIEW', note: string) => ({ key: `k-${note}`, category, scope: 'asset' as const, label: 'SRV-1', devices: ['SRV-1'], note, updatedBy: '', updatedAt: '' });
+
+  it('sorts a device by how it was not covered', () => {
+    expect(categoryOf({ state: 'not_scanned' })).toBe('NO_REPORT_HOST_EVIDENCE');
+    expect(categoryOf({ state: 'unknown' })).toBe('SCAN_INCOMPLETE');
+    expect(categoryOf({ state: 'stale' })).toBe('STALE');
+    expect(categoryOf({ state: 'clean' })).toBeNull();
+  });
+
+  it('never treats old evidence more lightly than no evidence, and a category switched off asks for nothing', () => {
+    const strict = policy({ NO_REPORT_HOST_EVIDENCE: { generationBehavior: 'require_meaningful_note', requiredNotesMode: 'required' } });
+    expect(effective(strict, 'STALE')).toMatchObject({ generationBehavior: 'require_meaningful_note', requiredNotesMode: 'required', noteScope: 'individual_assets' });
+    expect(effective(policy({ MATCH_REVIEW: { enabled: false } }), 'MATCH_REVIEW')).toMatchObject({ generationBehavior: 'no_action', requiredNotesMode: 'disabled', showInSummary: false });
+    expect(exceptionPolicySchema.safeParse(policy({ STALE: { generationBehavior: 'require_meaningful_note', requiredNotesMode: 'optional', noteScope: 'individual_assets' } })).success).toBe(false);
+    expect(exceptionPolicySchema.safeParse(policy({ MATCH_REVIEW: { noteScope: 'grouped_scope' } })).success).toBe(false);
+  });
+
+  it('blocks on a missing or empty note, asks for a yes on a warning, and only tells for information', () => {
+    const counts = { ...none, MATCH_REVIEW: 2, STALE: 1 };
+    const held = preflight(counts, [item('MATCH_REVIEW', 'n/a')], policy());
+    expect(held).toMatchObject({ allowed: false, blockers: [{ category: 'MATCH_REVIEW', count: 1, items: [{ reason: 'placeholder' }] }] });
+    expect(held.warnings).toEqual([{ category: 'STALE', count: 1 }]);
+    expect(preflight({ ...none, STALE: 1 }, [], policy({ NO_REPORT_HOST_EVIDENCE: { generationBehavior: 'informational' } })).information).toEqual([{ category: 'STALE', count: 1 }]);
+    const done = preflight({ ...none, MATCH_REVIEW: 1 }, [item('MATCH_REVIEW', 'Two machines answer to this name; checking the asset tag')], policy());
+    expect(done).toMatchObject({ allowed: true, requiresConfirmation: false, blockers: [] });
+    const warned = preflight({ ...none, NO_REPORT_HOST_EVIDENCE: 3 }, [], policy());
+    expect(warned).toMatchObject({ allowed: true, requiresConfirmation: true });
+  });
+
+  it('handles the shortcuts and changes the version only for what changes the report', () => {
+    const reporting = quickAction(policy(), 'reporting_only');
+    expect(Object.values(reporting.categories).every((row) => row.generationBehavior === 'no_action' && row.requiredNotesMode === 'disabled')).toBe(true);
+    expect(quickAction(policy(), 'reset').categories).toEqual(DEFAULT_EXCEPTION_POLICY.categories);
+    expect(materialOf({ ...policy(), policyVersion: 9 })).toBe(materialOf(policy()));
+    expect(materialOf(reporting)).not.toBe(materialOf(policy()));
+    expect(quickAction(policy({ MATCH_REVIEW: {} }), 'disable_notes').categories.MATCH_REVIEW.generationBehavior).toBe('warn');
   });
 });
