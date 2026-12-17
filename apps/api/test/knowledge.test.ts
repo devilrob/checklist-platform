@@ -138,6 +138,16 @@ describe('files', () => {
     expect((await admin.upload('/api/knowledge/files', 'big.log', Buffer.alloc(26 * 1024 * 1024))).status).toBe(413);
   });
 
+  it('stops uploads past the company quota, which only an administrator changes', async () => {
+    expect((await admin.call('GET', '/api/knowledge/files/quota')).body).toMatchObject({ quotaMb: 2048 });
+    expect((await operator.call('PUT', '/api/knowledge/files/quota', { quotaMb: 1 })).status).toBe(403);
+    expect((await admin.call('PUT', '/api/knowledge/files/quota', { quotaMb: 0 })).body.error).toBe('invalid_quota');
+    expect((await admin.call('PUT', '/api/knowledge/files/quota', { quotaMb: 1 })).body.quotaMb).toBe(1);
+    expect((await admin.upload('/api/knowledge/files', 'quota.log', Buffer.alloc(2 * 1024 * 1024, 'a'))).body.error).toBe('storage_quota_exceeded');
+    await admin.call('PUT', '/api/knowledge/files/quota', { quotaMb: 2048 });
+    expect((await admin.upload('/api/knowledge/files', 'quota.log', Buffer.alloc(2 * 1024 * 1024, 'a'))).status).toBe(201);
+  });
+
   it('shows a reader only the files of articles they can read', async () => {
     const log = (await admin.upload('/api/knowledge/files', 'trace.log', Buffer.from('line 1'))).body.fileId as string;
     const url = `/api/knowledge/files/${log}`;

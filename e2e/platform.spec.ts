@@ -31,7 +31,7 @@ test('first setup, sign in and the knowledge base', async ({ page }) => {
   await page.getByRole('link', { name: 'Knowledge Base' }).click();
   // The first article of an empty library.
   await expect(page.getByText('No articles.')).toBeVisible();
-  await page.getByRole('link', { name: 'New article' }).click();
+  await page.getByRole('link', { name: 'New article' }).first().click();
   await page.getByLabel('Title').fill('Reset a printer');
   await page.getByLabel('Problem', { exact: true }).fill('<b>Stuck</b> queue.');
   await page.getByLabel('Solution', { exact: true }).fill('Hold the **power** button.');

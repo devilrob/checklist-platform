@@ -64,7 +64,13 @@ export function ListPage({ rights }: { rights: Rights }) {
       </div>
 
       <Problem error={list.error} />
-      {list.data?.total === 0 && <p>{t(filtered ? 'kb.noMatch' : 'kb.empty')}</p>}
+      {list.data?.total === 0 && (
+        <div className="flex flex-col items-center gap-3 rounded-md border border-dashed border-slate-300 p-8 text-center dark:border-slate-700">
+          <span aria-hidden="true" className="text-3xl">📚</span>
+          <p>{t(filtered ? 'kb.noMatch' : 'kb.empty')}</p>
+          {!filtered && rights.write && <Link to="/knowledge/new" className="rounded-md bg-brand px-3 py-2 text-sm font-medium text-white">{t('kb.new')}</Link>}
+        </div>
+      )}
       {list.data?.items.map((article) => (
         <Card key={article.id}>
           <h2 className="text-base font-semibold">
@@ -73,9 +79,9 @@ export function ListPage({ rights }: { rights: Rights }) {
           <p className="text-sm"><Highlight text={article.snippet} query={filters.q ?? ''} /></p>
           <div className="flex flex-wrap gap-2">
             {article.status !== 'published' && <Badge>{t(`kb.statuses.${article.status}`)}</Badge>}
-            {article.severity && <Badge>{t(`kb.severities.${article.severity}`)}</Badge>}
+            {article.severity && <Badge alert={article.severity === 'Critical' || article.severity === 'High'}>{t(`kb.severities.${article.severity}`)}</Badge>}
             {article.categoryId && <Badge>{termLabel(terms, article.categoryId)}</Badge>}
-            {article.needsReview && <Badge>{t('kb.needsReview')}</Badge>}
+            {article.needsReview && <Badge alert>{t('kb.needsReview')}</Badge>}
             {article.tags.map((tag) => <Badge key={tag}>{tag}</Badge>)}
           </div>
         </Card>

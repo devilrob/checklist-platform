@@ -1,10 +1,10 @@
 import {
-  Body, ConflictException, Controller, Delete, ForbiddenException, Get, Inject, Module, NotFoundException, Param, ParseIntPipe,
+  Body, ConflictException, Controller, Delete, HttpException, ForbiddenException, Get, Inject, Module, NotFoundException, Param, ParseIntPipe,
   ParseUUIDPipe, Post, Put, Query, Req, Res, BadRequestException, PayloadTooLargeException,
 } from '@nestjs/common';
 import { audit, mimeFor, refusal } from '@platform/core';
 import { type CurrentSession, DB, Permission, RequestId, RequiresModule, Session, Validate } from '@platform/core/nest';
-import type { Db } from '@platform/db';
+import { type Db, settings } from '@platform/db';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, type SQL, sql } from 'drizzle-orm';
 import {
   type Article, type ArticleInput, type ArticleList, type ArticleUpdate, articleSchema, articleUpdateSchema, feedbackSchema,
@@ -37,6 +37,7 @@ interface ListQuery {
   page?: string;
 }
 
+const DEFAULT_QUOTA_MB = 2048;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const text = (value: unknown) => (typeof value === 'string' ? value.trim().slice(0, 200) : '');
 const notFound = () => new NotFoundException({ error: 'not_found' });
@@ -158,7 +159,7 @@ class ArticlesController {
   @Permission('kb.write')
   async create(@Body(new Validate(articleSchema)) input: ArticleInput, @Session() session: CurrentSession, @RequestId() requestId: string) {
     this.mayUse(session, input.status);
-    const id = await this.db.transaction(async (tx) => {
+    const id = await this.failing(session, requestId, 'kb.article.create_failed', input.title, () => this.db.transaction(async (tx) => {
       await this.checkTerms(tx, session.orgId, input);
       const { files: attached, ...values } = input;
       const [created] = await tx.insert(articles).values({
@@ -167,7 +168,7 @@ class ArticlesController {
       }).returning({ id: articles.id });
       await setFiles(tx, session.orgId, created!.id, attached, [input.problem, input.solution, input.notes]);
       return created!.id;
-    });
+    }));
     await this.record(session, requestId, 'kb.article.created', id, { title: input.title, status: input.status });
     return { id, version: 1 };
   }
@@ -181,7 +182,7 @@ class ArticlesController {
     @RequestId() requestId: string,
   ) {
     this.mayUse(session, input.status);
-    const version = await this.db.transaction(async (tx) => {
+    const version = await this.failing(session, requestId, 'kb.article.update_failed', id, () => this.db.transaction(async (tx) => {
       const current = await this.lock(tx, session, id);
       this.mayUse(session, current.status);
       if (current.version !== input.version && !input.overwrite) {
@@ -199,7 +200,7 @@ class ArticlesController {
       }).where(eq(articles.id, id));
       await setFiles(tx, session.orgId, id, attached, [input.problem, input.solution, input.notes]);
       return current.version + 1;
-    });
+    }));
     await this.record(session, requestId, 'kb.article.updated', id, { title: input.title, status: input.status, overwrite: input.overwrite === true });
     return { id, version };
   }
@@ -353,6 +354,16 @@ class ArticlesController {
     }
   }
 
+  /** A save that fails for a reason nobody expected leaves a trace with the request id; refusals the person can fix do not. */
+  private async failing<T>(session: CurrentSession, requestId: string, action: string, target: string, work: () => Promise<T>): Promise<T> {
+    try {
+      return await work();
+    } catch (error) {
+      if (!(error instanceof HttpException)) await this.record(session, requestId, action, target).catch(() => undefined);
+      throw error;
+    }
+  }
+
   private record(session: CurrentSession, requestId: string, action: string, target: string, detail?: Record<string, unknown>) {
     return audit(this.db, { orgId: session.orgId, actor: session.email, action, target, detail, requestId });
   }
@@ -433,9 +444,38 @@ class FilesController {
     const name = part.filename.replace(/[\p{Cc}\\/]/gu, '_').slice(-255);
     const reason = refusal(name, content);
     if (reason) throw new BadRequestException({ error: reason });
+    const { used, quotaMb } = await this.quota(session.orgId);
+    if (used + content.length > quotaMb * 1024 * 1024) throw new PayloadTooLargeException({ error: 'storage_quota_exceeded' });
     const stored = await storeFile(this.db, session.orgId, name, mimeFor(name), content, session.email);
     await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'kb.file.uploaded', target: stored.id, detail: { name }, requestId });
     return { fileId: stored.id, name, mime: stored.mime, size: stored.size };
+  }
+
+  /** What the company's files take and what it may take; an administrator can change the limit. */
+  private async quota(orgId: string) {
+    const [[used], [row]] = await Promise.all([
+      this.db.select({ bytes: sql<number>`coalesce(sum(${files.size}), 0)::float8` }).from(files).where(eq(files.orgId, orgId)),
+      this.db.select({ value: settings.value }).from(settings).where(and(eq(settings.orgId, orgId), eq(settings.key, 'kb.quotaMb'))),
+    ]);
+    const chosen = Number(row?.value);
+    return { used: used?.bytes ?? 0, quotaMb: Number.isFinite(chosen) && chosen >= 1 ? chosen : DEFAULT_QUOTA_MB };
+  }
+
+  @Get('quota')
+  @Permission('kb.write')
+  quotaStatus(@Session() session: CurrentSession) {
+    return this.quota(session.orgId);
+  }
+
+  @Put('quota')
+  @Permission('kb.admin')
+  async setQuota(@Body() input: { quotaMb?: unknown }, @Session() session: CurrentSession, @RequestId() requestId: string) {
+    const quotaMb = Number(input?.quotaMb);
+    if (!Number.isInteger(quotaMb) || quotaMb < 1 || quotaMb > 1_000_000) throw new BadRequestException({ error: 'invalid_quota' });
+    await this.db.insert(settings).values({ orgId: session.orgId, key: 'kb.quotaMb', value: quotaMb })
+      .onConflictDoUpdate({ target: [settings.orgId, settings.key], set: { value: quotaMb, updatedAt: new Date() } });
+    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'kb.quota.changed', target: 'kb.quotaMb', detail: { quotaMb }, requestId });
+    return this.quota(session.orgId);
   }
 
   @Get()
