@@ -1,47 +1,59 @@
-import { Body, Controller, Get, HttpCode, Inject, Post, Put, UnprocessableEntityException } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, Inject, NotFoundException, Param, Post, Put, UnprocessableEntityException } from '@nestjs/common';
 import { audit, type SecretStore, writeSetting } from '@platform/core';
 import { type CurrentSession, DB, JOBS, Permission, RequestId, RequiresModule, SECRETS, Session, Validate } from '@platform/core/nest';
 import type { Db } from '@platform/db';
 import { type Jobs, LONG_JOB } from '@platform/jobs';
 import { z } from 'zod';
+import { CONNECTOR_SCHEMAS, type ConnectorAnswer, SECRET_BOUND_TO, secretName, settingKey, statusKey } from './connector-model.js';
 import { manifest } from './manifest.js';
-import { AD_CONNECTOR_KEY, AD_STATUS_KEY, adConnectorSchema, type AdConnector, type AdConnectorAnswer } from './model.js';
-import { AD_PASSWORD_SECRET, readAdConnector, readAdStatus } from './store.js';
+import { sourceParam, type SourceKey } from './model.js';
+import { readConnector, readConnectorStatus } from './store.js';
 
-/** An empty value forgets the password. */
-const passwordSchema = z.object({ value: z.string().max(500).regex(/^[^\0\r\n]*$/) });
+/** An empty value forgets the secret. */
+const secretSchema = z.object({ value: z.string().max(2000).regex(/^[^\0\r\n]*$/) });
 
-@Controller('api/inventory/connectors/ad')
+const sourceOf = (value: string): SourceKey => {
+  const source = sourceParam.safeParse(value);
+  if (!source.success) throw new NotFoundException({ error: 'not_found' });
+  return source.data;
+};
+
+@Controller('api/inventory/connectors/:source')
 @RequiresModule(manifest.id)
 export class ConnectorsController {
   constructor(@Inject(DB) private readonly db: Db, @Inject(JOBS) private readonly jobs: Jobs, @Inject(SECRETS) private readonly secrets: SecretStore) {}
 
   @Get()
   @Permission('inventory.manage')
-  async read(@Session() session: CurrentSession): Promise<AdConnectorAnswer> {
-    const [settings, status, password] = await Promise.all([
-      readAdConnector(this.db, session.orgId), readAdStatus(this.db, session.orgId), this.secrets.get(session.orgId, AD_PASSWORD_SECRET),
+  async read(@Param('source') name: string, @Session() session: CurrentSession): Promise<ConnectorAnswer> {
+    const source = sourceOf(name);
+    const [settings, status, secret] = await Promise.all([
+      readConnector(this.db, session.orgId, source), readConnectorStatus(this.db, session.orgId, source), this.secrets.get(session.orgId, secretName(source)),
     ]);
-    return { settings, status, hasPassword: Boolean(password) };
+    return { settings, status, hasSecret: Boolean(secret) };
   }
 
   @Put()
   @Permission('inventory.manage')
-  async save(@Body(new Validate(adConnectorSchema)) input: AdConnector, @Session() session: CurrentSession, @RequestId() requestId: string) {
-    const before = await readAdConnector(this.db, session.orgId);
-    // A saved password is for the account and server it was typed for: pointing them elsewhere forgets it.
-    if (before.server !== input.server || before.credentialUsername !== input.credentialUsername) await this.secrets.remove(session.orgId, AD_PASSWORD_SECRET);
-    await writeSetting(this.db, session.orgId, AD_CONNECTOR_KEY, input);
-    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'inventory.connector.saved', detail: { source: 'ad', enabled: input.enabled }, requestId });
+  async save(@Param('source') name: string, @Body() body: unknown, @Session() session: CurrentSession, @RequestId() requestId: string) {
+    const source = sourceOf(name);
+    const parsed = CONNECTOR_SCHEMAS[source].safeParse(body);
+    if (!parsed.success) throw new BadRequestException({ error: 'invalid_input' });
+    const input = parsed.data as Record<string, unknown> & { enabled: boolean };
+    const before = await readConnector(this.db, session.orgId, source) as Record<string, unknown>;
+    if ((SECRET_BOUND_TO[source] as string[]).some((field) => before[field] !== input[field])) await this.secrets.remove(session.orgId, secretName(source));
+    await writeSetting(this.db, session.orgId, settingKey(source), input);
+    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'inventory.connector.saved', detail: { source, enabled: input.enabled }, requestId });
     return input;
   }
 
   @Put('password')
   @Permission('inventory.manage')
-  async password(@Body(new Validate(passwordSchema)) input: { value: string }, @Session() session: CurrentSession, @RequestId() requestId: string) {
-    if (input.value) await this.secrets.set(session.orgId, AD_PASSWORD_SECRET, input.value);
-    else await this.secrets.remove(session.orgId, AD_PASSWORD_SECRET);
-    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'inventory.connector.password', detail: { source: 'ad' }, requestId });
+  async password(@Param('source') name: string, @Body(new Validate(secretSchema)) input: { value: string }, @Session() session: CurrentSession, @RequestId() requestId: string) {
+    const source = sourceOf(name);
+    if (input.value) await this.secrets.set(session.orgId, secretName(source), input.value);
+    else await this.secrets.remove(session.orgId, secretName(source));
+    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'inventory.connector.password', detail: { source }, requestId });
     return { ok: true };
   }
 
@@ -49,11 +61,12 @@ export class ConnectorsController {
   @Post('run')
   @HttpCode(200)
   @Permission('inventory.manage')
-  async run(@Session() session: CurrentSession, @RequestId() requestId: string) {
-    if (!(await readAdConnector(this.db, session.orgId)).enabled) throw new UnprocessableEntityException({ error: 'connector_off' });
-    await writeSetting(this.db, session.orgId, AD_STATUS_KEY, { state: 'queued', at: new Date().toISOString(), count: 0, error: '' });
-    await this.jobs.send(LONG_JOB, { moduleId: manifest.id, orgId: session.orgId, data: { connector: 'ad' }, requestId });
-    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'inventory.connector.requested', detail: { source: 'ad' }, requestId });
+  async run(@Param('source') name: string, @Session() session: CurrentSession, @RequestId() requestId: string) {
+    const source = sourceOf(name);
+    if (!(await readConnector(this.db, session.orgId, source)).enabled) throw new UnprocessableEntityException({ error: 'connector_off' });
+    await writeSetting(this.db, session.orgId, statusKey(source), { state: 'queued', at: new Date().toISOString(), count: 0, error: '' });
+    await this.jobs.send(LONG_JOB, { moduleId: manifest.id, orgId: session.orgId, data: { connector: source }, requestId });
+    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'inventory.connector.requested', detail: { source }, requestId });
     return {};
   }
 }

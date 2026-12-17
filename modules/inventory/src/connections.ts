@@ -1,10 +1,12 @@
 import { ActiveDirectory, type DirectoryComputer, PowerShellRunner } from '@platform/directory';
 import { join } from 'node:path';
-import type { AdConnector } from './model.js';
+import type { AdConnector } from './connector-model.js';
+import { type Http, realHttp } from './connectors/http.js';
 
 /** What the module reads from the systems by itself. Read only: there is nothing here that writes to them. */
 export interface Connections {
   activeDirectory(settings: AdConnector, password: string | null): { computers(): Promise<DirectoryComputer[]> };
+  http: Http;
 }
 
 export const realConnections: Connections = {
@@ -17,6 +19,7 @@ export const realConnections: Connections = {
     });
     return { computers: () => directory.computers() };
   },
+  http: realHttp,
 };
 
 let current: Connections = realConnections;

@@ -83,7 +83,15 @@ Sin portar: `device-trace`, `note-trace`, `required-notes-reconcile` (diagnósti
 
 ## Lectura automática (paso 4)
 
-Active Directory: leídos `source-adapters/ad-live.js` y `core/adDirectoryProvider.js`. V8 usa el módulo de PowerShell (como el alta de usuarios) en vez de LDAP: equipos habilitados, cada día a las 6:00 y al pedirlo, apagado por defecto; si falla o no trae nada se conserva la última lectura. Igual que V7, sin dirección IPv4 (LDAP no la da). Distinto: V7 lee al generar el reporte si está activado; V8 lee a diario. Faltan: ManageEngine, Sophos, Intune, Defender, Location Logic.
+Active Directory: leídos `source-adapters/ad-live.js` y `core/adDirectoryProvider.js`. V8 usa el módulo de PowerShell (como el alta de usuarios) en vez de LDAP: equipos habilitados, cada día a las 6:00 y al pedirlo, apagado por defecto; si falla o no trae nada se conserva la última lectura. Igual que V7, sin dirección IPv4 (LDAP no la da). Distinto: V7 lee al generar el reporte si está activado; V8 lee a diario. 
+Sophos, Intune, Defender, Location Logic y ManageEngine: leídos sus adaptadores y clientes; mismos filtros y valores por defecto. Distinto a propósito:
+
+- Si una de las dos consultas de ManageEngine falla, no se usa nada (V7 guardaba la parte).
+- Defender puede usar la aplicación de Intune si no tiene una propia; V7 usaba la del alta de usuarios. V8 no toma la de ese módulo.
+- Sin ajustes de tamaño de página ni tiempo de espera, y sin "probar conexión": "Leer ahora" hace de prueba.
+- Sin el diagnóstico de un equipo en Defender (`lookup`) ni el detalle de por qué se excluyó cada uno.
+
+Falta: Greenbone.
 
 ## 4. Lo que falta leer a fondo
 

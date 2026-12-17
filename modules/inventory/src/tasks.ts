@@ -3,7 +3,7 @@ import { and, desc, eq, lt, notInArray, sql } from 'drizzle-orm';
 import { pausedMs } from './lifecycle.js';
 import { manifest } from './manifest.js';
 import { SOURCES } from './model.js';
-import { syncActiveDirectory } from './sync.js';
+import { syncAll } from './sync.js';
 import { findingEvents, findings, snapshots } from './schema.js';
 import { readSettings } from './store.js';
 
@@ -34,7 +34,7 @@ export const daily: ScheduledTask = {
   moduleId: manifest.id,
   async run(context) {
     const { db, orgId } = context;
-    await syncActiveDirectory(context, 'daily');
+    await syncAll(context, 'daily');
     const expired = await expireRisks(db, orgId);
     if (expired) await audit(db, { orgId, actor: 'system', action: 'inventory.risk.expired', detail: { findings: expired }, requestId: 'daily' });
     const settings = await readSettings(db, orgId);

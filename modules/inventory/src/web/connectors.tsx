@@ -1,45 +1,113 @@
-import { api, Button, Card, Field, Notice } from '@platform/ui';
+import { api, Button, Card, Field, Notice, TextArea } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { AdConnector, AdConnectorAnswer } from '../model.js';
+import {
+  type ConnectorAnswer, DEFENDER_HEALTH, DEFENDER_ONBOARDING, DEFENDER_PLATFORMS, INTUNE_PLATFORMS, SOPHOS_HEALTH,
+} from '../connector-model.js';
+import { SOURCES, type SourceKey } from '../model.js';
 import { Problem, when } from './common.js';
 
-const KEY = ['inventory', 'connector', 'ad'];
+type Values = Record<string, unknown>;
+type FieldSpec =
+  | { name: string; kind: 'text' | 'check' | 'days' | 'lines' | 'area'; hint?: boolean }
+  | { name: string; kind: 'choices'; choices: readonly string[] };
 
-function Form({ answer }: { answer: AdConnectorAnswer }) {
+const text = (name: string, hint = false): FieldSpec => ({ name, kind: 'text', hint });
+/** What each connection asks for, in the order shown. */
+const FIELDS: Record<SourceKey, FieldSpec[]> = {
+  ad: [text('server', true), text('baseDn', true), text('credentialUsername', true)],
+  locationLogic: [text('baseUrl'), text('accountId'), text('appName'), text('operationPath'), { name: 'typeFilters', kind: 'lines', hint: true }, { name: 'statusFilters', kind: 'lines', hint: true }],
+  manageEngine: [text('baseUrl', true), { name: 'verifyTls', kind: 'check' }, { name: 'trustedCa', kind: 'area', hint: true }],
+  intune: [text('tenantId'), text('clientId'), { name: 'platforms', kind: 'choices', choices: INTUNE_PLATFORMS }],
+  sophos: [
+    text('clientId'), text('tenantId', true), text('apiHost', true), { name: 'includeComputers', kind: 'check' }, { name: 'includeServers', kind: 'check' },
+    { name: 'lastSeenDays', kind: 'days' }, { name: 'healthStatuses', kind: 'choices', choices: SOPHOS_HEALTH },
+  ],
+  defender: [
+    text('tenantId', true), text('clientId', true), { name: 'onboardingStatuses', kind: 'choices', choices: DEFENDER_ONBOARDING }, { name: 'osPlatforms', kind: 'choices', choices: DEFENDER_PLATFORMS },
+    { name: 'lastSeenDays', kind: 'days' }, { name: 'healthStatuses', kind: 'choices', choices: DEFENDER_HEALTH },
+    { name: 'includeRbacGroups', kind: 'lines', hint: true }, { name: 'includeTags', kind: 'lines', hint: true }, { name: 'excludeTags', kind: 'lines', hint: true },
+  ],
+};
+
+const lines = (value: string) => value.split('\n').map((line) => line.trim()).filter(Boolean);
+
+function Form({ source, answer }: { source: SourceKey; answer: ConnectorAnswer }) {
   const { t, i18n } = useTranslation();
   const queries = useQueryClient();
-  const [form, setForm] = useState<AdConnector>(answer.settings);
-  const [password, setPassword] = useState('');
+  const settings = answer.settings as unknown as Values;
+  const [form, setForm] = useState<Values>(settings);
+  // Lists are typed one per line, so the text is kept as typed until it is saved.
+  const [typed, setTyped] = useState(() => Object.fromEntries(FIELDS[source].filter((field) => field.kind === 'lines').map((field) => [field.name, (settings[field.name] as string[]).join('\n')])));
+  const [secret, setSecret] = useState('');
   const [saved, setSaved] = useState(false);
   const refresh = () => void queries.invalidateQueries({ queryKey: ['inventory'] });
-  const change = (changes: Partial<AdConnector>) => { setSaved(false); setForm((current) => ({ ...current, ...changes })); };
+  const change = (changes: Values) => { setSaved(false); setForm((current) => ({ ...current, ...changes })); };
+  const name = t(`inventory.sources.${source}`);
+  const wanted: Values = { ...form, ...Object.fromEntries(Object.entries(typed).map(([key, value]) => [key, lines(value)])) };
+  const base = `/api/inventory/connectors/${source}`;
   const save = useMutation({
     mutationFn: async () => {
-      await api('PUT', '/api/inventory/connectors/ad', form);
-      if (password) await api('PUT', '/api/inventory/connectors/ad/password', { value: password });
+      await api('PUT', base, wanted);
+      if (secret) await api('PUT', `${base}/password`, { value: secret });
     },
-    onSuccess: () => { setPassword(''); setSaved(true); refresh(); },
+    onSuccess: () => { setSecret(''); setSaved(true); refresh(); },
   });
-  const run = useMutation({ mutationFn: () => api('POST', '/api/inventory/connectors/ad/run', {}), onSuccess: refresh });
+  const run = useMutation({ mutationFn: () => api('POST', `${base}/run`, {}), onSuccess: refresh });
   const status = answer.status;
   // Reading now uses what is saved, so it waits for the changes on screen to be saved.
-  const changed = JSON.stringify(form) !== JSON.stringify(answer.settings) || password !== '';
+  const changed = JSON.stringify(wanted) !== JSON.stringify(settings) || secret !== '';
+  const label = (field: string) => t([`inventory.connector.fields.${source}.${field}`, `inventory.connector.fields.${field}`]);
+  const hint = (field: string) => t([`inventory.connector.hints.${source}.${field}`, `inventory.connector.hints.${field}`]);
+
+  const control = (field: FieldSpec) => {
+    const value = form[field.name];
+    switch (field.kind) {
+      case 'text':
+        return <Field key={field.name} label={label(field.name)} hint={field.hint ? hint(field.name) : undefined} autoComplete="off" value={String(value)} onChange={(event) => change({ [field.name]: event.target.value })} />;
+      case 'check':
+        return <label key={field.name} className="flex items-center gap-2"><input type="checkbox" checked={Boolean(value)} onChange={(event) => change({ [field.name]: event.target.checked })} />{label(field.name)}</label>;
+      case 'days':
+        return <Field key={field.name} label={label(field.name)} type="number" min={0} max={90} list="inventory-days" hint={hint(field.name)} value={String(value)} onChange={(event) => change({ [field.name]: Number(event.target.value) })} />;
+      case 'area':
+      case 'lines':
+        return (
+          <div key={field.name}>
+            <TextArea label={label(field.name)} rows={3} value={field.kind === 'lines' ? typed[field.name] : String(value)}
+              onChange={(event) => { setSaved(false); if (field.kind === 'lines') setTyped({ ...typed, [field.name]: event.target.value }); else change({ [field.name]: event.target.value }); }} />
+            {field.hint && <p className="text-sm opacity-80">{hint(field.name)}</p>}
+          </div>
+        );
+      case 'choices': {
+        const chosen = value as string[];
+        return (
+          <fieldset key={field.name}>
+            <legend className="text-sm font-medium">{label(field.name)}</legend>
+            {field.choices.map((choice) => (
+              <label key={choice} className="mr-3 inline-flex items-center gap-1">
+                <input type="checkbox" checked={chosen.includes(choice)} onChange={(event) => change({ [field.name]: event.target.checked ? [...chosen, choice] : chosen.filter((entry) => entry !== choice) })} />
+                {choice}
+              </label>
+            ))}
+          </fieldset>
+        );
+      }
+    }
+  };
+
   return (
-    <Card title={t('inventory.connector.title')}>
-      <p className="text-sm opacity-80">{t('inventory.connector.help')}</p>
+    <Card title={t('inventory.connector.title', { name })}>
+      <p className="text-sm opacity-80">{t(`inventory.connector.help.${source}`)}</p>
       <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
-        <label className="flex items-center gap-2"><input type="checkbox" checked={form.enabled} onChange={(event) => change({ enabled: event.target.checked })} />{t('inventory.connector.enabled')}</label>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={Boolean(form.enabled)} onChange={(event) => change({ enabled: event.target.checked })} />{t('inventory.connector.enabled', { name })}</label>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label={t('inventory.connector.server')} hint={t('inventory.connector.serverHint')} value={form.server} onChange={(event) => change({ server: event.target.value })} />
-          <Field label={t('inventory.connector.baseDn')} hint={t('inventory.connector.baseDnHint')} value={form.baseDn} onChange={(event) => change({ baseDn: event.target.value })} />
-          <Field label={t('inventory.connector.username')} hint={t('inventory.connector.usernameHint')} autoComplete="off" value={form.credentialUsername} onChange={(event) => change({ credentialUsername: event.target.value })} />
-          <Field label={t('inventory.connector.password')} hint={t(answer.hasPassword ? 'inventory.connector.passwordKept' : 'inventory.connector.passwordNone')} type="password" autoComplete="new-password" value={password} onChange={(event) => { setSaved(false); setPassword(event.target.value); }} />
+          {FIELDS[source].map(control)}
+          <Field label={t(`inventory.connector.secrets.${source}`)} hint={t(answer.hasSecret ? 'inventory.connector.secretKept' : 'inventory.connector.secretNone')} type="password" autoComplete="new-password" value={secret} onChange={(event) => { setSaved(false); setSecret(event.target.value); }} />
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={save.isPending}>{t('inventory.connector.save')}</Button>
-          <Button variant="secondary" disabled={!answer.settings.enabled || changed || run.isPending || status?.state === 'queued'} onClick={() => run.mutate()}>{t('inventory.connector.run')}</Button>
+          <Button type="submit" disabled={save.isPending}>{t('inventory.connector.save', { name })}</Button>
+          <Button variant="secondary" disabled={!settings.enabled || changed || run.isPending || status?.state === 'queued'} onClick={() => run.mutate()}>{t('inventory.connector.run', { name })}</Button>
         </div>
       </form>
       <Problem error={save.error ?? run.error} />
@@ -51,13 +119,22 @@ function Form({ answer }: { answer: AdConnectorAnswer }) {
   );
 }
 
-export function ActiveDirectoryConnector() {
+function Connector({ source }: { source: SourceKey }) {
   const answer = useQuery({
-    queryKey: KEY,
-    queryFn: () => api<AdConnectorAnswer>('GET', '/api/inventory/connectors/ad'),
+    queryKey: ['inventory', 'connector', source],
+    queryFn: () => api<ConnectorAnswer>('GET', `/api/inventory/connectors/${source}`),
     refetchInterval: (query) => (query.state.data?.status?.state === 'queued' ? 3000 : false),
   });
   if (!answer.data) return <Problem error={answer.error} />;
   // Saved values replace what the form started with.
-  return <Form key={JSON.stringify(answer.data.settings)} answer={answer.data} />;
+  return <Form key={JSON.stringify(answer.data.settings)} source={source} answer={answer.data} />;
+}
+
+export function Connectors() {
+  return (
+    <>
+      <datalist id="inventory-days">{[0, 7, 30, 60, 90].map((day) => <option key={day} value={day} />)}</datalist>
+      {SOURCES.map((source) => <Connector key={source} source={source} />)}
+    </>
+  );
 }

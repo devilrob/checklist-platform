@@ -3,8 +3,8 @@
 Joins the exports of the company's systems (Active Directory, Location Logic, ManageEngine, Intune, Sophos,
 Microsoft Defender) into one list of devices, and says what each device is missing. Replaces the sources,
 consolidation and Live Inventory parts of V7 Inventory Master, plus Greenbone findings, coverage, lifecycle, SLA
-and risk acceptance (ADR 0013). Also the Excel export, DOCX finding records and the analysis charts (ADR 0014). Active Directory can be read automatically; the other
-systems are still uploaded.
+and risk acceptance (ADR 0013). Also the Excel export, DOCX finding records and the analysis charts (ADR 0014). Each source can also be read automatically from its
+API (Greenbone reports are still uploaded).
 
 - Permissions: `inventory.notes.write` (admin, operator), `inventory.notes.approve` (admin), `inventory.read` (admin, operator), `inventory.upload` (admin, operator), `inventory.manage` (admin);
   `inventory.vulns.read|upload|work` (admin, operator) and `inventory.vulns.approve` (admin).
@@ -37,10 +37,12 @@ systems are still uploaded.
 - Notes (`notes.ts` pure, `notes-api.ts`): keyed by device and its set of gaps; without the approve permission an
   approval is saved as "Needs Review"; each change keeps the earlier version. The report answers 400 `notes_required`
   while the policy (`settings.notes`) asks for a missing note.
-- Automatic reading (`connections.ts`, `sync.ts`, `job.ts`, `connectors-api.ts`): off by default, read only. Active
-  Directory goes through `@platform/directory` (`list-computers.ps1`) in the worker, daily and on request, and the
-  result is stored as an upload of that source. A failed or empty read keeps the last good one. Tests replace the
-  connections; never point a development run at a real directory.
+- Automatic reading (`connector-model.ts`, `connectors/`, `sync.ts`, `connectors-api.ts`): one connector per source,
+  off by default, read only, run by the worker daily and on request. Each answers rows with the columns of that
+  source's export, so `parseRows` treats both alike. A failed or empty read keeps the last good one. All HTTP goes
+  through `connections().http` and Active Directory through `@platform/directory`: tests replace both, and a
+  development run is never pointed at a real system. Secrets are write-only, forgotten when their destination
+  changes, and never part of an error message (the Location Logic key travels in the address).
 - Tests use the compiled `dist` of this module: run `pnpm exec tsc -b` here before the API tests.
 - The daily task also reopens findings whose accepted risk has ended (`expireRisks`).
 - `insights-api.ts`: analysis (`analytics.ts`, pure), Excel (`export.ts`; every cell goes through `safe`), and finding records

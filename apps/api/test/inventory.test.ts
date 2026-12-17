@@ -216,7 +216,7 @@ describe('reading Active Directory automatically', () => {
   const current = async () => ((await admin.call('GET', '/api/inventory/sources')).body as { source: string; current: { fileName: string; kept: number; uploadedBy: string }; automatic?: { state: string; error: string } | null }[])[0]!;
 
   beforeAll(() => {
-    useConnections({ activeDirectory: (settings, password) => ({ computers: () => { asked.push({ server: settings.server, password }); return answer(); } }) });
+    useConnections({ http: async () => { throw new Error('not used'); }, activeDirectory: (settings, password) => ({ computers: () => { asked.push({ server: settings.server, password }); return answer(); } }) });
   });
   afterAll(async () => {
     useConnections();
@@ -224,7 +224,7 @@ describe('reading Active Directory automatically', () => {
   });
 
   it('is off until an administrator switches it on, and only an administrator can', async () => {
-    expect((await admin.call('GET', base)).body).toEqual({ settings: off, status: null, hasPassword: false });
+    expect((await admin.call('GET', base)).body).toEqual({ settings: off, status: null, hasSecret: false });
     expect((await admin.call('POST', `${base}/run`, {})).body).toMatchObject({ error: 'connector_off' });
     await read();
     expect(asked).toEqual([]);
@@ -238,7 +238,7 @@ describe('reading Active Directory automatically', () => {
     expect((await admin.call('PUT', base, on)).status).toBe(200);
     expect((await admin.call('PUT', `${base}/password`, { value: 'not-a-real-password' })).status).toBe(200);
     const shown = (await admin.call('GET', base)).body;
-    expect(shown.hasPassword).toBe(true);
+    expect(shown.hasSecret).toBe(true);
     expect(JSON.stringify(shown)).not.toContain('not-a-real-password');
     expect((await admin.call('POST', `${base}/run`, {})).status).toBe(200);
     expect((await admin.call('GET', base)).body.status.state).toBe('queued');
@@ -263,11 +263,67 @@ describe('reading Active Directory automatically', () => {
   it('forgets the password when the account or server changes', async () => {
     const settings = (await admin.call('GET', base)).body.settings;
     await admin.call('PUT', base, { ...settings, server: 'dc2.example.test' });
-    expect((await admin.call('GET', base)).body.hasPassword).toBe(false);
+    expect((await admin.call('GET', base)).body.hasSecret).toBe(false);
     const before = asked.length;
     await read();
     expect(asked).toHaveLength(before);
     expect((await current()).automatic).toMatchObject({ state: 'failed', error: 'The password of the account is missing.' });
     expect((await admin.call('PUT', base, { ...settings, baseDn: 'not a place' })).status).toBe(400);
+  });
+});
+
+describe('reading the other systems automatically', () => {
+  const base = (source: string) => `/api/inventory/connectors/${source}`;
+  const secrets: string[] = [];
+  const read = async (source: string) => {
+    const [org] = await database.db.select().from(organizations);
+    await job.run({ db: database.db, orgId: org!.id, secrets: new SecretStore(database.db, platform.config.APP_MASTER_KEY), sendMail: async () => true }, { connector: source }, 'test');
+    return (await admin.call('GET', base(source))).body.status as { state: string; count: number; error: string };
+  };
+  const settingsOf = async (source: string) => (await admin.call('GET', base(source))).body.settings;
+  const switchOn = async (source: string, changes: Record<string, unknown>, secret = '') => {
+    expect((await admin.call('PUT', base(source), { ...await settingsOf(source), enabled: true, ...changes })).status).toBe(200);
+    if (secret) await admin.call('PUT', `${base(source)}/password`, { value: secret });
+  };
+
+  beforeAll(() => {
+    useConnections({
+      activeDirectory: () => ({ computers: async () => [] }),
+      http: async (call) => {
+        const url = new URL(call.url);
+        if (url.host === 'login.microsoftonline.com') {
+          secrets.push(new URLSearchParams(call.body).get('client_secret')!);
+          return { status: 200, body: '{"access_token":"t"}' };
+        }
+        if (url.host === 'graph.microsoft.com') return { status: 200, body: JSON.stringify({ value: [{ deviceName: 'INT-1', operatingSystem: 'Windows' }] }) };
+        return { status: 200, body: JSON.stringify({ value: [{ id: '1', computerDnsName: 'def-1.example.test', onboardingStatus: 'Onboarded', osPlatform: 'Windows11', healthStatus: 'Active', lastSeen: new Date().toISOString() }] }) };
+      },
+    });
+  });
+  afterAll(async () => {
+    useConnections();
+    for (const source of ['intune', 'defender']) await admin.call('PUT', base(source), { ...await settingsOf(source), enabled: false });
+  });
+
+  it('keeps what Intune answers, and lets Defender sign in with the same application', async () => {
+    await switchOn('intune', { tenantId: 'tenant', clientId: 'app' }, 'not-a-real-secret');
+    expect(await read('intune')).toMatchObject({ state: 'ok', count: 1 });
+    await switchOn('defender', {});
+    expect(await read('defender')).toMatchObject({ state: 'ok', count: 1 });
+    expect(secrets).toEqual(['not-a-real-secret', 'not-a-real-secret']);
+    expect((await admin.call('GET', '/api/inventory/assets?q=def-1')).body.total).toBe(1);
+    expect(JSON.stringify(await sql('select * from audit_events'))).not.toContain('not-a-real-secret');
+  });
+
+  it('says a secret is missing, and refuses an address that is not a server', async () => {
+    await switchOn('sophos', { clientId: 'client' });
+    expect(await read('sophos')).toMatchObject({ state: 'failed', error: 'The secret is missing: type it again and save.' });
+    await admin.call('PUT', base('sophos'), { ...await settingsOf('sophos'), enabled: false });
+    const me = await settingsOf('manageEngine');
+    for (const baseUrl of ['http://me.example.test', 'https://user@me.example.test', 'https://me.example.test/path?x=1']) {
+      expect((await admin.call('PUT', base('manageEngine'), { ...me, baseUrl })).status).toBe(400);
+    }
+    expect((await admin.call('GET', base('nothing'))).status).toBe(404);
+    expect((await operator.call('GET', base('intune'))).status).toBe(403);
   });
 });
