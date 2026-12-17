@@ -78,6 +78,7 @@ export function executiveSummary(coverage: CoverageRow[], analytics: Analytics, 
   };
 }
 
+const BOM = String.fromCharCode(0xfeff);
 const cell = (value: unknown) => `"${String(value ?? '').replaceAll('"', '""')}"`;
 
 /** The analysis as a CSV of sections, safe to open in a spreadsheet. */
@@ -100,5 +101,5 @@ export function analysisCsv(summary: ExecutiveSummary, classes: ClassHealth[], a
     ['Came back: device or check', 'Times'],
     ...analytics.reopen.hosts.map((entry) => [entry.name, entry.count]), ...analytics.reopen.oids.map((entry) => [entry.name, entry.count]),
   ];
-  return `﻿${lines.map((line) => line.map((value) => cell(safe(value))).join(',')).join('\r\n')}\r\n`;
+  return `${BOM}${lines.map((line) => line.map((value) => cell(safe(value))).join(',')).join('\r\n')}\r\n`;
 }
