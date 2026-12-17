@@ -7,23 +7,23 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | File | Lines | Read ranges | State |
 |---|---|---|---|
 | server.js | 1182 | 1-400,401-800,801-1182 | read |
-| core/adDirectoryProvider.js | 108 | | unread |
-| core/adSecondFactor.js | 32 | | unread |
-| core/alertEngine.js | 224 | | unread |
-| core/alertStore.js | 146 | | unread |
-| core/appBackup.js | 201 | | unread |
-| core/auditLog.js | 138 | | unread |
-| core/auth.js | 125 | | unread |
-| core/authThrottle.js | 53 | | unread |
-| core/csrfAdapter.js | 104 | | unread |
-| core/csrfStrategy.js | 54 | | unread |
-| core/dbStrategy.js | 117 | | unread |
-| core/dependencyGraph.js | 51 | | unread |
-| core/eventBus.js | 110 | | unread |
-| core/healthChecks.js | 82 | | unread |
-| core/mailProvider.js | 107 | | unread |
-| core/metrics.js | 187 | | unread |
-| core/metricsHistory.js | 95 | | unread |
+| core/adDirectoryProvider.js | 108 | 1-108 | read |
+| core/adSecondFactor.js | 32 | 1-32 | read |
+| core/alertEngine.js | 224 | 1-224 | read |
+| core/alertStore.js | 146 | 1-146 | read |
+| core/appBackup.js | 201 | 1-201 | read |
+| core/auditLog.js | 138 | 1-138 | read |
+| core/auth.js | 125 | 1-125 | read |
+| core/authThrottle.js | 53 | 1-53 | read |
+| core/csrfAdapter.js | 104 | 1-104 | read |
+| core/csrfStrategy.js | 54 | 1-54 | read |
+| core/dbStrategy.js | 117 | 1-117 | read |
+| core/dependencyGraph.js | 51 | 1-51 | read |
+| core/eventBus.js | 110 | 1-110 | read |
+| core/healthChecks.js | 82 | 1-82 | read |
+| core/mailProvider.js | 107 | 1-107 | read |
+| core/metrics.js | 187 | 1-187 | read |
+| core/metricsHistory.js | 95 | 1-95 | read |
 | core/moduleFlags.js | 264 | | unread |
 | core/moduleRegistry.js | 244 | | unread |
 | core/moduleSettings.js | 49 | | unread |
@@ -144,142 +144,142 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | PL-041 | server.js:1079 | `GET /healthz`: ok y estado del heartbeat del antiguo Ping Manager; público | improve | | | | read |
 | PL-042 | server.js:1083 | `GET /readyz`: salud de cada módulo (503 si alguno está unhealthy); evalúa alertas; público | keep | | | | read |
 | PL-043 | server.js:1120 | `sealTwoFactorSecrets`: a la hora de arrancar cifra los secretos TOTP guardados en claro (espera 1 h para que un rollback automático aún los lea); registra la cantidad | drop | | | | read |
-| PL-044 | core/adDirectoryProvider.js:15 | `resolveAdSecurity` | | | | | unread |
-| PL-045 | core/adDirectoryProvider.js:20 | `connectionFor` | | | | | unread |
-| PL-046 | core/adDirectoryProvider.js:40 | `openAdClient` | | | | | unread |
-| PL-047 | core/adDirectoryProvider.js:52 | `loadGlobalAdConfig` | | | | | unread |
-| PL-048 | core/adDirectoryProvider.js:65 | `assertConfigured` | | | | | unread |
-| PL-049 | core/adDirectoryProvider.js:73 | `withClient` | | | | | unread |
-| PL-050 | core/adDirectoryProvider.js:87 | `testConnection` | | | | | unread |
-| PL-051 | core/adDirectoryProvider.js:91 | `fetchEnabledComputers` | | | | | unread |
-| PL-052 | core/adSecondFactor.js:11 | `key` | | | | | unread |
-| PL-053 | core/adSecondFactor.js:13 | `get` | | | | | unread |
-| PL-054 | core/adSecondFactor.js:18 | `set` | | | | | unread |
-| PL-055 | core/adSecondFactor.js:24 | `remove` | | | | | unread |
-| PL-056 | core/adSecondFactor.js:28 | `list` | | | | | unread |
-| PL-057 | core/alertEngine.js:9 | `nowIso` | | | | | unread |
-| PL-058 | core/alertEngine.js:13 | `normalizeSeverity` | | | | | unread |
-| PL-059 | core/alertEngine.js:17 | `raiseAlert` | | | | | unread |
-| PL-060 | core/alertEngine.js:58 | `findById` | | | | | unread |
-| PL-061 | core/alertEngine.js:62 | `ackAlert` | | | | | unread |
-| PL-062 | core/alertEngine.js:71 | `resolveAlert` | | | | | unread |
-| PL-063 | core/alertEngine.js:82 | `markNotified` | | | | | unread |
-| PL-064 | core/alertEngine.js:90 | `listAlerts` | | | | | unread |
-| PL-065 | core/alertEngine.js:96 | `getSummary` | | | | | unread |
-| PL-066 | core/alertEngine.js:106 | `evaluate` | | | | | unread |
-| PL-067 | core/alertEngine.js:197 | `resetForTests` | | | | | unread |
-| PL-068 | core/alertEngine.js:201 | `loadFromStore` | | | | | unread |
-| PL-069 | core/alertEngine.js:209 | `persistenceStatus` | | | | | unread |
-| PL-070 | core/alertStore.js:12 | `ensureDir` | | | | | unread |
-| PL-071 | core/alertStore.js:16 | `safeAlert` | | | | | unread |
-| PL-072 | core/alertStore.js:38 | `append` | | | | | unread |
-| PL-073 | core/alertStore.js:57 | `saveCreated` | | | | | unread |
-| PL-074 | core/alertStore.js:61 | `saveUpdated` | | | | | unread |
-| PL-075 | core/alertStore.js:65 | `saveAcknowledged` | | | | | unread |
-| PL-076 | core/alertStore.js:69 | `saveResolved` | | | | | unread |
-| PL-077 | core/alertStore.js:73 | `loadCurrent` | | | | | unread |
-| PL-078 | core/alertStore.js:95 | `compact` | | | | | unread |
-| PL-079 | core/alertStore.js:118 | `status` | | | | | unread |
-| PL-080 | core/alertStore.js:131 | `setStorePathForTests` | | | | | unread |
-| PL-081 | core/appBackup.js:17 | `getBackupSources` | | | | | unread |
-| PL-082 | core/appBackup.js:18 | `at` | | | | | unread |
-| PL-083 | core/appBackup.js:19 | `override` | | | | | unread |
-| PL-084 | core/appBackup.js:47 | `copyDatabase` | | | | | unread |
-| PL-085 | core/appBackup.js:56 | `assertDatabaseIntact` | | | | | unread |
-| PL-086 | core/appBackup.js:66 | `zipDirectory` | | | | | unread |
-| PL-087 | core/appBackup.js:82 | `createBackup` | | | | | unread |
-| PL-088 | core/appBackup.js:87 | `collect` | | | | | unread |
-| PL-089 | core/appBackup.js:104 | `copyAndCheck` | | | | | unread |
-| PL-090 | core/appBackup.js:136 | `replaceDirectory` | | | | | unread |
-| PL-091 | core/appBackup.js:158 | `restoreBackup` | | | | | unread |
-| PL-092 | core/appBackup.js:164 | `apply` | | | | | unread |
-| PL-093 | core/auditLog.js:15 | `ensureDir` | | | | | unread |
-| PL-094 | core/auditLog.js:19 | `safeActor` | | | | | unread |
-| PL-095 | core/auditLog.js:29 | `safeIp` | | | | | unread |
-| PL-096 | core/auditLog.js:38 | `record` | | | | | unread |
-| PL-097 | core/auditLog.js:58 | `parseLine` | | | | | unread |
-| PL-098 | core/auditLog.js:67 | `logFiles` | | | | | unread |
-| PL-099 | core/auditLog.js:77 | `linesFromEnd` | | | | | unread |
-| PL-100 | core/auditLog.js:102 | `query` | | | | | unread |
-| PL-101 | core/auditLog.js:121 | `setLogPathForTests` | | | | | unread |
-| PL-102 | core/auditLog.js:125 | `status` | | | | | unread |
-| PL-103 | core/auth.js:7 | `wantsJson` | | | | | unread |
-| PL-104 | core/auth.js:11 | `getNormalizedUser` | | | | | unread |
-| PL-105 | core/auth.js:21 | `requireAuth` | | | | | unread |
-| PL-106 | core/auth.js:31 | `requireRole` | | | | | unread |
-| PL-107 | core/auth.js:53 | `allowRoles` | | | | | unread |
-| PL-108 | core/auth.js:57 | `requireAdmin` | | | | | unread |
-| PL-109 | core/auth.js:80 | `isSuperAdminUser` | | | | | unread |
-| PL-110 | core/auth.js:93 | `requireSuperAdmin` | | | | | unread |
-| PL-111 | core/auth.js:106 | `allowPublicRoute` | | | | | unread |
-| PL-112 | core/authThrottle.js:18 | `keys` | | | | | unread |
-| PL-113 | core/authThrottle.js:23 | `check` | | | | | unread |
-| PL-114 | core/authThrottle.js:34 | `fail` | | | | | unread |
-| PL-115 | core/authThrottle.js:44 | `succeed` | | | | | unread |
-| PL-116 | core/authThrottle.js:49 | `reset` | | | | | unread |
-| PL-117 | core/csrfAdapter.js:8 | `getMode` | | | | | unread |
-| PL-118 | core/csrfAdapter.js:12 | `ensureSessionSecret` | | | | | unread |
-| PL-119 | core/csrfAdapter.js:24 | `createSessionToken` | | | | | unread |
-| PL-120 | core/csrfAdapter.js:28 | `verifySessionToken` | | | | | unread |
-| PL-121 | core/csrfAdapter.js:35 | `getSubmittedToken` | | | | | unread |
-| PL-122 | core/csrfAdapter.js:39 | `installToken` | | | | | unread |
-| PL-123 | core/csrfAdapter.js:43 | `tokenMiddleware` | | | | | unread |
-| PL-124 | core/csrfAdapter.js:54 | `mutationMiddleware` | | | | | unread |
-| PL-125 | core/csrfAdapter.js:67 | `handleFailure` | | | | | unread |
-| PL-126 | core/csrfAdapter.js:78 | `status` | | | | | unread |
-| PL-127 | core/csrfAdapter.js:89 | `startupLog` | | | | | unread |
-| PL-128 | core/csrfStrategy.js:5 | `getEnabledModuleApiBases` | | | | | unread |
-| PL-129 | core/csrfStrategy.js:46 | `getCsrfStrategy` | | | | | unread |
-| PL-130 | core/dbStrategy.js:58 | `applyBetterSqlitePragmas` | | | | | unread |
-| PL-131 | core/dbStrategy.js:65 | `betterSqliteHealth` | | | | | unread |
-| PL-132 | core/dbStrategy.js:76 | `withRetry` | | | | | unread |
-| PL-133 | core/dbStrategy.js:92 | `jsonPersistenceInventory` | | | | | unread |
-| PL-134 | core/dependencyGraph.js:3 | `addNode` | | | | | unread |
-| PL-135 | core/dependencyGraph.js:8 | `buildDependencyGraph` | | | | | unread |
-| PL-136 | core/eventBus.js:8 | `normalizeEventName` | | | | | unread |
-| PL-137 | core/eventBus.js:14 | `matches` | | | | | unread |
-| PL-138 | core/eventBus.js:20 | `listHandlers` | | | | | unread |
-| PL-139 | core/eventBus.js:29 | `updateMetrics` | | | | | unread |
-| PL-140 | core/eventBus.js:51 | `emit` | | | | | unread |
-| PL-141 | core/eventBus.js:84 | `subscribe` | | | | | unread |
-| PL-142 | core/eventBus.js:92 | `unsubscribe` | | | | | unread |
-| PL-143 | core/eventBus.js:101 | `resetForTests` | | | | | unread |
-| PL-144 | core/healthChecks.js:3 | `nowIso` | | | | | unread |
-| PL-145 | core/healthChecks.js:7 | `createCachedCheck` | | | | | unread |
-| PL-146 | core/healthChecks.js:15 | `run` | | | | | unread |
-| PL-147 | core/healthChecks.js:66 | `statusFromChecks` | | | | | unread |
-| PL-148 | core/healthChecks.js:68 | `visit` | | | | | unread |
-| PL-149 | core/mailProvider.js:7 | `redactConfig` | | | | | unread |
-| PL-150 | core/mailProvider.js:11 | `normalize` | | | | | unread |
-| PL-151 | core/mailProvider.js:27 | `buildTransportOptions` | | | | | unread |
-| PL-152 | core/mailProvider.js:43 | `createTransport` | | | | | unread |
-| PL-153 | core/mailProvider.js:50 | `verifyTransport` | | | | | unread |
-| PL-154 | core/mailProvider.js:60 | `sendMail` | | | | | unread |
-| PL-155 | core/mailProvider.js:83 | `smokeTest` | | | | | unread |
-| PL-156 | core/mailProvider.js:87 | `nodemailerUpgradePlan` | | | | | unread |
-| PL-157 | core/metrics.js:26 | `sanitizeRoute` | | | | | unread |
-| PL-158 | core/metrics.js:33 | `inferModuleId` | | | | | unread |
-| PL-159 | core/metrics.js:42 | `incrementMap` | | | | | unread |
-| PL-160 | core/metrics.js:47 | `pushLimited` | | | | | unread |
-| PL-161 | core/metrics.js:52 | `recordRequest` | | | | | unread |
-| PL-162 | core/metrics.js:76 | `recordAuthFailure` | | | | | unread |
-| PL-163 | core/metrics.js:83 | `recordRateLimit` | | | | | unread |
-| PL-164 | core/metrics.js:90 | `recordBackgroundJobFailure` | | | | | unread |
-| PL-165 | core/metrics.js:96 | `recordError` | | | | | unread |
-| PL-166 | core/metrics.js:109 | `recordModuleHealth` | | | | | unread |
-| PL-167 | core/metrics.js:119 | `incrementEventCounter` | | | | | unread |
-| PL-168 | core/metrics.js:123 | `emitEvent` | | | | | unread |
-| PL-169 | core/metrics.js:129 | `mapToObject` | | | | | unread |
-| PL-170 | core/metrics.js:133 | `snapshot` | | | | | unread |
-| PL-171 | core/metrics.js:160 | `resetForTests` | | | | | unread |
-| PL-172 | core/metricsHistory.js:14 | `ensureDir` | | | | | unread |
-| PL-173 | core/metricsHistory.js:18 | `compactSnapshot` | | | | | unread |
-| PL-174 | core/metricsHistory.js:32 | `writeSnapshot` | | | | | unread |
-| PL-175 | core/metricsHistory.js:40 | `start` | | | | | unread |
-| PL-176 | core/metricsHistory.js:53 | `stop` | | | | | unread |
-| PL-177 | core/metricsHistory.js:59 | `status` | | | | | unread |
-| PL-178 | core/metricsHistory.js:67 | `query` | | | | | unread |
-| PL-179 | core/metricsHistory.js:84 | `setHistoryPathForTests` | | | | | unread |
+| PL-044 | core/adDirectoryProvider.js:15 | `resolveAdSecurity`: elige la seguridad LDAP: ldaps, starttls o none; si no hay valor válido usa none cuando ya había controlador configurado (conexiones anteriores) y ldaps si no | improve | | | | read |
+| PL-045 | core/adDirectoryProvider.js:20 | `connectionFor`: arma la conexión: controlador, puerto (636 o 389), esquema ldap o ldaps, nombre de servidor TLS para StartTLS (el controlador si no es IP) y CA propia opcional | keep | | | | read |
+| PL-046 | core/adDirectoryProvider.js:40 | `openAdClient`: abre el cliente LDAP con timeouts de 20 y 10 s; con starttls hace el upgrade y cierra el socket si falla | keep | | | | read |
+| PL-047 | core/adDirectoryProvider.js:52 | `loadGlobalAdConfig`: lee la configuración global de AD desde config.json: activo, 2FA obligatorio, conexión, Base DN, usuario de enlace, contraseña de enlace descifrada y grupos permitidos | improve | | | | read |
+| PL-048 | core/adDirectoryProvider.js:65 | `assertConfigured`: falla con AD_NOT_CONFIGURED si falta controlador, Base DN, usuario o contraseña de enlace | keep | | | | read |
+| PL-049 | core/adDirectoryProvider.js:73 | `withClient`: enlaza con la cuenta de servicio, ejecuta la función y siempre cierra la sesión; admite cliente o fábrica inyectados para pruebas | keep | | | | read |
+| PL-050 | core/adDirectoryProvider.js:87 | `testConnection`: prueba la conexión: enlaza y devuelve ok con el Base DN | keep | | | | read |
+| PL-051 | core/adDirectoryProvider.js:91 | `fetchEnabledComputers`: busca todas las computadoras habilitadas bajo un Base DN (filtro: categoría computer y sin el bit de deshabilitado) con paginación de 500 y sin límite de tamaño; devuelve 12 atributos | moved | | | | read |
+| PL-052 | core/adSecondFactor.js:11 | `key`: normaliza el usuario a minúsculas sin espacios | keep | | | | read |
+| PL-053 | core/adSecondFactor.js:13 | `get`: devuelve si el usuario de AD tiene autenticador y su secreto | improve | | | | read |
+| PL-054 | core/adSecondFactor.js:18 | `set`: guarda o reemplaza el secreto TOTP de un usuario de AD, sellado, con fecha de alta | improve | | | | read |
+| PL-055 | core/adSecondFactor.js:24 | `remove`: borra el autenticador de un usuario de AD; devuelve si existía | keep | | | | read |
+| PL-056 | core/adSecondFactor.js:28 | `list`: lista usuarios de AD con autenticador y su fecha | keep | | | | read |
+| PL-057 | core/alertEngine.js:9 | `nowIso`: hora actual ISO | drop | | | | read |
+| PL-058 | core/alertEngine.js:13 | `normalizeSeverity`: acepta info, warning o critical; cualquier otro valor pasa a warning | keep | | | | read |
+| PL-059 | core/alertEngine.js:17 | `raiseAlert`: levanta o actualiza una alerta por clave (módulo y título por defecto): si ya existía y estaba cerrada la reabre sin reconocimiento ni aviso previo; cuenta repeticiones; guarda evidencia saneada y la acción sugerida; persiste solo si cambió | improve | | | | read |
+| PL-060 | core/alertEngine.js:58 | `findById`: busca una alerta por id | keep | | | | read |
+| PL-061 | core/alertEngine.js:62 | `ackAlert`: reconoce una alerta con actor y hora; la persiste | keep | | | | read |
+| PL-062 | core/alertEngine.js:71 | `resolveAlert`: resuelve por id o clave con actor y hora; si ya estaba resuelta no cambia nada | keep | | | | read |
+| PL-063 | core/alertEngine.js:82 | `markNotified`: marca que se avisó de la alerta y la persiste | improve | | | | read |
+| PL-064 | core/alertEngine.js:90 | `listAlerts`: lista alertas por estado, la más reciente primero | keep | | | | read |
+| PL-065 | core/alertEngine.js:96 | `getSummary`: resumen: total, activas, críticas y avisos activos | keep | | | | read |
+| PL-066 | core/alertEngine.js:106 | `evaluate`: evalúa las condiciones: readiness no sana (crítica), cada módulo no sano (crítica), 10 o más fallos de acceso, 10 o más bloqueos por límite, 10 o más peticiones lentas y memoria RSS sobre MEMORY_ALERT_RSS_BYTES (1 GiB por defecto); resuelve las que ya no se cumplen solo si esa evaluación las miró | improve | | | | read |
+| PL-067 | core/alertEngine.js:197 | `resetForTests`: vacía las alertas en memoria para pruebas | drop | | | | read |
+| PL-068 | core/alertEngine.js:201 | `loadFromStore`: carga las alertas vigentes del almacén al arrancar | improve | | | | read |
+| PL-069 | core/alertEngine.js:209 | `persistenceStatus`: estado del almacén de alertas | keep | | | | read |
+| PL-070 | core/alertStore.js:12 | `ensureDir`: crea la carpeta logs si falta | drop | | | | read |
+| PL-071 | core/alertStore.js:16 | `safeAlert`: deja de cada alerta solo los campos permitidos y los sanea (sin secretos) | keep | | | | read |
+| PL-072 | core/alertStore.js:38 | `append`: agrega un registro (operación, hora, alerta) al archivo alerts.jsonl; si falla marca el almacén degradado y registra el error sin romper la petición | improve | | | | read |
+| PL-073 | core/alertStore.js:57 | `saveCreated`: registra la creación de una alerta | keep | | | | read |
+| PL-074 | core/alertStore.js:61 | `saveUpdated`: registra una actualización | keep | | | | read |
+| PL-075 | core/alertStore.js:65 | `saveAcknowledged`: registra un reconocimiento | keep | | | | read |
+| PL-076 | core/alertStore.js:69 | `saveResolved`: registra una resolución | keep | | | | read |
+| PL-077 | core/alertStore.js:73 | `loadCurrent`: lee el archivo y se queda con el último registro de cada clave; líneas rotas se ignoran; si falla marca degradado | improve | | | | read |
+| PL-078 | core/alertStore.js:95 | `compact`: reescribe el archivo solo con las alertas vigentes mediante archivo temporal y renombrado; devuelve cuántas | improve | | | | read |
+| PL-079 | core/alertStore.js:118 | `status`: ruta, si está degradado, último error y tamaño | keep | | | | read |
+| PL-080 | core/alertStore.js:131 | `setStorePathForTests`: cambia la ruta del almacén para pruebas | drop | | | | read |
+| PL-081 | core/appBackup.js:17 | `getBackupSources`: define qué entra en la copia: 7 bases SQLite (la principal es obligatoria), 8 archivos de configuración y historial, y 6 carpetas (documentos de vulnerabilidades, trabajos de inventario, subidas de IDF, PDFs, ZIPs, KB); las rutas de varias bases se pueden mover por variables de entorno | improve | | | | read |
+| PL-082 | core/appBackup.js:18 | `at`: arma una ruta dentro de la raíz de la aplicación | drop | | | | read |
+| PL-083 | core/appBackup.js:19 | `override`: usa la ruta indicada por entorno (relativa a la raíz) o la de siempre | drop | | | | read |
+| PL-084 | core/appBackup.js:47 | `copyDatabase`: copia una base SQLite con la API de copia en línea de SQLite, sin dejar archivos -wal viejos | improve | | | | read |
+| PL-085 | core/appBackup.js:56 | `assertDatabaseIntact`: comprueba la integridad de una base (quick_check) y falla si no es ok | improve | | | | read |
+| PL-086 | core/appBackup.js:66 | `zipDirectory`: comprime una carpeta en un zip (nivel 6) | keep | | | | read |
+| PL-087 | core/appBackup.js:82 | `createBackup`: crea el zip: copia cada base y verifica su integridad, copia archivos y carpetas a una carpeta temporal, escribe manifest.json (fecha, versión, resultados); si falta una fuente obligatoria o una existente no se puede copiar, falla todo con BACKUP_INCOMPLETE y borra el zip; siempre borra la carpeta temporal | improve | | | | read |
+| PL-088 | core/appBackup.js:87 | `collect`: registra el resultado de cada fuente: inexistente, copiada o con error | keep | | | | read |
+| PL-089 | core/appBackup.js:104 | `copyAndCheck`: copia una base y comprueba su integridad | keep | | | | read |
+| PL-090 | core/appBackup.js:136 | `replaceDirectory`: reemplaza una carpeta por completo con lo que trae la copia (sin mezclar archivos creados después): copia a .restoring, mueve la actual a .replaced, renombra y deshace si falla | keep | | | | read |
+| PL-091 | core/appBackup.js:158 | `restoreBackup`: restaura: descomprime en una carpeta temporal, comprueba la integridad de todas las bases ANTES de escribir nada (BACKUP_DAMAGED si alguna está dañada), y luego aplica bases, archivos y carpetas; devuelve restaurados, omitidos y fallidos | improve | | | | read |
+| PL-092 | core/appBackup.js:164 | `apply`: aplica una fuente de la copia a su destino; si no está en el zip la omite; los errores se acumulan | keep | | | | read |
+| PL-093 | core/auditLog.js:15 | `ensureDir`: crea la carpeta de logs si falta | drop | | | | read |
+| PL-094 | core/auditLog.js:19 | `safeActor`: describe quién actuó: usuario con id, nombre; o anónimo | keep | | | | read |
+| PL-095 | core/auditLog.js:29 | `safeIp`: guarda de la IP solo un hash sha256 (24 caracteres) y el prefijo /24 para IPv4 | improve | | | | read |
+| PL-096 | core/auditLog.js:38 | `record`: agrega un evento de auditoría: hora, requestId, correlationId, actor, acción, módulo, destino (URL saneada), resultado, IP hasheada y metadatos saneados; falla si no hay acción; escribe en audit.jsonl | improve | | | | read |
+| PL-097 | core/auditLog.js:58 | `parseLine`: interpreta una línea JSON; si está rota la ignora | keep | | | | read |
+| PL-098 | core/auditLog.js:67 | `logFiles`: lista el archivo actual y los rotados (.rotated) del más nuevo al más viejo | improve | | | | read |
+| PL-099 | core/auditLog.js:77 | `linesFromEnd`: lee un archivo de atrás hacia adelante por bloques de 64 KB sin cargarlo entero | improve | | | | read |
+| PL-100 | core/auditLog.js:102 | `query`: consulta eventos con límite (1 a 500, 100 por defecto), desde, acción, módulo y resultado; se detiene al pasar de la fecha | improve | | | | read |
+| PL-101 | core/auditLog.js:121 | `setLogPathForTests`: cambia la ruta del log para pruebas | drop | | | | read |
+| PL-102 | core/auditLog.js:125 | `status`: ruta y tamaño del archivo de auditoría | keep | | | | read |
+| PL-103 | core/auth.js:7 | `wantsJson`: decide si responder JSON: ruta /api/ o el navegador acepta JSON antes que HTML | keep | | | | read |
+| PL-104 | core/auth.js:11 | `getNormalizedUser`: usuario normalizado: grupos normalizados e isAdmin si es admin por bandera, rol o grupo admin | improve | | | | read |
+| PL-105 | core/auth.js:21 | `requireAuth`: 401 si no hay usuario; cuenta el fallo en métricas y el log | keep | | | | read |
+| PL-106 | core/auth.js:31 | `requireRole`: exige que el usuario tenga alguno de los grupos pedidos (se lanza error si no se da ninguno); 401 sin sesión y 403 si no coincide; cuenta fallos en métricas y log y los accesos permitidos | improve | | | | read |
+| PL-107 | core/auth.js:53 | `allowRoles`: alias de requireRole | drop | | | | read |
+| PL-108 | core/auth.js:57 | `requireAdmin`: exige admin (bandera, rol o grupo); responde en JSON o texto según el cliente | improve | | | | read |
+| PL-109 | core/auth.js:80 | `isSuperAdminUser`: superadmin: admin cuyo usuario está en la lista SUPERADMIN_USERS del entorno; si la lista está vacía nadie lo es | improve | | | | read |
+| PL-110 | core/auth.js:93 | `requireSuperAdmin`: exige superadmin (401 o 403 con requestId); protege el Update Center | improve | | | | read |
+| PL-111 | core/auth.js:106 | `allowPublicRoute`: decide si una ruta es pública por texto, prefijo o expresión regular | drop | | | | read |
+| PL-112 | core/authThrottle.js:18 | `keys`: claves de conteo: por cliente y cuenta, por cuenta y por cliente | keep | | | | read |
+| PL-113 | core/authThrottle.js:23 | `check`: bloquea si cualquiera de los tres contadores llegó al máximo; devuelve segundos de espera; borra los vencidos | improve | | | | read |
+| PL-114 | core/authThrottle.js:34 | `fail`: suma un fallo a los tres contadores con su ventana | keep | | | | read |
+| PL-115 | core/authThrottle.js:44 | `succeed`: un acceso correcto limpia cliente+cuenta y cuenta, pero NO el contador del cliente (para que una clave válida no reinicie los intentos contra otras cuentas) | keep | | | | read |
+| PL-116 | core/authThrottle.js:49 | `reset`: borra todos los contadores (pruebas) | drop | | | | read |
+| PL-117 | core/csrfAdapter.js:8 | `getMode`: modo de CSRF: siempre sesión | drop | | | | read |
+| PL-118 | core/csrfAdapter.js:12 | `ensureSessionSecret`: crea el secreto CSRF de la sesión si no existe; error 500 si no hay sesión | keep | | | | read |
+| PL-119 | core/csrfAdapter.js:24 | `createSessionToken`: crea un token firmado con el secreto de la sesión | keep | | | | read |
+| PL-120 | core/csrfAdapter.js:28 | `verifySessionToken`: verifica un token contra el secreto de la sesión; falso si falta | keep | | | | read |
+| PL-121 | core/csrfAdapter.js:35 | `getSubmittedToken`: toma el token de la cabecera x-csrf-token, del cuerpo (_csrf) o de la consulta (_csrf) | improve | | | | read |
+| PL-122 | core/csrfAdapter.js:39 | `installToken`: instala el token en la petición | keep | | | | read |
+| PL-123 | core/csrfAdapter.js:43 | `tokenMiddleware`: middleware que añade req.csrfToken() | keep | | | | read |
+| PL-124 | core/csrfAdapter.js:54 | `mutationMiddleware`: middleware que exige un token válido o responde 403 EBADCSRFTOKEN | keep | | | | read |
+| PL-125 | core/csrfAdapter.js:67 | `handleFailure`: si el fallo es de CSRF cuenta la métrica, emite el evento, registra y responde 403 en JSON o texto | keep | | | | read |
+| PL-126 | core/csrfAdapter.js:78 | `status`: describe la configuración (paquete csrf, cabecera X-CSRF-Token, contrato {csrfToken, token}) | drop | | | | read |
+| PL-127 | core/csrfAdapter.js:89 | `startupLog`: registra el modo al arrancar | drop | | | | read |
+| PL-128 | core/csrfStrategy.js:5 | `getEnabledModuleApiBases`: lista las bases de API de los módulos activos | drop | | | | read |
+| PL-129 | core/csrfStrategy.js:46 | `getCsrfStrategy`: devuelve la descripción de la estrategia CSRF y sus riesgos y pruebas requeridas (documentación en código para el panel de admin) | drop | | | | read |
+| PL-130 | core/dbStrategy.js:58 | `applyBetterSqlitePragmas`: aplica a una base SQLite: espera de 5 s ante bloqueo, modo WAL y claves foráneas activas; opcional synchronous | drop | | | | read |
+| PL-131 | core/dbStrategy.js:65 | `betterSqliteHealth`: comprueba una base: SELECT 1, modo de journal y claves foráneas | drop | | | | read |
+| PL-132 | core/dbStrategy.js:76 | `withRetry`: reintenta hasta 2 veces con espera creciente de 25 ms si SQLite responde BUSY o LOCKED | drop | | | | read |
+| PL-133 | core/dbStrategy.js:92 | `jsonPersistenceInventory`: lista los 10 archivos JSON que guardan datos (config, usuarios, formulario, historial, IP, Network Watch, heartbeat, KB) con la advertencia de que no hay bloqueo entre procesos | drop | | | | read |
+| PL-134 | core/dependencyGraph.js:3 | `addNode`: agrega un nodo al grafo si no existe | drop | | | | read |
+| PL-135 | core/dependencyGraph.js:8 | `buildDependencyGraph`: arma el grafo de módulos: dependencias, opcionales, externas (marcadas como que requieren cobertura de salud) y almacenes de datos; lista las externas sin cobertura de salud | drop | | | | read |
+| PL-136 | core/eventBus.js:8 | `normalizeEventName`: valida el nombre del evento (obligatorio, máximo 120 caracteres) | keep | | | | read |
+| PL-137 | core/eventBus.js:14 | `matches`: un patrón coincide si es igual o termina en * y es prefijo del evento | keep | | | | read |
+| PL-138 | core/eventBus.js:20 | `listHandlers`: devuelve los manejadores cuyos patrones coinciden | keep | | | | read |
+| PL-139 | core/eventBus.js:29 | `updateMetrics`: cuenta en métricas los eventos auth.failed, rate_limit.hit, job.failed, request.slow, cualquiera que termine en .failed y los cambios de salud por módulo; nunca bloquea la entrega | improve | | | | read |
+| PL-140 | core/eventBus.js:51 | `emit`: emite un evento: sanea la carga, cuenta métricas, registra event.emit y entrega a cada manejador sin esperar; un fallo del manejador se registra y cuenta como error; devuelve cuántos recibieron | improve | | | | read |
+| PL-141 | core/eventBus.js:84 | `subscribe`: suscribe un manejador a un evento o patrón; devuelve la función para cancelar | keep | | | | read |
+| PL-142 | core/eventBus.js:92 | `unsubscribe`: cancela una suscripción | keep | | | | read |
+| PL-143 | core/eventBus.js:101 | `resetForTests`: vacía los manejadores para pruebas | drop | | | | read |
+| PL-144 | core/healthChecks.js:3 | `nowIso`: hora actual ISO | drop | | | | read |
+| PL-145 | core/healthChecks.js:7 | `createCachedCheck`: crea una comprobación de salud con caché (15 s por defecto) y tiempo máximo (1 s): guarda último éxito, último fallo y fallos consecutivos; si falla o excede el tiempo responde unhealthy con el error | improve | | | | read |
+| PL-146 | core/healthChecks.js:15 | `run`: ejecuta la comprobación con límite de tiempo y llena el resultado en caché | keep | | | | read |
+| PL-147 | core/healthChecks.js:66 | `statusFromChecks`: estado global de un árbol de comprobaciones: unhealthy si alguna lo es, degraded si alguna es degraded o unknown, si no healthy | keep | | | | read |
+| PL-148 | core/healthChecks.js:68 | `visit`: recorre el árbol de comprobaciones recogiendo los estados | keep | | | | read |
+| PL-149 | core/mailProvider.js:7 | `redactConfig`: devuelve la configuración SMTP sin secretos | keep | | | | read |
+| PL-150 | core/mailProvider.js:11 | `normalize`: normaliza la configuración SMTP aceptando varios nombres de campo (host, usuario, contraseña, puerto 587 por defecto, secure si 465, certificados autofirmados, nombre EHLO por entorno) | improve | | | | read |
+| PL-151 | core/mailProvider.js:27 | `buildTransportOptions`: arma las opciones de nodemailer: autenticación si hay usuario y contraseña, TLS obligatorio si no es secure, tiempos de conexión 15 s, saludo 15 s y socket 20 s por entorno, rechazo de certificados no válidos salvo que se permita | improve | | | | read |
+| PL-152 | core/mailProvider.js:43 | `createTransport`: crea el transporte de nodemailer, aceptando opciones ya armadas | keep | | | | read |
+| PL-153 | core/mailProvider.js:50 | `verifyTransport`: verifica la conexión SMTP con límite de tiempo (5 s); configuración inválida da SMTP_CONFIG_INVALID | keep | | | | read |
+| PL-154 | core/mailProvider.js:60 | `sendMail`: envía un mensaje: valida configuración, cuenta métrica de éxito o fallo, emite smtp.failed y registra sin secretos; devuelve ok, id del mensaje, aceptados, rechazados y respuesta, o SMTP_SEND_FAILED | improve | | | | read |
+| PL-155 | core/mailProvider.js:83 | `smokeTest`: prueba rápida equivalente a verificar | drop | | | | read |
+| PL-156 | core/mailProvider.js:87 | `nodemailerUpgradePlan`: plan de actualización de nodemailer con archivos afectados y pruebas necesarias (texto mostrado en el panel de estado) | drop | | | | read |
+| PL-157 | core/metrics.js:26 | `sanitizeRoute`: quita parámetros de la ruta y cambia números y ids hexadecimales por :id para agrupar | keep | | | | read |
+| PL-158 | core/metrics.js:33 | `inferModuleId`: deduce el módulo por el prefijo de la ruta (cuatro módulos conocidos, el resto core) | drop | | | | read |
+| PL-159 | core/metrics.js:42 | `incrementMap`: suma uno a un contador de un mapa | keep | | | | read |
+| PL-160 | core/metrics.js:47 | `pushLimited`: agrega a una lista con tope | keep | | | | read |
+| PL-161 | core/metrics.js:52 | `recordRequest`: registra una petición: total, por ruta y método, por estado y por módulo; si pasa de SLOW_REQUEST_MS (1 s) la guarda como lenta (máximo 100) y emite request.slow | improve | | | | read |
+| PL-162 | core/metrics.js:76 | `recordAuthFailure`: cuenta un fallo de acceso, lo anota como error y emite auth.failed | keep | | | | read |
+| PL-163 | core/metrics.js:83 | `recordRateLimit`: cuenta un bloqueo por límite, lo anota como error y emite rate_limit.hit | keep | | | | read |
+| PL-164 | core/metrics.js:90 | `recordBackgroundJobFailure`: cuenta un fallo de trabajo en segundo plano y emite job.failed | keep | | | | read |
+| PL-165 | core/metrics.js:96 | `recordError`: guarda un error reciente (máximo 100) con módulo, evento, ruta, ids, estado y mensaje | keep | | | | read |
+| PL-166 | core/metrics.js:109 | `recordModuleHealth`: guarda el estado de salud de cada módulo | keep | | | | read |
+| PL-167 | core/metrics.js:119 | `incrementEventCounter`: incrementa un contador de evento | keep | | | | read |
+| PL-168 | core/metrics.js:123 | `emitEvent`: emite un evento al bus sin romper si falla | drop | | | | read |
+| PL-169 | core/metrics.js:129 | `mapToObject`: convierte un mapa en objeto ordenado | drop | | | | read |
+| PL-170 | core/metrics.js:133 | `snapshot`: instantánea: inicio, tiempo activo, memoria, peticiones, lentas, fallos, errores, salud por módulo y contadores | improve | | | | read |
+| PL-171 | core/metrics.js:160 | `resetForTests`: reinicia contadores para pruebas | drop | | | | read |
+| PL-172 | core/metricsHistory.js:14 | `ensureDir`: crea la carpeta de logs | drop | | | | read |
+| PL-173 | core/metricsHistory.js:18 | `compactSnapshot`: resume una instantánea: hora, tiempo activo, memoria, total de peticiones, de errores, bloqueos, resumen de salud y alertas activas | keep | | | | read |
+| PL-174 | core/metricsHistory.js:32 | `writeSnapshot`: agrega una línea al archivo metrics-history.jsonl | improve | | | | read |
+| PL-175 | core/metricsHistory.js:40 | `start`: arranca un temporizador (cada 60 s por entorno) que escribe una instantánea; los errores se ignoran | improve | | | | read |
+| PL-176 | core/metricsHistory.js:53 | `stop`: detiene el temporizador | keep | | | | read |
+| PL-177 | core/metricsHistory.js:59 | `status`: si corre, última instantánea, ruta y tamaño | keep | | | | read |
+| PL-178 | core/metricsHistory.js:67 | `query`: lee todo el archivo, filtra por fecha, toma las últimas hasta 1000 y las devuelve de la más nueva a la más vieja (carga el archivo completo en memoria) | improve | | | | read |
+| PL-179 | core/metricsHistory.js:84 | `setHistoryPathForTests`: cambia la ruta para pruebas | drop | | | | read |
 | PL-180 | core/moduleFlags.js:126 | `envFlag` | | | | | unread |
 | PL-181 | core/moduleFlags.js:138 | `getModuleDefinition` | | | | | unread |
 | PL-182 | core/moduleFlags.js:147 | `moduleBasePaths` | | | | | unread |
@@ -989,3 +989,18 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | PL-886 | server.js:1163 | `arranque directo`: escucha en el puerto solo si el archivo es el principal | drop | | | | read |
 | PL-887 | server.js:1172 | `errores no capturados`: registra y sigue funcionando tras unhandledRejection y uncaughtException | improve | | | | read |
 | PL-888 | server.js:1181 | `exportación para pruebas`: app y utilidades internas (bases de módulos, hashes CSP) | drop | | | | read |
+| PL-889 | core/adDirectoryProvider.js:13 | `AD_SECURITY`: lista fija ldaps, starttls, none; none envía contraseñas en claro y solo queda para conexiones antiguas o elegidas a propósito | improve | | | | read |
+| PL-890 | core/adSecondFactor.js:9 | `tabla ad_second_factor`: usuario, secreto y fecha; separada de las cuentas locales para que un acceso por directorio nunca cree ni cambie un alta | improve | | | | read |
+| PL-891 | core/alertEngine.js:7 | `alertas en memoria`: un mapa por clave; se pierden al reiniciar salvo lo que recarga el almacén; nada impide duplicados entre procesos | improve | | | | read |
+| PL-892 | core/alertStore.js:7 | `almacén en archivo`: logs/alerts.jsonl, un archivo de texto con una línea por cambio, sin límite de crecimiento salvo la compactación por retención | improve | | | | read |
+| PL-893 | core/appBackup.js:4 | `sesiones fuera de la copia`: no se archivan para que una restauración no vuelva a conectar a nadie | keep | | | | read |
+| PL-894 | core/appBackup.js:180 | `descompresión de la copia`: extrae el zip sin límite de tamaño ni comprobación de rutas dentro del archivo (un zip manipulado puede escribir fuera de la carpeta temporal) | improve | | | | read |
+| PL-895 | core/appBackup.js:32 | `secretos y .env`: la copia no incluye SESSION_SECRET (V7 cifra secretos con una clave derivada de él): sin él los secretos guardados no se pueden leer tras reconstruir | improve | | | | read |
+| PL-896 | core/auditLog.js:9 | `almacén de auditoría`: archivo logs/audit.jsonl, sin firma ni encadenado de eventos; se poda por retención | improve | | | | read |
+| PL-897 | core/auth.js:1 | `modelo de roles de V7`: el rol es un grupo de texto (admin, fill, viewer) guardado en el usuario; no hay permisos por acción ni por módulo | improve | | | | read |
+| PL-898 | core/authThrottle.js:10 | `límites`: 5 fallos por cliente y cuenta en 5 min, 20 por cuenta en 15 min, 30 por cliente en 15 min; guardados en la base para que un reinicio no los borre | improve | | | | read |
+| PL-899 | core/csrfStrategy.js:33 | `riesgos anotados`: el login está exento a propósito; el alta inicial y los endpoints de módulos dependen de la sesión; el frontend espera reintentar tras un 403 | keep | | | | read |
+| PL-900 | core/dbStrategy.js:5 | `inventario de bases`: tabla fija de las 5 bases SQLite de V7 con ruta, migraciones, uso de transacciones y riesgo (documentación mostrada al admin) | drop | | | | read |
+| PL-901 | core/eventBus.js:5 | `bus en memoria`: los eventos solo existen dentro del proceso; no hay cola ni reintento ni entrega entre procesos (el worker de V8 los necesita) | improve | | | | read |
+| PL-902 | core/mailProvider.js:1 | `proveedor de correo del núcleo`: lo usan admin (prueba y envío de prueba), las notificaciones de TI y Printer PIN; cada módulo tiene además su propia capa de envío (siete en V8-auditoría) | platform | | | | read |
+| PL-903 | core/metrics.js:9 | `métricas en memoria`: se pierden al reiniciar; solo el historial por minuto queda en archivo; no hay métricas por organización | improve | | | | read |
