@@ -1,5 +1,5 @@
 import {
-  BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, Module, NotFoundException, Param, ParseUUIDPipe, PayloadTooLargeException, Post, Put, Query, Req,
+  BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, Module, NotFoundException, Param, ParseUUIDPipe, PayloadTooLargeException, Post, Put, Query, Req, Res,
 } from '@nestjs/common';
 import { audit, writeSetting } from '@platform/core';
 import { type CurrentSession, DB, Permission, RequestId, RequiresModule, Session, Validate } from '@platform/core/nest';
@@ -7,6 +7,7 @@ import type { Db } from '@platform/db';
 import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { classify } from './classify.js';
+import { safe } from './export.js';
 import { traceOf } from './trace.js';
 import { detectSource } from './source-detector.js';
 import { consolidate, issuesOf, summarize, suggestSophos } from './consolidate.js';
@@ -160,16 +161,11 @@ class InventoryController {
     return { assets: consolidate(records, settings), empty: SOURCES.filter((source) => !present.has(source)), records };
   }
 
-  /** Reading never reaches a provider and never writes: it only joins what was uploaded. */
-  @Get('assets')
-  @Permission('inventory.read')
-  async list(
-    @Session() session: CurrentSession,
-    @Query('q') q?: string, @Query('source') source?: string, @Query('missing') missing?: string, @Query('issue') issue?: string, @Query('class') assetClass?: string, @Query('page') pageText?: string,
-  ): Promise<AssetPage & { empty: SourceKey[] }> {
+  /** The devices the screen's filters leave, all of them (not one page). */
+  private async filtered(session: CurrentSession, q?: string, source?: string, missing?: string, issue?: string, assetClass?: string) {
     const { assets, empty } = await this.assets(session);
     const needle = one(q).toLowerCase();
-    const filtered = assets.filter((asset) => {
+    const list = assets.filter((asset) => {
       if (needle && ![asset.name, asset.ip, asset.os, asset.user, asset.serial, asset.model].some((value) => value.toLowerCase().includes(needle))) return false;
       if (source && !asset.presence[source as SourceKey]) return false;
       if (missing && !asset.missing.includes(missing as ExpectedColumn)) return false;
@@ -177,8 +173,38 @@ class InventoryController {
       if (assetClass && asset.assetClass !== assetClass) return false;
       return true;
     });
+    return { assets, empty, list };
+  }
+
+  /** Reading never reaches a provider and never writes: it only joins what was uploaded. */
+  @Get('assets')
+  @Permission('inventory.read')
+  async list(
+    @Session() session: CurrentSession,
+    @Query('q') q?: string, @Query('source') source?: string, @Query('missing') missing?: string, @Query('issue') issue?: string, @Query('class') assetClass?: string, @Query('page') pageText?: string,
+  ): Promise<AssetPage & { empty: SourceKey[] }> {
+    const { assets, empty, list } = await this.filtered(session, q, source, missing, issue, assetClass);
     const page = Math.max(1, Math.floor(Number(pageText)) || 1);
-    return { items: suggestSophos(assets, filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)), total: filtered.length, page, pageSize: PAGE_SIZE, summary: summarize(assets), empty };
+    return { items: suggestSophos(assets, list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)), total: list.length, page, pageSize: PAGE_SIZE, summary: summarize(assets), empty };
+  }
+
+  /** The same filters as the screen, as a CSV. Text that could run as a formula is made plain text. */
+  @Get('assets/export.csv')
+  @Permission('inventory.read')
+  async exportCsv(
+    @Session() session: CurrentSession, @RequestId() requestId: string, @Res() reply: { header(name: string, value: string): typeof reply; send(body: string): void },
+    @Query('q') q?: string, @Query('source') source?: string, @Query('missing') missing?: string, @Query('issue') issue?: string, @Query('class') assetClass?: string,
+  ) {
+    const { list } = await this.filtered(session, q, source, missing, issue, assetClass);
+    const quote = (value: unknown) => `"${String(safe(value as string)).replaceAll('"', '""')}"`;
+    const head = ['Name', 'Address', 'Operating system', 'Kind', 'Person', 'Model', 'Serial', 'Known by', 'Missing'];
+    const lines = list.map((asset) => [asset.name, asset.ip, asset.os, asset.matrixKey, asset.user, asset.model, asset.serial, Object.keys(asset.presence).join(' '), asset.missing.join(' ')].map(quote).join(','));
+    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'inventory.export.csv', detail: { devices: list.length }, requestId });
+    reply
+      .header('content-type', 'text/csv; charset=utf-8')
+      .header('content-disposition', `attachment; filename="inventory-${new Date().toISOString().slice(0, 10)}.csv"`)
+      .header('cache-control', 'no-store')
+      .send(`\uFEFF${[head.map(quote).join(','), ...lines].join('\r\n')}\r\n`);
   }
 
   @Get('assets/:key')

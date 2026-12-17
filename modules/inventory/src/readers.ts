@@ -1,4 +1,5 @@
 import { parse } from 'csv-parse/sync';
+import JSZip from 'jszip';
 import readXlsx from 'read-excel-file/node';
 import { clean } from './normalize.js';
 import type { FileRefusal } from './model.js';
@@ -60,7 +61,27 @@ async function fromXlsx(buffer: Buffer): Promise<Row[]> {
     .map((cells) => Object.fromEntries(names.map((name, index) => [name, clean(cells[index])]).filter(([name]) => name)));
 }
 
-/** Reads a CSV or an .xlsx workbook into rows keyed by column header. Older .xls files are refused. */
+/** The portal's export of devices is a ZIP: the CSV of devices inside it, never anything unpacked to disk, and never more than a file may be. */
+async function csvInZip(buffer: Buffer): Promise<Buffer> {
+  let zip: JSZip;
+  try {
+    zip = await JSZip.loadAsync(buffer);
+  } catch {
+    throw new Refused('unreadable');
+  }
+  const csvs = Object.values(zip.files).filter((entry) => !entry.dir && /\.csv$/i.test(entry.name) && !entry.name.includes('__MACOSX'));
+  // The one named for devices, else the only one there is: with several and none named so, it is not guessed.
+  const chosen = csvs.find((entry) => /device/i.test(entry.name)) ?? (csvs.length === 1 ? csvs[0] : undefined);
+  if (!chosen) throw new Refused('unreadable');
+  // A small file that unpacks to something huge is refused before it is unpacked.
+  const declared = (chosen as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize;
+  if (declared !== undefined && declared > MAX_FILE_BYTES) throw new Refused('file_too_large');
+  const content = await chosen.async('nodebuffer');
+  if (content.length > MAX_FILE_BYTES) throw new Refused('file_too_large');
+  return content;
+}
+
+/** Reads a CSV, a ZIP holding one, or an .xlsx workbook into rows keyed by column header. Older .xls files are refused. */
 export async function readTable(buffer: Buffer, fileName: string): Promise<Row[]> {
   if (!buffer.length) throw new Refused('unreadable');
   const isZip = buffer.subarray(0, 2).toString('latin1') === 'PK';
@@ -69,6 +90,9 @@ export async function readTable(buffer: Buffer, fileName: string): Promise<Row[]
   if (lower.endsWith('.xlsx')) {
     if (!isZip) throw new Refused('unreadable');
     rows = await fromXlsx(buffer);
+  } else if (lower.endsWith('.zip')) {
+    if (!isZip) throw new Refused('unreadable');
+    rows = fromCsv(await csvInZip(buffer));
   } else if (lower.endsWith('.csv') || lower.endsWith('.txt')) {
     rows = fromCsv(buffer);
   } else {

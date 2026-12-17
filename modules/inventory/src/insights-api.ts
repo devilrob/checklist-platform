@@ -74,7 +74,7 @@ export class InsightsController {
     const keys = new Set(assets.map((asset) => asset.key));
     const now = new Date();
     const content = await workbook({
-      assets: suggestSophos(assets, assets), network, findings: rows.map((row) => view(row, settings.vulnerabilities, keys, now.getTime())), coverage: coverage.rows, now,
+      assets: suggestSophos(assets, assets), network, findings: rows.map((row) => view(row, settings.vulnerabilities, keys, now.getTime())), coverage: coverage.rows, scanners: coverage.scanners, now,
       withFindings: reports.length ? new Set(rows.filter((row) => row.status !== 'REMEDIATED').map(ownersIn(assets))) : null,
       findingAddresses: new Set(rows.filter((row) => row.status !== 'REMEDIATED').map((row) => row.ip)),
       sheets: settings.workbook, uploads: Object.values(uploads), notes, policy: settings.notes,

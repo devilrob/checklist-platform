@@ -1,5 +1,6 @@
 import ExcelJS from 'exceljs';
-import type { Asset, CoverageRow, FindingView, Settings, SnapshotInfo } from './model.js';
+import { COVERAGE_SHEET, coverageSheet, EXCEPTIONS_SHEET, exceptionsSheet } from './coverage-sheets.js';
+import type { Asset, CoverageRow, FindingView, ScannerRow, Settings, SnapshotInfo } from './model.js';
 import {
   type ActionSheet, actionSheets, type Cell, DEVICE_HEADERS, DEVICE_SHEET, deviceRows, NETWORK_HEADERS, NETWORK_SHEET, networkRows, type ReportInput, type Section, summary,
 } from './report.js';
@@ -125,9 +126,31 @@ function summarySheet(book: ExcelJS.Workbook, sections: Section[]) {
 export interface WorkbookInput extends ReportInput {
   findings: FindingView[];
   coverage: CoverageRow[];
+  scanners: ScannerRow[];
   sheets: Settings['workbook'];
   uploads: SnapshotInfo[];
   now: Date;
+}
+
+/** The coverage sheet: metrics by kind of device on top, then every device, and the devices nobody can vouch for on their own sheet. */
+function coverageTables(book: ExcelJS.Workbook, rows: CoverageRow[], scanners: ScannerRow[]) {
+  const { metrics, devices } = coverageSheet(rows, scanners);
+  const page = book.addWorksheet(COVERAGE_SHEET);
+  metrics.headers.forEach((header, column) => heading(page.getCell(1, column + 1), BLACK));
+  metrics.headers.forEach((header, column) => { page.getCell(1, column + 1).value = header; });
+  metrics.rows.forEach((values, index) => values.forEach((value, column) => { const cell = page.getCell(index + 2, column + 1); put(cell, value); border(cell); }));
+  const top = metrics.rows.length + 3;
+  devices.headers.forEach((header, column) => { const cell = page.getCell(top, column + 1); cell.value = header; heading(cell); });
+  devices.rows.forEach((values, index) => values.forEach((value, column) => {
+    const cell = page.getCell(top + 1 + index, column + 1);
+    put(cell, value);
+    border(cell);
+    fill(cell, index % 2 === 1 ? ZEBRA : WHITE);
+  }));
+  page.views = [{ state: 'frozen', ySplit: top }];
+  fit(page);
+  const exceptions = exceptionsSheet(rows);
+  table(book, EXCEPTIONS_SHEET, exceptions.headers, exceptions.rows);
 }
 
 /** V7's report: devices, network equipment, summary and action lists; then coverage and findings. Dates are text in UTC. */
@@ -151,7 +174,7 @@ export async function workbook(input: WorkbookInput): Promise<Buffer> {
   if (input.network.length) table(book, NETWORK_SHEET, NETWORK_HEADERS, networkRows(input));
   summarySheet(book, sections);
   if (input.sheets.actionSheets) for (const sheet of actions) table(book, sheet.name, sheet.headers, sheet.rows);
-  table(book, 'Coverage', ['Device', 'Kind', 'Address', 'State', 'Last scan (UTC)', 'Open findings'], input.coverage.map((row) => [row.name, row.assetClass, row.ip, row.state, row.scannedAt ?? null, row.activeFindings]));
+  coverageTables(book, input.coverage, input.scanners);
   table(book, 'Findings', ['Severity', 'Score', 'Title', 'Device', 'Address', 'Service', 'Status', 'Term', 'Due (UTC)', 'Owner', 'CVE', 'First seen (UTC)', 'Last seen (UTC)'], input.findings.map((finding) => [
     finding.bucket, finding.severity, finding.title, finding.hostname || finding.assetKey, finding.ip, `${finding.port}/${finding.protocol}`, finding.status, finding.sla.state, finding.sla.dueAt,
     finding.assigneeName ?? null, finding.cves.join(', '), finding.firstSeen, finding.lastSeen,
