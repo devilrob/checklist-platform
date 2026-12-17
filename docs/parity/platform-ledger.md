@@ -36,14 +36,14 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | core/smtp.js | 71 | 1-71 | read |
 | core/sqliteAdapter.js | 90 | 1-90 | read |
 | core/trustProxy.js | 41 | 1-41 | read |
-| core/updateCenter/downloader.js | 58 | | unread |
-| core/updateCenter/installer.js | 588 | | unread |
-| core/updateCenter/manifestClient.js | 127 | | unread |
-| core/updateCenter/safety.js | 111 | | unread |
-| core/updateCenter/scheduledTaskLauncher.js | 353 | | unread |
-| core/updateCenter/signature.js | 43 | | unread |
-| core/updateCenter/store.js | 484 | | unread |
-| core/updateCenter/version.js | 128 | | unread |
+| core/updateCenter/downloader.js | 58 | 1-58 | read |
+| core/updateCenter/installer.js | 588 | 1-400,401-588 | read |
+| core/updateCenter/manifestClient.js | 127 | 1-127 | read |
+| core/updateCenter/safety.js | 111 | 1-111 | read |
+| core/updateCenter/scheduledTaskLauncher.js | 353 | 1-353 | read |
+| core/updateCenter/signature.js | 43 | 1-43 | read |
+| core/updateCenter/store.js | 484 | 1-400,401-484 | read |
+| core/updateCenter/version.js | 128 | 1-128 | read |
 | routes/auth.js | 542 | | unread |
 | routes/admin.js | 689 | | unread |
 | routes/adminUpdates.js | 251 | | unread |
@@ -372,107 +372,107 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | PL-269 | core/sqliteAdapter.js:78 | `migrationPlan`: plan de migración de las bases a otro motor (texto para el panel de estado) | drop | | | | read |
 | PL-270 | core/trustProxy.js:8 | `parseTrustProxy`: interpreta TRUST_PROXY: vacío es loopback; false apaga; verdadero, * o números de saltos se rechazan; se aceptan rangos privados con nombre o IP/CIDR válidos | keep | | | | read |
 | PL-271 | core/trustProxy.js:31 | `buildTrustProxy`: compila la lista de proxies de confianza o false si está apagado | keep | | | | read |
-| PL-272 | core/updateCenter/downloader.js:10 | `sha256Hex` | | | | | unread |
-| PL-273 | core/updateCenter/downloader.js:18 | `downloadAndVerifyArtifact` | | | | | unread |
-| PL-274 | core/updateCenter/downloader.js:36 | `extractZip` | | | | | unread |
-| PL-275 | core/updateCenter/installer.js:60 | `defaultUpdateRoot` | | | | | unread |
-| PL-276 | core/updateCenter/installer.js:64 | `updateLayout` | | | | | unread |
-| PL-277 | core/updateCenter/installer.js:68 | `buildUpdateCheckResult` | | | | | unread |
-| PL-278 | core/updateCenter/installer.js:79 | `checkForUpdate` | | | | | unread |
-| PL-279 | core/updateCenter/installer.js:91 | `releaseDirFor` | | | | | unread |
-| PL-280 | core/updateCenter/installer.js:103 | `realDir` | | | | | unread |
-| PL-281 | core/updateCenter/installer.js:107 | `isRunningDir` | | | | | unread |
-| PL-282 | core/updateCenter/installer.js:113 | `extractInto` | | | | | unread |
-| PL-283 | core/updateCenter/installer.js:130 | `selectRollbackBackup` | | | | | unread |
-| PL-284 | core/updateCenter/installer.js:142 | `keepCopies` | | | | | unread |
-| PL-285 | core/updateCenter/installer.js:149 | `downloadUpdate` | | | | | unread |
-| PL-286 | core/updateCenter/installer.js:179 | `assertInstallSettingsComplete` | | | | | unread |
-| PL-287 | core/updateCenter/installer.js:193 | `resolveHealthUrl` | | | | | unread |
-| PL-288 | core/updateCenter/installer.js:201 | `resolveScriptPath` | | | | | unread |
-| PL-289 | core/updateCenter/installer.js:260 | `spawnUpdaterAndConfirmStart` | | | | | unread |
-| PL-290 | core/updateCenter/installer.js:272 | `finish` | | | | | unread |
-| PL-291 | core/updateCenter/installer.js:280 | `onError` | | | | | unread |
-| PL-292 | core/updateCenter/installer.js:284 | `onExit` | | | | | unread |
-| PL-293 | core/updateCenter/installer.js:321 | `waitForLogFile` | | | | | unread |
-| PL-294 | core/updateCenter/installer.js:358 | `launchUpdaterAndConfirmStart` | | | | | unread |
-| PL-295 | core/updateCenter/installer.js:417 | `installUpdate` | | | | | unread |
-| PL-296 | core/updateCenter/installer.js:501 | `rollbackLastUpdate` | | | | | unread |
-| PL-297 | core/updateCenter/manifestClient.js:21 | `isGithubReleaseAssetApiUrl` | | | | | unread |
-| PL-298 | core/updateCenter/manifestClient.js:25 | `assertAllowedHost` | | | | | unread |
-| PL-299 | core/updateCenter/manifestClient.js:41 | `httpsGetBuffer` | | | | | unread |
-| PL-300 | core/updateCenter/manifestClient.js:79 | `fetchUrlAllowlisted` | | | | | unread |
-| PL-301 | core/updateCenter/manifestClient.js:92 | `validateManifestShape` | | | | | unread |
-| PL-302 | core/updateCenter/manifestClient.js:105 | `fetchManifest` | | | | | unread |
-| PL-303 | core/updateCenter/safety.js:50 | `normalizePackagePath` | | | | | unread |
-| PL-304 | core/updateCenter/safety.js:58 | `isBlockedDatabaseFile` | | | | | unread |
-| PL-305 | core/updateCenter/safety.js:68 | `isOperationalDataPath` | | | | | unread |
-| PL-306 | core/updateCenter/safety.js:85 | `findOperationalDataEntries` | | | | | unread |
-| PL-307 | core/updateCenter/safety.js:93 | `assertNoOperationalDataEntries` | | | | | unread |
-| PL-308 | core/updateCenter/scheduledTaskLauncher.js:57 | `quoteWindowsArg` | | | | | unread |
-| PL-309 | core/updateCenter/scheduledTaskLauncher.js:85 | `buildCommandLine` | | | | | unread |
-| PL-310 | core/updateCenter/scheduledTaskLauncher.js:91 | `taskNameForHistoryId` | | | | | unread |
-| PL-311 | core/updateCenter/scheduledTaskLauncher.js:105 | `assertSafeForCmd` | | | | | unread |
-| PL-312 | core/updateCenter/scheduledTaskLauncher.js:115 | `writeTaskWrapperScript` | | | | | unread |
-| PL-313 | core/updateCenter/scheduledTaskLauncher.js:130 | `deleteTaskWrapperScript` | | | | | unread |
-| PL-314 | core/updateCenter/scheduledTaskLauncher.js:146 | `nearFutureStartTime` | | | | | unread |
-| PL-315 | core/updateCenter/scheduledTaskLauncher.js:153 | `execFilePromise` | | | | | unread |
-| PL-316 | core/updateCenter/scheduledTaskLauncher.js:161 | `describeFailure` | | | | | unread |
-| PL-317 | core/updateCenter/scheduledTaskLauncher.js:166 | `createScheduledTask` | | | | | unread |
-| PL-318 | core/updateCenter/scheduledTaskLauncher.js:209 | `runScheduledTask` | | | | | unread |
-| PL-319 | core/updateCenter/scheduledTaskLauncher.js:222 | `deleteScheduledTask` | | | | | unread |
-| PL-320 | core/updateCenter/scheduledTaskLauncher.js:235 | `describeTaskDiagnostics` | | | | | unread |
-| PL-321 | core/updateCenter/scheduledTaskLauncher.js:306 | `launchViaScheduledTask` | | | | | unread |
-| PL-322 | core/updateCenter/signature.js:9 | `signedPayload` | | | | | unread |
-| PL-323 | core/updateCenter/signature.js:14 | `signManifest` | | | | | unread |
-| PL-324 | core/updateCenter/signature.js:20 | `configuredPublicKey` | | | | | unread |
-| PL-325 | core/updateCenter/signature.js:32 | `verifyManifest` | | | | | unread |
-| PL-326 | core/updateCenter/store.js:47 | `ensureDirs` | | | | | unread |
-| PL-327 | core/updateCenter/store.js:59 | `stripBom` | | | | | unread |
-| PL-328 | core/updateCenter/store.js:65 | `readJsonFile` | | | | | unread |
-| PL-329 | core/updateCenter/store.js:74 | `sleepSync` | | | | | unread |
-| PL-330 | core/updateCenter/store.js:78 | `replaceFileWithRetry` | | | | | unread |
-| PL-331 | core/updateCenter/store.js:95 | `writeJsonFile` | | | | | unread |
-| PL-332 | core/updateCenter/store.js:106 | `envDefaults` | | | | | unread |
-| PL-333 | core/updateCenter/store.js:119 | `envOrigin` | | | | | unread |
-| PL-334 | core/updateCenter/store.js:127 | `writeSettings` | | | | | unread |
-| PL-335 | core/updateCenter/store.js:134 | `loadSettings` | | | | | unread |
-| PL-336 | core/updateCenter/store.js:139 | `originSource` | | | | | unread |
-| PL-337 | core/updateCenter/store.js:144 | `signatureState` | | | | | unread |
-| PL-338 | core/updateCenter/store.js:151 | `publicSettings` | | | | | unread |
-| PL-339 | core/updateCenter/store.js:157 | `saveSettings` | | | | | unread |
-| PL-340 | core/updateCenter/store.js:179 | `normalizeHosts` | | | | | unread |
-| PL-341 | core/updateCenter/store.js:186 | `invalidSetting` | | | | | unread |
-| PL-342 | core/updateCenter/store.js:192 | `assertSafeServiceSettings` | | | | | unread |
-| PL-343 | core/updateCenter/store.js:207 | `normalizeLayout` | | | | | unread |
-| PL-344 | core/updateCenter/store.js:214 | `saveToken` | | | | | unread |
-| PL-345 | core/updateCenter/store.js:222 | `clearToken` | | | | | unread |
-| PL-346 | core/updateCenter/store.js:228 | `loadToken` | | | | | unread |
-| PL-347 | core/updateCenter/store.js:237 | `stagedManifest` | | | | | unread |
-| PL-348 | core/updateCenter/store.js:239 | `saveStagedManifest` | | | | | unread |
-| PL-349 | core/updateCenter/store.js:256 | `normalizeHistoryList` | | | | | unread |
-| PL-350 | core/updateCenter/store.js:262 | `listHistory` | | | | | unread |
-| PL-351 | core/updateCenter/store.js:266 | `historyEntryTime` | | | | | unread |
-| PL-352 | core/updateCenter/store.js:271 | `getHistoryEntry` | | | | | unread |
-| PL-353 | core/updateCenter/store.js:275 | `appendHistoryEntry` | | | | | unread |
-| PL-354 | core/updateCenter/store.js:283 | `updateHistoryEntry` | | | | | unread |
-| PL-355 | core/updateCenter/store.js:292 | `logFilePath` | | | | | unread |
-| PL-356 | core/updateCenter/store.js:304 | `taskWrapperPath` | | | | | unread |
-| PL-357 | core/updateCenter/store.js:318 | `sweepStaleTaskWrappers` | | | | | unread |
-| PL-358 | core/updateCenter/store.js:348 | `appendLogLine` | | | | | unread |
-| PL-359 | core/updateCenter/store.js:360 | `isProcessAlive` | | | | | unread |
-| PL-360 | core/updateCenter/store.js:377 | `findStaleInstallCandidates` | | | | | unread |
-| PL-361 | core/updateCenter/store.js:395 | `reconcileStaleInstalls` | | | | | unread |
-| PL-362 | core/updateCenter/store.js:410 | `readLogFile` | | | | | unread |
-| PL-363 | core/updateCenter/store.js:416 | `cleanupHistory` | | | | | unread |
-| PL-364 | core/updateCenter/version.js:10 | `readJson` | | | | | unread |
-| PL-365 | core/updateCenter/version.js:18 | `parseSemanticVersion` | | | | | unread |
-| PL-366 | core/updateCenter/version.js:31 | `isSemanticVersion` | | | | | unread |
-| PL-367 | core/updateCenter/version.js:35 | `comparePrerelease` | | | | | unread |
-| PL-368 | core/updateCenter/version.js:56 | `compareSemanticVersions` | | | | | unread |
-| PL-369 | core/updateCenter/version.js:66 | `evaluateVersionComparison` | | | | | unread |
-| PL-370 | core/updateCenter/version.js:79 | `readCurrentVersion` | | | | | unread |
-| PL-371 | core/updateCenter/version.js:102 | `currentVersionContract` | | | | | unread |
-| PL-372 | core/updateCenter/version.js:114 | `isNewerVersion` | | | | | unread |
+| PL-272 | core/updateCenter/downloader.js:10 | `sha256Hex`: calcula el SHA256 de un buffer | drop | | | | read |
+| PL-273 | core/updateCenter/downloader.js:18 | `downloadAndVerifyArtifact`: descarga el zip del manifiesto desde hosts permitidos (máximo 500 MB), verifica el SHA256 contra el manifiesto antes de escribir nada y lo guarda en la carpeta temporal; si no coincide falla con UPDATE_SHA256_MISMATCH | improve | | | | read |
+| PL-274 | core/updateCenter/downloader.js:36 | `extractZip`: extrae el zip verificado en la carpeta de la versión: rechaza entradas con datos operativos y rutas que escapen del destino (zip-slip) | improve | | | | read |
+| PL-275 | core/updateCenter/installer.js:60 | `defaultUpdateRoot`: raíz de actualizaciones: ajuste o CHECKLIST_UPDATE_ROOT | platform | | | | read |
+| PL-276 | core/updateCenter/installer.js:64 | `updateLayout`: disposición de carpetas: current (releases/versión) o flat (data/update-center-downloads/versión) | platform | | | | read |
+| PL-277 | core/updateCenter/installer.js:68 | `buildUpdateCheckResult`: arma el resultado de comprobación: versión actual, última versión, commit, manifiesto y comparación | improve | | | | read |
+| PL-278 | core/updateCenter/installer.js:79 | `checkForUpdate`: descarga el manifiesto con el token, comprueba la firma y devuelve el resultado; el error de firma se muestra como texto | improve | | | | read |
+| PL-279 | core/updateCenter/installer.js:91 | `releaseDirFor`: única forma de derivar la carpeta de una versión: exige versión semántica estricta porque luego se borra de forma recursiva | keep | | | | read |
+| PL-280 | core/updateCenter/installer.js:103 | `realDir`: ruta real en minúsculas para comparar carpetas | drop | | | | read |
+| PL-281 | core/updateCenter/installer.js:107 | `isRunningDir`: indica si una carpeta es la que corre la aplicación o current | keep | | | | read |
+| PL-282 | core/updateCenter/installer.js:113 | `extractInto`: reemplaza una carpeta de versión solo con una completa: extrae a .partial, mueve la anterior a .replaced y borra el zip; si falla deja lo que había | improve | | | | read |
+| PL-283 | core/updateCenter/installer.js:130 | `selectRollbackBackup`: elige la copia de respaldo más reciente cuya versión sea distinta de la que corre, para revertir | improve | | | | read |
+| PL-284 | core/updateCenter/installer.js:142 | `keepCopies`: cuántas copias conservar (5 por defecto, entre 2 y 100) por variable de entorno | platform | | | | read |
+| PL-285 | core/updateCenter/installer.js:149 | `downloadUpdate`: descarga una versión: vuelve a pedir el manifiesto y exige que coincida con lo que el usuario vio (versión y SHA256), verifica firma, rechaza descargar sobre la versión en ejecución, descarga, verifica, extrae y guarda el manifiesto preparado | improve | | | | read |
+| PL-286 | core/updateCenter/installer.js:179 | `assertInstallSettingsComplete`: comprueba que existan raíz, administrador de servicio y nombre de servicio antes de lanzar el actualizador, con valores seguros | improve | | | | read |
+| PL-287 | core/updateCenter/installer.js:193 | `resolveHealthUrl`: arma la URL de /readyz con HOST y PORT del servidor | improve | | | | read |
+| PL-288 | core/updateCenter/installer.js:201 | `resolveScriptPath`: localiza scripts/updater/run-update.ps1 o falla | drop | | | | read |
+| PL-289 | core/updateCenter/installer.js:260 | `spawnUpdaterAndConfirmStart`: lanza PowerShell directo y espera a que cree su log; ya no es la ruta de producción (el proceso moría al parar el servicio) | drop | | | | read |
+| PL-290 | core/updateCenter/installer.js:272 | `finish`: cierra la espera una sola vez | drop | | | | read |
+| PL-291 | core/updateCenter/installer.js:280 | `onError`: falla el arranque si el proceso da error | drop | | | | read |
+| PL-292 | core/updateCenter/installer.js:284 | `onExit`: falla el arranque si el proceso sale antes de crear su log | drop | | | | read |
+| PL-293 | core/updateCenter/installer.js:321 | `waitForLogFile`: espera, con límite de 8 s, a que aparezca el archivo de log como prueba de que el actualizador arrancó | improve | | | | read |
+| PL-294 | core/updateCenter/installer.js:358 | `launchUpdaterAndConfirmStart`: lanza el actualizador con una tarea programada de un solo uso (sobrevive a que se pare el servicio), confirma por el log, guarda diagnóstico si falla y limpia la tarea y el archivo .cmd | improve | | | | read |
+| PL-295 | core/updateCenter/installer.js:417 | `installUpdate`: instala: valida ajustes, versión y carpeta descargada, verifica la firma del manifiesto preparado, crea la entrada de historial 'installing', lanza el actualizador con sus parámetros y si no arranca la marca failed con el motivo | improve | | | | read |
+| PL-296 | core/updateCenter/installer.js:501 | `rollbackLastUpdate`: revierte la última actualización con el mismo actualizador en modo rollback usando la copia elegida; si no arranca queda failed | improve | | | | read |
+| PL-297 | core/updateCenter/manifestClient.js:21 | `isGithubReleaseAssetApiUrl`: reconoce la URL de la API de activos de GitHub (repositorio privado con token) | platform | | | | read |
+| PL-298 | core/updateCenter/manifestClient.js:25 | `assertAllowedHost`: exige HTTPS y host en la lista permitida (o subdominio) | keep | | | | read |
+| PL-299 | core/updateCenter/manifestClient.js:41 | `httpsGetBuffer`: descarga con HTTPS (30 s, tope de bytes), cabecera Accept exacta para GitHub, token Bearer y manejo manual de redirecciones | improve | | | | read |
+| PL-300 | core/updateCenter/manifestClient.js:79 | `fetchUrlAllowlisted`: descarga con hasta 3 redirecciones, revalidando cada destino; el token solo lo ve el host original | keep | | | | read |
+| PL-301 | core/updateCenter/manifestClient.js:92 | `validateManifestShape`: valida el manifiesto: app, versión, commit, URL del artefacto y SHA256 de 64 hex | keep | | | | read |
+| PL-302 | core/updateCenter/manifestClient.js:105 | `fetchManifest`: descarga y valida el manifiesto JSON; errores con códigos claros | improve | | | | read |
+| PL-303 | core/updateCenter/safety.js:50 | `normalizePackagePath`: normaliza una ruta de paquete (barras, puntos vacíos) | keep | | | | read |
+| PL-304 | core/updateCenter/safety.js:58 | `isBlockedDatabaseFile`: detecta archivos de base de datos y sus -wal y -shm por nombre o extensión | keep | | | | read |
+| PL-305 | core/updateCenter/safety.js:68 | `isOperationalDataPath`: detecta ruta operativa: carpeta data, uploads, logs, storage, backups, releases, current, update-cache o daemon en cualquier nivel (se ignora dentro de node_modules) o un archivo .env o de base de datos | improve | | | | read |
+| PL-306 | core/updateCenter/safety.js:85 | `findOperationalDataEntries`: lista ordenada de entradas operativas de un paquete | keep | | | | read |
+| PL-307 | core/updateCenter/safety.js:93 | `assertNoOperationalDataEntries`: rechaza un paquete que contenga datos operativos (UPDATE_PACKAGE_CONTAINS_OPERATIONAL_DATA) | keep | | | | read |
+| PL-308 | core/updateCenter/scheduledTaskLauncher.js:57 | `quoteWindowsArg`: cita un argumento según las reglas de línea de comandos de Windows | drop | | | | read |
+| PL-309 | core/updateCenter/scheduledTaskLauncher.js:85 | `buildCommandLine`: arma la línea de comandos de ejecutable y argumentos | drop | | | | read |
+| PL-310 | core/updateCenter/scheduledTaskLauncher.js:91 | `taskNameForHistoryId`: nombre único de la tarea programada por id de historial | drop | | | | read |
+| PL-311 | core/updateCenter/scheduledTaskLauncher.js:105 | `assertSafeForCmd`: rechaza líneas con %, saltos de línea u operadores de cmd.exe fuera de comillas | improve | | | | read |
+| PL-312 | core/updateCenter/scheduledTaskLauncher.js:115 | `writeTaskWrapperScript`: escribe la línea larga en un .cmd corto porque schtasks limita /TR a 261 caracteres | drop | | | | read |
+| PL-313 | core/updateCenter/scheduledTaskLauncher.js:130 | `deleteTaskWrapperScript`: borra el .cmd sin fallar si está en uso | drop | | | | read |
+| PL-314 | core/updateCenter/scheduledTaskLauncher.js:146 | `nearFutureStartTime`: hora de inicio unos 30 s en el futuro que schtasks exige aunque se ejecute enseguida | drop | | | | read |
+| PL-315 | core/updateCenter/scheduledTaskLauncher.js:153 | `execFilePromise`: ejecuta un programa con 15 s de límite y devuelve error y salidas | drop | | | | read |
+| PL-316 | core/updateCenter/scheduledTaskLauncher.js:161 | `describeFailure`: extrae el mensaje de error de schtasks | drop | | | | read |
+| PL-317 | core/updateCenter/scheduledTaskLauncher.js:166 | `createScheduledTask`: crea la tarea de una sola vez con /RU SYSTEM explícito (sin él Task Scheduler la registraba como cuenta de máquina y no la lanzaba, evento 332) | drop | | | | read |
+| PL-318 | core/updateCenter/scheduledTaskLauncher.js:209 | `runScheduledTask`: lanza la tarea con schtasks /Run | drop | | | | read |
+| PL-319 | core/updateCenter/scheduledTaskLauncher.js:222 | `deleteScheduledTask`: borra la definición de la tarea sin afectar el proceso ya lanzado | drop | | | | read |
+| PL-320 | core/updateCenter/scheduledTaskLauncher.js:235 | `describeTaskDiagnostics`: recoge diagnóstico (si existe el .cmd, consulta /Query /V, último resultado y pista del evento 332) cuando el actualizador no arranca | drop | | | | read |
+| PL-321 | core/updateCenter/scheduledTaskLauncher.js:306 | `launchViaScheduledTask`: escribe el .cmd, crea y lanza la tarea y limpia si algo falla; devuelve si se ordenó el arranque | drop | | | | read |
+| PL-322 | core/updateCenter/signature.js:9 | `signedPayload`: carga firmada: etiqueta de versión, app, versión, commit, SHA256 en minúsculas y URL del artefacto | keep | | | | read |
+| PL-323 | core/updateCenter/signature.js:14 | `signManifest`: firma un manifiesto con clave privada Ed25519 (solo donde se construyen las versiones) | keep | | | | read |
+| PL-324 | core/updateCenter/signature.js:20 | `configuredPublicKey`: lee la clave pública Ed25519 de CHECKLIST_UPDATE_PUBLIC_KEY (base64 DER); si no es válida se detienen las actualizaciones en vez de apagar la verificación | keep | | | | read |
+| PL-325 | core/updateCenter/signature.js:32 | `verifyManifest`: verifica la firma: verified, not-required si no hay clave, o falla con firma ausente o inválida | improve | | | | read |
+| PL-326 | core/updateCenter/store.js:47 | `ensureDirs`: crea las carpetas de datos, logs y wrappers | drop | | | | read |
+| PL-327 | core/updateCenter/store.js:59 | `stripBom`: quita el BOM inicial de un JSON | keep | | | | read |
+| PL-328 | core/updateCenter/store.js:65 | `readJsonFile`: lee un JSON: si falta es instalación nueva; si está dañado falla sin borrar nada (UPDATE_STORE_CORRUPT) | keep | | | | read |
+| PL-329 | core/updateCenter/store.js:74 | `sleepSync`: espera síncrona | drop | | | | read |
+| PL-330 | core/updateCenter/store.js:78 | `replaceFileWithRetry`: reemplaza un archivo con reintentos ante EPERM o EACCES (antivirus u otro proceso) | drop | | | | read |
+| PL-331 | core/updateCenter/store.js:95 | `writeJsonFile`: escribe un JSON de forma atómica (archivo temporal y renombrado) | keep | | | | read |
+| PL-332 | core/updateCenter/store.js:106 | `envDefaults`: valores por defecto desde variables de entorno (administrador de servicio, nombre, raíz, disposición); lo guardado manda | platform | | | | read |
+| PL-333 | core/updateCenter/store.js:119 | `envOrigin`: origen de actualización desde .env: URL del manifiesto y hosts permitidos (nadie puede cambiarlos desde la aplicación) | keep | | | | read |
+| PL-334 | core/updateCenter/store.js:127 | `writeSettings`: guarda ajustes sin copiar el origen del .env al archivo | improve | | | | read |
+| PL-335 | core/updateCenter/store.js:134 | `loadSettings`: carga ajustes: defaults, .env, guardado y origen del .env | improve | | | | read |
+| PL-336 | core/updateCenter/store.js:139 | `originSource`: indica de dónde viene el origen (env, saved o none) | drop | | | | read |
+| PL-337 | core/updateCenter/store.js:144 | `signatureState`: estado de firma: required, off o invalid-key | keep | | | | read |
+| PL-338 | core/updateCenter/store.js:151 | `publicSettings`: vista pública de ajustes sin el token cifrado, solo si hay token | keep | | | | read |
+| PL-339 | core/updateCenter/store.js:157 | `saveSettings`: guarda ajustes: el origen está fijo, valida administrador de servicio, nombre y raíz solo lo que cambió | improve | | | | read |
+| PL-340 | core/updateCenter/store.js:179 | `normalizeHosts`: normaliza una lista de hosts | drop | | | | read |
+| PL-341 | core/updateCenter/store.js:186 | `invalidSetting`: error de ajuste inválido | drop | | | | read |
+| PL-342 | core/updateCenter/store.js:192 | `assertSafeServiceSettings`: valida que administrador de servicio sea nssm, pm2, windows-service o custom; nombre seguro; raíz absoluta sin caracteres de cmd (se ejecuta como SYSTEM) | improve | | | | read |
+| PL-343 | core/updateCenter/store.js:207 | `normalizeLayout`: normaliza la disposición current o flat | platform | | | | read |
+| PL-344 | core/updateCenter/store.js:214 | `saveToken`: guarda el token de GitHub cifrado | improve | | | | read |
+| PL-345 | core/updateCenter/store.js:222 | `clearToken`: borra el token | keep | | | | read |
+| PL-346 | core/updateCenter/store.js:228 | `loadToken`: lee y descifra el token | keep | | | | read |
+| PL-347 | core/updateCenter/store.js:237 | `stagedManifest`: manifiesto que dio origen a cada carpeta descargada (la instalación se comprueba contra él, nunca contra el navegador) | keep | | | | read |
+| PL-348 | core/updateCenter/store.js:239 | `saveStagedManifest`: guarda u olvida el manifiesto preparado de una versión | keep | | | | read |
+| PL-349 | core/updateCenter/store.js:256 | `normalizeHistoryList`: normaliza un historial (arreglo, objeto suelto tras edición a mano, o vacío) | drop | | | | read |
+| PL-350 | core/updateCenter/store.js:262 | `listHistory`: lista el historial de actualizaciones | keep | | | | read |
+| PL-351 | core/updateCenter/store.js:266 | `historyEntryTime`: fecha de una entrada del historial | drop | | | | read |
+| PL-352 | core/updateCenter/store.js:271 | `getHistoryEntry`: busca una entrada por id | keep | | | | read |
+| PL-353 | core/updateCenter/store.js:275 | `appendHistoryEntry`: agrega una entrada al inicio del historial con tope de 200 | keep | | | | read |
+| PL-354 | core/updateCenter/store.js:283 | `updateHistoryEntry`: actualiza una entrada del historial | keep | | | | read |
+| PL-355 | core/updateCenter/store.js:292 | `logFilePath`: ruta segura del log de una actualización (id limpio y dentro de la carpeta) | keep | | | | read |
+| PL-356 | core/updateCenter/store.js:304 | `taskWrapperPath`: ruta del .cmd de la tarea | drop | | | | read |
+| PL-357 | core/updateCenter/store.js:318 | `sweepStaleTaskWrappers`: borra .cmd viejos de más de una hora | drop | | | | read |
+| PL-358 | core/updateCenter/store.js:348 | `appendLogLine`: agrega una línea con hora al log de una actualización (rastro cuando la aplicación no pudo iniciar el actualizador) | keep | | | | read |
+| PL-359 | core/updateCenter/store.js:360 | `isProcessAlive`: comprueba si un PID sigue vivo (puede reutilizarse) | drop | | | | read |
+| PL-360 | core/updateCenter/store.js:377 | `findStaleInstallCandidates`: encuentra instalaciones atascadas en installing más de 15 min sin proceso ni log | improve | | | | read |
+| PL-361 | core/updateCenter/store.js:395 | `reconcileStaleInstalls`: marca esas instalaciones como failed con motivo, deja rastro en el log y sin reversión disponible | improve | | | | read |
+| PL-362 | core/updateCenter/store.js:410 | `readLogFile`: lee el log de una actualización | keep | | | | read |
+| PL-363 | core/updateCenter/store.js:416 | `cleanupHistory`: limpia historial: todo o anterior a N días, y opcionalmente sus logs; las copias de respaldo no se tocan | improve | | | | read |
+| PL-364 | core/updateCenter/version.js:10 | `readJson`: lee un JSON o null | drop | | | | read |
+| PL-365 | core/updateCenter/version.js:18 | `parseSemanticVersion`: interpreta una versión semántica con prerelease | keep | | | | read |
+| PL-366 | core/updateCenter/version.js:31 | `isSemanticVersion`: indica si un texto es versión semántica estricta | keep | | | | read |
+| PL-367 | core/updateCenter/version.js:35 | `comparePrerelease`: compara prereleases según semver | keep | | | | read |
+| PL-368 | core/updateCenter/version.js:56 | `compareSemanticVersions`: compara dos versiones: -1, 0, 1 o null si no son comparables | keep | | | | read |
+| PL-369 | core/updateCenter/version.js:66 | `evaluateVersionComparison`: estado de comparación: current-version-unknown, latest-version-unknown, update-available, local-newer o up-to-date | keep | | | | read |
+| PL-370 | core/updateCenter/version.js:79 | `readCurrentVersion`: versión actual: manda package.json; VERSION.json (generado por CI) da build, commit, rama y fecha solo si coincide la versión | improve | | | | read |
+| PL-371 | core/updateCenter/version.js:102 | `currentVersionContract`: campos currentVersion, build, commit, rama, fecha y origen para la interfaz | improve | | | | read |
+| PL-372 | core/updateCenter/version.js:114 | `isNewerVersion`: indica si la versión más nueva es mayor | drop | | | | read |
 | PL-373 | routes/auth.js:21 | `friendlyAdError` | | | | | unread |
 | PL-374 | routes/auth.js:38 | `loadAdConfig` | | | | | unread |
 | PL-375 | routes/auth.js:42 | `escapeFilter` | | | | | unread |
@@ -1012,3 +1012,9 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | PL-909 | core/retentionManager.js:8 | `retención por defecto`: auditoría 365 días, métricas 30, alertas 180, rotación a 25 MB, cada 60 min; configurable solo por variables de entorno | improve | | | | read |
 | PL-910 | core/sessionStore.js:203 | `sin revocación por usuario`: no hay forma de cerrar todas las sesiones de un usuario o de una organización; solo la guarda de usuario las invalida cuando las vuelve a leer | improve | | | | read |
 | PL-911 | core/trustProxy.js:5 | `confianza por defecto`: solo el propio equipo (loopback) puede poner X-Forwarded-For | keep | | | | read |
+| PL-912 | core/updateCenter/installer.js:1 | `diseño de V7 para instalar`: el proceso Node nunca reemplaza sus propios archivos; entrega a un script externo de PowerShell que para el servicio, respalda, reemplaza, arranca, prueba y revierte (V8 despliega un artefacto firmado, ver fase 2 del plan) | platform | | | | read |
+| PL-913 | core/updateCenter/safety.js:37 | `daemon` en la lista negra: un incidente real borró la carpeta del servicio de Windows al desplegar con /MIR; el artefacto jamás debe incluir carpetas del anfitrión | keep | | | | read |
+| PL-914 | core/updateCenter/scheduledTaskLauncher.js:1 | `principio`: el actualizador debe sobrevivir a que se pare el servicio que lo lanzó; en V8 el proceso de actualización es externo y firmado, no una tarea programada como SYSTEM armada desde Node (el servicio sigue corriendo como SYSTEM, tarea abierta aparte) | platform | | | | read |
+| PL-915 | core/updateCenter/signature.js:1 | `firma opcional en V7`: sin clave pública solo se comprueba el checksum; V8 debe exigir firma siempre | improve | | | | read |
+| PL-916 | core/updateCenter/store.js:17 | `datos del Update Center`: ajustes, historial (200), manifiestos preparados y logs viven en archivos JSON propios (no en la base); en V8 van a la base de datos y a la tabla de auditoría | improve | | | | read |
+| PL-917 | core/updateCenter/store.js:39 | `hosts permitidos por defecto`: dominios de GitHub (api, github, objetos, release-assets, codeload, raw); cualquier otro lo añade el dueño del servidor en el .env | platform | | | | read |
