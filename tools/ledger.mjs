@@ -123,7 +123,7 @@ function check(ledger, done) {
     if (row.status !== 'unread' && row.status !== 'read' && !DECISIONS.includes(row.decision)) problems.push(`${at}: decision must be one of ${DECISIONS.join(', ')}`);
     if (row.status !== 'unread' && row.status !== 'read' && !['yes', 'eng'].includes(row.approved)) problems.push(`${at}: decided without Approved = yes (owner) or eng (the engineer's call)`);
     if (row.v8) {
-      const refs = [...row.v8.matchAll(/([\w@./-]+\.(?:ts|tsx|sql|md|mjs|json|css|ps1|cmd|js)):?(\d+)?/g)];
+      const refs = [...row.v8.matchAll(/([\w@./-]+\.(?:tsx|ts|sql|md|mjs|json|css|ps1|cmd|js)):?(\d+)?/g)];
       if (!refs.length) problems.push(`${at}: V8 cell names no file (write path or path:line)`);
       for (const [, file, line] of refs) {
         if (!existsSync(file)) { problems.push(`${at}: V8 file ${file} does not exist`); continue; }
