@@ -35,15 +35,37 @@ export function respellings(keys: Iterable<string>): (old: string) => string | n
   };
 }
 
-export function hostMatcher(assets: Pick<Asset, 'key' | 'ip'>[]): (ip: string, hostname: string) => string {
+export type MatchMethod = 'name' | 'address' | 'alias' | 'review' | 'none';
+
+/**
+ * Which device a scanned host is, and how that was decided, strongest evidence first: its name, an address only one device
+ * holds as its own, an address only one device holds as another of its addresses. When two devices claim it, or a name and
+ * an address point to different devices, it is "review": a person decides, nothing is guessed.
+ */
+export function matchHost(assets: Pick<Asset, 'key' | 'ip'>[] & { ips?: string[] }[]): (ip: string, hostname: string) => { key: string; method: MatchMethod } {
   const names = new Set(assets.map((asset) => asset.key));
-  const byIp = new Map<string, string | null>();
-  for (const asset of assets) if (asset.ip) byIp.set(asset.ip, byIp.has(asset.ip) ? null : asset.key);
+  const claims = (pick: (asset: (typeof assets)[number]) => string[]) => {
+    const map = new Map<string, string[]>();
+    for (const asset of assets) for (const ip of new Set(pick(asset))) map.set(ip, [...(map.get(ip) ?? []), asset.key]);
+    return map;
+  };
+  const primary = claims((asset) => (asset.ip ? [asset.ip] : []));
+  const aliases = claims((asset) => asset.ips ?? []);
   return (ip, hostname) => {
     const name = normalizeName(hostname);
-    if (name && names.has(name)) return name;
-    return byIp.get(ip) ?? `ip:${ip}`;
+    const owners = primary.get(ip) ?? [];
+    if (name && names.has(name)) return { key: name, method: 'name' };
+    if (owners.length === 1) return { key: owners[0]!, method: 'address' };
+    if (owners.length > 1) return { key: `ip:${ip}`, method: 'review' };
+    const others = aliases.get(ip) ?? [];
+    if (others.length === 1) return { key: others[0]!, method: 'alias' };
+    return { key: `ip:${ip}`, method: others.length > 1 ? 'review' : 'none' };
   };
+}
+
+export function hostMatcher(assets: Pick<Asset, 'key' | 'ip'>[] & { ips?: string[] }[]): (ip: string, hostname: string) => string {
+  const match = matchHost(assets);
+  return (ip, hostname) => match(ip, hostname).key;
 }
 
 export interface Outcome {

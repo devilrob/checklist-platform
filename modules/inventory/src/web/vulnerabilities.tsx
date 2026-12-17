@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { BUCKETS, type CoveragePage, type CoverageState, COVERAGE_STATES, type FindingDetail, type FindingPage, type FindingView, type ReportInfo } from '../model.js';
 import type { Analytics } from '../analytics.js';
 import { Bars, Trend } from './charts.js';
+import { SCOPES } from '../scanner-health.js';
 import { Problem, ReportLink, Tabs, when } from './common.js';
 
 const KEY = ['inventory', 'vulns'];
@@ -272,10 +273,39 @@ function Coverage() {
       {data && data.unmatched.length > 0 && (
         <details>
           <summary>{t('inventory.vulns.unmatched')} ({data.unmatched.length})</summary>
-          <ul className="list-disc pl-5">{data.unmatched.map((host) => <li key={host.ip}>{host.ip} {host.hostname}</li>)}</ul>
+          <ul className="list-disc pl-5">{data.unmatched.map((host) => <li key={host.ip}>{host.ip} {host.hostname}{host.reason === 'review' ? ` — ${t('inventory.vulns.reviewMatch')}` : ''}</li>)}</ul>
         </details>
       )}
     </section>
+  );
+}
+
+interface CoverageTrendView { days: number; points: { at: string; percent: number | null; byScope: Record<string, number | null> }[]; change: number | null; warning: boolean }
+
+/** The share of the inventory with a valid scan, over a range chosen here. */
+function CoverageTrendCard() {
+  const { t, i18n } = useTranslation();
+  const [days, setDays] = useState(90);
+  const data = useQuery({ queryKey: [...KEY, 'coverage-trend', days], queryFn: () => api<CoverageTrendView>('GET', `${base}/coverage-trend?days=${days}`) });
+  const trend = data.data;
+  const scopes = SCOPES.filter((scope) => trend?.points.some((point) => point.byScope[scope] != null));
+  return (
+    <div className="space-y-2">
+      <h3 className="font-semibold">{t('inventory.vulns.coverageTrend.title')}</h3>
+      <Select label={t('inventory.vulns.coverageTrend.range')} value={String(days)} onChange={(event) => setDays(Number(event.target.value))}>
+        {[7, 30, 90, 180, 365].map((option) => <option key={option} value={option}>{t('inventory.vulns.coverageTrend.lastDays', { count: option })}</option>)}
+      </Select>
+      <Problem error={data.error} />
+      {trend && trend.points.length === 0 && <p>{t('inventory.vulns.coverageTrend.none')}</p>}
+      {trend && trend.change !== null && <p className={trend.warning ? 'font-medium' : ''}>{t('inventory.vulns.coverageTrend.change', { value: trend.change > 0 ? `+${trend.change}` : trend.change })}{trend.warning ? ` — ${t('inventory.vulns.coverageTrend.warning')}` : ''}</p>}
+      {trend && trend.points.length > 0 && (
+        <Table headings={[t('inventory.vulns.coverageTrend.date'), t('inventory.vulns.coverageTrend.all'), ...scopes.map((scope) => t(`inventory.vulns.scopes.${scope}`))]}>
+          {trend.points.map((point) => (
+            <tr key={point.at}><td>{when(point.at, i18n.language)}</td><td>{point.percent ?? '—'}%</td>{scopes.map((scope) => <td key={scope}>{point.byScope[scope] ?? '—'}{point.byScope[scope] != null ? '%' : ''}</td>)}</tr>
+          ))}
+        </Table>
+      )}
+    </div>
   );
 }
 
@@ -289,6 +319,7 @@ function Analysis() {
       <Problem error={data.error} />
       {analytics && (
         <>
+          <CoverageTrendCard />
           <h3 className="font-semibold">{t('inventory.vulns.trend')}</h3>
           {analytics.trend.length === 0 ? <p>{t('inventory.vulns.noReports')}</p> : <Trend points={analytics.trend} />}
           <Bars title={t('inventory.vulns.aging')} items={[

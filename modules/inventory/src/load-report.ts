@@ -4,6 +4,7 @@ import { hostsComplete, type ScanReport } from './greenbone.js';
 import { hostMatcher, reconcile } from './reconcile.js';
 import { scanReports } from './schema.js';
 import { loadAssets, readSettings } from './store.js';
+import { recordCoverage } from './coverage-trend.js';
 
 export type LoadedReport = { row: typeof scanReports.$inferSelect; alreadyLoaded: boolean };
 
@@ -30,5 +31,6 @@ export async function loadReport(db: Db, orgId: string, report: ScanReport, file
     const [done] = await tx.update(scanReports).set({ outcome }).where(and(eq(scanReports.id, row.id), eq(scanReports.orgId, orgId))).returning();
     return done!;
   });
+  if (saved) await recordCoverage(db, orgId, saved.id, saved.scanEnd);
   return saved ? { row: saved, alreadyLoaded: false } : null;
 }

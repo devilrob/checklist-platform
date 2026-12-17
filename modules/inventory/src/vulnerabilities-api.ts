@@ -16,6 +16,7 @@ import { MAX_FILE_BYTES, Refused } from './readers.js';
 import { loadReport } from './load-report.js';
 import { findingEvents, findings, scanReports } from './schema.js';
 import { coverageOf } from './coverage.js';
+import { coverageTrend } from './coverage-trend.js';
 import { loadAssets, readSettings } from './store.js';
 
 interface UploadRequest {
@@ -250,6 +251,13 @@ export class VulnerabilitiesController {
       await audit(tx, { orgId: session.orgId, actor: session.email, action: `inventory.finding.risk.${decision}`, target: id, detail: { requestedBy: row.risk.requestedBy }, requestId });
     });
     return this.detail(id, session);
+  }
+
+  /** How much of the inventory had a valid scan over time, read from what was written when each report was loaded. */
+  @Get('coverage-trend')
+  @Permission('inventory.vulns.read')
+  coverageTrend(@Session() session: CurrentSession, @Query('days') days?: string) {
+    return coverageTrend(this.db, session.orgId, Number(days));
   }
 
   /** Which inventory devices the reports looked at, and which nobody has scanned. */

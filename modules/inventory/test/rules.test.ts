@@ -3,6 +3,7 @@ import type { Asset } from '../src/model.js';
 import { placeholderReason } from '../src/note-quality.js';
 import { actionFor, healthOf, median, scopeOf } from '../src/scanner-health.js';
 import { coverageSheet, exceptionsSheet } from '../src/coverage-sheets.js';
+import { matchHost } from '../src/reconcile.js';
 import { monthlyName } from '../src/report-name.js';
 import { detectSource } from '../src/source-detector.js';
 import { suggestNote } from '../src/suggest-note.js';
@@ -119,5 +120,27 @@ describe('the coverage sheets', () => {
     const { rows } = exceptionsSheet([row('A', 'server', 'clean'), row('B', 'server', 'not_scanned'), row('C', 'workstation', 'unknown'), row('D', 'workstation', 'stale'), row('E', 'server', 'not_scanned', '')]);
     expect(rows.map((entry) => [entry[0], entry[1]])).toEqual([['No evidence in any report', 'B'], ['No evidence in any report', 'E'], ['Old evidence', 'D'], ['Report incomplete', 'C']]);
     expect(rows.find((entry) => entry[1] === 'E')![5]).toBe('It has no address: fix it first');
+  });
+});
+
+describe('which device a scanned host is', () => {
+  const devices = [
+    { key: 'A', ip: '10.0.0.1', ips: ['10.0.0.1', '10.0.0.101'] }, { key: 'B', ip: '10.0.0.2', ips: ['10.0.0.2'] },
+    { key: 'C', ip: '10.0.0.3', ips: ['10.0.0.3', '10.0.5.5'] }, { key: 'D', ip: '10.0.0.4', ips: ['10.0.0.4', '10.0.5.5'] }, { key: 'E', ip: '10.0.0.9', ips: ['10.0.0.9'] }, { key: 'F', ip: '10.0.0.9', ips: ['10.0.0.9'] },
+  ];
+  const match = matchHost(devices);
+
+  it('goes by name, then by an address one device holds, then by an address it holds as another of its own', () => {
+    expect(match('10.9.9.9', 'a')).toEqual({ key: 'A', method: 'name' });
+    expect(match('10.0.0.2', 'other')).toEqual({ key: 'B', method: 'address' });
+    expect(match('10.0.0.101', '')).toEqual({ key: 'A', method: 'alias' });
+    expect(match('10.8.8.8', 'zzz')).toEqual({ key: 'ip:10.8.8.8', method: 'none' });
+  });
+
+  it('asks for a review instead of guessing when two devices could be it', () => {
+    expect(match('10.0.0.9', '')).toEqual({ key: 'ip:10.0.0.9', method: 'review' });
+    expect(match('10.0.5.5', '')).toEqual({ key: 'ip:10.0.5.5', method: 'review' });
+    // A name still settles it.
+    expect(match('10.0.0.9', 'e')).toEqual({ key: 'E', method: 'name' });
   });
 });

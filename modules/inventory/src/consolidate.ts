@@ -106,6 +106,7 @@ export function consolidate(inputs: SourceInput[], settings: Settings, now = Dat
       assetClass: kind.assetClass, subClass: kind.subClass, matrixKey: kind.matrixKey, isServer: kind.isServer, evidence: kind.evidence, confidence: kind.confidence,
       expected, missing: expected.filter((column) => !present(column)), staleIn,
       user: first('user'), model: first('model'), serial: first('serial'), network,
+      ips: [...new Set(Object.values(records).flatMap((record) => record?.ips ?? []))],
     });
   }
   // The most complete devices first, then by name: a stable order, so a page does not shuffle between reads.

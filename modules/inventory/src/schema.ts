@@ -141,3 +141,16 @@ export const noteRevisions = pgTable('inventory_note_revisions', {
   updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull(),
   supersededAt: timestamp('superseded_at', { withTimezone: true, mode: 'date' }).notNull(),
 }, (table) => [uniqueIndex('inventory_note_revisions_key').on(table.orgId, table.noteKey, table.revision)]);
+
+/** How much of the inventory had a valid scan each time the coverage was judged: the trend is read from these, never recomputed from today's data. */
+export const coverageSnapshots = pgTable('inventory_coverage_snapshots', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  at: timestamp('at', { withTimezone: true, mode: 'date' }).notNull(),
+  /** The report that caused it, so the same report never writes two. */
+  reportId: uuid('report_id'),
+  /** Devices and devices with a valid scan, overall and by kind of device. */
+  total: integer('total').notNull(),
+  covered: integer('covered').notNull(),
+  byScope: jsonb('by_scope').$type<Record<string, { total: number; covered: number }>>().notNull(),
+}, (table) => [uniqueIndex('inventory_coverage_snapshots_report').on(table.orgId, table.reportId), index('inventory_coverage_snapshots_at').on(table.orgId, table.at)]);
