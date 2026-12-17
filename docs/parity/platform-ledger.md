@@ -6,7 +6,7 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 
 | File | Lines | Read ranges | State |
 |---|---|---|---|
-| server.js | 1182 | | unread |
+| server.js | 1182 | 1-400,401-800,801-1182 | read |
 | core/adDirectoryProvider.js | 108 | | unread |
 | core/adSecondFactor.js | 32 | | unread |
 | core/alertEngine.js | 224 | | unread |
@@ -101,49 +101,49 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 
 | ID | V7 (file:line) | What it does | Decision | Approved | V8 | Test | Status |
 |---|---|---|---|---|---|---|---|
-| PL-001 | server.js:112 | `retentionFiles` | | | | | unread |
-| PL-002 | server.js:125 | `mustStrongSecret` | | | | | unread |
-| PL-003 | server.js:137 | `getConfig` | | | | | unread |
-| PL-004 | server.js:145 | `getAuthUser` | | | | | unread |
-| PL-005 | server.js:149 | `getRequestId` | | | | | unread |
-| PL-006 | server.js:154 | `getCorrelationId` | | | | | unread |
-| PL-007 | server.js:159 | `getInlineScriptHashes` | | | | | unread |
-| PL-008 | server.js:163 | `visit` | | | | | unread |
-| PL-009 | server.js:200 | `createInlineScriptHashProvider` | | | | | unread |
-| PL-010 | server.js:204 | `computeSignature` | | | | | unread |
-| PL-011 | server.js:206 | `visit` | | | | | unread |
-| PL-012 | server.js:245 | `coreHealth` | | | | | unread |
-| PL-013 | server.js:269 | `getModuleApiBases` | | | | | unread |
-| PL-014 | server.js:278 | `getModuleCsrfBases` | | | | | unread |
-| PL-015 | server.js:285 | `isModuleApiRequest` | | | | | unread |
-| PL-016 | server.js:307 | `logModuleFlag` | | | | | unread |
-| PL-017 | server.js:315 | `registerEnabledModule` | | | | | unread |
-| PL-018 | server.js:558 | `csrfJsonHandler` | | | | | unread |
-| PL-019 | server.js:564 | `requireAuthenticatedForCsrf` | | | | | unread |
-| PL-020 | server.js:571 | `GET /api/csrf` | | | | | unread |
-| PL-021 | server.js:574 | `applyCsrfForMutations` | | | | | unread |
-| PL-022 | server.js:613 | `GET /setup.html` | | | | | unread |
-| PL-023 | server.js:645 | `disabledModuleHandler` | | | | | unread |
-| PL-024 | server.js:672 | `safeDecodePath` | | | | | unread |
-| PL-025 | server.js:720 | `GET /favicon.ico` | | | | | unread |
-| PL-026 | server.js:884 | `GET /api/whoami` | | | | | unread |
-| PL-027 | server.js:893 | `GET /api/system/modules` | | | | | unread |
-| PL-028 | server.js:908 | `GET /api/system/metrics` | | | | | unread |
-| PL-029 | server.js:916 | `GET /api/system/db-inventory` | | | | | unread |
-| PL-030 | server.js:925 | `GET /api/system/csrf-strategy` | | | | | unread |
-| PL-031 | server.js:930 | `GET /api/system/audit-log` | | | | | unread |
-| PL-032 | server.js:951 | `GET /api/system/alerts` | | | | | unread |
-| PL-033 | server.js:956 | `POST /api/system/alerts/:id/ack` | | | | | unread |
-| PL-034 | server.js:964 | `POST /api/system/alerts/:id/resolve` | | | | | unread |
-| PL-035 | server.js:972 | `GET /api/system/metrics/history` | | | | | unread |
-| PL-036 | server.js:985 | `GET /api/system/retention/status` | | | | | unread |
-| PL-037 | server.js:990 | `POST /api/system/retention/run` | | | | | unread |
-| PL-038 | server.js:997 | `GET /api/system/dependency-graph` | | | | | unread |
-| PL-039 | server.js:1002 | `GET /api/system/overview` | | | | | unread |
-| PL-040 | server.js:1073 | `GET /health` | | | | | unread |
-| PL-041 | server.js:1079 | `GET /healthz` | | | | | unread |
-| PL-042 | server.js:1083 | `GET /readyz` | | | | | unread |
-| PL-043 | server.js:1120 | `sealTwoFactorSecrets` | | | | | unread |
+| PL-001 | server.js:112 | `retentionFiles`: lista los archivos que poda la retención: auditoría, historial de métricas y alertas (estas se compactan), cada uno con sus días por defecto | improve | | | | read |
+| PL-002 | server.js:125 | `mustStrongSecret`: termina el proceso si SESSION_SECRET falta, tiene menos de 64 caracteres o contiene chang, secret, default o test; la misma clave cifra los secretos guardados | improve | | | | read |
+| PL-003 | server.js:137 | `getConfig`: nombre del proyecto desde data/config.json (por defecto "Checklist Pro") y estrategia de acceso fija en local | improve | | | | read |
+| PL-004 | server.js:145 | `getAuthUser`: usuario de la sesión o de req.user | keep | | | | read |
+| PL-005 | server.js:149 | `getRequestId`: toma x-request-id si viene, si no genera un UUID (sin validar su forma) | improve | | | | read |
+| PL-006 | server.js:154 | `getCorrelationId`: toma x-correlation-id, o x-request-id, o el id de la petición | keep | | | | read |
+| PL-007 | server.js:159 | `getInlineScriptHashes`: recorre public/ y calcula el hash sha256 de cada script inline de los .html para la política CSP, normalizando CRLF | drop | | | | read |
+| PL-008 | server.js:163 | `visit`: recorrido recursivo de carpetas dentro del cálculo de hashes de scripts inline | drop | | | | read |
+| PL-009 | server.js:200 | `createInlineScriptHashProvider`: caché de hashes CSP con firma por mtime y tamaño de los .html; recalcula si cambia; ante error devuelve el último conjunto bueno | drop | | | | read |
+| PL-010 | server.js:204 | `computeSignature`: firma de los .html (ruta, mtime, tamaño) para saber si hay que recalcular hashes | drop | | | | read |
+| PL-011 | server.js:206 | `visit`: recorrido recursivo auxiliar de la firma | drop | | | | read |
+| PL-012 | server.js:245 | `coreHealth`: estado healthy o degraded según: servidor, carpeta data y uploads con lectura y escritura, base de datos (SELECT 1) y si existe PUBLIC_BASE_URL o ALLOWED_HOSTS | improve | | | | read |
+| PL-013 | server.js:269 | `getModuleApiBases`: bases de API de los módulos registrados distintas de /api | drop | | | | read |
+| PL-014 | server.js:278 | `getModuleCsrfBases`: bases (ruta o API) de cada módulo para aplicarles CSRF | drop | | | | read |
+| PL-015 | server.js:285 | `isModuleApiRequest`: decide si una petición es de API de módulo para saltarse el parser JSON global (los módulos traen el suyo) | drop | | | | read |
+| PL-016 | server.js:307 | `logModuleFlag`: registra en el log si cada módulo está activo o no, con su variable de entorno | improve | | | | read |
+| PL-017 | server.js:315 | `registerEnabledModule`: monta un módulo solo si su variable de entorno lo activa; un módulo desconocido lanza error; activar uno nuevo exige reiniciar | improve | | | | read |
+| PL-018 | server.js:558 | `csrfJsonHandler`: responde el token CSRF como csrfToken y token, sin caché | keep | | | | read |
+| PL-019 | server.js:564 | `requireAuthenticatedForCsrf`: 401 si no hay usuario ni sesión de alta inicial (onboarding) | keep | | | | read |
+| PL-020 | server.js:571 | `GET /api/csrf`: GET /api/csrf y GET <base>/csrf de cada módulo: entregan el token a quien tenga sesión | keep | | | | read |
+| PL-021 | server.js:574 | `applyCsrfForMutations`: GET, HEAD y OPTIONS pasan; el login queda exento; toda otra mutación bajo /api y bajo las rutas de módulos valida CSRF | keep | | | | read |
+| PL-022 | server.js:613 | `GET /setup.html`: sirve setup.html solo con sesión de alta inicial; si no, redirige a / | keep | | | | read |
+| PL-023 | server.js:645 | `disabledModuleHandler`: 403 con JSON {code MODULE_DISABLED} para API, o una página HTML "Module disabled" para el navegador | improve | | | | read |
+| PL-024 | server.js:672 | `safeDecodePath`: decodifica la ruta con tolerancia a errores (solo la usa la compuerta de la página de Printer PIN) | drop | | | | read |
+| PL-025 | server.js:720 | `GET /favicon.ico`: favicon desde logoWeb de data/config.json (ruta absoluta o archivo de public) o el logo de la empresa por defecto | improve | | | | read |
+| PL-026 | server.js:884 | `GET /api/whoami`: modo local, nombre del proyecto, usuario de la sesión y sus grupos | improve | | | | read |
+| PL-027 | server.js:893 | `GET /api/system/modules`: solo admin: lista de módulos con su salud; registra métricas de salud | improve | | | | read |
+| PL-028 | server.js:908 | `GET /api/system/metrics`: solo admin: instantánea de métricas, sin caché | keep | | | | read |
+| PL-029 | server.js:916 | `GET /api/system/db-inventory`: solo admin: inventario de bases SQLite y de archivos JSON que persisten datos | drop | | | | read |
+| PL-030 | server.js:925 | `GET /api/system/csrf-strategy`: solo admin: estrategia CSRF activa y su adaptador | drop | | | | read |
+| PL-031 | server.js:930 | `GET /api/system/audit-log`: solo admin: consulta la auditoría con límite, acción, módulo, resultado y desde; audita su propio acceso | improve | | | | read |
+| PL-032 | server.js:951 | `GET /api/system/alerts`: solo admin: lista alertas y resumen | improve | | | | read |
+| PL-033 | server.js:956 | `POST /api/system/alerts/:id/ack`: solo admin: reconoce una alerta (actor de la sesión), 404 si no existe, audita | keep | | | | read |
+| PL-034 | server.js:964 | `POST /api/system/alerts/:id/resolve`: solo admin: resuelve una alerta, 404 si no existe, audita | keep | | | | read |
+| PL-035 | server.js:972 | `GET /api/system/metrics/history`: solo admin: historial de métricas con límite, desde y modo compacto | improve | | | | read |
+| PL-036 | server.js:985 | `GET /api/system/retention/status`: solo admin: estado de la retención de los archivos | improve | | | | read |
+| PL-037 | server.js:990 | `POST /api/system/retention/run`: solo admin: ejecuta la retención; por defecto en simulación (dryRun salvo false explícito); audita los bytes liberados | improve | | | | read |
+| PL-038 | server.js:997 | `GET /api/system/dependency-graph`: solo admin: grafo de dependencias entre módulos y banderas de riesgo (módulos sin cobertura de salud) | drop | | | | read |
+| PL-039 | server.js:1002 | `GET /api/system/overview`: solo admin: panel de estado con app, módulos, alertas, métricas, errores recientes, auditoría reciente, bases, riesgo de dependencias, operaciones (retención, CSRF, plan de nodemailer 8, plan de migración SQLite) y versiones | improve | | | | read |
+| PL-040 | server.js:1073 | `GET /health`: 200 ok o 503 degraded con el detalle de comprobaciones; público | keep | | | | read |
+| PL-041 | server.js:1079 | `GET /healthz`: ok y estado del heartbeat del antiguo Ping Manager; público | improve | | | | read |
+| PL-042 | server.js:1083 | `GET /readyz`: salud de cada módulo (503 si alguno está unhealthy); evalúa alertas; público | keep | | | | read |
+| PL-043 | server.js:1120 | `sealTwoFactorSecrets`: a la hora de arrancar cifra los secretos TOTP guardados en claro (espera 1 h para que un rollback automático aún los lea); registra la cantidad | drop | | | | read |
 | PL-044 | core/adDirectoryProvider.js:15 | `resolveAdSecurity` | | | | | unread |
 | PL-045 | core/adDirectoryProvider.js:20 | `connectionFor` | | | | | unread |
 | PL-046 | core/adDirectoryProvider.js:40 | `openAdClient` | | | | | unread |
@@ -952,3 +952,40 @@ Process: docs/process/PORTING.md. Verify with `node tools/ledger.mjs check <this
 | PL-849 | public/system-dashboard/dashboard.js:109 | `load` | | | | | unread |
 | PL-850 | public/system-dashboard/dashboard.js:110 | `run` | | | | | unread |
 | PL-851 | public/system-dashboard/dashboard.js:124 | `renderOverview` | | | | | unread |
+| PL-852 | server.js:18 | `SESSION_IDLE_MINUTES`: inactividad de sesión configurable por entorno, 480 min por defecto; define la vida de la cookie y del almacén | improve | | | | read |
+| PL-853 | server.js:84 | `suscripciones al bus de eventos`: auth.failed se audita como permission.denied, rate_limit.hit como bloqueo y todo module.* como éxito, con requestId y correlationId | improve | | | | read |
+| PL-854 | server.js:121 | `carpetas data y uploads`: se crean al arrancar si faltan | drop | | | | read |
+| PL-855 | server.js:296 | `registro del módulo core`: id, rutas, dependencia filesystem, almacenes de datos y función de salud | drop | | | | read |
+| PL-856 | server.js:323 | `registro de los seis módulos`: cada uno con nombre, rutas, almacenes, límite de peticiones por minuto (4000 o 1200 en algunos), política de acceso (solo admin, roles propios, sesión Microsoft, solo admin para mutaciones) y salud, inicio y parada | improve | | | | read |
+| PL-857 | server.js:443 | `proxy de confianza`: solo direcciones permitidas (por defecto el equipo mismo); se rechazan números de saltos; sin cabecera x-powered-by | keep | | | | read |
+| PL-858 | server.js:446 | `identificadores de petición`: asigna requestId, correlationId y hora de inicio y los devuelve en cabeceras X-Request-Id y X-Correlation-Id | keep | | | | read |
+| PL-859 | server.js:455 | `registro por petición`: al terminar guarda ruta, método, estado y duración en métricas y escribe request.completed | keep | | | | read |
+| PL-860 | server.js:476 | `cabeceras de seguridad (helmet)`: marcos solo del mismo origen; CSP con default self, scripts por hash, estilos con unsafe-inline, imágenes self data blob, sin objetos, base-uri y form-action self, frame-ancestors self, sin atributos de script inline | improve | | | | read |
+| PL-861 | server.js:503 | `compresión` de respuestas | keep | | | | read |
+| PL-862 | server.js:506 | `límites de peticiones`: uno global, uno para el login (authLogin) y otros para descargas, API de admin y estado público | improve | | | | read |
+| PL-863 | server.js:520 | `lectores de cuerpo`: JSON y formulario hasta 15 MB, salvo en rutas de módulos que traen el suyo | improve | | | | read |
+| PL-864 | server.js:526 | `sesión`: cookie sid httpOnly, sameSite lax, secure automático, renovada en cada petición, guardada en un almacén SQLite propio con la caducidad por inactividad | improve | | | | read |
+| PL-865 | server.js:549 | `guarda de usuario de sesión`: en cada petición relee los usuarios y si AD está activo para invalidar la sesión de un usuario borrado o cambiado | improve | | | | read |
+| PL-866 | server.js:602 | `GET / y /index.html`: sin usuario van a login (o a setup si es alta inicial); con usuario sirven la SPA | keep | | | | read |
+| PL-867 | server.js:618 | `/system-dashboard`: página del panel de estado solo para admin | improve | | | | read |
+| PL-868 | server.js:623 | `rutas de módulos apagados por entorno`: responden 403 de módulo deshabilitado | drop | | | | read |
+| PL-869 | server.js:628 | `páginas .html protegidas`: salvo login, setup, index y raíz, cualquier .html exige sesión o redirige a login | drop | | | | read |
+| PL-870 | server.js:665 | `página de Printer PIN`: sus .html solo para admin aunque el servidor de estáticos las serviría a cualquier sesión (decodifica la ruta antes de comprobarla) | moved | | | | read |
+| PL-871 | server.js:677 | `archivos estáticos`: caché de 7 días inmutable con etag, sin índice automático; los .html con no-cache para no servir copias viejas | improve | | | | read |
+| PL-872 | server.js:705 | `/uploads públicos`: solo si EXPOSE_UPLOADS=true; sin índice ni archivos ocultos, nosniff, descarga forzada, sin caché | drop | | | | read |
+| PL-873 | server.js:731 | `login.html con parámetros`: redirige a /login.html sin parámetros | drop | | | | read |
+| PL-874 | server.js:739 | `rutas públicas`: /api/config y /api/auth antes de las compuertas; limitador del estado público | keep | | | | read |
+| PL-875 | server.js:744 | `compuerta de acceso`: pasan sin sesión salud, auth, config, whoami, status, uploads, public, archivos js/css/svg/png/ico y login/setup; lo demás da 401 JSON en API o redirige a login y cuenta un fallo de acceso en métricas | improve | | | | read |
+| PL-876 | server.js:788 | `/api/uploads`: descarga con limitador y roles fill o admin (y viewer solo para la Base de Conocimiento) mediante el entregador seguro | improve | | | | read |
+| PL-877 | server.js:799 | `/api/admin y /api/history`: solo admin, con limitador; el router de actualizaciones además exige superadmin | improve | | | | read |
+| PL-878 | server.js:818 | `desactivación en vivo`: si un administrador apaga un módulo en Module Management, sus rutas responden 403; no se puede montar en vivo uno que no se cargó al arrancar | improve | | | | read |
+| PL-879 | server.js:835 | `roles por montaje`: formularios GET fill o admin y mutaciones admin; evidencia y envíos fill o admin; Network Watch GET y captura fill o admin, el resto admin; LibreNMS fill o admin; Base de Conocimiento GET fill, admin o viewer y mutaciones admin | moved | | | | read |
+| PL-880 | server.js:881 | `montaje de módulos registrados`: monta las rutas de cada módulo registrado sin cambiar las rutas públicas existentes | drop | | | | read |
+| PL-881 | server.js:1096 | `404`: JSON con requestId | keep | | | | read |
+| PL-882 | server.js:1097 | `manejador de errores`: registra métrica y log; responde el estado del error y su mensaje tal cual con requestId (también en 500) | improve | | | | read |
+| PL-883 | server.js:1113 | `puerto y host`: PORT (3000) y HOST (localhost) por entorno | keep | | | | read |
+| PL-884 | server.js:1129 | `arranque de servicios`: carga alertas, registra la estrategia CSRF, emite system.start, inicia los módulos, el historial de métricas, la retención, la evaluación periódica de alertas y el sellado de TOTP | improve | | | | read |
+| PL-885 | server.js:1153 | `parada de servicios`: detiene temporizadores, retención, evaluación, historial y módulos; emite system.stop | keep | | | | read |
+| PL-886 | server.js:1163 | `arranque directo`: escucha en el puerto solo si el archivo es el principal | drop | | | | read |
+| PL-887 | server.js:1172 | `errores no capturados`: registra y sigue funcionando tras unhandledRejection y uncaughtException | improve | | | | read |
+| PL-888 | server.js:1181 | `exportación para pruebas`: app y utilidades internas (bases de módulos, hashes CSP) | drop | | | | read |
