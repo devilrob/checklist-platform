@@ -309,6 +309,43 @@ function CoverageTrendCard() {
   );
 }
 
+interface SummaryView {
+  classes: { scope: string; state: 'healthy' | 'attention' | 'critical'; devices: number; coverage: number | null; stale: number; scannerIssues: number; criticalHigh: number; overdue: number }[];
+  observations: { code: string; value: number }[];
+  summary: { coverage: number | null; openCriticalHigh: number; overdue: number; risksEndingIn30: number; reopenRate: number | null };
+}
+
+/** The few numbers an executive reads, what is worth saying first, and how each kind of device stands. */
+function Executive() {
+  const { t } = useTranslation();
+  const data = useQuery({ queryKey: [...KEY, 'summary'], queryFn: () => api<SummaryView>('GET', `${base}/summary`) });
+  const view = data.data;
+  const numbers = view && [
+    ['coverage', view.summary.coverage === null ? '—' : `${view.summary.coverage}%`], ['openCriticalHigh', view.summary.openCriticalHigh], ['overdue', view.summary.overdue],
+    ['risksEndingIn30', view.summary.risksEndingIn30], ['reopenRate', view.summary.reopenRate === null ? '—' : `${view.summary.reopenRate}%`],
+  ] as const;
+  return (
+    <div className="space-y-3">
+      <h3 className="font-semibold">{t('inventory.vulns.executive.title')}</h3>
+      <Problem error={data.error} />
+      {numbers && (
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+          {numbers.map(([key, value]) => <div key={key}><dt className="text-sm opacity-80" title={t(`inventory.vulns.executive.defs.${key}`)}>{t(`inventory.vulns.executive.metrics.${key}`)}</dt><dd className="text-2xl font-semibold">{value}</dd></div>)}
+        </dl>
+      )}
+      {view && view.observations.length > 0 && <ul className="list-disc pl-5">{view.observations.map((entry) => <li key={entry.code}>{t(`inventory.vulns.executive.notes.${entry.code}`, { value: entry.value })}</li>)}</ul>}
+      {view && view.classes.length > 0 && (
+        <Table headings={[t('inventory.kind'), t('inventory.vulns.state'), t('inventory.vulns.executive.devices'), t('inventory.vulns.executive.metrics.coverage'), t('inventory.vulns.executive.metrics.openCriticalHigh'), t('inventory.vulns.executive.metrics.overdue')]}>
+          {view.classes.map((entry) => (
+            <tr key={entry.scope}><td>{t(`inventory.vulns.scopes.${entry.scope}`)}</td><td>{t(`inventory.vulns.executive.states.${entry.state}`)}</td><td>{entry.devices}</td><td>{entry.coverage ?? '—'}%</td><td>{entry.criticalHigh}</td><td>{entry.overdue}</td></tr>
+          ))}
+        </Table>
+      )}
+      <p><a className="underline" href={`${base}/analysis.csv`}>{t('inventory.vulns.executive.csv')}</a></p>
+    </div>
+  );
+}
+
 function Analysis() {
   const { t } = useTranslation();
   const data = useQuery({ queryKey: [...KEY, 'analytics'], queryFn: () => api<Analytics>('GET', `${base}/analytics`) });
@@ -319,6 +356,7 @@ function Analysis() {
       <Problem error={data.error} />
       {analytics && (
         <>
+          <Executive />
           <CoverageTrendCard />
           <h3 className="font-semibold">{t('inventory.vulns.trend')}</h3>
           {analytics.trend.length === 0 ? <p>{t('inventory.vulns.noReports')}</p> : <Trend points={analytics.trend} />}

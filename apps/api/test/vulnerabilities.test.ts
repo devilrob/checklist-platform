@@ -299,6 +299,21 @@ describe('coverage over time', () => {
   });
 });
 
+describe('the executive reading', () => {
+  it('summarises coverage, findings and each kind of device, and gives the analysis as CSV', async () => {
+    const view = (await admin.call('GET', '/api/inventory/vulnerabilities/summary')).body;
+    expect(view.summary).toHaveProperty('coverage');
+    expect(Array.isArray(view.classes)).toBe(true);
+    expect(view.classes.every((entry: { state: string }) => ['healthy', 'attention', 'critical'].includes(entry.state))).toBe(true);
+    const csv = await admin.download('/api/inventory/vulnerabilities/analysis.csv');
+    expect(csv.status).toBe(200);
+    expect(csv.headers['content-type']).toContain('text/csv');
+    expect(Buffer.from(csv.content as unknown as ArrayBuffer).toString('utf8')).toContain('Scan coverage (%)');
+    expect((await viewer.call('GET', '/api/inventory/vulnerabilities/summary')).status).toBe(403);
+    expect((await viewer.download('/api/inventory/vulnerabilities/analysis.csv')).status).toBe(403);
+  });
+});
+
 describe('keeping the evidence honest', () => {
   const one = (end: string, oid: number, severity: number, qod = 80, hosts = ['10.0.0.10']) => report({
     task: 'task-9', end, hosts, results: severity ? [{ id: uuid(), host: '10.0.0.10', oid: hexOid(oid), severity, qod }] : [],
