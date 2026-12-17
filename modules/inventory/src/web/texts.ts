@@ -7,7 +7,7 @@ const sources = {
 const en = {
   title: 'Inventory', settings: 'Settings', sources, mdr: 'MDR',
   columns: { locationLogic: 'Location Logic', ad: 'Active Directory', manageEngine: 'ManageEngine', intune: 'Intune', mdr: 'MDR (Sophos or Defender)' },
-  uploads: 'Uploads', uploadHelp: 'Upload the export of each system (CSV or .xlsx). The newest upload of each is what the inventory uses. Nothing here contacts the systems.',
+  uploads: 'Uploads', uploadHelp: 'Upload the export of each system (CSV, .xlsx or the ZIP of Intune). The newest upload of each is what the inventory uses. Nothing here contacts the systems.',
   neverUploaded: 'Not uploaded yet', uploadedAt: 'Uploaded {{when}} by {{who}}', fileInfo: '{{name}}: {{kept}} devices from {{rows}} rows', upload: 'Upload export', needs: 'The file needs a column named: {{columns}}',
   stale: 'Older than {{days}} days: refresh it.', removeUpload: 'Remove this upload', removeConfirm: 'Remove the upload {{name}}? The one before it becomes current again.', removeNow: 'Remove', cancel: 'Cancel', uploaded: 'Uploaded.',
   warnings: {
@@ -72,6 +72,7 @@ const en = {
       defender: { tenantId: 'Empty, with the client ID, uses Intune’s application.', clientId: 'Empty, with the tenant ID, uses Intune’s application.' },
     },
   },
+  exportCsv: 'Download these devices as CSV (with the filters above)',
   defaults: {
     title: 'Factory values', help: 'Go back to the values the product ships with, one part at a time. Nothing else changes.',
     parts: { classification: 'Name patterns', expectations: 'What each kind of device must be in', notes: 'Note rules', vulnerabilities: 'Vulnerability thresholds' },
@@ -113,7 +114,7 @@ const en = {
 const es: typeof en = {
   title: 'Inventario', settings: 'Ajustes', sources, mdr: 'MDR',
   columns: { locationLogic: 'Location Logic', ad: 'Active Directory', manageEngine: 'ManageEngine', intune: 'Intune', mdr: 'MDR (Sophos o Defender)' },
-  uploads: 'Cargas', uploadHelp: 'Sube la exportación de cada sistema (CSV o .xlsx). La carga más reciente de cada uno es la que usa el inventario. Nada aquí consulta los sistemas.',
+  uploads: 'Cargas', uploadHelp: 'Sube la exportación de cada sistema (CSV, .xlsx o el ZIP de Intune). La carga más reciente de cada uno es la que usa el inventario. Nada aquí consulta los sistemas.',
   neverUploaded: 'Todavía sin carga', uploadedAt: 'Cargado {{when}} por {{who}}', fileInfo: '{{name}}: {{kept}} equipos de {{rows}} filas', upload: 'Subir exportación', needs: 'El archivo necesita una columna llamada: {{columns}}',
   stale: 'Tiene más de {{days}} días: actualízala.', removeUpload: 'Quitar esta carga', removeConfirm: '¿Quitar la carga {{name}}? La anterior vuelve a ser la vigente.', removeNow: 'Quitar', cancel: 'Cancelar', uploaded: 'Cargado.',
   warnings: {
@@ -178,6 +179,7 @@ const es: typeof en = {
       defender: { tenantId: 'Vacío, junto al client ID, usa la aplicación de Intune.', clientId: 'Vacío, junto al tenant ID, usa la aplicación de Intune.' },
     },
   },
+  exportCsv: 'Descargar estos equipos en CSV (con los filtros de arriba)',
   defaults: {
     title: 'Valores de fábrica', help: 'Vuelve a los valores con los que viene el producto, una parte a la vez. Nada más cambia.',
     parts: { classification: 'Patrones de nombre', expectations: 'En qué debe estar cada tipo de equipo', notes: 'Reglas de notas', vulnerabilities: 'Umbrales de vulnerabilidades' },

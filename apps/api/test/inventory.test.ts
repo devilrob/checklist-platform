@@ -5,6 +5,7 @@ import { SecretStore } from '@platform/core';
 import { connect, organizations } from '@platform/db';
 import { type DirectoryComputer, DirectoryError } from '@platform/directory';
 import ExcelJS from 'exceljs';
+import JSZip from 'jszip';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PASSWORD, startPlatform } from './harness.js';
@@ -390,5 +391,37 @@ describe('rules and helpers', () => {
     expect(tested.body).toMatchObject({ matrixKey: 'laptop' });
     expect(tested.body.expected).toContain('intune');
     expect((await viewer.call('POST', '/api/inventory/settings/test-classification', { type: '', os: '', name: 'x' })).status).toBe(403);
+  });
+});
+
+describe('the Intune ZIP and the device list as CSV', () => {
+  const INTUNE = 'Device name,OS,OS version,Primary user UPN,Last check-in,Serial number\nLPT-1,Windows,11,ana@example.com,2026-12-01,S1\n';
+  const zipOf = async (files: Record<string, string>) => {
+    const zip = new JSZip();
+    for (const [name, text] of Object.entries(files)) zip.file(name, text);
+    return zip.generateAsync({ type: 'nodebuffer' });
+  };
+
+  it('reads the CSV of devices inside the ZIP the portal gives, and nothing else', async () => {
+    const done = await admin.upload('/api/inventory/snapshots?source=intune', 'AllDevices.zip', await zipOf({ 'readme.txt': 'hello', 'AllDevices.csv': INTUNE }));
+    expect(done.status).toBe(201);
+    expect(done.body).toMatchObject({ source: 'intune', kept: 1 });
+    expect((await admin.upload('/api/inventory/snapshots?source=intune', 'two.zip', await zipOf({ 'a.csv': INTUNE, 'b.csv': INTUNE }))).body.error).toBe('unreadable');
+    expect((await admin.upload('/api/inventory/snapshots?source=intune', 'none.zip', await zipOf({ 'readme.txt': 'x' }))).body.error).toBe('unreadable');
+    expect((await admin.upload('/api/inventory/snapshots?source=intune', 'fake.zip', Buffer.from('not a zip'))).body.error).toBe('unreadable');
+  });
+
+  it('downloads the devices the filters leave, as text a spreadsheet cannot run', async () => {
+    await upload('ad', `Name,DNS Host Name,Operating System,IPv4 Address\n=EVIL(),,Windows 11 Pro,10.0.0.77\nLPT-1,lpt-1.example.test,Windows 11 Pro,10.0.0.1\n`);
+    const all = await admin.download('/api/inventory/assets/export.csv');
+    expect(all.status).toBe(200);
+    expect(all.headers['content-type']).toContain('text/csv');
+    const text = Buffer.from(all.content as unknown as ArrayBuffer).toString('utf8');
+    // Whatever the name was made into, a cell never starts as a formula.
+    expect(text.split('\r\n').filter((line) => /^"[=+\-@]/.test(line))).toEqual([]);
+    const filtered = await admin.download('/api/inventory/assets/export.csv?q=LPT-1');
+    const lines = Buffer.from(filtered.content as unknown as ArrayBuffer).toString('utf8').trim().split('\r\n');
+    expect(lines).toHaveLength(2);
+    expect((await viewer.download('/api/inventory/assets/export.csv')).status).toBe(403);
   });
 });

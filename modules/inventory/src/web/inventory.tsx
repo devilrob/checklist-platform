@@ -39,7 +39,7 @@ function Source({ status, canUpload }: { status: SourceStatus; canUpload: boolea
           <label className="cursor-pointer underline">
             {t('inventory.upload')}
             <input
-              type="file" accept=".csv,.txt,.xlsx" className="sr-only" aria-label={`${t('inventory.upload')}: ${t(`inventory.sources.${status.source}`)}`}
+              type="file" accept=".csv,.txt,.xlsx,.zip" className="sr-only" aria-label={`${t('inventory.upload')}: ${t(`inventory.sources.${status.source}`)}`}
               onChange={(event) => { const file = event.target.files?.[0]; setDone(false); if (file) send.mutate(file); event.target.value = ''; }}
             />
           </label>
@@ -120,7 +120,7 @@ function Detect() {
       <p className="text-sm opacity-80">{t('inventory.detect.help')}</p>
       <label className="cursor-pointer underline">
         {t('inventory.detect.choose')}
-        <input type="file" accept=".csv,.txt,.xlsx" className="sr-only" aria-label={t('inventory.detect.choose')}
+        <input type="file" accept=".csv,.txt,.xlsx,.zip" className="sr-only" aria-label={t('inventory.detect.choose')}
           onChange={(event) => { const chosen = event.target.files?.[0]; setLoaded(false); load.reset(); if (chosen) { setFile(chosen); detect.mutate(chosen); } event.target.value = ''; }} />
       </label>
       {file && <p className="text-sm">{file.name}</p>}
@@ -169,6 +169,7 @@ export function InventoryPage({ permissions }: { permissions: string[] }) {
       <section aria-labelledby="inventory-devices" className="space-y-3">
         <h2 id="inventory-devices" className="text-lg font-semibold">{t('inventory.devices')}</h2>
         {permissions.includes('inventory.vulns.read') && <ReportLink label={t('inventory.report')} />}
+        <p><a className="underline" href={`/api/inventory/assets/export.csv?${new URLSearchParams(Object.entries(filters).filter(([, value]) => value)).toString()}`}>{t('inventory.exportCsv')}</a></p>
         {data && data.empty.length > 0 && data.empty.length < SOURCES.length && <Notice tone="info">{t('inventory.emptySources', { names: data.empty.map((source) => t(`inventory.sources.${source}`)).join(', ') })}</Notice>}
         {data && (
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
