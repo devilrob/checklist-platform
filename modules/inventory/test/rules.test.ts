@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { activityOf } from '../src/coverage.js';
 import type { Asset } from '../src/model.js';
 import { placeholderReason } from '../src/note-quality.js';
 import { actionFor, healthOf, median, scopeOf } from '../src/scanner-health.js';
@@ -107,7 +108,7 @@ describe('scanner health', () => {
 describe('the coverage sheets', () => {
   const row = (name: string, scope: 'server' | 'workstation', state: 'clean' | 'findings' | 'stale' | 'not_scanned' | 'unknown', ip = '10.0.0.1') => ({
     key: name, name, ip, assetClass: 'endpoint', state, scannedAt: state === 'not_scanned' ? null : '2026-12-01T00:00:00.000Z', activeFindings: 0,
-    bySeverity: { critical: 1, high: 0, medium: 0, low: 0 }, scope, action: actionFor(state, Boolean(ip)),
+    bySeverity: { critical: 1, high: 0, medium: 0, low: 0 }, scope, action: actionFor(state, Boolean(ip)), task: '', reportHost: '', activeIn: [], attention: false,
   });
   const scanners = [{ taskId: 't1', taskName: 'Servers', scope: 'server' as const, state: 'incomplete' as const, hosts: 3, usual: 40, scanEnd: '2026-12-01T00:00:00.000Z' }];
 
@@ -123,7 +124,7 @@ describe('the coverage sheets', () => {
   it('lists only the devices nobody can vouch for, by why, with what to do', () => {
     const { rows } = exceptionsSheet([row('A', 'server', 'clean'), row('B', 'server', 'not_scanned'), row('C', 'workstation', 'unknown'), row('D', 'workstation', 'stale'), row('E', 'server', 'not_scanned', '')]);
     expect(rows.map((entry) => [entry[0], entry[1]])).toEqual([['No evidence in any report', 'B'], ['No evidence in any report', 'E'], ['Old evidence', 'D'], ['Report incomplete', 'C']]);
-    expect(rows.find((entry) => entry[1] === 'E')![5]).toBe('It has no address: fix it first');
+    expect(rows.find((entry) => entry[1] === 'E')![7]).toBe('It has no address: fix it first');
   });
 });
 
@@ -151,7 +152,7 @@ describe('which device a scanned host is', () => {
 
 describe('the executive reading', () => {
   const row = (scope: 'server' | 'workstation', state: 'clean' | 'stale' | 'not_scanned') => ({
-    key: Math.random().toString(), name: 'x', ip: '1', assetClass: 'endpoint', state, scannedAt: null, activeFindings: 0, bySeverity: { critical: 0, high: 0, medium: 0, low: 0 }, scope, action: 'none' as const,
+    key: Math.random().toString(), name: 'x', ip: '1', assetClass: 'endpoint', state, scannedAt: null, activeFindings: 0, bySeverity: { critical: 0, high: 0, medium: 0, low: 0 }, scope, action: 'none' as const, task: '', reportHost: '', activeIn: [], attention: false,
   });
   const none = { critical: 0, high: 0, medium: 0, low: 0 };
   const analytics = { trend: [], aging: { upTo30: 0, upTo90: 0, upTo180: 0, over180: 0 }, sla: {}, remediation: { critical: { count: 0, meanDays: 3, withinTerm: 0 }, high: { count: 0, meanDays: null, withinTerm: 0 }, medium: { count: 0, meanDays: null, withinTerm: 0 }, low: { count: 0, meanDays: null, withinTerm: 0 } }, reopen: { fixed: 4, reopened: 1, rate: 25, hosts: [{ name: 'h', count: 1 }], oids: [] }, riskCalendar: { overdue: 1, within7: 0, within30: 2, within60: 0, later: 0, pending: 0 } } as unknown as Analytics;
@@ -242,5 +243,23 @@ describe('rules for devices the scanner did not cover', () => {
     expect(materialOf({ ...policy(), policyVersion: 9 })).toBe(materialOf(policy()));
     expect(materialOf(reporting)).not.toBe(materialOf(policy()));
     expect(quickAction(policy({ MATCH_REVIEW: {} }), 'disable_notes').categories.MATCH_REVIEW.generationBehavior).toBe('warn');
+  });
+});
+
+describe('scan duration and activity in the coverage', () => {
+  const policy = { dropPercent: 50, dropHosts: 25, history: 5, durationFactor: 3 };
+  it('calls a scan degraded when it took far less or far more than the task usually does', () => {
+    expect(healthOf(100, true, [100, 100], policy, { seconds: 3600, earlier: [3600, 3000] }).state).toBe('healthy');
+    expect(healthOf(100, true, [100, 100], policy, { seconds: 600, earlier: [3600, 3000] }).state).toBe('degraded');
+    expect(healthOf(100, true, [100, 100], policy, { seconds: 20_000, earlier: [3600, 3000] }).state).toBe('degraded');
+    expect(healthOf(100, true, [100, 100], policy, { seconds: null, earlier: [3600] }).state).toBe('healthy');
+    expect(healthOf(100, true, [100, 100], policy).state).toBe('healthy');
+  });
+
+  it('flags a device that other sources still see but nobody scanned', () => {
+    const asset = { presence: { ad: { lastSeen: '2026-12-01', stale: false }, intune: { lastSeen: '2026-12-02', stale: false }, sophos: { lastSeen: '2026-01-01', stale: true } } } as unknown as Asset;
+    expect(activityOf(asset, 'not_scanned')).toEqual({ activeIn: ['ad', 'intune'], attention: true });
+    expect(activityOf(asset, 'clean').attention).toBe(false);
+    expect(activityOf({ presence: {} } as unknown as Asset, 'not_scanned')).toEqual({ activeIn: [], attention: false });
   });
 });

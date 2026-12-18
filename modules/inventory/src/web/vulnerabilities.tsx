@@ -260,11 +260,11 @@ function Coverage() {
       </div>
       {data && data.items.length > 0 && (
         <>
-          <Table headings={[t('inventory.vulns.device'), t('inventory.kind'), t('inventory.address'), t('inventory.vulns.state'), t('inventory.vulns.lastScan'), t('inventory.vulns.open'), t('inventory.vulns.action')]}>
+          <Table headings={[t('inventory.vulns.device'), t('inventory.kind'), t('inventory.address'), t('inventory.vulns.state'), t('inventory.vulns.lastScan'), t('inventory.vulns.open'), t('inventory.vulns.activeIn'), t('inventory.vulns.action')]}>
             {data.items.map((row) => (
               <tr key={row.key}>
                 <td>{row.name}</td><td>{t(`inventory.classes.${row.assetClass}`)}</td><td>{row.ip || '—'}</td><td>{t(`inventory.vulns.states.${row.state}`)}</td>
-                <td>{when(row.scannedAt, i18n.language)}</td><td>{row.activeFindings}</td><td>{t(`inventory.vulns.coverageActions.${row.action}`)}</td>
+                <td>{when(row.scannedAt, i18n.language)}</td><td>{row.activeFindings}</td><td>{row.activeIn.map((source) => t(`inventory.sources.${source}`, { defaultValue: source })).join(', ') || '—'}{row.attention && <span className="block text-xs font-medium">{t('inventory.vulns.attention')}</span>}</td><td>{t(`inventory.vulns.coverageActions.${row.action}`)}</td>
               </tr>
             ))}
           </Table>
