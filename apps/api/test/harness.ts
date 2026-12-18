@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../dist/app.js';
 
-export const PASSWORD = 'a-long-test-password';
+export const PASSWORD = 'A-long-Test-Pass-9!';
 
 export async function startPlatform() {
   const directory = await mkdtemp(join(tmpdir(), 'platform-test-'));
@@ -62,8 +62,8 @@ export async function startPlatform() {
         const response = await server.inject({ method: 'POST', url, payload, headers: { [CLIENT_HEADER]: 'test', 'content-type': 'application/json' } });
         return response.statusCode;
       },
-      async signIn(email: string, password = PASSWORD) {
-        const login = await call('POST', '/api/auth/login', { email, password });
+      async signIn(email: string, password = PASSWORD, code?: string) {
+        const login = await call('POST', '/api/auth/login', { email, password, ...(code ? { code } : {}) });
         if (login.status !== 201) return login;
         const me = await call('GET', '/api/auth/me');
         csrf = (me.body as Me).csrfToken;

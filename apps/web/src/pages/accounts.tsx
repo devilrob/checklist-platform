@@ -12,6 +12,7 @@ export function AccountsPage() {
   const create = useMutation({ mutationFn: (values: Record<string, string>) => api('POST', '/api/users', values), onSuccess: refresh });
   const update = useMutation({ mutationFn: ({ id, ...changes }: { id: string; active?: boolean; role?: string }) => api('PATCH', `/api/users/${id}`, changes), onSettled: refresh });
 
+  const clearTwoFactor = useMutation({ mutationFn: (id: string) => api('DELETE', `/api/auth/2fa/users/${id}`) });
   const reset = useMutation({
     mutationFn: ({ id, password }: Record<string, string>) => api('PATCH', `/api/users/${id}`, { password }),
     onSuccess: refresh,
@@ -20,7 +21,7 @@ export function AccountsPage() {
   return (
     <Page title={t('nav.accounts')}>
       <Card>
-        <ErrorNotice error={users.error ?? update.error} />
+        <ErrorNotice error={users.error ?? update.error ?? clearTwoFactor.error} />
         <Table headings={[t('accounts.name'), t('auth.email'), t('accounts.role'), t('accounts.lastLogin'), t('accounts.status')]}>
           {users.data?.map((user) => (
             <tr key={user.id}>
@@ -39,6 +40,7 @@ export function AccountsPage() {
               <td>{user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleString(i18n.language) : t('accounts.never')}</td>
               <td className="space-x-2 whitespace-nowrap">
                 <span>{t(user.active ? 'accounts.active' : 'accounts.disabled')}</span>
+                <Confirm trigger={t('twoFactor.clear')} title={t('twoFactor.confirmClear', { name: user.displayName })} confirm={t('twoFactor.clear')} cancel={t('common.cancel')} onConfirm={() => clearTwoFactor.mutate(user.id)} />
                 {user.active ? (
                   <Confirm
                     trigger={t('accounts.disable')}

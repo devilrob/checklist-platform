@@ -2,6 +2,7 @@ import { randomToken, sha256 } from '@platform/core';
 import type { CurrentSession } from '@platform/core/nest';
 import { type Db, sessions, users } from '@platform/db';
 import { and, eq, gt, ne } from 'drizzle-orm';
+import { requiresTwoFactor } from './security.js';
 import { permissionsOf } from './groups.js';
 
 export const SESSION_COOKIE = 'platform_session';
@@ -34,6 +35,7 @@ export async function findSession(db: Db, token: string): Promise<CurrentSession
     role: row.user.role,
     permissions: await permissionsOf(db, row.user.id, row.user.role),
     mustChangePassword: row.user.mustChangePassword,
+    mustEnrollTwoFactor: row.user.totpEnabledAt === null && (await requiresTwoFactor(db, row.user.orgId)),
     csrfToken: row.session.csrfToken,
     tokenHash,
   };

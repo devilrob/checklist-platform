@@ -1,3 +1,4 @@
+import { requireStrongPassword } from '../security.js';
 import { Body, ConflictException, Controller, Get, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { createUserSchema, updateUserSchema, type UserRow } from '@platform/contracts';
 import { audit, hashPassword } from '@platform/core';
@@ -29,6 +30,7 @@ export class UsersController {
     @RequestId() requestId: string,
   ) {
     const { password, ...profile } = input;
+    requireStrongPassword(password, input.email);
     const [created] = await this.db
       .insert(users)
       .values({ ...profile, orgId: session.orgId, passwordHash: await hashPassword(password), mustChangePassword: true })
@@ -49,6 +51,10 @@ export class UsersController {
     @RequestId() requestId: string,
   ) {
     const { password, ...changes } = input;
+    if (password) {
+      const [target] = await this.db.select({ email: users.email }).from(users).where(and(eq(users.id, id), eq(users.orgId, session.orgId)));
+      requireStrongPassword(password, target?.email ?? '');
+    }
     const passwordHash = password ? await hashPassword(password) : undefined;
     await this.db.transaction(async (tx) => {
       // Serialized, so two administrators cannot remove each other at once.

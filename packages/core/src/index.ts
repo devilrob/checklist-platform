@@ -7,3 +7,4 @@ export * from './password.js';
 export * from './secrets.js';
 export * from './settings.js';
 export * from './tokens.js';
+export * from './totp.js';
