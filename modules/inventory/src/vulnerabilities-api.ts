@@ -1,7 +1,7 @@
 import {
-  BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, PayloadTooLargeException, Post, Query, Req,
+  BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, PayloadTooLargeException, Post, Put, Query, Req,
 } from '@nestjs/common';
-import { audit } from '@platform/core';
+import { audit, writeSetting } from '@platform/core';
 import { type CurrentSession, DB, Permission, RequestId, RequiresModule, Session, Validate } from '@platform/core/nest';
 import { type Db, users } from '@platform/db';
 import { and, asc, desc, eq, notInArray } from 'drizzle-orm';
@@ -20,12 +20,14 @@ import { categoryOf, effective } from './exception-policy.js';
 import { filterCoverage, scopeSummary, healthByScope } from './coverage-filter.js';
 import { coverageTrend, recurringExceptions, scannerHistory } from './coverage-trend.js';
 import { loadAssets, readSettings } from './store.js';
+import { SETTINGS_KEY } from './model.js';
 
 interface UploadRequest {
   file(): Promise<{ filename: string; toBuffer(): Promise<Buffer> } | undefined>;
 }
 
 const DAY = 86_400_000;
+const pinSchema = z.object({ key: z.string().min(1).max(200), scope: z.enum(['workstation', 'server', 'network', 'pos', 'other']).nullable(), reason: z.string().trim().max(300).default('') }).refine((value) => value.scope === null || value.reason.length >= 3, { path: ['reason'], message: 'reason_required' });
 const notFound = () => new NotFoundException({ error: 'not_found' });
 const one = (value: string | undefined) => (value ?? '').trim();
 
@@ -290,7 +292,21 @@ export class VulnerabilitiesController {
     const open = own.filter((finding) => owner(finding) === row.key).map((finding) => ({ id: finding.id, title: finding.title, bucket: finding.bucket, status: finding.status }));
     const tasks = scanners.filter((scanner) => scanner.scope === row.scope);
     const category = categoryOf(row);
-    return { row, health: healthByScope(scanners).get(row.scope) ?? 'unknown', tasks, evidenceDays: settings.vulnerabilities.evidenceDays[row.scope], category, rule: category ? effective(settings.exceptionPolicy, category) : null, review: unmatched.filter((host) => host.reason === 'review').slice(0, 5), findings: open };
+    return { row, pin: settings.vulnerabilities.deviceScopes[row.key] ?? null, health: healthByScope(scanners).get(row.scope) ?? 'unknown', tasks, evidenceDays: settings.vulnerabilities.evidenceDays[row.scope], category, rule: category ? effective(settings.exceptionPolicy, category) : null, review: unmatched.filter((host) => host.reason === 'review').slice(0, 5), findings: open };
+  }
+
+  /** Treats one device as another kind for the age of its scan evidence, with the reason; no scope clears it. */
+  @Put('coverage/device/scope')
+  @Permission('inventory.manage')
+  async pinDevice(@Body(new Validate(pinSchema)) input: z.infer<typeof pinSchema>, @Session() session: CurrentSession, @RequestId() requestId: string) {
+    const { rows } = await coverageOf(this.db, session.orgId);
+    if (!rows.some((row) => row.key === input.key)) throw new NotFoundException({ error: 'not_found' });
+    const settings = await readSettings(this.db, session.orgId);
+    const kept = Object.fromEntries(Object.entries(settings.vulnerabilities.deviceScopes).filter(([key]) => key !== input.key));
+    const deviceScopes = input.scope ? { ...kept, [input.key]: { scope: input.scope, reason: input.reason } } : kept;
+    await writeSetting(this.db, session.orgId, SETTINGS_KEY, { ...settings, vulnerabilities: { ...settings.vulnerabilities, deviceScopes } });
+    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'inventory.coverage.device_scope', target: input.key, detail: { scope: input.scope ?? null }, requestId });
+    return { deviceScopes };
   }
 
   @Get('coverage')

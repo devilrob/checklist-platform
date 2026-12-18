@@ -69,7 +69,8 @@ export async function coverageOf(db: Pick<Db, 'select'>, orgId: string): Promise
       }
     }
     // A report that did not name all its hosts says nothing about anyone; one far smaller than usual says nothing about its kind of device.
-    const assetScope = new Map(assets.map((asset) => [asset.key, scopeOf(asset.matrixKey)]));
+    const kindOf = (asset: (typeof assets)[number]) => settings.vulnerabilities.deviceScopes[asset.key]?.scope ?? scopeOf(asset.matrixKey);
+    const assetScope = new Map(assets.map((asset) => [asset.key, kindOf(asset)]));
     const policy = settings.vulnerabilities.scannerHealth;
     const unsure = new Set<ScopeKey>();
     let unsureAll = false;
@@ -98,7 +99,7 @@ export async function coverageOf(db: Pick<Db, 'select'>, orgId: string): Promise
       const at = scanned.get(asset.key);
       const bySeverity = counts.get(asset.key) ?? { critical: 0, high: 0, medium: 0, low: 0 };
       const active = bySeverity.critical + bySeverity.high + bySeverity.medium + bySeverity.low;
-      const scope = scopeOf(asset.matrixKey);
+      const scope = kindOf(asset);
       const rowState: CoverageState = at === undefined ? (unsureAll || unsure.has(scope) ? 'unknown' : 'not_scanned') : now - at > settings.vulnerabilities.evidenceDays[scope] * DAY ? 'stale' : active ? 'findings' : 'clean';
       return { key: asset.key, name: asset.name, ip: asset.ip, assetClass: asset.assetClass, state: rowState, scannedAt: at === undefined ? null : new Date(at).toISOString(), activeFindings: active, bySeverity, scope, action: actionFor(rowState, Boolean(asset.ip)), task: seenBy.get(asset.key)?.task ?? '', reportHost: seenBy.get(asset.key)?.host ?? '', ...activityOf(asset, rowState), candidates: rowState === 'not_scanned' || rowState === 'unknown' ? candidatesFor(asset, [...unmatched.values()]) : [] };
     });
