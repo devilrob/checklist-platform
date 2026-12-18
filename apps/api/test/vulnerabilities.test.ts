@@ -613,3 +613,18 @@ describe('the coverage by kind of device, why a device stands where it does, and
     expect((await admin.call('POST', '/api/inventory/settings/classification/import', file)).status).toBe(200);
   });
 });
+
+describe('pinning a scan task to a kind of device', () => {
+  it('uses the kind that was set instead of guessing from its hosts, and refuses an unknown kind', async () => {
+    const current = (await admin.call('GET', '/api/inventory/settings')).body;
+    const put = (taskScopes: object) => admin.call('PUT', '/api/inventory/settings', { ...current, vulnerabilities: { ...current.vulnerabilities, taskScopes } });
+    const [task] = (await admin.call('GET', '/api/inventory/vulnerabilities/coverage')).body.scanners as { taskId: string; scope: string }[];
+    const other = task!.scope === 'pos' ? 'network' : 'pos';
+    expect((await put({ [task!.taskId]: other })).status).toBe(200);
+    const after = (await admin.call('GET', '/api/inventory/vulnerabilities/coverage')).body.scanners as { taskId: string; scope: string }[];
+    expect(after.find((row) => row.taskId === task!.taskId)!.scope).toBe(other);
+    expect((await put({ [task!.taskId]: 'moon' })).status).toBe(400);
+    expect((await put({})).status).toBe(200);
+    expect(((await admin.call('GET', '/api/inventory/vulnerabilities/coverage')).body.scanners as { taskId: string; scope: string }[]).find((row) => row.taskId === task!.taskId)!.scope).toBe(task!.scope);
+  });
+});
