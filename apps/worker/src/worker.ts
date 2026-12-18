@@ -1,14 +1,14 @@
 import type { MailTestResult, StoredSmtp } from '@platform/contracts';
-import { audit, type Config, isModuleEnabled, type Logger, readSetting, type ScheduledTask, SecretStore, writeSetting } from '@platform/core';
+import { audit, type Config, isModuleEnabled, type Logger, readSetting, runDueBackup, runRetention, type ScheduledTask, SecretStore, writeSetting } from '@platform/core';
 import { connect, heartbeats, organizations } from '@platform/db';
-import { DAILY_BACKUP, DAILY_MODULES, FREQUENT_MODULES, type JobPayloads, LONG_JOB, MAIL_TEST, MODULE_JOB, startJobs } from '@platform/jobs';
+import { DAILY_BACKUP, DAILY_MODULES, FREQUENT_MODULES, type JobPayloads, LONG_JOB, MAIL_TEST, MODULE_JOB, RETENTION, startJobs } from '@platform/jobs';
 import { sendMail } from '@platform/mailer';
 import { backup, pruneBackups } from '@platform/ops';
-import { join } from 'node:path';
+import { copyFile, mkdir } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 import { dailyTasks, frequentTasks, moduleJobs } from './modules.js';
 
 const HEARTBEAT_MS = 30_000;
-const DAILY_BACKUPS_KEPT = 14;
 
 export async function startWorker(config: Config, logger: Logger): Promise<{ stop: () => Promise<void> }> {
   const database = connect(config.DATABASE_URL);
@@ -71,15 +71,29 @@ export async function startWorker(config: Config, logger: Logger): Promise<{ sto
 
   if (config.PG_BIN) {
     const directory = join(config.DATA_DIR, 'backups');
+    const pg = { url: config.DATABASE_URL, binDirectory: config.PG_BIN };
+    // Checked every hour: the hour and the number kept are settings, and a missed day is made up at the next check.
     await jobs.work(DAILY_BACKUP, async () => {
-      const file = await backup({ url: config.DATABASE_URL, binDirectory: config.PG_BIN }, directory, 'daily');
-      await pruneBackups(directory, 'daily', DAILY_BACKUPS_KEPT);
-      logger.info({ file }, 'daily backup written');
+      const outcome = await runDueBackup(database.db, new Date(), {
+        create: () => backup(pg, directory, 'daily'),
+        prune: (keep) => pruneBackups(directory, 'daily', keep),
+        copy: async (file, target) => {
+          await mkdir(target, { recursive: true });
+          await copyFile(file, join(target, basename(file)));
+        },
+      });
+      if (outcome !== 'skipped') logger[outcome === 'done' ? 'info' : 'error']({ outcome }, 'scheduled backup');
     });
-    await jobs.schedule(DAILY_BACKUP, '0 2 * * *');
+    await jobs.schedule(DAILY_BACKUP, '5 * * * *');
   } else {
     logger.warn('PG_BIN is not set: there is no daily backup');
   }
+
+  await jobs.work(RETENTION, async () => {
+    const result = await runRetention(database.db, new Date(), false);
+    logger.info({ auditEvents: result.organizations.reduce((sum, item) => sum + item.auditEvents, 0), sessions: result.sessions, loginAttempts: result.loginAttempts }, 'retention');
+  });
+  await jobs.schedule(RETENTION, '30 3 * * *');
 
   let stopped = false;
   let timer: NodeJS.Timeout | undefined;

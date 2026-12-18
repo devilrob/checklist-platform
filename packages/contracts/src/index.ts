@@ -60,6 +60,14 @@ export const directoryLoginSchema = z.object({
   bindPassword: z.string().max(200).optional(),
   caCertificate: z.string().max(20000).nullable(),
 }).refine((value) => !value.enabled || (value.controller !== '' && value.baseDn !== '' && value.bindUser !== ''), { message: 'incomplete' });
+export const backupScheduleSchema = z.object({
+  enabled: z.boolean(),
+  hour: z.number().int().min(0).max(23),
+  keep: z.number().int().min(2).max(100),
+  extraDirectory: z.string().trim().max(500).nullable(),
+});
+export const retentionSchema = z.object({ auditDays: z.number().int().min(30).max(3650) });
+export const retentionRunSchema = z.object({ dryRun: z.boolean().default(true) });
 export const securitySchema = z.object({ requireTwoFactor: z.boolean() });
 export const changePasswordSchema = z.object({ currentPassword: z.string().min(1).max(200), newPassword: password });
 export const createUserSchema = z.object({ email, displayName: name, role: z.enum(ROLES), password });

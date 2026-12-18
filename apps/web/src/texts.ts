@@ -3,7 +3,7 @@ export const en = {
   nav: {
     menu: 'Menu', skip: 'Skip to content', home: 'Home', operations: 'Operations', communications: 'Communications', users: 'Users',
     assets: 'Assets and security', knowledge: 'Knowledge', reports: 'Reports', configuration: 'Configuration',
-    audit: 'Audit', company: 'Company', mail: 'Mail', accounts: 'Accounts and roles', groups: 'Groups', security: 'Security', modules: 'Modules', status: 'System status',
+    audit: 'Audit', company: 'Company', mail: 'Mail', accounts: 'Accounts and roles', groups: 'Groups', security: 'Security', backups: 'Backups', modules: 'Modules', status: 'System status',
     signOut: 'Sign out', theme: 'Light or dark', language: 'Español',
   },
   auth: {
@@ -24,6 +24,14 @@ export const en = {
     enabled: 'Use the directory', controller: 'Directory server', port: 'Port (blank for the usual one)', security: 'Connection', plain: 'Not protected (passwords travel in the clear)', baseDn: 'Where to look for people (base DN)', bindUser: 'Lookup account', bindPassword: 'Lookup account password', kept: 'A password is saved. Leave blank to keep it.', certificate: 'Certificate of your authority (PEM, optional)',
     save: 'Save', test: 'Test connection', testOk: 'The directory answered and accepted the lookup account.',
     reason: { invalid_credentials: 'The lookup account or its password was refused.', unreachable: 'The directory could not be reached.', account_disabled: 'The account is disabled.', account_locked: 'The account is locked.', password_expired: 'The password has expired.', account_expired: 'The account has expired.', not_authorized: 'The account is not allowed.' },
+  },
+  backups: {
+    title: 'Backups and retention', notConfigured: 'Backups are not set up on this server (PG_BIN is empty).', schedule: 'Scheduled backup', last: 'Last successful backup: {{when}}.', failed: 'The last try ({{when}}) failed: {{error}}',
+    enabled: 'Make a backup every day', hour: 'From this hour (server time)', keep: 'Scheduled backups to keep', extra: 'Extra folder (optional)', extraHint: 'Each backup is also copied there, for example to a network share.',
+    files: 'Backups', create: 'Make a backup now', name: 'File', size: 'Size', date: 'Made', delete: 'Delete', confirmDelete: 'Delete {{name}}? It cannot be recovered.',
+    restoreHelp: 'To restore, stop the application and use the restore command of the installer; it checks the file first.',
+    retention: 'How long records are kept', retentionHelp: 'Audit events older than this are removed every night, together with old sign-in tries and expired sessions.', auditDays: 'Days of audit history', preview: 'Count what would go', runNow: 'Remove now', confirmRun: 'Remove the old records now? This cannot be undone.',
+    wouldRemove: 'It would remove {{events}} audit events, {{sessions}} expired sessions and {{attempts}} old sign-in tries.', removed: 'Removed {{events}} audit events, {{sessions}} expired sessions and {{attempts}} old sign-in tries.', lastRun: 'Last run: {{when}}, {{events}} audit events removed.',
   },
   twoFactor: {
     title: 'Authenticator app', on: 'Two-step verification is on for your account.', off: 'Two-step verification is off.', help: 'Sign-in will also ask for a six-digit code from an authenticator app on your phone.', password: 'Your password', start: 'Set up', scan: 'Scan this code with the app, then type the six digits it shows.', qr: 'Code to scan', secret: 'Or type this key into the app', code: 'Six-digit code', enable: 'Turn on', disable: 'Turn off',
@@ -70,6 +78,7 @@ export const en = {
     invalid_input: 'Check the highlighted data: {{fields}}', email_in_use: 'That email already has an account.', last_administrator: 'There must be an active administrator.',
     password_required_for_new_server: 'Type the password again for the new server.', smtp_not_configured: 'Save the mail settings first.',
     updates_not_configured: 'Updates are not set up on this server.', updater_not_running: 'The service that installs updates is not running.', update_in_progress: 'An update is already in progress.',
+    backups_not_configured: 'Backups are not set up on this server.',
     weak_password: 'That password is too easy to guess. Use 12 or more characters with upper and lower case, a number and a symbol, without your name, common words, runs like 1234 or three equal characters in a row.',
     directory_account_disabled: 'Your directory account is disabled.', directory_account_locked: 'Your directory account is locked.', directory_password_expired: 'Your directory password has expired.', directory_account_expired: 'Your directory account has expired.', directory_unreachable: 'The company directory cannot be reached. Try again later.', directory_not_authorized: 'Your account is not allowed here.', directory_password: 'This password is managed by the company directory.', password_required: 'Type the lookup account password.',
     totp_required: 'Type the six-digit code from your authenticator app.', invalid_code: 'That code is not right.', no_setup: 'Start the setup again.', two_factor_required: 'Two-step verification is required of every account.', last_manager: 'Someone must always be able to manage groups.', name_in_use: 'That name is taken.', system_group: 'Built-in groups cannot be deleted.',
@@ -82,7 +91,7 @@ export const es: typeof en = {
   nav: {
     menu: 'Menú', skip: 'Saltar al contenido', home: 'Inicio', operations: 'Operaciones', communications: 'Comunicaciones', users: 'Usuarios',
     assets: 'Activos y seguridad', knowledge: 'Conocimiento', reports: 'Reportes', configuration: 'Configuración',
-    audit: 'Auditoría', company: 'Compañía', mail: 'Correo', accounts: 'Cuentas y roles', groups: 'Grupos', security: 'Seguridad', modules: 'Módulos', status: 'Estado del sistema',
+    audit: 'Auditoría', company: 'Compañía', mail: 'Correo', accounts: 'Cuentas y roles', groups: 'Grupos', security: 'Seguridad', backups: 'Copias', modules: 'Módulos', status: 'Estado del sistema',
     signOut: 'Cerrar sesión', theme: 'Claro u oscuro', language: 'English',
   },
   auth: {
@@ -103,6 +112,14 @@ export const es: typeof en = {
     enabled: 'Usar el directorio', controller: 'Servidor del directorio', port: 'Puerto (vacío para el habitual)', security: 'Conexión', plain: 'Sin protección (las contraseñas viajan en claro)', baseDn: 'Dónde buscar personas (base DN)', bindUser: 'Cuenta de consulta', bindPassword: 'Contraseña de la cuenta de consulta', kept: 'Hay una contraseña guardada. Déjalo vacío para conservarla.', certificate: 'Certificado de tu autoridad (PEM, opcional)',
     save: 'Guardar', test: 'Probar conexión', testOk: 'El directorio respondió y aceptó la cuenta de consulta.',
     reason: { invalid_credentials: 'Se rechazó la cuenta de consulta o su contraseña.', unreachable: 'No se pudo llegar al directorio.', account_disabled: 'La cuenta está deshabilitada.', account_locked: 'La cuenta está bloqueada.', password_expired: 'La contraseña expiró.', account_expired: 'La cuenta expiró.', not_authorized: 'La cuenta no tiene permiso.' },
+  },
+  backups: {
+    title: 'Copias de seguridad y retención', notConfigured: 'Las copias no están configuradas en este servidor (PG_BIN vacío).', schedule: 'Copia programada', last: 'Última copia correcta: {{when}}.', failed: 'El último intento ({{when}}) falló: {{error}}',
+    enabled: 'Hacer una copia cada día', hour: 'A partir de esta hora (del servidor)', keep: 'Copias programadas que se conservan', extra: 'Carpeta extra (opcional)', extraHint: 'Cada copia también se copia ahí, por ejemplo a un recurso de red.',
+    files: 'Copias', create: 'Hacer una copia ahora', name: 'Archivo', size: 'Tamaño', date: 'Hecha', delete: 'Borrar', confirmDelete: '¿Borrar {{name}}? No se puede recuperar.',
+    restoreHelp: 'Para restaurar, detén la aplicación y usa el comando de restauración del instalador; revisa el archivo antes.',
+    retention: 'Cuánto tiempo se guardan los registros', retentionHelp: 'Los eventos de auditoría más viejos se quitan cada noche, junto con intentos de acceso viejos y sesiones vencidas.', auditDays: 'Días de historial de auditoría', preview: 'Contar lo que se quitaría', runNow: 'Quitar ahora', confirmRun: '¿Quitar ahora los registros viejos? No se puede deshacer.',
+    wouldRemove: 'Se quitarían {{events}} eventos de auditoría, {{sessions}} sesiones vencidas y {{attempts}} intentos de acceso viejos.', removed: 'Se quitaron {{events}} eventos de auditoría, {{sessions}} sesiones vencidas y {{attempts}} intentos de acceso viejos.', lastRun: 'Última ejecución: {{when}}, {{events}} eventos de auditoría quitados.',
   },
   twoFactor: {
     title: 'App de autenticación', on: 'La verificación en dos pasos está activada en tu cuenta.', off: 'La verificación en dos pasos está desactivada.', help: 'Al entrar también se pedirá un código de seis dígitos de una app de autenticación en tu teléfono.', password: 'Tu contraseña', start: 'Configurar', scan: 'Escanea este código con la app y escribe los seis dígitos que muestra.', qr: 'Código para escanear', secret: 'O escribe esta clave en la app', code: 'Código de seis dígitos', enable: 'Activar', disable: 'Desactivar',
@@ -149,6 +166,7 @@ export const es: typeof en = {
     invalid_input: 'Revisa estos datos: {{fields}}', email_in_use: 'Ese correo ya tiene una cuenta.', last_administrator: 'Debe quedar un administrador activo.',
     password_required_for_new_server: 'Escribe de nuevo la contraseña para el servidor nuevo.', smtp_not_configured: 'Guarda primero la configuración de correo.',
     updates_not_configured: 'Las actualizaciones no están configuradas en este servidor.', updater_not_running: 'El servicio que instala las actualizaciones no está funcionando.', update_in_progress: 'Ya hay una actualización en curso.',
+    backups_not_configured: 'Las copias no están configuradas en este servidor.',
     weak_password: 'Esa contraseña es muy fácil de adivinar. Usa 12 o más caracteres con mayúsculas y minúsculas, un número y un símbolo, sin tu nombre, palabras comunes, secuencias como 1234 ni tres caracteres iguales seguidos.',
     directory_account_disabled: 'Tu cuenta del directorio está deshabilitada.', directory_account_locked: 'Tu cuenta del directorio está bloqueada.', directory_password_expired: 'Tu contraseña del directorio expiró.', directory_account_expired: 'Tu cuenta del directorio expiró.', directory_unreachable: 'No se puede llegar al directorio de la empresa. Intenta más tarde.', directory_not_authorized: 'Tu cuenta no tiene permiso aquí.', directory_password: 'Esta contraseña la gestiona el directorio de la empresa.', password_required: 'Escribe la contraseña de la cuenta de consulta.',
     totp_required: 'Escribe el código de seis dígitos de tu app de autenticación.', invalid_code: 'Ese código no es correcto.', no_setup: 'Empieza la configuración de nuevo.', two_factor_required: 'La verificación en dos pasos es obligatoria para todas las cuentas.', last_manager: 'Siempre debe haber alguien que pueda gestionar grupos.', name_in_use: 'Ese nombre ya existe.', system_group: 'Los grupos incluidos no se pueden borrar.',
