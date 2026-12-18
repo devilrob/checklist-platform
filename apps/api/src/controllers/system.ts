@@ -46,7 +46,7 @@ export class SystemController {
   /** Only asks: the updater service decides what to install and checks the signature itself. */
   @Post('updates/install')
   @HttpCode(202)
-  @Permission('settings.manage')
+  @Permission('system.update')
   async install(@Session() session: CurrentSession, @RequestId() requestId: string): Promise<{ queued: true; id: string }> {
     if (!this.config.UPDATE_REPOSITORY || !this.config.UPDATE_TOKEN) throw new ServiceUnavailableException({ error: 'updates_not_configured' });
     if (!(await updaterAlive(this.config.DATA_DIR))) throw new ServiceUnavailableException({ error: 'updater_not_running' });
@@ -59,7 +59,7 @@ export class SystemController {
   /** Asks GitHub right now, for the administrator who just published a release and does not want to wait. */
   @Post('updates/check')
   @HttpCode(200)
-  @Permission('settings.manage')
+  @Permission('system.update')
   async check(): Promise<UpdateInfo> {
     // Expired, not forgotten: if this look fails, the release already known stays on screen.
     if (this.checked) this.checked = { ...this.checked, at: 0 };

@@ -5,6 +5,7 @@ import { type CurrentSession, DB, Permission, RequestId, Session, Validate } fro
 import { type Db, users } from '@platform/db';
 import { and, asc, eq, ne, sql } from 'drizzle-orm';
 import type { z } from 'zod';
+import { setRoleGroup } from '../groups.js';
 import { revokeSessions } from '../sessions.js';
 
 const columns = { id: users.id, email: users.email, displayName: users.displayName, role: users.role, active: users.active, lastLoginAt: users.lastLoginAt };
@@ -34,6 +35,7 @@ export class UsersController {
       .onConflictDoNothing()
       .returning({ id: users.id });
     if (!created) throw new ConflictException({ error: 'email_in_use' });
+    await setRoleGroup(this.db, session.orgId, created.id, input.role);
     await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'user.created', target: input.email, detail: { role: input.role }, requestId });
     return created;
   }
@@ -68,6 +70,7 @@ export class UsersController {
         .update(users)
         .set({ ...changes, ...(passwordHash ? { passwordHash, mustChangePassword: id !== session.userId } : {}) })
         .where(eq(users.id, id));
+      if (changes.role) await setRoleGroup(tx, session.orgId, id, changes.role);
       if (passwordHash || changes.active === false || changes.role) {
         await revokeSessions(tx, id, id === session.userId ? session.tokenHash : undefined);
       }

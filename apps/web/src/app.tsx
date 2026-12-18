@@ -7,6 +7,7 @@ import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { hasLanguageChoice } from './i18n.js';
 import { webModules } from './modules.js';
+import { GroupsPage } from './pages/groups.js';
 import { AccountsPage } from './pages/accounts.js';
 import { AuditPage } from './pages/audit.js';
 import { CompanyPage } from './pages/company.js';
@@ -37,6 +38,7 @@ function buildRouter(me: Me) {
     page('/configuration/company', CompanyPage),
     page('/configuration/mail', MailPage),
     page('/configuration/accounts', AccountsPage),
+    page('/configuration/groups', GroupsPage),
     page('/configuration/modules', ModulesPage),
     page('/configuration/status', StatusPage),
     ...webModules.flatMap((module) => module.pages.map((entry) => page(entry.path, () => entry.render(me)))),

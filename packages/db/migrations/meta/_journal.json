@@ -15,6 +15,13 @@
       "when": 1796758189113,
       "tag": "0001_heartbeats",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797623153297,
+      "tag": "0002_groups",
+      "breakpoints": true
     }
   ]
 }

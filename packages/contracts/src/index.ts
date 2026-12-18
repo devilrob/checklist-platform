@@ -10,6 +10,9 @@ export const CORE_PERMISSIONS = {
   'users.manage': ['admin'],
   'settings.manage': ['admin'],
   'audit.read': ['admin'],
+  'groups.manage': ['admin'],
+  /** Install a new version of the platform. */
+  'system.update': ['admin'],
 } as const satisfies PermissionMap;
 
 export function permissionsFor(role: Role, maps: readonly PermissionMap[]): string[] {
@@ -46,6 +49,10 @@ export const setupSchema = z.object({
 export const loginSchema = z.object({ email, password: z.string().min(1).max(200) });
 export const changePasswordSchema = z.object({ currentPassword: z.string().min(1).max(200), newPassword: password });
 export const createUserSchema = z.object({ email, displayName: name, role: z.enum(ROLES), password });
+const groupName = z.string().trim().min(2).max(60);
+export const createGroupSchema = z.object({ name: groupName, permissions: z.array(z.string().min(3).max(80)).max(300) });
+export const updateGroupSchema = z.object({ name: groupName, permissions: z.array(z.string().min(3).max(80)).max(300) }).partial().refine((value) => Object.keys(value).length > 0, 'Nothing to change');
+export const memberSchema = z.object({ userId: z.string().uuid() });
 export const updateUserSchema = z
   .object({ displayName: name, role: z.enum(ROLES), active: z.boolean(), password })
   .partial()
