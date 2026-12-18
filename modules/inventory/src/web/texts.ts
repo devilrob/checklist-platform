@@ -75,7 +75,7 @@ const en = {
   exportCsv: 'Download these devices as CSV (with the filters above)',
   runs: {
     title: 'Reports', help: 'Each report is kept, so the same workbook can be downloaded again and you can see what happened to its email.', generate: 'Generate the report', generateSend: 'Generate and send it',
-    none: 'No report has been generated yet.', when: 'When', who: 'Asked by', state: 'State', counts: 'Contents', countsText: '{{devices}} devices, {{findings}} findings', mail: 'Email', download: 'Download', resend: 'Send again',
+    none: 'No report has been generated yet.', when: 'When', who: 'Asked by', state: 'State', counts: 'Contents', countsText: '{{devices}} devices, {{findings}} findings', mail: 'Email', download: 'Download', sources: 'Sources as they were', resend: 'Send again',
     remove: 'Delete', removeConfirm: 'Delete this report? Its workbook cannot be recovered.', failed: 'it could not be built',
     states: { queued: 'Waiting', ok: 'Ready', failed: 'Failed' }, mails: { sent: 'Sent', failed: 'Not sent', skipped: 'Not sent' },
     reasons: { no_recipients: 'no recipients are set', mail_not_configured: 'mail is not set up', send_failed: 'the mail server refused it', no_workbook: 'no workbook', too_big_to_attach: 'sent without the file: too big' },
@@ -210,7 +210,7 @@ const es: typeof en = {
   exportCsv: 'Descargar estos equipos en CSV (con los filtros de arriba)',
   runs: {
     title: 'Reportes', help: 'Cada reporte se guarda, así que se puede bajar de nuevo el mismo libro y ver qué pasó con su correo.', generate: 'Generar el reporte', generateSend: 'Generar y enviarlo',
-    none: 'Aún no se ha generado ningún reporte.', when: 'Cuándo', who: 'Lo pidió', state: 'Estado', counts: 'Contenido', countsText: '{{devices}} equipos, {{findings}} hallazgos', mail: 'Correo', download: 'Descargar', resend: 'Enviar de nuevo',
+    none: 'Aún no se ha generado ningún reporte.', when: 'Cuándo', who: 'Lo pidió', state: 'Estado', counts: 'Contenido', countsText: '{{devices}} equipos, {{findings}} hallazgos', mail: 'Correo', download: 'Descargar', sources: 'Fuentes como estaban', resend: 'Enviar de nuevo',
     remove: 'Borrar', removeConfirm: '¿Borrar este reporte? Su libro no se puede recuperar.', failed: 'no se pudo armar',
     states: { queued: 'En espera', ok: 'Listo', failed: 'Falló' }, mails: { sent: 'Enviado', failed: 'No enviado', skipped: 'No enviado' },
     reasons: { no_recipients: 'no hay destinatarios', mail_not_configured: 'el correo no está configurado', send_failed: 'el servidor de correo lo rechazó', no_workbook: 'no hay libro', too_big_to_attach: 'enviado sin el archivo: pesa demasiado' },

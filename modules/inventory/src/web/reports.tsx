@@ -40,6 +40,7 @@ export function ReportRuns({ canManage }: { canManage: boolean }) {
               <td>{run.mail.state === 'none' ? '—' : `${t(`inventory.runs.mails.${run.mail.state}`)}${run.mail.reason ? ` (${t(`inventory.runs.reasons.${run.mail.reason}`, { defaultValue: run.mail.reason })})` : ''}`}</td>
               <td className="space-x-2">
                 {run.status === 'ok' && <a className="underline" href={`${base}/${run.id}/download`}>{t('inventory.runs.download')}</a>}
+                {run.status === 'ok' && <a className="ml-2 underline" href={`${base}/${run.id}/sources.zip`}>{t('inventory.runs.sources')}</a>}
                 {canManage && run.status === 'ok' && <Button variant="secondary" onClick={() => resend.mutate(run.id)} disabled={resend.isPending}>{t('inventory.runs.resend')}</Button>}
                 {canManage && <Button variant="secondary" onClick={() => setRemoving(run.id)}>{t('inventory.runs.remove')}</Button>}
               </td>
