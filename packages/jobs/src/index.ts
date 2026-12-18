@@ -4,6 +4,8 @@ export const MAIL_TEST = 'mail.test';
 export const DAILY_BACKUP = 'backup.daily';
 /** Removes what is older than each company keeps: audit events and spent sign-in records. */
 export const RETENTION = 'retention.daily';
+/** Looks at the system, raises and closes alerts, and mails the new ones. */
+export const ALERTS = 'alerts.check';
 /** Each module's daily task. */
 export const DAILY_MODULES = 'modules.daily';
 export const MODULE_JOB = 'modules.job';
@@ -16,6 +18,7 @@ export interface JobPayloads {
   [MAIL_TEST]: { orgId: string; to: string; requestId: string };
   [DAILY_BACKUP]: object;
   [RETENTION]: object;
+  [ALERTS]: object;
   [DAILY_MODULES]: object;
   [FREQUENT_MODULES]: object;
   [MODULE_JOB]: { moduleId: string; orgId: string; data: Record<string, unknown>; requestId: string };
@@ -37,6 +40,7 @@ export async function startJobs(connectionString: string, onError: (error: Error
   await boss.start();
   await boss.createQueue(MAIL_TEST, { retryLimit: 0 });
   await boss.createQueue(DAILY_BACKUP, { retryLimit: 0 });
+  await boss.createQueue(ALERTS, { retryLimit: 0 });
   await boss.createQueue(RETENTION, { retryLimit: 1, retryDelay: 600 });
   await boss.createQueue(DAILY_MODULES, { retryLimit: 0 });
   await boss.createQueue(MODULE_JOB, { retryLimit: 0 });

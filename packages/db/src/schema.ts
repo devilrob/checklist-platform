@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigint, bigserial, boolean, index, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { bigint, bigserial, boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 const at = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 
@@ -92,6 +92,29 @@ export const settings = pgTable('settings', {
   value: jsonb('value').notNull(),
   updatedAt: at('updated_at').notNull().defaultNow(),
 }, (table) => [primaryKey({ columns: [table.orgId, table.key] })]);
+
+/** Something that needs attention. One per company and key: it is reopened, not duplicated, when it comes back. */
+export const alerts = pgTable('alerts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  key: text('key').notNull(),
+  severity: text('severity').$type<'info' | 'warning' | 'critical'>().notNull(),
+  module: text('module').notNull().default('platform'),
+  title: text('title').notNull(),
+  /** What to do about it. */
+  action: text('action').notNull().default(''),
+  /** Facts, with anything secret-looking already removed. */
+  detail: jsonb('detail').$type<Record<string, unknown>>().notNull().default({}),
+  status: text('status').$type<'active' | 'acknowledged' | 'resolved'>().notNull().default('active'),
+  count: integer('count').notNull().default(1),
+  firstAt: at('first_at').notNull().defaultNow(),
+  lastAt: at('last_at').notNull().defaultNow(),
+  acknowledgedBy: text('acknowledged_by'),
+  acknowledgedAt: at('acknowledged_at'),
+  resolvedBy: text('resolved_by'),
+  resolvedAt: at('resolved_at'),
+  notifiedAt: at('notified_at'),
+}, (table) => [uniqueIndex('alerts_key_unique').on(table.orgId, table.key), index('alerts_status').on(table.orgId, table.status)]);
 
 /** Settings of the whole installation, such as when backups run; the per-company ones are in `settings`. */
 export const systemSettings = pgTable('system_settings', {

@@ -1,10 +1,10 @@
 import type { MailTestResult, StoredSmtp } from '@platform/contracts';
-import { audit, type Config, isModuleEnabled, type Logger, readSetting, runDueBackup, runRetention, type ScheduledTask, SecretStore, writeSetting } from '@platform/core';
+import { announceAlerts, audit, type Config, evaluateAlerts, isModuleEnabled, type Logger, readSetting, runDueBackup, runRetention, type ScheduledTask, SecretStore, writeSetting } from '@platform/core';
 import { connect, heartbeats, organizations } from '@platform/db';
-import { DAILY_BACKUP, DAILY_MODULES, FREQUENT_MODULES, type JobPayloads, LONG_JOB, MAIL_TEST, MODULE_JOB, RETENTION, startJobs } from '@platform/jobs';
+import { ALERTS, DAILY_BACKUP, DAILY_MODULES, FREQUENT_MODULES, type JobPayloads, LONG_JOB, MAIL_TEST, MODULE_JOB, RETENTION, startJobs } from '@platform/jobs';
 import { sendMail } from '@platform/mailer';
 import { backup, pruneBackups } from '@platform/ops';
-import { copyFile, mkdir } from 'node:fs/promises';
+import { copyFile, mkdir, statfs } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { dailyTasks, frequentTasks, moduleJobs } from './modules.js';
 
@@ -89,6 +89,15 @@ export async function startWorker(config: Config, logger: Logger): Promise<{ sto
     logger.warn('PG_BIN is not set: there is no daily backup');
   }
 
+  await jobs.work(ALERTS, async () => {
+    const disk = await statfs(config.DATA_DIR).then((info) => ({ free: Number(info.bavail) * Number(info.bsize), total: Number(info.blocks) * Number(info.bsize) }), () => null);
+    for (const { id: orgId } of await database.db.select({ id: organizations.id }).from(organizations)) {
+      await evaluateAlerts(database.db, orgId, { now: new Date(), disk, backupsEnabled: config.PG_BIN !== '' })
+        .then(() => announceAlerts(database.db, orgId, async (message) => { const result = await send(orgId, message); return result !== false && result.accepted.length > 0; }))
+        .catch((error: unknown) => logger.error({ err: error }, 'alert check failed'));
+    }
+  });
+  await jobs.schedule(ALERTS, '*/5 * * * *');
   await jobs.work(RETENTION, async () => {
     const result = await runRetention(database.db, new Date(), false);
     logger.info({ auditEvents: result.organizations.reduce((sum, item) => sum + item.auditEvents, 0), sessions: result.sessions, loginAttempts: result.loginAttempts }, 'retention');
