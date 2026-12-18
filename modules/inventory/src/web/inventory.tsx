@@ -1,3 +1,4 @@
+import { exportWarnings } from '../export-warnings.js';
 import { api, Button, Card, Field, Notice, Page, Select, Table, upload } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -172,6 +173,7 @@ export function InventoryPage({ permissions }: { permissions: string[] }) {
         <h2 id="inventory-devices" className="text-lg font-semibold">{t('inventory.devices')}</h2>
         {permissions.includes('inventory.vulns.read') && <ReportLink label={t('inventory.report')} />}
         <p><a className="underline" href={`/api/inventory/assets/export.csv?${new URLSearchParams(Object.entries(filters).filter(([, value]) => value)).toString()}`}>{t('inventory.exportCsv')}</a></p>
+        {exportWarnings(sources.data ?? []).map((warning) => <Notice key={warning.source} tone="error">{t(`inventory.exportWarning.${warning.reason}`, { name: t(`inventory.sources.${warning.source}`) })}</Notice>)}
         {data && data.empty.length > 0 && data.empty.length < SOURCES.length && <Notice tone="info">{t('inventory.emptySources', { names: data.empty.map((source) => t(`inventory.sources.${source}`)).join(', ') })}</Notice>}
         {data && (
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
