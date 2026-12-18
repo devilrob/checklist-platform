@@ -2,7 +2,7 @@ import { api, Button, Card, Field, Notice, Page, TextArea, Select } from '@platf
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SCOPES } from '../scanner-health.js';
+import { SCOPES, type ScopeKey as Scope } from '../scanner-health.js';
 import { groupState, setGroup, SIMPLE_GROUP_NAMES } from '../matrix-groups.js';
 import { REPORT_PROFILES, REPORT_SECTIONS } from '../model.js';
 import { BUCKETS, EXPECTED_COLUMNS, type ExpectedColumn, MATRIX_KEYS, NOTE_ISSUES, type Settings } from '../model.js';
@@ -150,6 +150,7 @@ function Form({ initial }: { initial: Settings }) {
           <Field label={t('inventory.vulns.healthHistory')} type="number" min={1} max={20} value={form.vulnerabilities.scannerHealth.history} onChange={(event) => rules({ scannerHealth: { ...form.vulnerabilities.scannerHealth, history: Number(event.target.value) } })} />
           <Field label={t('inventory.vulns.durationFactor')} type="number" min={2} max={20} value={form.vulnerabilities.scannerHealth.durationFactor} onChange={(event) => rules({ scannerHealth: { ...form.vulnerabilities.scannerHealth, durationFactor: Number(event.target.value) } })} />
         </div>
+        <TaskScopes value={form.vulnerabilities.taskScopes ?? {}} onChange={(taskScopes) => rules({ taskScopes })} />
         <p className="text-sm font-medium">{t('inventory.vulns.slaDays')}</p>
         <div className="grid gap-3 sm:grid-cols-4">
           {BUCKETS.map((bucket) => <Field key={bucket} label={t(`inventory.vulns.buckets.${bucket}`)} type="number" min={1} max={3650} value={form.vulnerabilities.slaDays[bucket]} onChange={(event) => rules({ slaDays: { ...form.vulnerabilities.slaDays, [bucket]: Number(event.target.value) } })} />)}
@@ -178,6 +179,31 @@ function MailTools() {
       </div>
       <Problem error={preview.error ?? test.error} />
       {test.isSuccess && <Notice tone="success">{t('inventory.runs.testAsked')}</Notice>}
+    </div>
+  );
+}
+
+/** Which kind of device each scan task covers: by default the one most of its hosts are, or the one pinned here. */
+function TaskScopes({ value, onChange }: { value: Record<string, Scope>; onChange: (next: Record<string, Scope>) => void }) {
+  const { t } = useTranslation();
+  const view = useQuery({ queryKey: ['inventory', 'coverage-tasks'], queryFn: () => api<{ scanners: { taskId: string; taskName: string; scope: Scope }[] }>('GET', '/api/inventory/vulnerabilities/coverage') });
+  const tasks = view.data?.scanners ?? [];
+  if (!tasks.length) return null;
+  return (
+    <div className="space-y-2">
+      <p className="text-sm font-medium">{t('inventory.vulns.taskScopes')}</p>
+      <p className="text-sm opacity-80">{t('inventory.vulns.taskScopesHelp')}</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {tasks.map((task) => (
+          <Select key={task.taskId} label={task.taskName || task.taskId} value={value[task.taskId] ?? ''} onChange={(event) => {
+            const rest = Object.fromEntries(Object.entries(value).filter(([id]) => id !== task.taskId));
+            onChange(event.target.value ? { ...rest, [task.taskId]: event.target.value as Scope } : rest);
+          }}>
+            <option value="">{t('inventory.vulns.automatic')}</option>
+            {SCOPES.map((scope) => <option key={scope} value={scope}>{t(`inventory.vulns.scopes.${scope}`)}</option>)}
+          </Select>
+        ))}
+      </div>
     </div>
   );
 }

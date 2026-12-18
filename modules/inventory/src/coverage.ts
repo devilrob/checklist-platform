@@ -79,7 +79,7 @@ export async function coverageOf(db: Pick<Db, 'select'>, orgId: string): Promise
         const scope = assetScope.get(key);
         if (scope) tally.set(scope, (tally.get(scope) ?? 0) + 1);
       }
-      const scope = [...tally.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'other';
+      const scope = settings.vulnerabilities.taskScopes[report.taskId] ?? [...tally.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'other';
       const health = healthOf(report.hosts.length, report.hostsComplete, earlier.get(report.taskId) ?? [], policy, { seconds: secondsOf(report), earlier: earlierSeconds.get(report.taskId) ?? [] });
       if (!report.hostsComplete) unsureAll = true;
       else if (health.state === 'incomplete') unsure.add(scope);
