@@ -587,6 +587,7 @@ describe('the coverage by kind of device, why a device stands where it does, and
     expect(mine.items.length).toBeGreaterThan(0);
     expect(mine.items.every((row: { scope: string }) => row.scope === scope)).toBe(true);
     expect((await coverage('?scope=nowhere')).total).toBe(0);
+    expect(all.items.every((row: { candidates: unknown }) => Array.isArray(row.candidates))).toBe(true);
     const healths = new Set((await coverage('?health=incomplete')).items.map((row: { scope: string }) => row.scope));
     for (const scope of healths) expect(all.scanners.filter((scanner: { scope: string }) => scanner.scope === scope).some((scanner: { state: string }) => scanner.state === 'incomplete')).toBe(true);
     expect((await coverage('?attention=1')).items.every((row: { attention: boolean }) => row.attention)).toBe(true);

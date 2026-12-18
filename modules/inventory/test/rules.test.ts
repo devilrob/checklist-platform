@@ -1,3 +1,4 @@
+import { candidatesFor } from '../src/coverage-candidates.js';
 import { groupState, setGroup } from '../src/matrix-groups.js';
 import { DEFAULT_EXPECTATIONS } from '../src/model.js';
 import { matchesCombination } from '../src/note-filter.js';
@@ -112,7 +113,7 @@ describe('scanner health', () => {
 describe('the coverage sheets', () => {
   const row = (name: string, scope: 'server' | 'workstation', state: 'clean' | 'findings' | 'stale' | 'not_scanned' | 'unknown', ip = '10.0.0.1') => ({
     key: name, name, ip, assetClass: 'endpoint', state, scannedAt: state === 'not_scanned' ? null : '2026-12-01T00:00:00.000Z', activeFindings: 0,
-    bySeverity: { critical: 1, high: 0, medium: 0, low: 0 }, scope, action: actionFor(state, Boolean(ip)), task: '', reportHost: '', activeIn: [], attention: false,
+    bySeverity: { critical: 1, high: 0, medium: 0, low: 0 }, scope, action: actionFor(state, Boolean(ip)), task: '', reportHost: '', activeIn: [], attention: false, candidates: [],
   });
   const scanners = [{ taskId: 't1', taskName: 'Servers', scope: 'server' as const, state: 'incomplete' as const, hosts: 3, usual: 40, scanEnd: '2026-12-01T00:00:00.000Z' }];
 
@@ -156,7 +157,7 @@ describe('which device a scanned host is', () => {
 
 describe('the executive reading', () => {
   const row = (scope: 'server' | 'workstation', state: 'clean' | 'stale' | 'not_scanned') => ({
-    key: Math.random().toString(), name: 'x', ip: '1', assetClass: 'endpoint', state, scannedAt: null, activeFindings: 0, bySeverity: { critical: 0, high: 0, medium: 0, low: 0 }, scope, action: 'none' as const, task: '', reportHost: '', activeIn: [], attention: false,
+    key: Math.random().toString(), name: 'x', ip: '1', assetClass: 'endpoint', state, scannedAt: null, activeFindings: 0, bySeverity: { critical: 0, high: 0, medium: 0, low: 0 }, scope, action: 'none' as const, task: '', reportHost: '', activeIn: [], attention: false, candidates: [],
   });
   const none = { critical: 0, high: 0, medium: 0, low: 0 };
   const analytics = { trend: [], aging: { upTo30: 0, upTo90: 0, upTo180: 0, over180: 0 }, sla: {}, remediation: { critical: { count: 0, meanDays: 3, withinTerm: 0 }, high: { count: 0, meanDays: null, withinTerm: 0 }, medium: { count: 0, meanDays: null, withinTerm: 0 }, low: { count: 0, meanDays: null, withinTerm: 0 } }, reopen: { fixed: 4, reopened: 1, rate: 25, hosts: [{ name: 'h', count: 1 }], oids: [] }, riskCalendar: { overdue: 1, within7: 0, within30: 2, within60: 0, later: 0, pending: 0 } } as unknown as Analytics;
@@ -301,5 +302,14 @@ describe('the simple view of what each kind of device is expected to be in', () 
     expect(off.virtual_server.locationLogic).toBe(true);
     expect(off.laptop).toBe(DEFAULT_EXPECTATIONS.laptop);
     expect(DEFAULT_EXPECTATIONS.physical_server.ad).toBe(true);
+  });
+});
+
+describe('report hosts nobody claimed that might be a device', () => {
+  it('suggests the same name first, then the same network, never more than the limit', () => {
+    const hosts = [{ ip: '10.0.5.9', hostname: 'other' }, { ip: '10.1.1.1', hostname: 'PC-1.corp.example.com' }, { ip: '10.0.5.20', hostname: '' }];
+    expect(candidatesFor({ name: 'pc-1', ip: '10.0.5.4' }, hosts)).toEqual(['10.1.1.1 / PC-1.corp.example.com (same name)', '10.0.5.20 (same network)', '10.0.5.9 / other (same network)']);
+    expect(candidatesFor({ name: 'pc-1', ip: '10.0.5.4' }, hosts, 1)).toHaveLength(1);
+    expect(candidatesFor({ name: '', ip: '' }, hosts)).toEqual([]);
   });
 });

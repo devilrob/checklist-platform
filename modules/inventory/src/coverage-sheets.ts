@@ -57,7 +57,7 @@ const CATEGORIES: Partial<Record<CoverageRow['state'], string>> = { not_scanned:
 export function exceptionsSheet(rows: CoverageRow[]): Sheet {
   const list = rows.filter((row) => CATEGORIES[row.state]).sort((a, b) => CATEGORIES[a.state]!.localeCompare(CATEGORIES[b.state]!) || a.name.localeCompare(b.name));
   return {
-    headers: ['Category', 'Device', 'Kind', 'Address', 'Last scan (UTC)', 'Active in', 'Needs a look', 'What to do'],
-    rows: list.map((row) => [CATEGORIES[row.state]!, row.name, SCOPE_NAMES[row.scope], row.ip, row.scannedAt ?? null, row.activeIn.join(', '), row.attention ? 'Yes' : '', ACTION_NAMES[row.action]]),
+    headers: ['Category', 'Device', 'Kind', 'Address', 'Last scan (UTC)', 'Active in', 'Needs a look', 'What to do', 'Possible report hosts'],
+    rows: list.map((row) => [CATEGORIES[row.state]!, row.name, SCOPE_NAMES[row.scope], row.ip, row.scannedAt ?? null, row.activeIn.join(', '), row.attention ? 'Yes' : '', ACTION_NAMES[row.action], row.candidates.join('; ')]),
   };
 }

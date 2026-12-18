@@ -310,6 +310,7 @@ function DeviceWhy({ deviceKey, onClose }: { deviceKey: string; onClose: () => v
           <div><dt className="font-medium">{t('inventory.vulns.state')}</dt><dd>{t(`inventory.vulns.states.${view.row.state}`)}{view.category ? ` · ${t(`inventory.exceptions.categories.${view.category}`)}` : ''}</dd></div>
           <div><dt className="font-medium">{t('inventory.vulns.lastScan')}</dt><dd>{when(view.row.scannedAt, i18n.language)} ({t('inventory.vulns.why.limit', { count: view.evidenceDays })})</dd></div>
           <div><dt className="font-medium">{t('inventory.vulns.scanners.task')}</dt><dd>{view.row.task || '—'}{view.row.reportHost ? ` · ${view.row.reportHost}` : ''}</dd></div>
+          {view.row.candidates.length > 0 && <div><dt className="font-medium">{t('inventory.vulns.candidates')}</dt><dd>{view.row.candidates.join('; ')}</dd></div>}
           <div><dt className="font-medium">{t('inventory.vulns.activeIn')}</dt><dd>{view.row.activeIn.map((source) => t(`inventory.sources.${source}`, { defaultValue: source })).join(', ') || '—'}</dd></div>
           <div><dt className="font-medium">{t('inventory.vulns.scanners.title')}</dt><dd>{t(`inventory.vulns.scanners.states.${view.health}`)}: {view.tasks.map((task) => `${task.taskName} (${task.hosts}/${task.usual ?? '—'})`).join(', ') || '—'}</dd></div>
           <div><dt className="font-medium">{t('inventory.vulns.action')}</dt><dd>{t(`inventory.vulns.coverageActions.${view.row.action}`)}</dd></div>

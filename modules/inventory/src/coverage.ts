@@ -1,6 +1,7 @@
 import type { Db } from '@platform/db';
 import { and, desc, eq, notInArray } from 'drizzle-orm';
 import { type Asset, type Bucket, type CoverageRow, type CoverageState, type ScannerRow, type SourceKey } from './model.js';
+import { candidatesFor } from './coverage-candidates.js';
 import { actionFor, healthOf, scopeOf, type ScopeKey } from './scanner-health.js';
 import { hostMatcher, matchHost, respellings } from './reconcile.js';
 import { CLOSED } from './lifecycle.js';
@@ -99,7 +100,7 @@ export async function coverageOf(db: Pick<Db, 'select'>, orgId: string): Promise
       const active = bySeverity.critical + bySeverity.high + bySeverity.medium + bySeverity.low;
       const scope = scopeOf(asset.matrixKey);
       const rowState: CoverageState = at === undefined ? (unsureAll || unsure.has(scope) ? 'unknown' : 'not_scanned') : now - at > settings.vulnerabilities.evidenceDays[scope] * DAY ? 'stale' : active ? 'findings' : 'clean';
-      return { key: asset.key, name: asset.name, ip: asset.ip, assetClass: asset.assetClass, state: rowState, scannedAt: at === undefined ? null : new Date(at).toISOString(), activeFindings: active, bySeverity, scope, action: actionFor(rowState, Boolean(asset.ip)), task: seenBy.get(asset.key)?.task ?? '', reportHost: seenBy.get(asset.key)?.host ?? '', ...activityOf(asset, rowState) };
+      return { key: asset.key, name: asset.name, ip: asset.ip, assetClass: asset.assetClass, state: rowState, scannedAt: at === undefined ? null : new Date(at).toISOString(), activeFindings: active, bySeverity, scope, action: actionFor(rowState, Boolean(asset.ip)), task: seenBy.get(asset.key)?.task ?? '', reportHost: seenBy.get(asset.key)?.host ?? '', ...activityOf(asset, rowState), candidates: rowState === 'not_scanned' || rowState === 'unknown' ? candidatesFor(asset, [...unmatched.values()]) : [] };
     });
   return { rows, reports: latest.size, scanners, unmatched: [...unmatched.values()] };
 }
