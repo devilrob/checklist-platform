@@ -31,6 +31,28 @@ export const users = pgTable('users', {
   lastLoginAt: at('last_login_at'),
 }, (table) => [uniqueIndex('users_email_unique').on(sql`lower(${table.email})`)]);
 
+/** A set of permissions given to its members. A user's permissions are the union of their groups' (ADR 0018). */
+export const groups = pgTable('groups', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  /** Administrators, Operators and Viewers: their permissions can change, they cannot be deleted. */
+  system: boolean('system').notNull().default(false),
+  /** For a system group, the role it stands for. */
+  role: text('role').$type<'admin' | 'operator' | 'viewer'>(),
+  createdAt: at('created_at').notNull().defaultNow(),
+}, (table) => [uniqueIndex('groups_name_unique').on(table.orgId, sql`lower(${table.name})`)]);
+
+export const groupMembers = pgTable('group_members', {
+  groupId: uuid('group_id').notNull().references(() => groups.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+}, (table) => [primaryKey({ columns: [table.groupId, table.userId] }), index('group_members_user').on(table.userId)]);
+
+export const groupPermissions = pgTable('group_permissions', {
+  groupId: uuid('group_id').notNull().references(() => groups.id, { onDelete: 'cascade' }),
+  permission: text('permission').notNull(),
+}, (table) => [primaryKey({ columns: [table.groupId, table.permission] })]);
+
 export const sessions = pgTable('sessions', {
   tokenHash: text('token_hash').primaryKey(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),

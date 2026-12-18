@@ -1,3 +1,4 @@
+import { setRoleGroup } from '../groups.js';
 import { Body, ConflictException, Controller, ForbiddenException, Get, Inject, Post } from '@nestjs/common';
 import { type SetupInput, setupSchema } from '@platform/contracts';
 import { audit, type Config, hashPassword, sameText } from '@platform/core';
@@ -27,7 +28,8 @@ export class SetupController {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext('platform.setup'))`);
       if (!(await needsSetup(tx))) throw new ConflictException({ error: 'already_set_up' });
       const [organization] = await tx.insert(organizations).values({ name: input.organizationName }).returning();
-      await tx.insert(users).values({ orgId: organization!.id, email: input.email, displayName: input.displayName, passwordHash, role: 'admin' });
+      const [admin] = await tx.insert(users).values({ orgId: organization!.id, email: input.email, displayName: input.displayName, passwordHash, role: 'admin' }).returning({ id: users.id });
+      await setRoleGroup(tx, organization!.id, admin!.id, 'admin');
       await audit(tx, { orgId: organization!.id, actor: input.email, action: 'setup.completed', requestId });
     });
     await removeSetupCode(this.config.DATA_DIR);

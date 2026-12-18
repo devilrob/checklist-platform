@@ -1,9 +1,8 @@
-import { permissionsFor } from '@platform/contracts';
 import { randomToken, sha256 } from '@platform/core';
 import type { CurrentSession } from '@platform/core/nest';
 import { type Db, sessions, users } from '@platform/db';
 import { and, eq, gt, ne } from 'drizzle-orm';
-import { permissionMaps } from './modules.js';
+import { permissionsOf } from './groups.js';
 
 export const SESSION_COOKIE = 'platform_session';
 const IDLE_MS = 60 * 60 * 1000;
@@ -33,7 +32,7 @@ export async function findSession(db: Db, token: string): Promise<CurrentSession
     orgId: row.user.orgId,
     email: row.user.email,
     role: row.user.role,
-    permissions: permissionsFor(row.user.role, permissionMaps),
+    permissions: await permissionsOf(db, row.user.id, row.user.role),
     mustChangePassword: row.user.mustChangePassword,
     csrfToken: row.session.csrfToken,
     tokenHash,

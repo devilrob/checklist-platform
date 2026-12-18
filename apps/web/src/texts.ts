@@ -3,7 +3,7 @@ export const en = {
   nav: {
     menu: 'Menu', skip: 'Skip to content', home: 'Home', operations: 'Operations', communications: 'Communications', users: 'Users',
     assets: 'Assets and security', knowledge: 'Knowledge', reports: 'Reports', configuration: 'Configuration',
-    audit: 'Audit', company: 'Company', mail: 'Mail', accounts: 'Accounts and roles', modules: 'Modules', status: 'System status',
+    audit: 'Audit', company: 'Company', mail: 'Mail', accounts: 'Accounts and roles', groups: 'Groups', modules: 'Modules', status: 'System status',
     signOut: 'Sign out', theme: 'Light or dark', language: 'Español',
   },
   auth: {
@@ -18,6 +18,11 @@ export const en = {
     server: 'SMTP server', port: 'Port', security: 'Security', tls: 'TLS', starttls: 'STARTTLS', none: 'None (not encrypted)', username: 'User',
     password: 'Password', configured: 'A password is stored. Leave empty to keep it.', remove: 'Remove the stored password', from: 'From address',
     test: 'Send test email', to: 'Send to', queued: 'Test email queued.', sent: 'Test email sent.', failed: 'Test email failed: {{error}}',
+  },
+  groups: {
+    help: 'A user can do what the groups they belong to allow, added together. Administrators, Operators and Viewers come with the application; their permissions can change, they cannot be deleted. Someone must always be able to manage groups.',
+    name: 'Name', permissions: 'Permissions', members: 'Members', system: 'built in', edit: 'Edit', save: 'Save permissions', delete: 'Delete group', remove: 'Remove',
+    confirmDelete: 'Delete the group {{name}}? Its members lose what only it gave them.', addMember: 'Add a member', add: 'Add', new: 'New group', create: 'Create group',
   },
   accounts: {
     add: 'Add account', name: 'Name', role: 'Role', status: 'Status', lastLogin: 'Last sign-in', never: 'Never', active: 'Active', disabled: 'Disabled',
@@ -62,7 +67,7 @@ export const es: typeof en = {
   nav: {
     menu: 'Menú', skip: 'Saltar al contenido', home: 'Inicio', operations: 'Operaciones', communications: 'Comunicaciones', users: 'Usuarios',
     assets: 'Activos y seguridad', knowledge: 'Conocimiento', reports: 'Reportes', configuration: 'Configuración',
-    audit: 'Auditoría', company: 'Compañía', mail: 'Correo', accounts: 'Cuentas y roles', modules: 'Módulos', status: 'Estado del sistema',
+    audit: 'Auditoría', company: 'Compañía', mail: 'Correo', accounts: 'Cuentas y roles', groups: 'Grupos', modules: 'Módulos', status: 'Estado del sistema',
     signOut: 'Cerrar sesión', theme: 'Claro u oscuro', language: 'English',
   },
   auth: {
@@ -77,6 +82,11 @@ export const es: typeof en = {
     server: 'Servidor SMTP', port: 'Puerto', security: 'Seguridad', tls: 'TLS', starttls: 'STARTTLS', none: 'Ninguna (sin cifrar)', username: 'Usuario',
     password: 'Contraseña', configured: 'Hay una contraseña guardada. Déjalo vacío para conservarla.', remove: 'Quitar la contraseña guardada', from: 'Remitente',
     test: 'Enviar correo de prueba', to: 'Enviar a', queued: 'Correo de prueba en cola.', sent: 'Correo de prueba enviado.', failed: 'Falló el correo de prueba: {{error}}',
+  },
+  groups: {
+    help: 'Cada usuario puede hacer lo que permitan los grupos a los que pertenece, sumados. Administradores, Operadores y Lectores vienen con la aplicación; sus permisos pueden cambiar, pero no se pueden borrar. Siempre debe haber alguien que pueda gestionar grupos.',
+    name: 'Nombre', permissions: 'Permisos', members: 'Miembros', system: 'incluido', edit: 'Editar', save: 'Guardar permisos', delete: 'Borrar grupo', remove: 'Quitar',
+    confirmDelete: '¿Borrar el grupo {{name}}? Sus miembros pierden lo que solo él les daba.', addMember: 'Agregar un miembro', add: 'Agregar', new: 'Nuevo grupo', create: 'Crear grupo',
   },
   accounts: {
     add: 'Agregar cuenta', name: 'Nombre', role: 'Rol', status: 'Estado', lastLogin: 'Último acceso', never: 'Nunca', active: 'Activa', disabled: 'Desactivada',

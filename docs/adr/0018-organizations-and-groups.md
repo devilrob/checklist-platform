@@ -50,6 +50,15 @@ membership or a grant changes.
 - **A platform operator** (manages organizations without belonging to one) is a separate, later piece, needed only when a second organization is created. Until then the first administrator of the organization is enough.
 - **Directory groups** are the second step, after groups and enabled modules work (as written above).
 
+## Built so far
+
+Groups, members and permissions (`groups`, `group_members`, `group_permissions`), the three system groups seeded from the
+roles, the permission catalog, effective permissions as the union of the user's groups (read on every request, so a change
+applies at once; an account in no group keeps its role's permissions), the screen under Configuration, and the "last manager"
+rule. A permission added in a later release goes once to the system groups of the roles that have it (`platform.permissions.seeded`
+remembers what was given), and one an administrator took away is not given back. Enabled modules keep using the existing module
+switch. Directory groups, a platform operator and caching of effective permissions are still to do.
+
 ## Consequences
 
 Every module keeps declaring permissions as it does today, so ports do not change shape. The port process

@@ -20,9 +20,11 @@ import { HealthController } from './controllers/health.js';
 import { SettingsController } from './controllers/settings.js';
 import { SetupController } from './controllers/setup.js';
 import { SystemController } from './controllers/system.js';
+import { GroupsController } from './controllers/groups.js';
 import { UsersController } from './controllers/users.js';
 import { ErrorFilter } from './errors.js';
 import { AccessGuard } from './guard.js';
+import { ensureAllGroups } from './groups.js';
 import { environmentSources, evidenceSources, migrationSets, nestModules } from './modules.js';
 import { ensureSetupCode } from './setup-code.js';
 
@@ -39,7 +41,7 @@ class AppModule {
     return {
       module: AppModule,
       imports: [context, ...nestModules],
-      controllers: [HealthController, SetupController, AuthController, UsersController, SettingsController, AuditController, SystemController],
+      controllers: [HealthController, SetupController, AuthController, UsersController, GroupsController, SettingsController, AuditController, SystemController],
       providers: [{ provide: APP_GUARD, useClass: AccessGuard }],
     };
   }
@@ -49,6 +51,7 @@ export async function createApp(config: Config) {
   const logger = createLogger(config.LOG_LEVEL);
   await runMigrations(config.DATABASE_URL, migrationSets);
   const database = connect(config.DATABASE_URL);
+  await ensureAllGroups(database.db);
   const jobs = await startJobs(config.DATABASE_URL, (error) => logger.error({ err: error }, 'job queue error'));
   const setupFile = await ensureSetupCode(database.db, config.DATA_DIR);
   if (setupFile) logger.info({ file: setupFile }, 'first run: the setup code is in this file');
