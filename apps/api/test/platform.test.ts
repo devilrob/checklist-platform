@@ -23,11 +23,11 @@ const owner = { organizationName: 'Example Co', displayName: 'Admin', email: 'ad
 
 describe('first run', () => {
   it('needs the code from the server to create the administrator, once', async () => {
-    expect((await admin.call('GET', '/api/setup')).body).toEqual({ needsSetup: true });
+    expect((await admin.call('GET', '/api/setup')).body).toEqual({ needsSetup: true, directory: false });
     expect((await admin.call('POST', '/api/setup', { ...owner, code: 'guess' })).status).toBe(403);
     const code = await platform.setupCode();
     expect((await admin.call('POST', '/api/setup', { ...owner, code })).status).toBe(201);
-    expect((await admin.call('GET', '/api/setup')).body).toEqual({ needsSetup: false });
+    expect((await admin.call('GET', '/api/setup')).body).toEqual({ needsSetup: false, directory: false });
     expect((await admin.call('POST', '/api/setup', { ...owner, code })).status).toBe(409);
   });
 });

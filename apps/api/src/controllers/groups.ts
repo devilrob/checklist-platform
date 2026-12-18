@@ -29,7 +29,7 @@ export class GroupsController {
     const granted = await this.db.select({ groupId: groupPermissions.groupId, permission: groupPermissions.permission }).from(groupPermissions).innerJoin(groups, eq(groups.id, groupPermissions.groupId)).where(eq(groups.orgId, session.orgId));
     const members = await this.db.select({ groupId: groupMembers.groupId, count: sql<number>`count(*)::int` }).from(groupMembers).innerJoin(groups, eq(groups.id, groupMembers.groupId)).where(eq(groups.orgId, session.orgId)).groupBy(groupMembers.groupId);
     return rows.map((group) => ({
-      id: group.id, name: group.name, system: group.system, role: group.role,
+      id: group.id, name: group.name, system: group.system, role: group.role, directoryGroup: group.directoryGroup,
       permissions: granted.filter((row) => row.groupId === group.id).map((row) => row.permission).sort(),
       members: members.find((row) => row.groupId === group.id)?.count ?? 0,
     }));
@@ -39,7 +39,7 @@ export class GroupsController {
   @Permission('groups.manage')
   async create(@Body(new Validate(createGroupSchema)) input: z.infer<typeof createGroupSchema>, @Session() session: CurrentSession, @RequestId() requestId: string) {
     this.known(input.permissions);
-    const [created] = await this.db.insert(groups).values({ orgId: session.orgId, name: input.name }).onConflictDoNothing().returning({ id: groups.id });
+    const [created] = await this.db.insert(groups).values({ orgId: session.orgId, name: input.name, directoryGroup: input.directoryGroup || null }).onConflictDoNothing().returning({ id: groups.id });
     if (!created) throw new ConflictException({ error: 'name_in_use' });
     await this.grant(this.db, created.id, input.permissions);
     await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'group.created', target: input.name, detail: { permissions: input.permissions.length }, requestId });
@@ -58,6 +58,7 @@ export class GroupsController {
         if (clash) throw new ConflictException({ error: 'name_in_use' });
         await tx.update(groups).set({ name: input.name }).where(eq(groups.id, id));
       }
+      if (input.directoryGroup !== undefined) await tx.update(groups).set({ directoryGroup: input.directoryGroup || null }).where(eq(groups.id, id));
       if (input.permissions) {
         await tx.delete(groupPermissions).where(eq(groupPermissions.groupId, id));
         await this.grant(tx, id, input.permissions);

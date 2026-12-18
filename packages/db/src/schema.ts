@@ -29,6 +29,8 @@ export const users = pgTable('users', {
   mustChangePassword: boolean('must_change_password').notNull().default(false),
   createdAt: at('created_at').notNull().defaultNow(),
   lastLoginAt: at('last_login_at'),
+  /** Signs in through the company directory; the password stored here is never used. */
+  directory: boolean('directory').notNull().default(false),
   /** When the second factor was switched on; the secret itself is in the secret store. */
   totpEnabledAt: at('totp_enabled_at'),
   /** The newest 30-second step already used, so a code works once. */
@@ -44,6 +46,8 @@ export const groups = pgTable('groups', {
   system: boolean('system').notNull().default(false),
   /** For a system group, the role it stands for. */
   role: text('role').$type<'admin' | 'operator' | 'viewer'>(),
+  /** The directory group whose members belong to this group at each sign-in; null when it is managed by hand. */
+  directoryGroup: text('directory_group'),
   createdAt: at('created_at').notNull().defaultNow(),
 }, (table) => [uniqueIndex('groups_name_unique').on(table.orgId, sql`lower(${table.name})`)]);
 

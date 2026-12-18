@@ -9,7 +9,7 @@ import { createApp } from '../dist/app.js';
 
 export const PASSWORD = 'A-long-Test-Pass-9!';
 
-export async function startPlatform() {
+export async function startPlatform(options: Parameters<typeof createApp>[1] = {}) {
   const directory = await mkdtemp(join(tmpdir(), 'platform-test-'));
   const postgres = await startLocalPostgres(join(directory, 'pg'));
   const config = loadConfig({
@@ -20,7 +20,7 @@ export async function startPlatform() {
     DATA_DIR: join(directory, 'data'),
     UPDATE_SOURCE: join(directory, 'updates'),
   });
-  const running = await createApp(config);
+  const running = await createApp(config, options);
   const server = running.app.getHttpAdapter().getInstance();
 
   /** A browser: keeps its cookie and sends the CSRF header once signed in. */

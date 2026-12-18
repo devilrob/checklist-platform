@@ -12,12 +12,18 @@ export const en = {
   },
   setup: { title: 'First setup', intro: 'The setup code is in the file setup-code.txt in the server data folder.', code: 'Setup code', organization: 'Company name', name: 'Your name', create: 'Create administrator' },
   home: { welcome: 'Welcome, {{name}}', intro: 'Choose a section from the menu.', summary: 'Summary' },
-  common: { save: 'Save', saved: 'Saved.', cancel: 'Cancel', more: 'Show older' },
+  common: { yes: 'Yes', no: 'No', save: 'Save', saved: 'Saved.', cancel: 'Cancel', more: 'Show older' },
   company: { name: 'Company name', locale: 'Language', timezone: 'Time zone', publicUrl: 'Public address', publicUrlHint: 'Used in links sent by email.' },
   mail: {
     server: 'SMTP server', port: 'Port', security: 'Security', tls: 'TLS', starttls: 'STARTTLS', none: 'None (not encrypted)', username: 'User',
     password: 'Password', configured: 'A password is stored. Leave empty to keep it.', remove: 'Remove the stored password', from: 'From address',
     test: 'Send test email', to: 'Send to', queued: 'Test email queued.', sent: 'Test email sent.', failed: 'Test email failed: {{error}}',
+  },
+  directory: {
+    title: 'Sign in with the company directory', help: 'People sign in with their directory email and password. Only members of a directory group linked to a group of permissions get in; their permissions follow those groups each time they sign in.',
+    enabled: 'Use the directory', controller: 'Directory server', port: 'Port (blank for the usual one)', security: 'Connection', plain: 'Not protected (passwords travel in the clear)', baseDn: 'Where to look for people (base DN)', bindUser: 'Lookup account', bindPassword: 'Lookup account password', kept: 'A password is saved. Leave blank to keep it.', certificate: 'Certificate of your authority (PEM, optional)',
+    save: 'Save', test: 'Test connection', testOk: 'The directory answered and accepted the lookup account.',
+    reason: { invalid_credentials: 'The lookup account or its password was refused.', unreachable: 'The directory could not be reached.', account_disabled: 'The account is disabled.', account_locked: 'The account is locked.', password_expired: 'The password has expired.', account_expired: 'The account has expired.', not_authorized: 'The account is not allowed.' },
   },
   twoFactor: {
     title: 'Authenticator app', on: 'Two-step verification is on for your account.', off: 'Two-step verification is off.', help: 'Sign-in will also ask for a six-digit code from an authenticator app on your phone.', password: 'Your password', start: 'Set up', scan: 'Scan this code with the app, then type the six digits it shows.', qr: 'Code to scan', secret: 'Or type this key into the app', code: 'Six-digit code', enable: 'Turn on', disable: 'Turn off',
@@ -26,6 +32,7 @@ export const en = {
   },
   groups: {
     help: 'A user can do what the groups they belong to allow, added together. Administrators, Operators and Viewers come with the application; their permissions can change, they cannot be deleted. Someone must always be able to manage groups.',
+    directoryGroup: 'Directory group (optional)', directoryHint: 'Its address (DN). Whoever belongs to it in the directory is in this group after signing in.',
     name: 'Name', permissions: 'Permissions', members: 'Members', system: 'built in', edit: 'Edit', save: 'Save permissions', delete: 'Delete group', remove: 'Remove',
     confirmDelete: 'Delete the group {{name}}? Its members lose what only it gave them.', addMember: 'Add a member', add: 'Add', new: 'New group', create: 'Create group',
   },
@@ -64,6 +71,7 @@ export const en = {
     password_required_for_new_server: 'Type the password again for the new server.', smtp_not_configured: 'Save the mail settings first.',
     updates_not_configured: 'Updates are not set up on this server.', updater_not_running: 'The service that installs updates is not running.', update_in_progress: 'An update is already in progress.',
     weak_password: 'That password is too easy to guess. Use 12 or more characters with upper and lower case, a number and a symbol, without your name, common words, runs like 1234 or three equal characters in a row.',
+    directory_account_disabled: 'Your directory account is disabled.', directory_account_locked: 'Your directory account is locked.', directory_password_expired: 'Your directory password has expired.', directory_account_expired: 'Your directory account has expired.', directory_unreachable: 'The company directory cannot be reached. Try again later.', directory_not_authorized: 'Your account is not allowed here.', directory_password: 'This password is managed by the company directory.', password_required: 'Type the lookup account password.',
     totp_required: 'Type the six-digit code from your authenticator app.', invalid_code: 'That code is not right.', no_setup: 'Start the setup again.', two_factor_required: 'Two-step verification is required of every account.', last_manager: 'Someone must always be able to manage groups.', name_in_use: 'That name is taken.', system_group: 'Built-in groups cannot be deleted.',
     generic: 'It did not work. Try again.',
   },
@@ -83,12 +91,18 @@ export const es: typeof en = {
   },
   setup: { title: 'Configuración inicial', intro: 'El código está en el archivo setup-code.txt de la carpeta de datos del servidor.', code: 'Código de instalación', organization: 'Nombre de la compañía', name: 'Tu nombre', create: 'Crear administrador' },
   home: { welcome: 'Hola, {{name}}', intro: 'Elige una sección del menú.', summary: 'Resumen' },
-  common: { save: 'Guardar', saved: 'Guardado.', cancel: 'Cancelar', more: 'Ver anteriores' },
+  common: { yes: 'Sí', no: 'No', save: 'Guardar', saved: 'Guardado.', cancel: 'Cancelar', more: 'Ver anteriores' },
   company: { name: 'Nombre de la compañía', locale: 'Idioma', timezone: 'Zona horaria', publicUrl: 'Dirección pública', publicUrlHint: 'Se usa en los enlaces de los correos.' },
   mail: {
     server: 'Servidor SMTP', port: 'Puerto', security: 'Seguridad', tls: 'TLS', starttls: 'STARTTLS', none: 'Ninguna (sin cifrar)', username: 'Usuario',
     password: 'Contraseña', configured: 'Hay una contraseña guardada. Déjalo vacío para conservarla.', remove: 'Quitar la contraseña guardada', from: 'Remitente',
     test: 'Enviar correo de prueba', to: 'Enviar a', queued: 'Correo de prueba en cola.', sent: 'Correo de prueba enviado.', failed: 'Falló el correo de prueba: {{error}}',
+  },
+  directory: {
+    title: 'Entrar con el directorio de la empresa', help: 'Las personas entran con su correo y contraseña del directorio. Solo entran los miembros de un grupo del directorio enlazado a un grupo de permisos; sus permisos siguen esos grupos cada vez que entran.',
+    enabled: 'Usar el directorio', controller: 'Servidor del directorio', port: 'Puerto (vacío para el habitual)', security: 'Conexión', plain: 'Sin protección (las contraseñas viajan en claro)', baseDn: 'Dónde buscar personas (base DN)', bindUser: 'Cuenta de consulta', bindPassword: 'Contraseña de la cuenta de consulta', kept: 'Hay una contraseña guardada. Déjalo vacío para conservarla.', certificate: 'Certificado de tu autoridad (PEM, opcional)',
+    save: 'Guardar', test: 'Probar conexión', testOk: 'El directorio respondió y aceptó la cuenta de consulta.',
+    reason: { invalid_credentials: 'Se rechazó la cuenta de consulta o su contraseña.', unreachable: 'No se pudo llegar al directorio.', account_disabled: 'La cuenta está deshabilitada.', account_locked: 'La cuenta está bloqueada.', password_expired: 'La contraseña expiró.', account_expired: 'La cuenta expiró.', not_authorized: 'La cuenta no tiene permiso.' },
   },
   twoFactor: {
     title: 'App de autenticación', on: 'La verificación en dos pasos está activada en tu cuenta.', off: 'La verificación en dos pasos está desactivada.', help: 'Al entrar también se pedirá un código de seis dígitos de una app de autenticación en tu teléfono.', password: 'Tu contraseña', start: 'Configurar', scan: 'Escanea este código con la app y escribe los seis dígitos que muestra.', qr: 'Código para escanear', secret: 'O escribe esta clave en la app', code: 'Código de seis dígitos', enable: 'Activar', disable: 'Desactivar',
@@ -97,6 +111,7 @@ export const es: typeof en = {
   },
   groups: {
     help: 'Cada usuario puede hacer lo que permitan los grupos a los que pertenece, sumados. Administradores, Operadores y Lectores vienen con la aplicación; sus permisos pueden cambiar, pero no se pueden borrar. Siempre debe haber alguien que pueda gestionar grupos.',
+    directoryGroup: 'Grupo del directorio (opcional)', directoryHint: 'Su dirección (DN). Quien pertenezca a él en el directorio estará en este grupo al entrar.',
     name: 'Nombre', permissions: 'Permisos', members: 'Miembros', system: 'incluido', edit: 'Editar', save: 'Guardar permisos', delete: 'Borrar grupo', remove: 'Quitar',
     confirmDelete: '¿Borrar el grupo {{name}}? Sus miembros pierden lo que solo él les daba.', addMember: 'Agregar un miembro', add: 'Agregar', new: 'Nuevo grupo', create: 'Crear grupo',
   },
@@ -135,6 +150,7 @@ export const es: typeof en = {
     password_required_for_new_server: 'Escribe de nuevo la contraseña para el servidor nuevo.', smtp_not_configured: 'Guarda primero la configuración de correo.',
     updates_not_configured: 'Las actualizaciones no están configuradas en este servidor.', updater_not_running: 'El servicio que instala las actualizaciones no está funcionando.', update_in_progress: 'Ya hay una actualización en curso.',
     weak_password: 'Esa contraseña es muy fácil de adivinar. Usa 12 o más caracteres con mayúsculas y minúsculas, un número y un símbolo, sin tu nombre, palabras comunes, secuencias como 1234 ni tres caracteres iguales seguidos.',
+    directory_account_disabled: 'Tu cuenta del directorio está deshabilitada.', directory_account_locked: 'Tu cuenta del directorio está bloqueada.', directory_password_expired: 'Tu contraseña del directorio expiró.', directory_account_expired: 'Tu cuenta del directorio expiró.', directory_unreachable: 'No se puede llegar al directorio de la empresa. Intenta más tarde.', directory_not_authorized: 'Tu cuenta no tiene permiso aquí.', directory_password: 'Esta contraseña la gestiona el directorio de la empresa.', password_required: 'Escribe la contraseña de la cuenta de consulta.',
     totp_required: 'Escribe el código de seis dígitos de tu app de autenticación.', invalid_code: 'Ese código no es correcto.', no_setup: 'Empieza la configuración de nuevo.', two_factor_required: 'La verificación en dos pasos es obligatoria para todas las cuentas.', last_manager: 'Siempre debe haber alguien que pueda gestionar grupos.', name_in_use: 'Ese nombre ya existe.', system_group: 'Los grupos incluidos no se pueden borrar.',
     generic: 'No funcionó. Intenta de nuevo.',
   },
