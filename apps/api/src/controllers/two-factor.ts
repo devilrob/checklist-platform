@@ -5,6 +5,9 @@ import { Authenticated, type CurrentSession, DB, type PlatformRequest, Permissio
 import { type Db, organizations, users } from '@platform/db';
 import { and, eq, isNull, lt, or } from 'drizzle-orm';
 import type { z } from 'zod';
+import { DIRECTORY_LOGIN } from '../context.js';
+import type { DirectoryLogin } from '../directory-login.js';
+import { directoryPasswordOk } from '../directory-sign-in.js';
 import { AllowPasswordChange } from '../guard.js';
 import { pendingSecretName, requiresTwoFactor, SECURITY_KEY, totpSecretName } from '../security.js';
 import { revokeSessions } from '../sessions.js';
@@ -13,14 +16,15 @@ import { attempt, succeed } from '../throttle.js';
 /** The second factor of the signed-in account: an authenticator app that gives a six-digit code. */
 @Controller('api/auth/2fa')
 export class TwoFactorController {
-  constructor(@Inject(DB) private readonly db: Db, @Inject(SECRETS) private readonly secrets: SecretStore) {}
+  constructor(@Inject(DB) private readonly db: Db, @Inject(SECRETS) private readonly secrets: SecretStore, @Inject(DIRECTORY_LOGIN) private readonly directory: DirectoryLogin) {}
 
   /** Asks for the password again (and the current code, when there is one) before anything about the second factor changes. */
   private async reauthenticate(session: CurrentSession, request: PlatformRequest, input: z.infer<typeof twoFactorSchema>) {
     const made = await attempt(this.db, session.email, request.ip);
     if (made.blocked) throw new HttpException({ error: 'too_many_attempts' }, 429);
     const [user] = await this.db.select().from(users).where(eq(users.id, session.userId));
-    if (!user || !(await verifyPassword(user.passwordHash, input.password))) throw new UnauthorizedException({ error: 'invalid_credentials' });
+    const passwordOk = user?.directory ? await directoryPasswordOk(this.db, this.secrets, this.directory, user.orgId, user.email, input.password) : user ? await verifyPassword(user.passwordHash, input.password) : false;
+    if (!user || !passwordOk) throw new UnauthorizedException({ error: 'invalid_credentials' });
     if (user.totpEnabledAt) {
       const secret = await this.secrets.get(user.orgId, totpSecretName(user.id));
       const step = secret && input.code ? verifyTotp(secret, input.code, user.totpLastStep ?? -1) : null;

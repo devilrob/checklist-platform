@@ -29,6 +29,13 @@
       "when": 1797624628186,
       "tag": "0003_two_factor",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797627794188,
+      "tag": "0004_directory_login",
+      "breakpoints": true
     }
   ]
 }

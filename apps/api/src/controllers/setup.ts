@@ -1,3 +1,4 @@
+import { directoryOrganizations } from '../directory-sign-in.js';
 import { requireStrongPassword } from '../security.js';
 import { setRoleGroup } from '../groups.js';
 import { Body, ConflictException, Controller, ForbiddenException, Get, Inject, Post } from '@nestjs/common';
@@ -16,7 +17,7 @@ export class SetupController {
   @Get()
   @Public()
   async status() {
-    return { needsSetup: await needsSetup(this.db) };
+    return { needsSetup: await needsSetup(this.db), directory: (await directoryOrganizations(this.db)).length > 0 };
   }
 
   @Post()

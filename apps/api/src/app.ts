@@ -13,7 +13,7 @@ import { startJobs } from '@platform/jobs';
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { CONFIG } from './context.js';
+import { CONFIG, DIRECTORY_LOGIN } from './context.js';
 import { AuditController } from './controllers/audit.js';
 import { AuthController } from './controllers/auth.js';
 import { HealthController } from './controllers/health.js';
@@ -21,6 +21,8 @@ import { SettingsController } from './controllers/settings.js';
 import { SetupController } from './controllers/setup.js';
 import { SystemController } from './controllers/system.js';
 import { GroupsController } from './controllers/groups.js';
+import { DirectorySettingsController } from './controllers/directory-settings.js';
+import { type DirectoryLogin, LdapDirectoryLogin } from './directory-login.js';
 import { SecurityController, TwoFactorController } from './controllers/two-factor.js';
 import { UsersController } from './controllers/users.js';
 import { ErrorFilter } from './errors.js';
@@ -42,13 +44,13 @@ class AppModule {
     return {
       module: AppModule,
       imports: [context, ...nestModules],
-      controllers: [HealthController, SetupController, AuthController, UsersController, GroupsController, TwoFactorController, SecurityController, SettingsController, AuditController, SystemController],
+      controllers: [HealthController, SetupController, AuthController, UsersController, GroupsController, TwoFactorController, SecurityController, DirectorySettingsController, SettingsController, AuditController, SystemController],
       providers: [{ provide: APP_GUARD, useClass: AccessGuard }],
     };
   }
 }
 
-export async function createApp(config: Config) {
+export async function createApp(config: Config, options: { directoryLogin?: DirectoryLogin } = {}) {
   const logger = createLogger(config.LOG_LEVEL);
   await runMigrations(config.DATABASE_URL, migrationSets);
   const database = connect(config.DATABASE_URL);
@@ -63,6 +65,7 @@ export async function createApp(config: Config) {
     { provide: JOBS, useValue: jobs },
     { provide: EVIDENCE, useValue: evidenceSources },
     { provide: ENVIRONMENT, useValue: environmentSources },
+    { provide: DIRECTORY_LOGIN, useValue: options.directoryLogin ?? new LdapDirectoryLogin() },
     { provide: SECRETS, useValue: new SecretStore(database.db, config.APP_MASTER_KEY, config.APP_MASTER_KEY_PREVIOUS) },
   ]);
   const https = config.TLS_PFX_PATH ? { pfx: readFileSync(config.TLS_PFX_PATH), passphrase: config.TLS_PFX_PASSPHRASE } : null;

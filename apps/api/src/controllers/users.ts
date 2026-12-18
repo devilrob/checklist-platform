@@ -1,5 +1,5 @@
 import { requireStrongPassword } from '../security.js';
-import { Body, ConflictException, Controller, Get, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Get, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { createUserSchema, updateUserSchema, type UserRow } from '@platform/contracts';
 import { audit, hashPassword } from '@platform/core';
 import { type CurrentSession, DB, Permission, RequestId, Session, Validate } from '@platform/core/nest';
@@ -52,8 +52,9 @@ export class UsersController {
   ) {
     const { password, ...changes } = input;
     if (password) {
-      const [target] = await this.db.select({ email: users.email }).from(users).where(and(eq(users.id, id), eq(users.orgId, session.orgId)));
+      const [target] = await this.db.select({ email: users.email, directory: users.directory }).from(users).where(and(eq(users.id, id), eq(users.orgId, session.orgId)));
       requireStrongPassword(password, target?.email ?? '');
+      if (target?.directory) throw new BadRequestException({ error: 'directory_password' });
     }
     const passwordHash = password ? await hashPassword(password) : undefined;
     await this.db.transaction(async (tx) => {

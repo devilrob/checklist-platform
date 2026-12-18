@@ -49,12 +49,24 @@ export const setupSchema = z.object({
 export const loginSchema = z.object({ email, password: z.string().min(1).max(200), code: z.string().trim().max(10).optional() });
 export const twoFactorSchema = z.object({ password: z.string().min(1).max(200), code: z.string().trim().max(10).optional() });
 export const codeSchema = z.object({ code: z.string().trim().min(6).max(10) });
+export const directoryLoginSchema = z.object({
+  enabled: z.boolean(),
+  controller: z.string().trim().max(253),
+  port: z.number().int().min(1).max(65535).nullable(),
+  security: z.enum(['ldaps', 'starttls', 'none']),
+  baseDn: z.string().trim().max(500),
+  bindUser: z.string().trim().max(254),
+  /** Left out to keep the stored one. */
+  bindPassword: z.string().max(200).optional(),
+  caCertificate: z.string().max(20000).nullable(),
+}).refine((value) => !value.enabled || (value.controller !== '' && value.baseDn !== '' && value.bindUser !== ''), { message: 'incomplete' });
 export const securitySchema = z.object({ requireTwoFactor: z.boolean() });
 export const changePasswordSchema = z.object({ currentPassword: z.string().min(1).max(200), newPassword: password });
 export const createUserSchema = z.object({ email, displayName: name, role: z.enum(ROLES), password });
 const groupName = z.string().trim().min(2).max(60);
-export const createGroupSchema = z.object({ name: groupName, permissions: z.array(z.string().min(3).max(80)).max(300) });
-export const updateGroupSchema = z.object({ name: groupName, permissions: z.array(z.string().min(3).max(80)).max(300) }).partial().refine((value) => Object.keys(value).length > 0, 'Nothing to change');
+const directoryGroup = z.string().trim().max(500).nullable();
+export const createGroupSchema = z.object({ name: groupName, permissions: z.array(z.string().min(3).max(80)).max(300), directoryGroup: directoryGroup.optional() });
+export const updateGroupSchema = z.object({ name: groupName, permissions: z.array(z.string().min(3).max(80)).max(300), directoryGroup }).partial().refine((value) => Object.keys(value).length > 0, 'Nothing to change');
 export const memberSchema = z.object({ userId: z.string().uuid() });
 export const updateUserSchema = z
   .object({ displayName: name, role: z.enum(ROLES), active: z.boolean(), password })

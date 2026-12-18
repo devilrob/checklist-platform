@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNotice, onSubmit } from '../forms.js';
 
-interface Group { id: string; name: string; system: boolean; role: string | null; permissions: string[]; members: number }
+interface Group { id: string; name: string; system: boolean; role: string | null; directoryGroup: string | null; permissions: string[]; members: number }
 interface Member { id: string; email: string; displayName: string }
 
 const area = (permission: string) => permission.split('.')[0] ?? permission;
@@ -15,10 +15,11 @@ function Editor({ group, catalog, onDone }: { group: Group; catalog: string[]; o
   const queries = useQueryClient();
   const [picked, setPicked] = useState(new Set(group.permissions));
   const [userId, setUserId] = useState('');
+  const [directoryGroup, setDirectoryGroup] = useState(group.directoryGroup ?? '');
   const members = useQuery({ queryKey: ['group-members', group.id], queryFn: () => api<Member[]>('GET', `/api/groups/${group.id}/members`) });
   const users = useQuery({ queryKey: ['users'], queryFn: () => api<UserRow[]>('GET', '/api/users') });
   const refresh = () => { void queries.invalidateQueries({ queryKey: ['groups'] }); void queries.invalidateQueries({ queryKey: ['group-members', group.id] }); };
-  const save = useMutation({ mutationFn: () => api('PATCH', `/api/groups/${group.id}`, { permissions: [...picked] }), onSuccess: refresh });
+  const save = useMutation({ mutationFn: () => api('PATCH', `/api/groups/${group.id}`, { permissions: [...picked], directoryGroup: directoryGroup.trim() || null }), onSuccess: refresh });
   const add = useMutation({ mutationFn: () => api('POST', `/api/groups/${group.id}/members`, { userId }), onSuccess: () => { setUserId(''); refresh(); } });
   const drop = useMutation({ mutationFn: (id: string) => api('DELETE', `/api/groups/${group.id}/members/${id}`), onSuccess: refresh });
   const remove = useMutation({ mutationFn: () => api('DELETE', `/api/groups/${group.id}`), onSuccess: () => { refresh(); onDone(); } });
@@ -40,6 +41,7 @@ function Editor({ group, catalog, onDone }: { group: Group; catalog: string[]; o
           </fieldset>
         ))}
       </div>
+      <Field label={t('groups.directoryGroup')} hint={t('groups.directoryHint')} value={directoryGroup} onChange={(event) => setDirectoryGroup(event.target.value)} placeholder="CN=Operations,OU=Groups,DC=example,DC=com" />
       <div className="flex gap-2">
         <Button onClick={() => save.mutate()} disabled={save.isPending}>{t('groups.save')}</Button>
         {!group.system && <Confirm trigger={t('groups.delete')} title={t('groups.confirmDelete', { name: group.name })} confirm={t('groups.delete')} cancel={t('common.cancel')} onConfirm={() => remove.mutate()} />}

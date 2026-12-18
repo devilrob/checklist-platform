@@ -6,7 +6,9 @@ import { type Db, organizations, sessions, users } from '@platform/db';
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import type { FastifyReply } from 'fastify';
 import type { z } from 'zod';
-import { CONFIG } from '../context.js';
+import { CONFIG, DIRECTORY_LOGIN } from '../context.js';
+import { type DirectoryLogin, DirectoryLoginError, type DirectoryLoginFailure } from '../directory-login.js';
+import { directoryOrganizations, signInWithDirectory } from '../directory-sign-in.js';
 import { enabledModules } from '../enabled-modules.js';
 import { AllowPasswordChange } from '../guard.js';
 import { requireStrongPassword, requiresTwoFactor, totpSecretName } from '../security.js';
@@ -18,7 +20,7 @@ const decoyHash = hashPassword(randomToken());
 
 @Controller('api/auth')
 export class AuthController {
-  constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly config: Config, @Inject(SECRETS) private readonly secrets: SecretStore) {}
+  constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly config: Config, @Inject(SECRETS) private readonly secrets: SecretStore, @Inject(DIRECTORY_LOGIN) private readonly directory: DirectoryLogin) {}
 
   @Post('login')
   @Public()
@@ -31,10 +33,31 @@ export class AuthController {
     const made = await attempt(this.db, input.email, request.ip);
     if (made.blocked) throw new HttpException({ error: 'too_many_attempts' }, 429);
 
-    const [user] = await this.db.select().from(users).where(eq(sql`lower(${users.email})`, input.email));
-    const valid = await verifyPassword(user?.passwordHash ?? (await decoyHash), input.password);
+    const [found] = await this.db.select().from(users).where(eq(sql`lower(${users.email})`, input.email));
+    let user = found;
+    let valid = false;
+    let refusal: DirectoryLoginFailure | null = null;
+    if (found && !found.directory) {
+      valid = await verifyPassword(found.passwordHash, input.password);
+    } else {
+      // Not a local account: the directory of its organization decides (or, for an unknown address, of each one that has it on).
+      const organizations = found ? [found.orgId] : await directoryOrganizations(this.db);
+      if (organizations.length === 0) await verifyPassword(await decoyHash, input.password);
+      for (const orgId of organizations) {
+        try {
+          user = (await signInWithDirectory(this.db, this.secrets, this.directory, orgId, input.email, input.password)).user;
+          valid = true;
+          break;
+        } catch (error) {
+          if (error instanceof DirectoryLoginError && error.code !== 'invalid_credentials') refusal = error.code;
+          else if (!(error instanceof DirectoryLoginError)) throw error;
+        }
+      }
+    }
     if (!user || !valid || !user.active) {
       if (user) await audit(this.db, { orgId: user.orgId, actor: user.email, action: 'auth.login.failed', requestId });
+      if (refusal === 'unreachable') throw new HttpException({ error: 'directory_unreachable' }, 503);
+      if (refusal) throw new UnauthorizedException({ error: `directory_${refusal}` });
       throw new UnauthorizedException({ error: 'invalid_credentials' });
     }
     if (user.totpEnabledAt) {
@@ -112,6 +135,7 @@ export class AuthController {
   ) {
     requireStrongPassword(input.newPassword, session.email);
     const [user] = await this.db.select().from(users).where(eq(users.id, session.userId));
+    if (user?.directory) throw new HttpException({ error: 'directory_password' }, 400);
     if (!user || !(await verifyPassword(user.passwordHash, input.currentPassword))) {
       throw new HttpException({ error: 'invalid_credentials' }, 400);
     }
