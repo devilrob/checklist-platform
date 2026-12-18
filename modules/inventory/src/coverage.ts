@@ -1,6 +1,6 @@
 import type { Db } from '@platform/db';
 import { and, desc, eq, ne } from 'drizzle-orm';
-import { type Asset, type Bucket, type CoverageRow, type CoverageState, type ScannerRow } from './model.js';
+import { type Asset, type Bucket, type CoverageRow, type CoverageState, type ScannerRow, type SourceKey } from './model.js';
 import { actionFor, healthOf, scopeOf, type ScopeKey } from './scanner-health.js';
 import { hostMatcher, matchHost, respellings } from './reconcile.js';
 import { findings, scanReports } from './schema.js';
@@ -19,6 +19,12 @@ export function ownersIn(assets: Asset[]): (finding: { assetKey: string; ip: str
   return ({ assetKey, ip, hostname }) => (assetKey.startsWith('ip:') ? match(ip, hostname) : listed.has(assetKey) ? assetKey : respelled(assetKey) ?? assetKey);
 }
 
+/** The sources that still see the device, and whether that makes its missing scan worth a look: it is alive, yet the scanner has nothing. */
+export function activityOf(asset: Asset, state: CoverageState): { activeIn: SourceKey[]; attention: boolean } {
+  const activeIn = (Object.entries(asset.presence) as [SourceKey, { stale: boolean }][]).filter(([, seen]) => !seen.stale).map(([source]) => source).sort();
+  return { activeIn, attention: activeIn.length > 0 && (state === 'not_scanned' || state === 'stale' || state === 'unknown') };
+}
+
 /** Which inventory devices the newest report of each task looked at, how long ago, and how many findings each has open. */
 export async function coverageOf(db: Pick<Db, 'select'>, orgId: string): Promise<{ rows: CoverageRow[]; reports: number; scanners: ScannerRow[]; unmatched: { ip: string; hostname: string; scannedAt: string; reason: 'none' | 'review' }[] }> {
     const [settings, assets, reportRows, openFindings] = await Promise.all([
@@ -29,15 +35,22 @@ export async function coverageOf(db: Pick<Db, 'select'>, orgId: string): Promise
     // Only the newest report of each task says what that task covers today.
     const latest = new Map<string, (typeof reportRows)[number]>();
     const earlier = new Map<string, number[]>();
+    const earlierSeconds = new Map<string, number[]>();
+    const secondsOf = (report: { scanStart: Date | null; scanEnd: Date }) => (report.scanStart && report.scanStart < report.scanEnd ? (report.scanEnd.getTime() - report.scanStart.getTime()) / 1000 : null);
     for (const report of reportRows) {
       if (!latest.has(report.taskId)) latest.set(report.taskId, report);
-      else earlier.set(report.taskId, [...(earlier.get(report.taskId) ?? []), report.hosts.length]);
+      else {
+        earlier.set(report.taskId, [...(earlier.get(report.taskId) ?? []), report.hosts.length]);
+        const seconds = secondsOf(report);
+        if (seconds !== null) earlierSeconds.set(report.taskId, [...(earlierSeconds.get(report.taskId) ?? []), seconds]);
+      }
     }
     const match = hostMatcher(assets);
     const listed = new Set(assets.map((asset) => asset.key));
     const respelled = respellings(listed);
     const ownerOf = ownersIn(assets);
     const scanned = new Map<string, number>();
+    const seenBy = new Map<string, { task: string; host: string }>();
     const unmatched = new Map<string, { ip: string; hostname: string; scannedAt: string; reason: 'none' | 'review' }>();
     const explain = matchHost(assets);
     for (const report of latest.values()) {
@@ -49,6 +62,7 @@ export async function coverageOf(db: Pick<Db, 'select'>, orgId: string): Promise
           if (!unmatched.has(host.ip)) unmatched.set(host.ip, { ip: host.ip, hostname: host.hostname, scannedAt: report.scanEnd.toISOString(), reason: explain(host.ip, host.hostname).method === 'review' ? 'review' : 'none' });
           continue;
         }
+        if (report.scanEnd.getTime() >= (scanned.get(key) ?? 0)) seenBy.set(key, { task: report.taskName || report.taskId, host: host.hostname || host.ip });
         scanned.set(key, Math.max(scanned.get(key) ?? 0, report.scanEnd.getTime()));
       }
     }
@@ -65,7 +79,7 @@ export async function coverageOf(db: Pick<Db, 'select'>, orgId: string): Promise
         if (scope) tally.set(scope, (tally.get(scope) ?? 0) + 1);
       }
       const scope = [...tally.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'other';
-      const health = healthOf(report.hosts.length, report.hostsComplete, earlier.get(report.taskId) ?? [], policy);
+      const health = healthOf(report.hosts.length, report.hostsComplete, earlier.get(report.taskId) ?? [], policy, { seconds: secondsOf(report), earlier: earlierSeconds.get(report.taskId) ?? [] });
       if (!report.hostsComplete) unsureAll = true;
       else if (health.state === 'incomplete') unsure.add(scope);
       return { taskId: report.taskId, taskName: report.taskName, scope, state: health.state, hosts: health.hosts, usual: health.usual, scanEnd: report.scanEnd.toISOString() };
@@ -84,7 +98,7 @@ export async function coverageOf(db: Pick<Db, 'select'>, orgId: string): Promise
       const active = bySeverity.critical + bySeverity.high + bySeverity.medium + bySeverity.low;
       const scope = scopeOf(asset.matrixKey);
       const rowState: CoverageState = at === undefined ? (unsureAll || unsure.has(scope) ? 'unknown' : 'not_scanned') : now - at > settings.vulnerabilities.evidenceDays[scope] * DAY ? 'stale' : active ? 'findings' : 'clean';
-      return { key: asset.key, name: asset.name, ip: asset.ip, assetClass: asset.assetClass, state: rowState, scannedAt: at === undefined ? null : new Date(at).toISOString(), activeFindings: active, bySeverity, scope, action: actionFor(rowState, Boolean(asset.ip)) };
+      return { key: asset.key, name: asset.name, ip: asset.ip, assetClass: asset.assetClass, state: rowState, scannedAt: at === undefined ? null : new Date(at).toISOString(), activeFindings: active, bySeverity, scope, action: actionFor(rowState, Boolean(asset.ip)), task: seenBy.get(asset.key)?.task ?? '', reportHost: seenBy.get(asset.key)?.host ?? '', ...activityOf(asset, rowState) };
     });
   return { rows, reports: latest.size, scanners, unmatched: [...unmatched.values()] };
 }

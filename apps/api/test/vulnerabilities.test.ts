@@ -269,7 +269,9 @@ describe('coverage', () => {
   it('says what to do about a stale or unscanned device, and how healthy each scan task is', async () => {
     const view = (await admin.call('GET', '/api/inventory/vulnerabilities/coverage')).body;
     const row = (name: string) => view.items.find((item: { name: string }) => item.name === name);
-    expect(row('SRV-1')).toMatchObject({ scope: 'server', action: 'rescan' });
+    expect(row('SRV-1')).toMatchObject({ scope: 'server', action: 'rescan', task: 'Weekly', activeIn: expect.any(Array), attention: expect.any(Boolean) });
+    expect(row('SRV-1').reportHost).not.toBe('');
+    expect(row('LPT-1')).toMatchObject({ task: '', reportHost: '' });
     expect(row('LPT-1').action).toMatch(/add_to_scan|fix_address|check_scanner/);
     expect(view.scanners.map((scanner: { taskId: string }) => scanner.taskId).sort()).toEqual(['task-1', 'task-2', 'task-3']);
     // task-3 listed 1 host of the 2 it expected: its report is not to be trusted.

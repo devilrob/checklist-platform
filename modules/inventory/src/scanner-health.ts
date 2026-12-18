@@ -16,6 +16,8 @@ export interface HealthPolicy {
   dropHosts: number;
   /** How many earlier reports of the same task set what is usual. */
   history: number;
+  /** A scan this many times shorter or longer than the task usually takes is suspect: the report may be partial or the scan stuck. */
+  durationFactor?: number;
 }
 export interface Health { state: HealthState; hosts: number; usual: number | null }
 
@@ -31,15 +33,20 @@ export function median(values: number[]): number | null {
  * incomplete whatever its size; one with no earlier report to compare with is unknown, never healthy by default.
  * Half the incomplete drop is already degraded.
  */
-export function healthOf(hosts: number, hostsComplete: boolean, earlier: number[], policy: HealthPolicy): Health {
+export function healthOf(hosts: number, hostsComplete: boolean, earlier: number[], policy: HealthPolicy, time?: { seconds: number | null; earlier: number[] }): Health {
   const usual = median(earlier.slice(0, policy.history));
   if (!hostsComplete) return { state: 'incomplete', hosts, usual };
   if (usual === null) return { state: 'unknown', hosts, usual };
   const fewer = usual - hosts;
   if (fewer >= policy.dropHosts && hosts <= usual * (1 - policy.dropPercent / 100)) return { state: 'incomplete', hosts, usual };
   if (fewer > 0 && hosts <= usual * (1 - policy.dropPercent / 200)) return { state: 'degraded', hosts, usual };
+  const usualSeconds = time?.seconds != null ? median(time.earlier.slice(0, policy.history)) : null;
+  const factor = policy.durationFactor ?? DEFAULT_DURATION_FACTOR;
+  if (time?.seconds != null && usualSeconds && (time.seconds * factor < usualSeconds || time.seconds > usualSeconds * factor)) return { state: 'degraded', hosts, usual };
   return { state: 'healthy', hosts, usual };
 }
+
+export const DEFAULT_DURATION_FACTOR = 3;
 
 export type CoverageAction = 'none' | 'add_to_scan' | 'rescan' | 'check_scanner' | 'fix_address';
 

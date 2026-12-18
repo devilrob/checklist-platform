@@ -43,11 +43,11 @@ export function coverageSheet(rows: CoverageRow[], scanners: ScannerRow[]): Cove
   ];
   const devices: Cell[][] = rows.map((row) => [
     row.name, SCOPE_NAMES[row.scope], row.ip, STATE_NAMES[row.state], row.scannedAt ?? null,
-    ...BUCKETS.map((bucket) => row.bySeverity[bucket]), HEALTH_NAMES[health.get(row.scope) ?? 'unknown'], ACTION_NAMES[row.action],
+    ...BUCKETS.map((bucket) => row.bySeverity[bucket]), HEALTH_NAMES[health.get(row.scope) ?? 'unknown'], row.task, row.reportHost, row.activeIn.join(', '), row.attention ? 'Yes' : '', ACTION_NAMES[row.action],
   ]);
   return {
     metrics: { headers: ['Metric', 'Devices', 'With a valid scan', 'Share', 'Scanner health'], rows: metrics },
-    devices: { headers: ['Device', 'Kind', 'Address', 'State', 'Last scan (UTC)', 'Critical', 'High', 'Medium', 'Low', 'Scanner health', 'What to do'], rows: devices },
+    devices: { headers: ['Device', 'Kind', 'Address', 'State', 'Last scan (UTC)', 'Critical', 'High', 'Medium', 'Low', 'Scanner health', 'Scan task', 'Name in the report', 'Active in', 'Needs a look', 'What to do'], rows: devices },
   };
 }
 
@@ -57,7 +57,7 @@ const CATEGORIES: Partial<Record<CoverageRow['state'], string>> = { not_scanned:
 export function exceptionsSheet(rows: CoverageRow[]): Sheet {
   const list = rows.filter((row) => CATEGORIES[row.state]).sort((a, b) => CATEGORIES[a.state]!.localeCompare(CATEGORIES[b.state]!) || a.name.localeCompare(b.name));
   return {
-    headers: ['Category', 'Device', 'Kind', 'Address', 'Last scan (UTC)', 'What to do'],
-    rows: list.map((row) => [CATEGORIES[row.state]!, row.name, SCOPE_NAMES[row.scope], row.ip, row.scannedAt ?? null, ACTION_NAMES[row.action]]),
+    headers: ['Category', 'Device', 'Kind', 'Address', 'Last scan (UTC)', 'Active in', 'Needs a look', 'What to do'],
+    rows: list.map((row) => [CATEGORIES[row.state]!, row.name, SCOPE_NAMES[row.scope], row.ip, row.scannedAt ?? null, row.activeIn.join(', '), row.attention ? 'Yes' : '', ACTION_NAMES[row.action]]),
   };
 }

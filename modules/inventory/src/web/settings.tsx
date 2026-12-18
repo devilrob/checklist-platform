@@ -115,10 +115,11 @@ function Form({ initial }: { initial: Settings }) {
           {SCOPES.map((scope) => <Field key={scope} label={t(`inventory.vulns.scopes.${scope}`)} type="number" min={1} max={3650} value={form.vulnerabilities.evidenceDays[scope]} onChange={(event) => rules({ evidenceDays: { ...form.vulnerabilities.evidenceDays, [scope]: Number(event.target.value) } })} />)}
         </div>
         <p className="text-sm font-medium">{t('inventory.vulns.scannerHealth')}</p>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-4">
           <Field label={t('inventory.vulns.dropPercent')} type="number" min={1} max={99} value={form.vulnerabilities.scannerHealth.dropPercent} onChange={(event) => rules({ scannerHealth: { ...form.vulnerabilities.scannerHealth, dropPercent: Number(event.target.value) } })} />
           <Field label={t('inventory.vulns.dropHosts')} type="number" min={1} max={100000} value={form.vulnerabilities.scannerHealth.dropHosts} onChange={(event) => rules({ scannerHealth: { ...form.vulnerabilities.scannerHealth, dropHosts: Number(event.target.value) } })} />
           <Field label={t('inventory.vulns.healthHistory')} type="number" min={1} max={20} value={form.vulnerabilities.scannerHealth.history} onChange={(event) => rules({ scannerHealth: { ...form.vulnerabilities.scannerHealth, history: Number(event.target.value) } })} />
+          <Field label={t('inventory.vulns.durationFactor')} type="number" min={2} max={20} value={form.vulnerabilities.scannerHealth.durationFactor} onChange={(event) => rules({ scannerHealth: { ...form.vulnerabilities.scannerHealth, durationFactor: Number(event.target.value) } })} />
         </div>
         <p className="text-sm font-medium">{t('inventory.vulns.slaDays')}</p>
         <div className="grid gap-3 sm:grid-cols-4">

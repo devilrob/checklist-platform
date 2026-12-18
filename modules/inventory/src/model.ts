@@ -145,7 +145,7 @@ const email = z.string().trim().max(254).regex(/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,
 
 const days = () => z.number().int().min(1).max(3650);
 export const DEFAULT_EVIDENCE_DAYS = { workstation: 14, server: 14, network: 30, pos: 14, other: 30 };
-export const DEFAULT_SCANNER_HEALTH = { dropPercent: 50, dropHosts: 25, history: 5 };
+export const DEFAULT_SCANNER_HEALTH = { dropPercent: 50, dropHosts: 25, history: 5, durationFactor: 3 };
 
 export const settingsSchema = z.object({
   /** A device not seen by a source for this long still counts as present there, but is flagged. */
@@ -192,7 +192,7 @@ export const settingsSchema = z.object({
     /** How old a device's newest scan may be before it counts as stale, by kind of device. */
     evidenceDays: z.object({ workstation: days(), server: days(), network: days(), pos: days(), other: days() }).default(DEFAULT_EVIDENCE_DAYS),
     /** When a report is much smaller than the task usually gives, the scanner is not trusted to say a device was missed. */
-    scannerHealth: z.object({ dropPercent: z.number().int().min(1).max(99), dropHosts: z.number().int().min(1).max(100_000), history: z.number().int().min(1).max(20) }).default(DEFAULT_SCANNER_HEALTH),
+    scannerHealth: z.object({ dropPercent: z.number().int().min(1).max(99), dropHosts: z.number().int().min(1).max(100_000), history: z.number().int().min(1).max(20), durationFactor: z.number().min(2).max(20).default(3) }).default(DEFAULT_SCANNER_HEALTH),
   }),
 });
 export type Settings = z.infer<typeof settingsSchema>;
@@ -369,6 +369,12 @@ export interface CoverageRow {
   scope: ScopeKey;
   /** What to do about it. */
   action: CoverageAction;
+  /** The scan task whose newest report named the device, and the name or address the report gave it. */
+  task: string;
+  reportHost: string;
+  /** The sources that still see the device. With no valid scan, a device alive somewhere deserves a look. */
+  activeIn: SourceKey[];
+  attention: boolean;
 }
 export interface ScannerRow { taskId: string; taskName: string; scope: ScopeKey; state: HealthState; hosts: number; usual: number | null; scanEnd: string }
 export interface CoveragePage {
