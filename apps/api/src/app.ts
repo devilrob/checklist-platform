@@ -13,7 +13,9 @@ import { startJobs } from '@platform/jobs';
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { CONFIG, DIRECTORY_LOGIN } from './context.js';
+import { BACKUPS, CONFIG, DIRECTORY_LOGIN } from './context.js';
+import { backup } from '@platform/ops';
+import { join } from 'node:path';
 import { AuditController } from './controllers/audit.js';
 import { AuthController } from './controllers/auth.js';
 import { HealthController } from './controllers/health.js';
@@ -21,6 +23,7 @@ import { SettingsController } from './controllers/settings.js';
 import { SetupController } from './controllers/setup.js';
 import { SystemController } from './controllers/system.js';
 import { GroupsController } from './controllers/groups.js';
+import { MaintenanceController } from './controllers/maintenance.js';
 import { DirectorySettingsController } from './controllers/directory-settings.js';
 import { type DirectoryLogin, LdapDirectoryLogin } from './directory-login.js';
 import { SecurityController, TwoFactorController } from './controllers/two-factor.js';
@@ -44,13 +47,15 @@ class AppModule {
     return {
       module: AppModule,
       imports: [context, ...nestModules],
-      controllers: [HealthController, SetupController, AuthController, UsersController, GroupsController, TwoFactorController, SecurityController, DirectorySettingsController, SettingsController, AuditController, SystemController],
+      controllers: [HealthController, SetupController, AuthController, UsersController, GroupsController, TwoFactorController, SecurityController, DirectorySettingsController, MaintenanceController, SettingsController, AuditController, SystemController],
       providers: [{ provide: APP_GUARD, useClass: AccessGuard }],
     };
   }
 }
 
-export async function createApp(config: Config, options: { directoryLogin?: DirectoryLogin } = {}) {
+export type BackupMaker = (label: string) => Promise<string>;
+
+export async function createApp(config: Config, options: { directoryLogin?: DirectoryLogin; backups?: BackupMaker } = {}) {
   const logger = createLogger(config.LOG_LEVEL);
   await runMigrations(config.DATABASE_URL, migrationSets);
   const database = connect(config.DATABASE_URL);
@@ -65,6 +70,13 @@ export async function createApp(config: Config, options: { directoryLogin?: Dire
     { provide: JOBS, useValue: jobs },
     { provide: EVIDENCE, useValue: evidenceSources },
     { provide: ENVIRONMENT, useValue: environmentSources },
+    {
+      provide: BACKUPS,
+      useValue: options.backups ?? ((label: string) => {
+        if (!config.PG_BIN) throw new Error('PG_BIN is not set');
+        return backup({ url: config.DATABASE_URL, binDirectory: config.PG_BIN }, join(config.DATA_DIR, 'backups'), label);
+      }),
+    },
     { provide: DIRECTORY_LOGIN, useValue: options.directoryLogin ?? new LdapDirectoryLogin() },
     { provide: SECRETS, useValue: new SecretStore(database.db, config.APP_MASTER_KEY, config.APP_MASTER_KEY_PREVIOUS) },
   ]);

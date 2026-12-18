@@ -24,6 +24,7 @@ const coreNav: NavItem[] = [
   { group: 'configuration', path: '/configuration/accounts', labelKey: 'nav.accounts', permission: 'users.manage' },
   { group: 'configuration', path: '/configuration/groups', labelKey: 'nav.groups', permission: 'groups.manage' },
   { group: 'configuration', path: '/configuration/modules', labelKey: 'nav.modules', permission: 'settings.manage' },
+  { group: 'configuration', path: '/configuration/backups', labelKey: 'nav.backups', permission: 'settings.manage' },
   { group: 'configuration', path: '/configuration/status', labelKey: 'nav.status', permission: 'settings.manage' },
 ];
 

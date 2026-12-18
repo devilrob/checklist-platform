@@ -31,6 +31,7 @@ export async function backup(database: Database, directory: string, label: strin
   const partial = `${file}.partial`;
   try {
     await run(tool(database, 'pg_dump'), ['--format=custom', '--no-owner', '--no-privileges', '--file', partial], { env: connection(database.url) });
+    await verifyBackup(database, partial);
     await rename(partial, file);
   } finally {
     await rm(partial, { force: true });
@@ -87,4 +88,18 @@ create schema public;
     await rm(script, { force: true });
     await rm(prelude, { force: true });
   }
+}
+
+/** The backup must be readable before it counts: `pg_restore --list` fails on a truncated or damaged file. */
+export async function verifyBackup(database: Database, file: string): Promise<void> {
+  await run(tool(database, 'pg_restore'), ['--list', file], { env: connection(database.url) });
+}
+
+/** Removes one backup by its file name, never a path. Returns whether it existed. */
+export async function deleteBackup(directory: string, name: string): Promise<boolean> {
+  if (!NAME.test(name)) return false;
+  return rm(join(directory, name)).then(() => true, (error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return false;
+    throw error;
+  });
 }
