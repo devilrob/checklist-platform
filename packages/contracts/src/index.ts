@@ -66,6 +66,9 @@ export const backupScheduleSchema = z.object({
   keep: z.number().int().min(2).max(100),
   extraDirectory: z.string().trim().max(500).nullable(),
 });
+export const alertSettingsSchema = z
+  .object({ emailEnabled: z.boolean(), recipients: z.array(email).max(20) })
+  .refine((value) => !value.emailEnabled || value.recipients.length > 0, { message: 'recipients_required' });
 export const retentionSchema = z.object({ auditDays: z.number().int().min(30).max(3650) });
 export const retentionRunSchema = z.object({ dryRun: z.boolean().default(true) });
 export const securitySchema = z.object({ requireTwoFactor: z.boolean() });

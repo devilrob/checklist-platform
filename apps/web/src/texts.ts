@@ -33,6 +33,11 @@ export const en = {
     retention: 'How long records are kept', retentionHelp: 'Audit events older than this are removed every night, together with old sign-in tries and expired sessions.', auditDays: 'Days of audit history', preview: 'Count what would go', runNow: 'Remove now', confirmRun: 'Remove the old records now? This cannot be undone.',
     wouldRemove: 'It would remove {{events}} audit events, {{sessions}} expired sessions and {{attempts}} old sign-in tries.', removed: 'Removed {{events}} audit events, {{sessions}} expired sessions and {{attempts}} old sign-in tries.', lastRun: 'Last run: {{when}}, {{events}} audit events removed.',
   },
+  alerts: {
+    title: 'Alerts', none: 'Nothing needs attention.', severity: { info: 'Info', warning: 'Warning', critical: 'Critical' }, seen: 'seen', since: 'Seen {{count}} time(s); last {{when}}', ack: 'I have seen it', resolve: 'Close',
+    email: 'Alerts by email', emailEnabled: 'Send new alerts by email', recipients: 'Send to', recipientsHint: 'Separate addresses with commas. One message with everything new.',
+    overview: 'State of the installation', openAlerts: 'Open alerts', counts: '{{critical}} critical, {{warning}} warning', disk: 'Data disk', diskFree: '{{free}} free of {{total}}', recent: 'Recent activity',
+  },
   twoFactor: {
     title: 'Authenticator app', on: 'Two-step verification is on for your account.', off: 'Two-step verification is off.', help: 'Sign-in will also ask for a six-digit code from an authenticator app on your phone.', password: 'Your password', start: 'Set up', scan: 'Scan this code with the app, then type the six digits it shows.', qr: 'Code to scan', secret: 'Or type this key into the app', code: 'Six-digit code', enable: 'Turn on', disable: 'Turn off',
     clear: 'Reset two-step', confirmClear: 'Reset the two-step verification of {{name}}? They will set it up again at their next sign-in.',
@@ -79,6 +84,7 @@ export const en = {
     password_required_for_new_server: 'Type the password again for the new server.', smtp_not_configured: 'Save the mail settings first.',
     updates_not_configured: 'Updates are not set up on this server.', updater_not_running: 'The service that installs updates is not running.', update_in_progress: 'An update is already in progress.',
     backups_not_configured: 'Backups are not set up on this server.',
+    recipients_required: 'Add at least one address.',
     weak_password: 'That password is too easy to guess. Use 12 or more characters with upper and lower case, a number and a symbol, without your name, common words, runs like 1234 or three equal characters in a row.',
     directory_account_disabled: 'Your directory account is disabled.', directory_account_locked: 'Your directory account is locked.', directory_password_expired: 'Your directory password has expired.', directory_account_expired: 'Your directory account has expired.', directory_unreachable: 'The company directory cannot be reached. Try again later.', directory_not_authorized: 'Your account is not allowed here.', directory_password: 'This password is managed by the company directory.', password_required: 'Type the lookup account password.',
     totp_required: 'Type the six-digit code from your authenticator app.', invalid_code: 'That code is not right.', no_setup: 'Start the setup again.', two_factor_required: 'Two-step verification is required of every account.', last_manager: 'Someone must always be able to manage groups.', name_in_use: 'That name is taken.', system_group: 'Built-in groups cannot be deleted.',
@@ -120,6 +126,11 @@ export const es: typeof en = {
     restoreHelp: 'Para restaurar, detén la aplicación y usa el comando de restauración del instalador; revisa el archivo antes.',
     retention: 'Cuánto tiempo se guardan los registros', retentionHelp: 'Los eventos de auditoría más viejos se quitan cada noche, junto con intentos de acceso viejos y sesiones vencidas.', auditDays: 'Días de historial de auditoría', preview: 'Contar lo que se quitaría', runNow: 'Quitar ahora', confirmRun: '¿Quitar ahora los registros viejos? No se puede deshacer.',
     wouldRemove: 'Se quitarían {{events}} eventos de auditoría, {{sessions}} sesiones vencidas y {{attempts}} intentos de acceso viejos.', removed: 'Se quitaron {{events}} eventos de auditoría, {{sessions}} sesiones vencidas y {{attempts}} intentos de acceso viejos.', lastRun: 'Última ejecución: {{when}}, {{events}} eventos de auditoría quitados.',
+  },
+  alerts: {
+    title: 'Alertas', none: 'Nada requiere atención.', severity: { info: 'Info', warning: 'Aviso', critical: 'Crítica' }, seen: 'vista', since: 'Vista {{count}} vez/veces; última {{when}}', ack: 'Ya la vi', resolve: 'Cerrar',
+    email: 'Alertas por correo', emailEnabled: 'Enviar las alertas nuevas por correo', recipients: 'Enviar a', recipientsHint: 'Separa las direcciones con comas. Un solo mensaje con todo lo nuevo.',
+    overview: 'Estado de la instalación', openAlerts: 'Alertas abiertas', counts: '{{critical}} críticas, {{warning}} avisos', disk: 'Disco de datos', diskFree: '{{free}} libres de {{total}}', recent: 'Actividad reciente',
   },
   twoFactor: {
     title: 'App de autenticación', on: 'La verificación en dos pasos está activada en tu cuenta.', off: 'La verificación en dos pasos está desactivada.', help: 'Al entrar también se pedirá un código de seis dígitos de una app de autenticación en tu teléfono.', password: 'Tu contraseña', start: 'Configurar', scan: 'Escanea este código con la app y escribe los seis dígitos que muestra.', qr: 'Código para escanear', secret: 'O escribe esta clave en la app', code: 'Código de seis dígitos', enable: 'Activar', disable: 'Desactivar',
@@ -167,6 +178,7 @@ export const es: typeof en = {
     password_required_for_new_server: 'Escribe de nuevo la contraseña para el servidor nuevo.', smtp_not_configured: 'Guarda primero la configuración de correo.',
     updates_not_configured: 'Las actualizaciones no están configuradas en este servidor.', updater_not_running: 'El servicio que instala las actualizaciones no está funcionando.', update_in_progress: 'Ya hay una actualización en curso.',
     backups_not_configured: 'Las copias no están configuradas en este servidor.',
+    recipients_required: 'Agrega al menos una dirección.',
     weak_password: 'Esa contraseña es muy fácil de adivinar. Usa 12 o más caracteres con mayúsculas y minúsculas, un número y un símbolo, sin tu nombre, palabras comunes, secuencias como 1234 ni tres caracteres iguales seguidos.',
     directory_account_disabled: 'Tu cuenta del directorio está deshabilitada.', directory_account_locked: 'Tu cuenta del directorio está bloqueada.', directory_password_expired: 'Tu contraseña del directorio expiró.', directory_account_expired: 'Tu cuenta del directorio expiró.', directory_unreachable: 'No se puede llegar al directorio de la empresa. Intenta más tarde.', directory_not_authorized: 'Tu cuenta no tiene permiso aquí.', directory_password: 'Esta contraseña la gestiona el directorio de la empresa.', password_required: 'Escribe la contraseña de la cuenta de consulta.',
     totp_required: 'Escribe el código de seis dígitos de tu app de autenticación.', invalid_code: 'Ese código no es correcto.', no_setup: 'Empieza la configuración de nuevo.', two_factor_required: 'La verificación en dos pasos es obligatoria para todas las cuentas.', last_manager: 'Siempre debe haber alguien que pueda gestionar grupos.', name_in_use: 'Ese nombre ya existe.', system_group: 'Los grupos incluidos no se pueden borrar.',

@@ -3,6 +3,7 @@ import { api, Card, Notice, Page } from '@platform/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ErrorNotice } from '../forms.js';
+import { AlertsCard, OverviewCard } from './alerts.js';
 import { UpdatesCard } from './updates.js';
 
 export function StatusPage() {
@@ -28,6 +29,8 @@ export function StatusPage() {
           </Card>
         </>
       )}
+      <AlertsCard />
+      <OverviewCard />
       <UpdatesCard />
     </Page>
   );
