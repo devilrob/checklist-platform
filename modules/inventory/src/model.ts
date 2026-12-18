@@ -205,6 +205,8 @@ export const settingsSchema = z.object({
     /** When a report is much smaller than the task usually gives, the scanner is not trusted to say a device was missed. */
     /** A scan task pinned to a kind of device, when counting its hosts would guess wrong. Keyed by the task id. */
     taskScopes: z.record(z.string().max(100), z.enum(['workstation', 'server', 'network', 'pos', 'other'])).refine((value) => Object.keys(value).length <= 200, 'too_many').default({}),
+    /** A device whose kind of scan evidence differs from what its class implies, with the reason, keyed by the device key. */
+    deviceScopes: z.record(z.string().max(200), z.object({ scope: z.enum(['workstation', 'server', 'network', 'pos', 'other']), reason: z.string().trim().min(3).max(300) })).refine((value) => Object.keys(value).length <= 500, 'too_many').default({}),
     scannerHealth: z.object({ dropPercent: z.number().int().min(1).max(99), dropHosts: z.number().int().min(1).max(100_000), history: z.number().int().min(1).max(20), durationFactor: z.number().min(2).max(20).default(3) }).default(DEFAULT_SCANNER_HEALTH),
   }),
 });
@@ -221,7 +223,7 @@ export const DEFAULT_SETTINGS: Settings = {
   notes: DEFAULT_NOTE_POLICY,
   report: DEFAULT_REPORT,
   exceptionPolicy: DEFAULT_EXCEPTION_POLICY,
-  vulnerabilities: { minQod: 70, confirmations: 2, slaDays: { critical: 7, high: 30, medium: 90, low: 180 }, warnPercent: 80, riskMaxDays: 365, evidenceDays: DEFAULT_EVIDENCE_DAYS, taskScopes: {}, scannerHealth: DEFAULT_SCANNER_HEALTH },
+  vulnerabilities: { minQod: 70, confirmations: 2, slaDays: { critical: 7, high: 30, medium: 90, low: 180 }, warnPercent: 80, riskMaxDays: 365, evidenceDays: DEFAULT_EVIDENCE_DAYS, taskScopes: {}, deviceScopes: {}, scannerHealth: DEFAULT_SCANNER_HEALTH },
 };
 
 export const sourceParam = z.enum(SOURCES);

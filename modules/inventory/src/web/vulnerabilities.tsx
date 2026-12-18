@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { BUCKETS, type CoveragePage, type CoverageState, COVERAGE_STATES, type FindingDetail, type FindingPage, type FindingView, type ReportInfo } from '../model.js';
 import type { Analytics } from '../analytics.js';
 import { Bars, Trend } from './charts.js';
-import { SCOPES } from '../scanner-health.js';
+import { SCOPES, type ScopeKey } from '../scanner-health.js';
 import { ExceptionRules } from './exceptions.js';
 import { Problem, ReportLink, Tabs, when } from './common.js';
 
@@ -300,7 +300,31 @@ function Coverage() {
 
 interface DeviceView {
   row: CoveragePage['items'][number]; health: string; tasks: { taskId: string; taskName: string; state: string; hosts: number; usual: number | null; scanEnd: string }[]; evidenceDays: number;
+  pin: { scope: ScopeKey; reason: string } | null;
   category: string | null; findings: { id: string; title: string; bucket: string; status: string }[];
+}
+
+/** Judge one device's scan age as another kind of device, with the reason; or go back to what its class implies. */
+function Pin({ deviceKey, pin }: { deviceKey: string; pin: { scope: ScopeKey; reason: string } | null }) {
+  const { t } = useTranslation();
+  const queries = useQueryClient();
+  const [scope, setScope] = useState<string>(pin?.scope ?? '');
+  const [reason, setReason] = useState(pin?.reason ?? '');
+  const save = useMutation({
+    mutationFn: () => api('PUT', `${base}/coverage/device/scope`, { key: deviceKey, scope: scope || null, reason }),
+    onSuccess: () => void queries.invalidateQueries({ queryKey: KEY }),
+  });
+  return (
+    <form className="mt-3 grid gap-2 sm:grid-cols-3" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
+      <Select label={t('inventory.vulns.pin.kind')} value={scope} onChange={(event) => setScope(event.target.value)}>
+        <option value="">{t('inventory.vulns.automatic')}</option>
+        {SCOPES.map((name) => <option key={name} value={name}>{t(`inventory.vulns.scopes.${name}`)}</option>)}
+      </Select>
+      <Field label={t('inventory.vulns.pin.reason')} value={reason} onChange={(event) => setReason(event.target.value)} />
+      <div className="self-end"><Button type="submit" disabled={save.isPending || (scope !== '' && reason.trim().length < 3)}>{t('inventory.vulns.pin.save')}</Button></div>
+      <Problem error={save.error} />
+    </form>
+  );
 }
 
 /** Why a device stands where it does: the report that named it, the sources that see it, how its scanner is, and what is open on it. */
@@ -323,6 +347,7 @@ function DeviceWhy({ deviceKey, onClose }: { deviceKey: string; onClose: () => v
           <div className="sm:col-span-2"><dt className="font-medium">{t('inventory.vulns.why.open')}</dt><dd>{view.findings.length ? <ul className="list-disc pl-5">{view.findings.map((finding) => <li key={finding.id}>{t(`inventory.vulns.buckets.${finding.bucket}`)} · {finding.title}</li>)}</ul> : '—'}</dd></div>
         </dl>
       )}
+      {view && <Pin deviceKey={deviceKey} pin={view.pin} />}
       <Button variant="secondary" onClick={onClose}>{t('inventory.cancel')}</Button>
     </Card>
   );

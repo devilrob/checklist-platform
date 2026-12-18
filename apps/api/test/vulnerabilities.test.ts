@@ -632,3 +632,23 @@ describe('pinning a scan task to a kind of device', () => {
     expect(((await admin.call('GET', '/api/inventory/vulnerabilities/coverage')).body.scanners as { taskId: string; scope: string }[]).find((row) => row.taskId === task!.taskId)!.scope).toBe(task!.scope);
   });
 });
+
+describe('judging one device as another kind', () => {
+  it('needs a reason, changes the age limit it is judged by, can be cleared, and is only for managers', async () => {
+    const [row] = (await admin.call('GET', '/api/inventory/vulnerabilities/coverage')).body.items as { key: string; scope: string }[];
+    const other = row!.scope === 'pos' ? 'network' : 'pos';
+    const pin = (body: object) => admin.call('PUT', '/api/inventory/vulnerabilities/coverage/device/scope', { key: row!.key, ...body });
+    const device = async () => (await admin.call('GET', `/api/inventory/vulnerabilities/coverage/device?key=${encodeURIComponent(row!.key)}`)).body;
+    expect((await pin({ scope: other })).status).toBe(400);
+    expect((await pin({ scope: other, reason: 'It is a till' })).status).toBe(200);
+    const pinned = await device();
+    expect(pinned.row.scope).toBe(other);
+    expect(pinned.pin).toEqual({ scope: other, reason: 'It is a till' });
+    expect((await admin.call('PUT', '/api/inventory/vulnerabilities/coverage/device/scope', { key: 'nobody', scope: other, reason: 'because' })).status).toBe(404);
+    expect((await operator.call('PUT', '/api/inventory/vulnerabilities/coverage/device/scope', { key: row!.key, scope: other, reason: 'because' })).status).toBe(403);
+    expect((await pin({ scope: null })).status).toBe(200);
+    const cleared = await device();
+    expect(cleared.row.scope).toBe(row!.scope);
+    expect(cleared.pin).toBeNull();
+  });
+});
