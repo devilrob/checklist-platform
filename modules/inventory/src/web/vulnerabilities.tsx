@@ -226,8 +226,9 @@ function Findings({ permissions }: { permissions: string[] }) {
 
 function Coverage() {
   const { t, i18n } = useTranslation();
-  const [filters, setFilters] = useState({ q: '', state: '' });
+  const [filters, setFilters] = useState({ q: '', state: '', scope: '', health: '', attention: '' });
   const [page, setPage] = useState(1);
+  const [device, setDevice] = useState<string | null>(null);
   const query = new URLSearchParams({ ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value)), page: String(page) }).toString();
   const view = useQuery({ queryKey: [...KEY, 'coverage', query], queryFn: () => api<CoveragePage>('GET', `${base}/coverage?${query}`), placeholderData: (previous) => previous });
   const data = view.data;
@@ -257,13 +258,22 @@ function Coverage() {
           <option value="">{t('inventory.vulns.allStates')}</option>
           {COVERAGE_STATES.map((state) => <option key={state} value={state}>{t(`inventory.vulns.states.${state}`)}</option>)}
         </Select>
+        <Select label={t('inventory.vulns.kind')} value={filters.scope} onChange={(event) => change({ scope: event.target.value })}>
+          <option value="">{t('inventory.vulns.allStates')}</option>
+          {SCOPES.map((scope) => <option key={scope} value={scope}>{t(`inventory.vulns.scopes.${scope}`)}</option>)}
+        </Select>
+        <Select label={t('inventory.vulns.scanners.title')} value={filters.health} onChange={(event) => change({ health: event.target.value })}>
+          <option value="">{t('inventory.vulns.allStates')}</option>
+          {(['healthy', 'degraded', 'incomplete', 'unknown'] as const).map((state) => <option key={state} value={state}>{t(`inventory.vulns.scanners.states.${state}`)}</option>)}
+        </Select>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={filters.attention === '1'} onChange={(event) => change({ attention: event.target.checked ? '1' : '' })} />{t('inventory.vulns.attention')}</label>
       </div>
       {data && data.items.length > 0 && (
         <>
           <Table headings={[t('inventory.vulns.device'), t('inventory.kind'), t('inventory.address'), t('inventory.vulns.state'), t('inventory.vulns.lastScan'), t('inventory.vulns.open'), t('inventory.vulns.activeIn'), t('inventory.vulns.action')]}>
             {data.items.map((row) => (
               <tr key={row.key}>
-                <td>{row.name}</td><td>{t(`inventory.classes.${row.assetClass}`)}</td><td>{row.ip || '—'}</td><td>{t(`inventory.vulns.states.${row.state}`)}</td>
+                <td><button type="button" className="underline" onClick={() => setDevice(row.key)}>{row.name}</button></td><td>{t(`inventory.classes.${row.assetClass}`)}</td><td>{row.ip || '—'}</td><td>{t(`inventory.vulns.states.${row.state}`)}</td>
                 <td>{when(row.scannedAt, i18n.language)}</td><td>{row.activeFindings}</td><td>{row.activeIn.map((source) => t(`inventory.sources.${source}`, { defaultValue: source })).join(', ') || '—'}{row.attention && <span className="block text-xs font-medium">{t('inventory.vulns.attention')}</span>}</td><td>{t(`inventory.vulns.coverageActions.${row.action}`)}</td>
               </tr>
             ))}
@@ -271,6 +281,7 @@ function Coverage() {
           <Pager page={page} total={data.total} size={data.pageSize} onPage={setPage} />
         </>
       )}
+      {device && <DeviceWhy deviceKey={device} onClose={() => setDevice(null)} />}
       {data && data.unmatched.length > 0 && (
         <details>
           <summary>{t('inventory.vulns.unmatched')} ({data.unmatched.length})</summary>
@@ -278,6 +289,35 @@ function Coverage() {
         </details>
       )}
     </section>
+  );
+}
+
+interface DeviceView {
+  row: CoveragePage['items'][number]; health: string; tasks: { taskId: string; taskName: string; state: string; hosts: number; usual: number | null; scanEnd: string }[]; evidenceDays: number;
+  category: string | null; findings: { id: string; title: string; bucket: string; status: string }[];
+}
+
+/** Why a device stands where it does: the report that named it, the sources that see it, how its scanner is, and what is open on it. */
+function DeviceWhy({ deviceKey, onClose }: { deviceKey: string; onClose: () => void }) {
+  const { t, i18n } = useTranslation();
+  const data = useQuery({ queryKey: [...KEY, 'device', deviceKey], queryFn: () => api<DeviceView>('GET', `${base}/coverage/device?key=${encodeURIComponent(deviceKey)}`) });
+  const view = data.data;
+  return (
+    <Card title={view ? view.row.name : t('inventory.vulns.why.title')}>
+      <Problem error={data.error} />
+      {view && (
+        <dl className="grid gap-2 text-sm sm:grid-cols-2">
+          <div><dt className="font-medium">{t('inventory.vulns.state')}</dt><dd>{t(`inventory.vulns.states.${view.row.state}`)}{view.category ? ` · ${t(`inventory.exceptions.categories.${view.category}`)}` : ''}</dd></div>
+          <div><dt className="font-medium">{t('inventory.vulns.lastScan')}</dt><dd>{when(view.row.scannedAt, i18n.language)} ({t('inventory.vulns.why.limit', { count: view.evidenceDays })})</dd></div>
+          <div><dt className="font-medium">{t('inventory.vulns.scanners.task')}</dt><dd>{view.row.task || '—'}{view.row.reportHost ? ` · ${view.row.reportHost}` : ''}</dd></div>
+          <div><dt className="font-medium">{t('inventory.vulns.activeIn')}</dt><dd>{view.row.activeIn.map((source) => t(`inventory.sources.${source}`, { defaultValue: source })).join(', ') || '—'}</dd></div>
+          <div><dt className="font-medium">{t('inventory.vulns.scanners.title')}</dt><dd>{t(`inventory.vulns.scanners.states.${view.health}`)}: {view.tasks.map((task) => `${task.taskName} (${task.hosts}/${task.usual ?? '—'})`).join(', ') || '—'}</dd></div>
+          <div><dt className="font-medium">{t('inventory.vulns.action')}</dt><dd>{t(`inventory.vulns.coverageActions.${view.row.action}`)}</dd></div>
+          <div className="sm:col-span-2"><dt className="font-medium">{t('inventory.vulns.why.open')}</dt><dd>{view.findings.length ? <ul className="list-disc pl-5">{view.findings.map((finding) => <li key={finding.id}>{t(`inventory.vulns.buckets.${finding.bucket}`)} · {finding.title}</li>)}</ul> : '—'}</dd></div>
+        </dl>
+      )}
+      <Button variant="secondary" onClick={onClose}>{t('inventory.cancel')}</Button>
+    </Card>
   );
 }
 

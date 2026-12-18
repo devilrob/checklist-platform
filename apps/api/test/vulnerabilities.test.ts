@@ -571,3 +571,40 @@ describe('findings the rules no longer record', () => {
     expect((await byOid(950)).status).toBe(working.status);
   });
 });
+
+describe('the coverage by kind of device, why a device stands where it does, and moving the classification rules', () => {
+  const coverage = async (query = '') => (await admin.call('GET', `/api/inventory/vulnerabilities/coverage${query}`)).body;
+
+  it('filters by kind of device, scanner health and whether the device needs a look', async () => {
+    const all = await coverage();
+    const scope = all.items[0].scope as string;
+    const mine = await coverage(`?scope=${scope}`);
+    expect(mine.items.length).toBeGreaterThan(0);
+    expect(mine.items.every((row: { scope: string }) => row.scope === scope)).toBe(true);
+    expect((await coverage('?scope=nowhere')).total).toBe(0);
+    const healths = new Set((await coverage('?health=incomplete')).items.map((row: { scope: string }) => row.scope));
+    for (const scope of healths) expect(all.scanners.filter((scanner: { scope: string }) => scanner.scope === scope).some((scanner: { state: string }) => scanner.state === 'incomplete')).toBe(true);
+    expect((await coverage('?attention=1')).items.every((row: { attention: boolean }) => row.attention)).toBe(true);
+    expect((await coverage('?q=weekly')).items.every((row: { task: string }) => row.task.toLowerCase().includes('weekly'))).toBe(true);
+  });
+
+  it('says why a device stands where it does, and refuses a device that is not listed', async () => {
+    const [row] = (await coverage()).items;
+    const why = (await admin.call('GET', `/api/inventory/vulnerabilities/coverage/device?key=${encodeURIComponent(row.key)}`)).body;
+    expect(why).toMatchObject({ row: { key: row.key }, evidenceDays: expect.any(Number), findings: expect.any(Array), tasks: expect.any(Array) });
+    expect((await admin.call('GET', '/api/inventory/vulnerabilities/coverage/device?key=nobody')).status).toBe(404);
+    expect((await viewer.call('GET', `/api/inventory/vulnerabilities/coverage/device?key=${encodeURIComponent(row.key)}`)).status).toBe(403);
+  });
+
+  it('saves the classification rules to a file and loads them back, refusing a file that does not fit', async () => {
+    const file = (await admin.call('GET', '/api/inventory/settings/classification.json')).body;
+    expect(file).toMatchObject({ schema: 1, hostnamePatterns: expect.any(Object), expectations: expect.any(Object) });
+    const changed = { ...file, hostnamePatterns: { ...file.hostnamePatterns, server: ['^NEW-'] } };
+    expect((await admin.call('POST', '/api/inventory/settings/classification/import', changed)).status).toBe(200);
+    expect((await admin.call('GET', '/api/inventory/settings')).body.hostnamePatterns.server).toEqual(['^NEW-']);
+    expect((await admin.call('POST', '/api/inventory/settings/classification/import', { ...file, schema: 2 })).status).toBe(400);
+    expect((await admin.call('POST', '/api/inventory/settings/classification/import', { ...file, hostnamePatterns: { ...file.hostnamePatterns, pos: ['('] } })).status).toBe(400);
+    expect((await operator.call('GET', '/api/inventory/settings/classification.json')).status).toBe(403);
+    expect((await admin.call('POST', '/api/inventory/settings/classification/import', file)).status).toBe(200);
+  });
+});
