@@ -454,6 +454,14 @@ describe('the report by email, and its history', () => {
     await book.xlsx.load(file.content as unknown as ArrayBuffer);
     expect(book.getWorksheet('Summary')).toBeDefined();
     expect(sent).toHaveLength(0);
+    const zip = await JSZip.loadAsync(Buffer.from((await admin.download(`/api/inventory/report-runs/${done!.id}/sources.zip`)).content as unknown as ArrayBuffer));
+    expect(Object.keys(zip.files)).toContain('sources.txt');
+    const names = Object.keys(zip.files).filter((name) => name.endsWith('.csv'));
+    expect(names.length).toBeGreaterThan(0);
+    expect(await zip.file('sources.txt')!.async('string')).toContain('uploaded');
+    expect((await zip.file(names[0]!)!.async('string')).split('\r\n')[0]).toContain('"Name"');
+    expect((await admin.download('/api/inventory/report-runs/00000000-0000-4000-8000-000000000000/sources.zip')).status).toBe(404);
+    expect((await viewer.download(`/api/inventory/report-runs/${done!.id}/sources.zip`)).status).toBe(403);
   });
 
   it('sends the message with the parts chosen and the workbook attached, and again on request', async () => {

@@ -6,6 +6,7 @@ import { type Jobs, LONG_JOB } from '@platform/jobs';
 import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { manifest } from './manifest.js';
+import { sourcesZip } from './report-sources.js';
 import { previewMail } from './report-run.js';
 import { reportRuns } from './schema.js';
 
@@ -53,6 +54,19 @@ export class ReportRunsController {
       .header('content-disposition', `attachment; filename="${run.fileName.replaceAll('"', '')}"`)
       .header('cache-control', 'no-store')
       .send(run.content);
+  }
+
+  /** The sources as they were when that report was made, one CSV each. */
+  @Get(':id/sources.zip')
+  @Permission('inventory.vulns.read')
+  async sources(@Param('id', ParseUUIDPipe) id: string, @Session() session: CurrentSession, @Res() reply: Reply) {
+    const [run] = await this.db.select({ createdAt: reportRuns.createdAt, fileName: reportRuns.fileName }).from(reportRuns).where(and(eq(reportRuns.id, id), eq(reportRuns.orgId, session.orgId)));
+    if (!run) throw notFound();
+    reply
+      .header('content-type', 'application/zip')
+      .header('content-disposition', `attachment; filename="${(run.fileName || 'report').replace(/\.xlsx$/i, '').replace(/[^\w.-]+/g, '-')}-sources.zip"`)
+      .header('cache-control', 'no-store')
+      .send(await sourcesZip(this.db, session.orgId, run.createdAt));
   }
 
   @Delete(':id')
