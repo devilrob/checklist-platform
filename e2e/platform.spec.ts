@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 
 const email = 'admin@example.com';
-const password = 'a-long-test-password';
+const password = 'A-long-Test-Pass-9!';
 
 async function signIn(page: Page) {
   await page.goto('/');
