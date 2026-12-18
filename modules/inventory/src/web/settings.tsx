@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SCOPES, type ScopeKey as Scope } from '../scanner-health.js';
-import { groupState, setGroup, SIMPLE_GROUP_NAMES } from '../matrix-groups.js';
+import { excludeInfrastructure, groupState, requireAllManaged, setGroup, SIMPLE_GROUP_NAMES } from '../matrix-groups.js';
 import { REPORT_PROFILES, REPORT_SECTIONS } from '../model.js';
 import { BUCKETS, EXPECTED_COLUMNS, type ExpectedColumn, MATRIX_KEYS, NOTE_ISSUES, type Settings } from '../model.js';
 import { Problem, Tabs } from './common.js';
@@ -37,6 +37,12 @@ function Form({ initial }: { initial: Settings }) {
         <p className="text-sm opacity-80">{t('inventory.expectationsHelp')}</p>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={advanced} onChange={(event) => setAdvanced(event.target.checked)} />{t('inventory.simple.advanced')}</label>
         {!advanced && (
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="secondary" onClick={() => change({ expectations: requireAllManaged(form.expectations) })}>{t('inventory.simple.requireAll')}</Button>
+            <Button type="button" variant="secondary" onClick={() => change({ expectations: excludeInfrastructure(form.expectations) })}>{t('inventory.simple.noInfra')}</Button>
+          </div>
+        )}
+        {!advanced && (
           <table className="w-full text-left">
             <thead><tr><th scope="col">{t('inventory.kind')}</th>{EXPECTED_COLUMNS.map((column) => <th key={column} scope="col">{t(`inventory.columns.${column}`)}</th>)}</tr></thead>
             <tbody>
@@ -69,6 +75,7 @@ function Form({ initial }: { initial: Settings }) {
       </Card>
       <Card title={t('inventory.patterns')}>
         <p className="text-sm opacity-80">{t('inventory.patternsHelp')}</p>
+        <p className="text-sm" role="status">{PATTERN_KINDS.map((kind) => `${t(`inventory.patternKinds.${kind}`)}: ${patterns[kind].split('\n').filter((line) => line.trim()).length}`).join(' · ')}</p>
         <div className="grid gap-3 sm:grid-cols-2">
           {PATTERN_KINDS.map((kind) => <TextArea key={kind} label={t(`inventory.patternKinds.${kind}`)} rows={3} value={patterns[kind]} onChange={(event) => { setSaved(false); setPatterns({ ...patterns, [kind]: event.target.value }); }} />)}
         </div>
