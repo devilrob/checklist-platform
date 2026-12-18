@@ -5,6 +5,8 @@ import { useQuery } from '@tanstack/react-query';
 import { createRootRoute, createRoute, createRouter, type AnyRoute, RouterProvider } from '@tanstack/react-router';
 import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { IdleGuard } from './idle.js';
+import { useBrandingHead } from './pages/branding.js';
 import { hasLanguageChoice } from './i18n.js';
 import { webModules } from './modules.js';
 import { BackupsPage } from './pages/backups.js';
@@ -62,6 +64,7 @@ const STATUS_LINK = /^\/status\/([0-9a-f]{48})\/?$/;
 
 export function App() {
   const { t, i18n } = useTranslation();
+  useBrandingHead();
   const status = STATUS_LINK.exec(window.location.pathname);
   const setup = useQuery({ queryKey: ['setup'], queryFn: () => api<{ needsSetup: boolean }>('GET', '/api/setup') });
   const me = useQuery({
@@ -85,5 +88,10 @@ export function App() {
   if (!me.data) return <p className="p-4">{t('app.loading')}</p>;
   if (me.data.mustChangePassword) return <PasswordPage />;
   if (me.data.twoFactor.required && !me.data.twoFactor.enabled) return <EnrollPage />;
-  return <SignedIn me={me.data} />;
+  return (
+    <>
+      <SignedIn me={me.data} />
+      <IdleGuard minutes={me.data.idleMinutes} />
+    </>
+  );
 }

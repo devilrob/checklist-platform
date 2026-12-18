@@ -42,12 +42,12 @@ export async function startPlatform(options: Parameters<typeof createApp>[1] = {
     return {
       call,
       /** A file upload the way a browser sends it. */
-      async upload(url: string, name: string, content: Buffer) {
+      async upload(url: string, name: string, content: Buffer, method: 'POST' | 'PUT' = 'POST') {
         const boundary = 'test-boundary';
         const head = [`--${boundary}`, `content-disposition: form-data; name="file"; filename="${name}"`, 'content-type: application/octet-stream', '', ''];
         const payload = Buffer.concat([Buffer.from(head.join('\r\n')), content, Buffer.from(`\r\n--${boundary}--\r\n`)]);
         const response = await server.inject({
-          method: 'POST',
+          method,
           url,
           payload,
           headers: { cookie, [CSRF_HEADER]: csrf, 'content-type': `multipart/form-data; boundary=${boundary}` },

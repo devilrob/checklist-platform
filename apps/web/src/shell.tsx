@@ -5,6 +5,7 @@ import { Link, Outlet, useRouterState } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { webModules } from './modules.js';
+import { Logo, useBranding } from './pages/branding.js';
 
 const GROUPS: NavGroup[] = ['home', 'operations', 'communications', 'users', 'assets', 'knowledge', 'reports', 'configuration'];
 
@@ -33,6 +34,7 @@ export function Shell({ me }: { me: Me }) {
   const queries = useQueryClient();
   const path = useRouterState({ select: (state) => state.location.pathname });
   const [open, setOpen] = useState(false);
+  const branding = useBranding().data;
   useEffect(() => setOpen(false), [path]);
 
   const items: NavItem[] = [
@@ -59,7 +61,10 @@ export function Shell({ me }: { me: Me }) {
       <a href="#content" className="sr-only focus:not-sr-only">{t('nav.skip')}</a>
       <header className="print:hidden border-b border-slate-200 bg-white p-3 md:border-r md:border-b-0 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center justify-between gap-2">
-          <strong className="truncate">{me.organization.name}</strong>
+          <span className="flex min-w-0 items-center gap-2">
+            <Logo branding={branding} className="h-8 w-auto" />
+            <strong className="truncate">{me.organization.name}</strong>
+          </span>
           <Button variant="secondary" className="md:hidden" aria-expanded={open} aria-controls="menu" onClick={() => setOpen(!open)}>{t('nav.menu')}</Button>
         </div>
         <div id="menu" className={`${open ? 'block' : 'hidden'} md:block`}>
@@ -97,6 +102,7 @@ export function Shell({ me }: { me: Me }) {
       </header>
       <main id="content" className="min-w-0 p-4">
         <Outlet />
+        <footer className="print:hidden mt-8 border-t border-slate-200 pt-2 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">{t('nav.version', { version: branding?.version ?? '' })}</footer>
       </main>
     </div>
   );
