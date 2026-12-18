@@ -39,6 +39,7 @@ const DAY = 86_400_000;
 const RESET_PARTS = ['classification', 'expectations', 'notes', 'vulnerabilities'] as const;
 type ResetPart = (typeof RESET_PARTS)[number];
 const resetSchema = z.object({ part: z.enum(RESET_PARTS) });
+const classificationFile = z.object({ schema: z.literal(1), hostnamePatterns: settingsSchema.shape.hostnamePatterns, expectations: settingsSchema.shape.expectations, includeIntuneOnly: z.boolean(), includeDefenderOnly: z.boolean() });
 const testSchema = z.object({ type: z.string().trim().max(100), os: z.string().trim().max(200), name: z.string().trim().max(200) });
 const notFound = () => new NotFoundException({ error: 'not_found' });
 const one = (value: string | undefined) => (value ?? '').trim();
@@ -96,6 +97,33 @@ class InventoryController {
     else next.vulnerabilities = DEFAULT_SETTINGS.vulnerabilities;
     await writeSetting(this.db, session.orgId, SETTINGS_KEY, next);
     await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'inventory.settings.reset', detail: { part: input.part }, requestId });
+    return next;
+  }
+
+  /** The rules for telling kinds of device apart and what each is expected to be in, as a file to keep or to move to another company. */
+  @Get('settings/classification.json')
+  @Permission('inventory.manage')
+  async exportClassification(@Session() session: CurrentSession) {
+    const { hostnamePatterns, expectations, includeIntuneOnly, includeDefenderOnly } = await readSettings(this.db, session.orgId);
+    return { schema: 1, hostnamePatterns, expectations, includeIntuneOnly, includeDefenderOnly };
+  }
+
+  /** Replaces those rules with a file made by the export above. A file that does not fit changes nothing. */
+  @Post('settings/classification/import')
+  @HttpCode(200)
+  @Permission('inventory.manage')
+  async importClassification(@Body(new Validate(classificationFile)) input: z.infer<typeof classificationFile>, @Session() session: CurrentSession, @RequestId() requestId: string) {
+    for (const pattern of Object.values(input.hostnamePatterns).flat()) {
+      try {
+        new RegExp(pattern);
+      } catch {
+        throw new BadRequestException({ error: 'invalid_pattern', pattern });
+      }
+    }
+    const settings = await readSettings(this.db, session.orgId);
+    const next: Settings = { ...settings, hostnamePatterns: input.hostnamePatterns, expectations: input.expectations, includeIntuneOnly: input.includeIntuneOnly, includeDefenderOnly: input.includeDefenderOnly };
+    await writeSetting(this.db, session.orgId, SETTINGS_KEY, next);
+    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'inventory.classification.imported', requestId });
     return next;
   }
 

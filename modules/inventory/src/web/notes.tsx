@@ -2,7 +2,8 @@ import { api, Button, Card, Field, Notice, Page, Select, TextArea } from '@platf
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MAX_NOTE_LENGTH, type NoteEntry, type NotesAnswer, type NoteStatus } from '../model.js';
+import { MAX_NOTE_LENGTH, type NoteEntry, type NoteIssue, NOTE_ISSUES, type NotesAnswer, type NoteStatus } from '../model.js';
+import { COMBINATION_MODES, type CombinationMode, matchesCombination } from '../note-filter.js';
 import { Problem, Tabs, when } from './common.js';
 
 const PER_PAGE = 25;
@@ -89,6 +90,8 @@ export function NotesPage({ permissions }: { permissions: string[] }) {
   const { t, i18n } = useTranslation();
   const [shown, setShown] = useState<Shown>('pending');
   const [needle, setNeedle] = useState('');
+  const [chosenIssues, setChosenIssues] = useState<NoteIssue[]>([]);
+  const [mode, setMode] = useState<CombinationMode>('any');
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string[]>([]);
   const [bulk, setBulk] = useState('');
@@ -106,7 +109,7 @@ export function NotesPage({ permissions }: { permissions: string[] }) {
   const canWrite = permissions.includes('inventory.notes.write');
   const canApprove = permissions.includes('inventory.notes.approve');
   const data = notes.data;
-  const matching = data?.items.filter((item) => inView(item, shown) && `${item.device} ${item.problem} ${item.note}`.toLowerCase().includes(needle.trim().toLowerCase())) ?? [];
+  const matching = data?.items.filter((item) => inView(item, shown) && matchesCombination(item.issues, chosenIssues, mode) && `${item.device} ${item.problem} ${item.note}`.toLowerCase().includes(needle.trim().toLowerCase())) ?? [];
   const pages = Math.max(1, Math.ceil(matching.length / PER_PAGE));
   const current = Math.min(page, pages);
   const visible = matching.slice((current - 1) * PER_PAGE, current * PER_PAGE);
@@ -125,6 +128,15 @@ export function NotesPage({ permissions }: { permissions: string[] }) {
         </Select>
         <Field label={t('inventory.search')} value={needle} onChange={(event) => { setPage(1); setNeedle(event.target.value); }} />
       </div>
+      <fieldset className="flex flex-wrap items-center gap-3">
+        <legend className="text-sm font-medium">{t('inventory.notes.combination')}</legend>
+        {NOTE_ISSUES.filter((issue) => issue !== 'Missing Systems').map((issue) => (
+          <label key={issue} className="flex items-center gap-1 text-sm"><input type="checkbox" checked={chosenIssues.includes(issue)} onChange={(event) => { setPage(1); setChosenIssues(event.target.checked ? [...chosenIssues, issue] : chosenIssues.filter((entry) => entry !== issue)); }} />{t(`inventory.notes.issues.${issue}`, { defaultValue: issue })}</label>
+        ))}
+        <Select label={t('inventory.notes.combinationMode')} value={mode} onChange={(event) => { setPage(1); setMode(event.target.value as CombinationMode); }}>
+          {COMBINATION_MODES.map((name) => <option key={name} value={name}>{t(`inventory.notes.modes.${name}`)}</option>)}
+        </Select>
+      </fieldset>
       {canWrite && visible.length > 0 && (
         <Card title={t('inventory.notes.bulk')}>
           <Button variant="secondary" onClick={() => setSelected(chosen.length === visible.length ? [] : visible.map((item) => item.key))}>{t('inventory.notes.selectPage')}</Button>

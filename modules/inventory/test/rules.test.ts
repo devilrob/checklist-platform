@@ -1,3 +1,4 @@
+import { matchesCombination } from '../src/note-filter.js';
 import { isClosed, scannerTransition, userTransition } from '../src/lifecycle.js';
 import { describe, expect, it } from 'vitest';
 import { activityOf } from '../src/coverage.js';
@@ -272,5 +273,17 @@ describe('findings set aside by the rules', () => {
     expect(scannerTransition({ ...base, status: 'EXCLUDED_BY_POLICY', present: true })).toMatchObject({ status: 'OPEN', absenceStreak: 0, rule: 'FINDING_INCLUDED_BY_POLICY' });
     expect(() => userTransition('assign', 'EXCLUDED_BY_POLICY')).toThrow();
     expect(isClosed('EXCLUDED_BY_POLICY') && isClosed('REMEDIATED') && !isClosed('OPEN')).toBe(true);
+  });
+});
+
+describe('filtering notes by the systems a device is missing from', () => {
+  it('matches any, all, or exactly the chosen systems', () => {
+    const missing = ['Missing Intune', 'Missing MDR'] as const;
+    expect(matchesCombination(missing, [], 'exact')).toBe(true);
+    expect(matchesCombination(missing, ['Missing MDR', 'Missing AD'], 'any')).toBe(true);
+    expect(matchesCombination(missing, ['Missing MDR', 'Missing AD'], 'all')).toBe(false);
+    expect(matchesCombination(missing, ['Missing MDR'], 'all')).toBe(true);
+    expect(matchesCombination(missing, ['Missing MDR'], 'exact')).toBe(false);
+    expect(matchesCombination(missing, ['Missing MDR', 'Missing Intune'], 'exact')).toBe(true);
   });
 });

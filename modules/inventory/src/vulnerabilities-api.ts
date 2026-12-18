@@ -4,10 +4,10 @@ import {
 import { audit } from '@platform/core';
 import { type CurrentSession, DB, Permission, RequestId, RequiresModule, Session, Validate } from '@platform/core/nest';
 import { type Db, users } from '@platform/db';
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, notInArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { parseReport } from './greenbone.js';
-import { type Action, BUCKETS, isClosed, InvalidTransition, pausedMs, slaOf, type Status, STATUSES, userTransition } from './lifecycle.js';
+import { type Action, BUCKETS, CLOSED, isClosed, InvalidTransition, pausedMs, slaOf, type Status, STATUSES, userTransition } from './lifecycle.js';
 import { manifest } from './manifest.js';
 import {
   type CoveragePage, type CoverageState, COVERAGE_STATES, type FindingDetail, type FindingPage, type FindingView, PAGE_SIZE, type ReportInfo, type Settings,
@@ -15,7 +15,9 @@ import {
 import { MAX_FILE_BYTES, Refused } from './readers.js';
 import { loadReport } from './load-report.js';
 import { findingEvents, findings, scanReports } from './schema.js';
-import { coverageOf } from './coverage.js';
+import { coverageOf, ownersIn } from './coverage.js';
+import { categoryOf, effective } from './exception-policy.js';
+import { filterCoverage, healthByScope } from './coverage-filter.js';
 import { coverageTrend, recurringExceptions, scannerHistory } from './coverage-trend.js';
 import { loadAssets, readSettings } from './store.js';
 
@@ -275,13 +277,31 @@ export class VulnerabilitiesController {
   }
 
   /** Which inventory devices the reports looked at, and which nobody has scanned. */
+  /** Why a device stands where it does in the coverage: the report that named it, the sources that see it, its scanner, and its findings. */
+  @Get('coverage/device')
+  @Permission('inventory.vulns.read')
+  async device(@Query('key') key: string | undefined, @Session() session: CurrentSession) {
+    const { rows, scanners, unmatched } = await coverageOf(this.db, session.orgId);
+    const row = rows.find((entry) => entry.key === key);
+    if (!row) throw new NotFoundException({ error: 'not_found' });
+    const settings = await readSettings(this.db, session.orgId);
+    const own = await this.db.select().from(findings).where(and(eq(findings.orgId, session.orgId), notInArray(findings.status, CLOSED)));
+    const owner = ownersIn(await loadAssets(this.db, session.orgId));
+    const open = own.filter((finding) => owner(finding) === row.key).map((finding) => ({ id: finding.id, title: finding.title, bucket: finding.bucket, status: finding.status }));
+    const tasks = scanners.filter((scanner) => scanner.scope === row.scope);
+    const category = categoryOf(row);
+    return { row, health: healthByScope(scanners).get(row.scope) ?? 'unknown', tasks, evidenceDays: settings.vulnerabilities.evidenceDays[row.scope], category, rule: category ? effective(settings.exceptionPolicy, category) : null, review: unmatched.filter((host) => host.reason === 'review').slice(0, 5), findings: open };
+  }
+
   @Get('coverage')
   @Permission('inventory.vulns.read')
-  async coverage(@Session() session: CurrentSession, @Query('q') q?: string, @Query('state') state?: string, @Query('page') pageText?: string): Promise<CoveragePage> {
+  async coverage(
+    @Session() session: CurrentSession,
+    @Query('q') q?: string, @Query('state') state?: string, @Query('scope') scope?: string, @Query('health') health?: string, @Query('attention') attention?: string, @Query('page') pageText?: string,
+  ): Promise<CoveragePage> {
     const { rows, reports, scanners, unmatched } = await coverageOf(this.db, session.orgId);
     const summary = Object.fromEntries(COVERAGE_STATES.map((name) => [name, rows.filter((row) => row.state === name).length])) as Record<CoverageState, number>;
-    const needle = one(q).toLowerCase();
-    const filtered = rows.filter((row) => (!state || row.state === state) && (!needle || [row.name, row.ip].some((value) => value.toLowerCase().includes(needle))));
+    const filtered = filterCoverage(rows, scanners, { q: one(q), state, scope, health, attention: attention === '1' });
     const page = Math.max(1, Math.floor(Number(pageText)) || 1);
     return { items: filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total: filtered.length, page, pageSize: PAGE_SIZE, summary, reports, scanners, unmatched: unmatched.slice(0, 100) };
   }

@@ -166,6 +166,20 @@ function Defaults({ onReset }: { onReset: () => void }) {
     mutationFn: (part: string) => api('POST', '/api/inventory/settings/reset', { part }),
     onSuccess: () => { setAsking(null); void queries.invalidateQueries({ queryKey: ['inventory'] }); onReset(); },
   });
+  const exported = useMutation({
+    mutationFn: () => api<object>('GET', '/api/inventory/settings/classification.json'),
+    onSuccess: (rules) => {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([JSON.stringify(rules, null, 2)], { type: 'application/json' }));
+      link.download = 'inventory-classification.json';
+      link.click();
+      URL.revokeObjectURL(link.href);
+    },
+  });
+  const imported = useMutation({
+    mutationFn: async (file: File) => api('POST', '/api/inventory/settings/classification/import', JSON.parse(await file.text()) as object),
+    onSuccess: () => { void queries.invalidateQueries({ queryKey: ['inventory'] }); onReset(); },
+  });
   const test = useMutation({ mutationFn: () => api<Tested>('POST', '/api/inventory/settings/test-classification', probe) });
   return (
     <Card title={t('inventory.defaults.title')}>
@@ -182,7 +196,12 @@ function Defaults({ onReset }: { onReset: () => void }) {
           </div>
         </div>
       )}
-      <Problem error={reset.error} />
+      <Problem error={reset.error ?? exported.error ?? imported.error} />
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="secondary" onClick={() => exported.mutate()} disabled={exported.isPending}>{t('inventory.defaults.export')}</Button>
+        <label className="text-sm">{t('inventory.defaults.import')} <input type="file" accept=".json,application/json" className="sr-only" aria-label={t('inventory.defaults.import')} onChange={(event) => { const file = event.target.files?.[0]; if (file) imported.mutate(file); event.target.value = ''; }} /><span className="ml-1 cursor-pointer underline">{t('inventory.defaults.choose')}</span></label>
+        {imported.isSuccess && <span role="status" className="text-sm">{t('inventory.defaults.imported')}</span>}
+      </div>
       <h3 className="font-semibold">{t('inventory.defaults.testTitle')}</h3>
       <form className="grid gap-2 sm:grid-cols-3" onSubmit={(event) => { event.preventDefault(); test.mutate(); }}>
         <Field label={t('inventory.fields.type')} value={probe.type} onChange={(event) => setProbe({ ...probe, type: event.target.value })} />

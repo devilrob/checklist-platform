@@ -96,6 +96,7 @@ const en = {
     notes: 'Notes', target: 'About', note: 'Note', by: 'Written by', saveNotes: 'Save notes', write: 'Write them', confirm: '{{count}} devices were not fully covered by the scanner. Generate the report anyway?',
   },
   defaults: {
+    export: 'Save the rules as a file', import: 'Load the rules from a file', choose: 'Choose file', imported: 'Rules loaded.',
     title: 'Factory values', help: 'Go back to the values the product ships with, one part at a time. Nothing else changes.',
     parts: { classification: 'Name patterns', expectations: 'What each kind of device must be in', notes: 'Note rules', vulnerabilities: 'Vulnerability thresholds' },
     confirm: 'Replace the saved {{part}} with the factory values?', now: 'Restore', testTitle: 'Try the rules on one device', test: 'Test', deviceName: 'Device name',
@@ -109,6 +110,7 @@ const en = {
   notes: {
     title: 'Notes', help: 'Say why a device is missing from a system. A note belongs to the device and that set of gaps: when they change, a new note is asked for.',
     write: 'Write the notes', useSuggestion: 'Start from: {{text}}', note: 'Note', status: 'State', statuses: { 'Needs Review': 'Needs review', 'Approved Exception': 'Approved exception' },
+    combination: 'Missing from', combinationMode: 'Match', modes: { any: 'Any of them', all: 'All of them', exact: 'Exactly these' },
     views: { pending: 'Without a note', documented: 'With a note, under review', approved: 'Approved exceptions', all: 'All' }, show: 'Show', none: 'Nothing in this view.',
     required: 'A note is required.', stale: 'Under review for over 30 days: confirm it again.', claims: 'The note says it is protected, but the data still shows no MDR. Check the note or the source.',
     by: 'Last changed by {{who}}, {{when}}', history: 'Earlier versions', noHistory: 'This note has not changed.',
@@ -225,6 +227,7 @@ const es: typeof en = {
     notes: 'Notas', target: 'Sobre', note: 'Nota', by: 'Escrita por', saveNotes: 'Guardar notas', write: 'Escribirlas', confirm: 'El escáner no cubrió bien {{count}} equipos. ¿Generar el reporte de todos modos?',
   },
   defaults: {
+    export: 'Guardar las reglas en un archivo', import: 'Cargar las reglas desde un archivo', choose: 'Elegir archivo', imported: 'Reglas cargadas.',
     title: 'Valores de fábrica', help: 'Vuelve a los valores con los que viene el producto, una parte a la vez. Nada más cambia.',
     parts: { classification: 'Patrones de nombre', expectations: 'En qué debe estar cada tipo de equipo', notes: 'Reglas de notas', vulnerabilities: 'Umbrales de vulnerabilidades' },
     confirm: '¿Reemplazar {{part}} guardados por los valores de fábrica?', now: 'Restaurar', testTitle: 'Probar las reglas con un equipo', test: 'Probar', deviceName: 'Nombre del equipo',
@@ -238,6 +241,7 @@ const es: typeof en = {
   notes: {
     title: 'Notas', help: 'Explica por qué un equipo falta en un sistema. La nota es del equipo y de ese conjunto de faltas: si cambian, se pide una nueva.',
     write: 'Escribir las notas', useSuggestion: 'Empezar con: {{text}}', note: 'Nota', status: 'Estado', statuses: { 'Needs Review': 'En revisión', 'Approved Exception': 'Excepción aprobada' },
+    combination: 'Falta en', combinationMode: 'Coincidir', modes: { any: 'Cualquiera', all: 'Todos', exact: 'Exactamente estos' },
     views: { pending: 'Sin nota', documented: 'Con nota, en revisión', approved: 'Excepciones aprobadas', all: 'Todas' }, show: 'Mostrar', none: 'Nada en esta vista.',
     required: 'La nota es obligatoria.', stale: 'Lleva más de 30 días en revisión: confírmala otra vez.', claims: 'La nota dice que está protegido, pero los datos siguen sin MDR. Revisa la nota o la fuente.',
     by: 'Último cambio de {{who}}, {{when}}', history: 'Versiones anteriores', noHistory: 'Esta nota no ha cambiado.',
