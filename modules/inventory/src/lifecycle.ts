@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { BUCKETS, type Bucket } from './model.js';
 
-export const STATUSES = ['OPEN', 'ASSIGNED', 'IN_REMEDIATION', 'PENDING_VALIDATION', 'REMEDIATED', 'RISK_ACCEPTED', 'REOPENED'] as const;
+export const STATUSES = ['OPEN', 'ASSIGNED', 'IN_REMEDIATION', 'PENDING_VALIDATION', 'REMEDIATED', 'RISK_ACCEPTED', 'REOPENED', 'EXCLUDED_BY_POLICY'] as const;
 export type Status = (typeof STATUSES)[number];
 export { BUCKETS, type Bucket };
 
@@ -13,6 +13,9 @@ const clean = (value: string) => value.trim().toLowerCase();
 export const stableKey = (assetKey: string, oid: string, port: string, protocol: string): string =>
   createHash('sha256').update([assetKey.trim(), oid.trim(), clean(port) || 'general', clean(protocol) || 'unknown'].join('\u001f')).digest('hex');
 
+/** Over for the report: fixed, or no longer meeting the rules for what is recorded (a quality of detection below the minimum). */
+export const CLOSED: Status[] = ['REMEDIATED', 'EXCLUDED_BY_POLICY'];
+export const isClosed = (status: string): boolean => (CLOSED as string[]).includes(status);
 export const ACTIVE: Status[] = ['OPEN', 'ASSIGNED', 'IN_REMEDIATION', 'PENDING_VALIDATION', 'RISK_ACCEPTED', 'REOPENED'];
 
 export interface ScannerOutcome { status: Status; absenceStreak: number; rule: string | null }
@@ -23,6 +26,7 @@ export interface ScannerOutcome { status: Status; absenceStreak: number; rule: s
  */
 export function scannerTransition(input: { status: Status; present: boolean; absenceStreak: number; riskActive: boolean; confirmations: number }): ScannerOutcome {
   const { status, present, absenceStreak, riskActive, confirmations } = input;
+  if (status === 'EXCLUDED_BY_POLICY') return present ? { status: 'OPEN', absenceStreak: 0, rule: 'FINDING_INCLUDED_BY_POLICY' } : { status, absenceStreak, rule: null };
   if (present) {
     if (status === 'PENDING_VALIDATION' || status === 'REMEDIATED') return { status: 'REOPENED', absenceStreak: 0, rule: 'FINDING_REOPENED_BY_SCANNER' };
     return { status, absenceStreak: 0, rule: 'FINDING_OBSERVED_AGAIN' };
@@ -46,7 +50,7 @@ export class InvalidTransition extends Error {
 const WORKING: Status[] = ['OPEN', 'ASSIGNED', 'IN_REMEDIATION', 'REOPENED'];
 /** What a person's action does to a finding, or an error when the action does not fit where the finding is. */
 export function userTransition(action: Action, status: Status): { status: Status; rule: string } {
-  const assignable = status !== 'REMEDIATED';
+  const assignable = status !== 'REMEDIATED' && status !== 'EXCLUDED_BY_POLICY';
   if ((action === 'assign' || action === 'reassign') && assignable) return { status: status === 'OPEN' || status === 'REOPENED' ? 'ASSIGNED' : status, rule: action === 'reassign' ? 'FINDING_REASSIGNED' : 'FINDING_ASSIGNED' };
   if (action === 'unassign' && assignable) return { status: status === 'ASSIGNED' ? 'OPEN' : status, rule: 'FINDING_UNASSIGNED' };
   if (action === 'start_remediation' && (status === 'OPEN' || status === 'REOPENED' || status === 'ASSIGNED')) return { status: 'IN_REMEDIATION', rule: 'REMEDIATION_STARTED' };

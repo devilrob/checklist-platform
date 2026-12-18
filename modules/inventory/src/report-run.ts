@@ -1,3 +1,4 @@
+import { isClosed } from './lifecycle.js';
 import { audit } from '@platform/core';
 import type { Db } from '@platform/db';
 import { and, eq } from 'drizzle-orm';
@@ -23,7 +24,7 @@ export async function mailFacts(db: Db, orgId: string, now: Date): Promise<MailF
   for (const item of items.filter((entry) => !entry.satisfied)) byProblem.set(item.problem, (byProblem.get(item.problem) ?? 0) + 1);
   const keys = new Set(assets.map((asset) => asset.key));
   const order = { critical: 0, high: 1, medium: 2, low: 3 };
-  const open = rows.filter((row) => row.status !== 'REMEDIATED' && (row.bucket === 'critical' || row.bucket === 'high'))
+  const open = rows.filter((row) => !isClosed(row.status) && (row.bucket === 'critical' || row.bucket === 'high'))
     .map((row) => ({ row, overdue: view(row, settings.vulnerabilities, keys, now.getTime()).sla.state === 'overdue' }))
     .sort((a, b) => order[a.row.bucket] - order[b.row.bucket] || Number(b.overdue) - Number(a.overdue) || b.row.severity - a.row.severity).slice(0, 5);
   const { month, year } = reportMonth(now, now);

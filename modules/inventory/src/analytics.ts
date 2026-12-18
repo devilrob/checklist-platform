@@ -1,5 +1,5 @@
 import { BUCKETS, type Bucket } from './model.js';
-import type { SlaState } from './lifecycle.js';
+import { isClosed, type SlaState } from './lifecycle.js';
 
 export interface FindingFacts {
   id: string; bucket: Bucket; firstSeen: Date; status: string; slaState: SlaState;
@@ -127,7 +127,7 @@ function reopenOf(findings: FindingFacts[], events: EventFacts[]): Analytics['re
 function calendarOf(findings: FindingFacts[], now: Date): Analytics['riskCalendar'] {
   const calendar = { overdue: 0, within7: 0, within30: 0, within60: 0, later: 0, pending: 0 };
   for (const finding of findings) {
-    if (!finding.risk || finding.status === 'REMEDIATED') continue;
+    if (!finding.risk || isClosed(finding.status)) continue;
     if (finding.risk.status === 'pending') { calendar.pending += 1; continue; }
     const days = (Date.parse(finding.risk.expiresAt) - now.getTime()) / DAY;
     if (!Number.isFinite(days)) continue;

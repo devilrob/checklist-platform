@@ -1,3 +1,4 @@
+import { isClosed } from './lifecycle.js';
 import type { Db } from '@platform/db';
 import { eq } from 'drizzle-orm';
 import { analyse } from './analytics.js';
@@ -14,7 +15,7 @@ export async function overview(db: Db, orgId: string, days: number) {
     const assets = await loadAssets(db, orgId);
     const scopeOfAsset = new Map(assets.map((asset) => [asset.key, scopeOf(asset.matrixKey)]));
     const ownerOf = ownersIn(assets);
-    const open: OpenFinding[] = rows.filter((row) => row.status !== 'REMEDIATED').map((row) => ({
+    const open: OpenFinding[] = rows.filter((row) => !isClosed(row.status)).map((row) => ({
       scope: scopeOfAsset.get(ownerOf(row)) ?? 'other', bucket: row.bucket, overdue: views.get(row.id)!.sla.state === 'overdue',
     }));
     const classes = classHealth(coverage.rows, coverage.scanners, open);

@@ -1,8 +1,9 @@
 import type { Db } from '@platform/db';
-import { and, desc, eq, ne } from 'drizzle-orm';
+import { and, desc, eq, notInArray } from 'drizzle-orm';
 import { type Asset, type Bucket, type CoverageRow, type CoverageState, type ScannerRow, type SourceKey } from './model.js';
 import { actionFor, healthOf, scopeOf, type ScopeKey } from './scanner-health.js';
 import { hostMatcher, matchHost, respellings } from './reconcile.js';
+import { CLOSED } from './lifecycle.js';
 import { findings, scanReports } from './schema.js';
 import { loadAssets, readSettings } from './store.js';
 
@@ -30,7 +31,7 @@ export async function coverageOf(db: Pick<Db, 'select'>, orgId: string): Promise
     const [settings, assets, reportRows, openFindings] = await Promise.all([
       readSettings(db, orgId), loadAssets(db, orgId),
       db.select().from(scanReports).where(eq(scanReports.orgId, orgId)).orderBy(desc(scanReports.scanEnd)),
-      db.select({ assetKey: findings.assetKey, ip: findings.ip, hostname: findings.hostname, bucket: findings.bucket }).from(findings).where(and(eq(findings.orgId, orgId), ne(findings.status, 'REMEDIATED'))),
+      db.select({ assetKey: findings.assetKey, ip: findings.ip, hostname: findings.hostname, bucket: findings.bucket }).from(findings).where(and(eq(findings.orgId, orgId), notInArray(findings.status, CLOSED))),
     ]);
     // Only the newest report of each task says what that task covers today.
     const latest = new Map<string, (typeof reportRows)[number]>();

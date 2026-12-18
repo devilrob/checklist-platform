@@ -1,3 +1,4 @@
+import { isClosed } from './lifecycle.js';
 import ExcelJS from 'exceljs';
 import { COVERAGE_SHEET, coverageSheet, EXCEPTIONS_SHEET, exceptionsSheet } from './coverage-sheets.js';
 import type { Asset, CoverageRow, FindingView, ScannerRow, Settings, SnapshotInfo } from './model.js';
@@ -158,7 +159,7 @@ export async function workbook(input: WorkbookInput): Promise<Buffer> {
   const book = new ExcelJS.Workbook();
   book.created = input.now;
   book.calcProperties.fullCalcOnLoad = true;
-  const live = input.findings.filter((finding) => finding.status !== 'REMEDIATED');
+  const live = input.findings.filter((finding) => !isClosed(finding.status));
   // With the action lists left out, the summary still counts them: only its links have nowhere to go.
   const actions: ActionSheet[] = actionSheets(input);
   const sections = summary(input, actions, {

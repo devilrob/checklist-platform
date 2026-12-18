@@ -1,3 +1,4 @@
+import { isClosed, scannerTransition, userTransition } from '../src/lifecycle.js';
 import { describe, expect, it } from 'vitest';
 import { activityOf } from '../src/coverage.js';
 import type { Asset } from '../src/model.js';
@@ -261,5 +262,15 @@ describe('scan duration and activity in the coverage', () => {
     expect(activityOf(asset, 'not_scanned')).toEqual({ activeIn: ['ad', 'intune'], attention: true });
     expect(activityOf(asset, 'clean').attention).toBe(false);
     expect(activityOf({ presence: {} } as unknown as Asset, 'not_scanned')).toEqual({ activeIn: [], attention: false });
+  });
+});
+
+describe('findings set aside by the rules', () => {
+  it('stay set aside while absent, come back when seen again, and cannot be worked meanwhile', () => {
+    const base = { absenceStreak: 2, riskActive: false, confirmations: 2 };
+    expect(scannerTransition({ ...base, status: 'EXCLUDED_BY_POLICY', present: false })).toMatchObject({ status: 'EXCLUDED_BY_POLICY', rule: null });
+    expect(scannerTransition({ ...base, status: 'EXCLUDED_BY_POLICY', present: true })).toMatchObject({ status: 'OPEN', absenceStreak: 0, rule: 'FINDING_INCLUDED_BY_POLICY' });
+    expect(() => userTransition('assign', 'EXCLUDED_BY_POLICY')).toThrow();
+    expect(isClosed('EXCLUDED_BY_POLICY') && isClosed('REMEDIATED') && !isClosed('OPEN')).toBe(true);
   });
 });
