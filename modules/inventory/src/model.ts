@@ -388,6 +388,8 @@ export interface CoverageRow {
   /** The sources that still see the device. With no valid scan, a device alive somewhere deserves a look. */
   activeIn: SourceKey[];
   attention: boolean;
+  /** Report hosts nobody claimed that might be this device; only for one with no valid scan. */
+  candidates: string[];
 }
 export interface ScannerRow { taskId: string; taskName: string; scope: ScopeKey; state: HealthState; hosts: number; usual: number | null; scanEnd: string }
 export interface CoveragePage {
