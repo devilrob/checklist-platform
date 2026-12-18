@@ -135,10 +135,12 @@ export interface NotesAnswer {
   blocksReport: boolean;
 }
 
+export const REPORT_PROFILES = ['executive', 'audit', 'custom'] as const;
+export type ReportProfile = (typeof REPORT_PROFILES)[number];
 export const REPORT_SECTIONS = ['summary', 'actions', 'coverage', 'exceptions', 'health', 'topOpen'] as const;
 export type ReportSection = (typeof REPORT_SECTIONS)[number];
 export const DEFAULT_REPORT = {
-  recipients: [] as string[], attach: true, maxAttachmentMb: 10, autoSend: false, dayOfMonth: 1,
+  recipients: [] as string[], cc: [] as string[], subject: '', profile: 'executive' as ReportProfile, topOpenLimit: 5, link: false, publicBaseUrl: '', attach: true, maxAttachmentMb: 10, autoSend: false, dayOfMonth: 1,
   sections: { summary: true, actions: true, coverage: true, exceptions: true, health: true, topOpen: true },
 };
 const email = z.string().trim().max(254).regex(/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/, 'invalid_email');
@@ -169,6 +171,15 @@ export const settingsSchema = z.object({
   /** The monthly report by email: who gets it, which parts the message tells, and whether the workbook goes with it. */
   report: z.object({
     recipients: z.array(email).max(20),
+    cc: z.array(email).max(20).default([]),
+    /** The subject; {month} and {year} are filled in. Empty is the usual one. */
+    subject: z.string().trim().max(150).default(''),
+    /** Which parts the message tells: a set one, or the ones chosen below. */
+    profile: z.enum(REPORT_PROFILES).default('executive'),
+    topOpenLimit: z.number().int().min(1).max(25).default(5),
+    /** A link to the reports screen, which asks for sign-in, instead of or beside the file. */
+    link: z.boolean().default(false),
+    publicBaseUrl: z.string().trim().max(200).refine((value) => value === '' || /^https?:\/\/[^\s]+$/.test(value), 'invalid_url').default(''),
     attach: z.boolean(),
     maxAttachmentMb: z.number().int().min(1).max(25),
     /** Build and send it by itself, once a month, from this day on. */
@@ -391,3 +402,14 @@ export interface CoveragePage {
 
 export const BUCKETS = ['critical', 'high', 'medium', 'low'] as const;
 export type Bucket = (typeof BUCKETS)[number];
+
+/** The report settings with whatever an older save did not have. */
+export const reportOf = (settings: Pick<Settings, 'report'>): Settings['report'] => ({ ...DEFAULT_REPORT, ...settings.report });
+
+const EXECUTIVE_SECTIONS: Settings['report']['sections'] = { summary: true, actions: true, coverage: true, exceptions: true, health: false, topOpen: true };
+/** The parts of the message under each profile; a custom one tells the parts chosen. */
+export function sectionsOf(report: Settings['report']): Settings['report']['sections'] {
+  if (report.profile === 'executive') return EXECUTIVE_SECTIONS;
+  if (report.profile === 'audit') return { summary: true, actions: true, coverage: true, exceptions: true, health: true, topOpen: true };
+  return report.sections;
+}

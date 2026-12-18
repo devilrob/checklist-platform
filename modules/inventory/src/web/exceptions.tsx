@@ -7,7 +7,7 @@ import { Problem, when } from './common.js';
 
 const base = '/api/inventory/vulnerabilities/exception-policy';
 const KEY = ['inventory', 'exception-policy'];
-interface Policy { policy: ExceptionPolicy; counts: Record<ExceptionCategory, number>; check: Preflight; capabilities: { categories: { id: ExceptionCategory; noteScopes: string[] }[]; noteModes: string[]; behaviors: string[]; indexModes: string[]; placeholderActions: string[] } }
+interface Policy { hasPrevious: boolean; policy: ExceptionPolicy; counts: Record<ExceptionCategory, number>; check: Preflight; capabilities: { categories: { id: ExceptionCategory; noteScopes: string[] }[]; noteModes: string[]; behaviors: string[]; indexModes: string[]; placeholderActions: string[] } }
 
 /** What happens with devices the scanner did not cover, the notes that answer for them, and what holds the report back. */
 export function ExceptionRules({ canManage, canWrite }: { canManage: boolean; canWrite: boolean }) {
@@ -20,6 +20,7 @@ export function ExceptionRules({ canManage, canWrite }: { canManage: boolean; ca
   const refresh = () => void queries.invalidateQueries({ queryKey: KEY });
   const save = useMutation({ mutationFn: (policy: ExceptionPolicy) => api('PUT', base, policy), onSuccess: () => { setDraft(null); refresh(); } });
   const quick = useMutation({ mutationFn: (action: QuickAction) => api('POST', `${base}/quick/${action}`), onSuccess: () => { setDraft(null); refresh(); } });
+  const restore = useMutation({ mutationFn: () => api('POST', `${base}/restore-previous`), onSuccess: () => { setDraft(null); refresh(); } });
   const write = useMutation({ mutationFn: () => api('PUT', `${base}/notes`, { entries: Object.entries(typed).map(([key, note]) => ({ key, note })) }), onSuccess: () => { setTyped({}); refresh(); } });
   const view = data.data;
   const policy = draft ?? view?.policy;
@@ -28,7 +29,7 @@ export function ExceptionRules({ canManage, canWrite }: { canManage: boolean; ca
   return (
     <Card title={t('inventory.exceptions.title')}>
       <p className="text-sm opacity-80">{t('inventory.exceptions.help')}</p>
-      <Problem error={data.error ?? save.error ?? quick.error ?? write.error} />
+      <Problem error={data.error ?? save.error ?? quick.error ?? restore.error ?? write.error} />
       {view && policy && (
         <>
           {view.check.blockers.length > 0 && <Notice tone="error">{t('inventory.exceptions.blocked', { count: view.check.blockers.reduce((sum, entry) => sum + entry.count, 0) })}</Notice>}
@@ -52,6 +53,7 @@ export function ExceptionRules({ canManage, canWrite }: { canManage: boolean; ca
           {canManage && (
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => save.mutate(policy)} disabled={!draft || save.isPending}>{t('inventory.exceptions.save')}</Button>
+              <Button variant="secondary" onClick={() => restore.mutate()} disabled={!view.hasPrevious || restore.isPending}>{t('inventory.exceptions.restore')}</Button>
               {(['reset', 'disable_notes', 'reporting_only', 'hide_summary'] as const).map((action) => <Button key={action} variant="secondary" onClick={() => quick.mutate(action)} disabled={quick.isPending}>{t(`inventory.exceptions.quick.${action}`)}</Button>)}
             </div>
           )}

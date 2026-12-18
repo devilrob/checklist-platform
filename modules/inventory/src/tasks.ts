@@ -2,7 +2,7 @@ import { audit, type ScheduledTask, type TaskContext } from '@platform/core';
 import { and, desc, eq, inArray, lt, notInArray, sql } from 'drizzle-orm';
 import { pausedMs } from './lifecycle.js';
 import { manifest } from './manifest.js';
-import { type Settings, SOURCES } from './model.js';
+import { reportOf, type Settings, SOURCES } from './model.js';
 import { syncAll } from './sync.js';
 import { findingEvents, findings, reportRuns, snapshots } from './schema.js';
 import { readSettings } from './store.js';
@@ -59,7 +59,7 @@ async function keepReports(context: TaskContext, settings: Settings): Promise<vo
   const runs = await db.select({ id: reportRuns.id, createdAt: reportRuns.createdAt }).from(reportRuns).where(eq(reportRuns.orgId, orgId)).orderBy(desc(reportRuns.createdAt));
   const stale = runs.slice(KEEP_RUNS).filter((run) => run.createdAt.getTime() < Date.now() - settings.retentionDays * DAY).map((run) => run.id);
   if (stale.length) await db.delete(reportRuns).where(and(eq(reportRuns.orgId, orgId), inArray(reportRuns.id, stale)));
-  const { report } = settings;
+  const report = reportOf(settings);
   const now = new Date();
   const thisMonth = runs.some((run) => run.createdAt.getUTCFullYear() === now.getUTCFullYear() && run.createdAt.getUTCMonth() === now.getUTCMonth());
   if (!report.autoSend || !report.recipients.length || thisMonth || now.getUTCDate() < report.dayOfMonth || !context.queueLong) return;

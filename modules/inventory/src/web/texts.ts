@@ -81,6 +81,7 @@ const en = {
     reasons: { no_recipients: 'no recipients are set', mail_not_configured: 'mail is not set up', send_failed: 'the mail server refused it', no_workbook: 'no workbook', too_big_to_attach: 'sent without the file: too big' },
     settingsTitle: 'Monthly report by email', settingsHelp: 'Who gets the report, which parts the message tells, and whether the workbook goes with it.', recipients: 'Recipients (one per line)',
     attach: 'Attach the workbook', autoSend: 'Build and send it by itself once a month', maxMb: 'Largest attachment (MB)', dayOfMonth: 'Day of the month to send it', sections: 'Parts of the message',
+    profile: 'Message', profiles: { executive: 'Executive', audit: 'Audit (everything)', custom: 'Choose the parts' }, topOpenLimit: 'Main open findings to list', cc: 'Copy to (one per line)', subject: 'Subject ({month} and {year} are filled in)', link: 'Add a link to the reports', publicBaseUrl: 'Address of this application (for the link)',
     sectionNames: { summary: 'Summary', actions: 'Devices with something missing', coverage: 'Coverage', exceptions: 'Approved exceptions', health: 'Health by kind of device', topOpen: 'Main open findings' },
     preview: 'See the message', testTo: 'Send a test message to', test: 'Send test', testAsked: 'The test message was asked for: it arrives in a minute.',
   },
@@ -93,6 +94,7 @@ const en = {
     scopes: { asset: 'Each device', disabled: 'No notes', grouped_scope_report: 'Each kind of device', individual_assets: 'Each device', grouped_scope: 'Each kind of device' },
     quick: { reset: 'Restore defaults', disable_notes: 'Stop asking for notes', reporting_only: 'Only report', hide_summary: 'Hide from the summary' }, save: 'Save the rules',
     blocked: 'The report is held back: {{count}} notes are missing or say nothing.', placeholders: '{{count}} notes say nothing useful ("n/a", too short, the state typed again).',
+    restore: 'Undo the last change',
     notes: 'Notes', target: 'About', note: 'Note', by: 'Written by', saveNotes: 'Save notes', write: 'Write them', confirm: '{{count}} devices were not fully covered by the scanner. Generate the report anyway?',
   },
   defaults: {
@@ -212,6 +214,7 @@ const es: typeof en = {
     reasons: { no_recipients: 'no hay destinatarios', mail_not_configured: 'el correo no está configurado', send_failed: 'el servidor de correo lo rechazó', no_workbook: 'no hay libro', too_big_to_attach: 'enviado sin el archivo: pesa demasiado' },
     settingsTitle: 'Reporte mensual por correo', settingsHelp: 'Quién recibe el reporte, qué partes cuenta el mensaje y si el libro va adjunto.', recipients: 'Destinatarios (uno por línea)',
     attach: 'Adjuntar el libro', autoSend: 'Armarlo y enviarlo solo una vez al mes', maxMb: 'Adjunto máximo (MB)', dayOfMonth: 'Día del mes para enviarlo', sections: 'Partes del mensaje',
+    profile: 'Mensaje', profiles: { executive: 'Ejecutivo', audit: 'Auditoría (todo)', custom: 'Elegir las partes' }, topOpenLimit: 'Principales hallazgos abiertos a listar', cc: 'Con copia a (uno por línea)', subject: 'Asunto ({month} y {year} se rellenan)', link: 'Agregar un enlace a los reportes', publicBaseUrl: 'Dirección de esta aplicación (para el enlace)',
     sectionNames: { summary: 'Resumen', actions: 'Equipos con algo que falta', coverage: 'Cobertura', exceptions: 'Excepciones aprobadas', health: 'Salud por tipo de equipo', topOpen: 'Principales hallazgos abiertos' },
     preview: 'Ver el mensaje', testTo: 'Enviar un mensaje de prueba a', test: 'Enviar prueba', testAsked: 'Se pidió el mensaje de prueba: llega en un minuto.',
   },
@@ -224,6 +227,7 @@ const es: typeof en = {
     scopes: { asset: 'Cada equipo', disabled: 'Sin notas', grouped_scope_report: 'Cada tipo de equipo', individual_assets: 'Cada equipo', grouped_scope: 'Cada tipo de equipo' },
     quick: { reset: 'Restaurar valores', disable_notes: 'Dejar de pedir notas', reporting_only: 'Solo informar', hide_summary: 'Ocultar del resumen' }, save: 'Guardar las reglas',
     blocked: 'El reporte está retenido: faltan {{count}} notas o no dicen nada.', placeholders: '{{count}} notas no dicen nada útil ("n/a", muy cortas, el estado repetido).',
+    restore: 'Deshacer el último cambio',
     notes: 'Notas', target: 'Sobre', note: 'Nota', by: 'Escrita por', saveNotes: 'Guardar notas', write: 'Escribirlas', confirm: 'El escáner no cubrió bien {{count}} equipos. ¿Generar el reporte de todos modos?',
   },
   defaults: {

@@ -427,7 +427,7 @@ describe('the Intune ZIP and the device list as CSV', () => {
 });
 
 describe('the report by email, and its history', () => {
-  const sent: { to: string; subject: string; text: string; attachments?: { filename: string }[] }[] = [];
+  const sent: { to: string; cc?: string; subject: string; text: string; attachments?: { filename: string }[] }[] = [];
   const runJob = async (data: Record<string, unknown>, mail: (message: never) => Promise<boolean> = async (message) => { sent.push(message as never); return true; }) => {
     const [org] = await database.db.select().from(organizations);
     await job.run({ db: database.db, orgId: org!.id, secrets: new SecretStore(database.db, platform.config.APP_MASTER_KEY), sendMail: mail as never }, data, 'test');
@@ -457,7 +457,7 @@ describe('the report by email, and its history', () => {
   });
 
   it('sends the message with the parts chosen and the workbook attached, and again on request', async () => {
-    await settingsWith({ recipients: ['team@example.com'], attach: true, sections: { summary: true, actions: false, coverage: false, exceptions: false, health: false, topOpen: false } });
+    await settingsWith({ recipients: ['team@example.com'], attach: true, profile: 'custom', sections: { summary: true, actions: false, coverage: false, exceptions: false, health: false, topOpen: false } });
     const preview = (await admin.call('POST', '/api/inventory/report-runs/email-preview')).body as { subject: string; to: string[]; body: string };
     expect(preview.to).toEqual(['team@example.com']);
     expect(preview.body).toContain('Summary');
@@ -471,6 +471,26 @@ describe('the report by email, and its history', () => {
     expect((await runs())[0]!.mail.state).toBe('sent');
     await runJob({ sendReport: queued!.id });
     expect(sent).toHaveLength(2);
+  });
+
+  it('uses the subject, copy, profile, limit and link that were set, and says nothing about a link when the address is missing', async () => {
+    await settingsWith({ recipients: ['team@example.com'], cc: ['boss@example.com'], subject: 'Inventory {month}/{year}', profile: 'executive', topOpenLimit: 2, link: true, publicBaseUrl: 'https://inventory.example.com/', attach: false });
+    const preview = (await admin.call('POST', '/api/inventory/report-runs/email-preview')).body as { subject: string; cc: string[]; body: string };
+    expect(preview.subject).toMatch(/^Inventory [A-Z][a-z]+\/\d{4}$/);
+    expect(preview.cc).toEqual(['boss@example.com']);
+    expect(preview.body).toContain('https://inventory.example.com/inventory');
+    expect(preview.body).not.toContain('Health by kind of device');
+    await settingsWith({ profile: 'audit' });
+    expect(((await admin.call('POST', '/api/inventory/report-runs/email-preview')).body as { body: string }).body).toContain('Health by kind of device');
+    await settingsWith({ publicBaseUrl: '' });
+    expect(((await admin.call('POST', '/api/inventory/report-runs/email-preview')).body as { body: string }).body).not.toContain('The reports, with the workbook');
+    expect((await settingsWith({ publicBaseUrl: 'not a url' })).status).toBe(400);
+    sent.length = 0;
+    await admin.call('POST', '/api/inventory/report-runs', { send: true });
+    const [queued] = await runs();
+    await runJob({ report: queued!.id, send: true });
+    expect(sent[0]).toMatchObject({ cc: 'boss@example.com', attachments: [] });
+    await settingsWith({ cc: [], subject: '', profile: 'executive', topOpenLimit: 5, link: false, attach: true });
   });
 
   it('says so when mail is not set up or the server refuses, and when the notes hold the report back', async () => {
@@ -514,7 +534,7 @@ describe('the report by email, and its history', () => {
     await daily.run(context);
     expect(queued).toHaveLength(1);
     await settingsWith({ autoSend: false });
-    for (let index = 0; index < 14; index += 1) await sql("insert into inventory_report_runs (org_id, requested_by, status, created_at) values ($1, 'x', 'ok', now() - interval '400 days' - ($2 || ' days')::interval)", [org!.id, String(index)]);
+    await sql("insert into inventory_report_runs (org_id, requested_by, status, created_at) select $1, 'x', 'ok', now() - interval '400 days' - (n || ' days')::interval from generate_series(0, 13) as n", [org!.id]);
     await daily.run(context);
     expect((await runs()).length).toBe(12);
   });

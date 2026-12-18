@@ -6,6 +6,7 @@ import { noteItems } from './notes.js';
 import { overview } from './overview.js';
 import { buildWorkbook, CoverageHeld, ReportBlocked } from './report-build.js';
 import { monthlyName, reportMonth } from './report-name.js';
+import { reportOf, sectionsOf, type Settings } from './model.js';
 import { type MailFacts, renderBody, reportSubject } from './report-mail.js';
 import { findings, reportRuns } from './schema.js';
 import { loadAssets, loadNotes, readSettings } from './store.js';
@@ -15,7 +16,7 @@ import { view } from './vulnerabilities-api.js';
 export type Mail = typeof reportRuns.$inferSelect['mail'];
 
 /** What the message says, taken from the same numbers as the screen. */
-export async function mailFacts(db: Db, orgId: string, now: Date): Promise<MailFacts> {
+export async function mailFacts(db: Db, orgId: string, now: Date, topLimit = 5): Promise<MailFacts> {
   const [data, settings, assets, saved, rows] = await Promise.all([
     overview(db, orgId, 90), readSettings(db, orgId), loadAssets(db, orgId), loadNotes(db, orgId), db.select().from(findings).where(eq(findings.orgId, orgId)),
   ]);
@@ -26,7 +27,7 @@ export async function mailFacts(db: Db, orgId: string, now: Date): Promise<MailF
   const order = { critical: 0, high: 1, medium: 2, low: 3 };
   const open = rows.filter((row) => !isClosed(row.status) && (row.bucket === 'critical' || row.bucket === 'high'))
     .map((row) => ({ row, overdue: view(row, settings.vulnerabilities, keys, now.getTime()).sla.state === 'overdue' }))
-    .sort((a, b) => order[a.row.bucket] - order[b.row.bucket] || Number(b.overdue) - Number(a.overdue) || b.row.severity - a.row.severity).slice(0, 5);
+    .sort((a, b) => order[a.row.bucket] - order[b.row.bucket] || Number(b.overdue) - Number(a.overdue) || b.row.severity - a.row.severity).slice(0, topLimit);
   const { month, year } = reportMonth(now, now);
   return {
     month, year, summary: data.executive, observations: data.notes, classes: data.classes,
@@ -36,12 +37,16 @@ export async function mailFacts(db: Db, orgId: string, now: Date): Promise<MailF
   };
 }
 
+/** The link to the reports screen, which asks for sign-in; none when it is off or the address is not set. */
+const linkOf = (report: Settings['report']) => (report.link && report.publicBaseUrl ? `${report.publicBaseUrl.replace(/\/+$/, '')}/inventory` : '');
+
 /** The message as it would go, and who it would go to, without sending anything. */
 export async function previewMail(db: Db, orgId: string) {
   const now = new Date();
   const settings = await readSettings(db, orgId);
-  const facts = await mailFacts(db, orgId, now);
-  return { subject: reportSubject(facts.month, facts.year), to: settings.report.recipients, body: renderBody(facts, settings.report.sections, settings.report.attach, ''), attach: settings.report.attach };
+  const report = reportOf(settings);
+  const facts = await mailFacts(db, orgId, now, report.topOpenLimit);
+  return { subject: reportSubject(facts.month, facts.year, report.subject), to: report.recipients, cc: report.cc, body: renderBody(facts, sectionsOf(report), report.attach, '', linkOf(report)), attach: report.attach };
 }
 
 /** Builds the workbook of a queued run, keeps it, and sends it when asked. A run never stays queued. */
@@ -70,19 +75,20 @@ export async function sendRun(context: Parameters<typeof runReport>[0], runId: s
   const settings = await readSettings(db, orgId);
   const save = async (mail: Mail) => { await db.update(reportRuns).set({ mail }).where(and(eq(reportRuns.id, runId), eq(reportRuns.orgId, orgId))); return mail; };
   const at = new Date().toISOString();
-  const to = settings.report.recipients;
+  const report = reportOf(settings);
+  const to = report.recipients;
   if (!run?.content) return save({ state: 'skipped', at, to, reason: 'no_workbook' });
   if (!to.length) return save({ state: 'skipped', at, to, reason: 'no_recipients' });
-  const tooBig = run.content.length > settings.report.maxAttachmentMb * 1024 * 1024;
-  const attach = settings.report.attach && !tooBig;
-  const facts = await mailFacts(db, orgId, run.createdAt);
+  const tooBig = run.content.length > report.maxAttachmentMb * 1024 * 1024;
+  const attach = report.attach && !tooBig;
+  const facts = await mailFacts(db, orgId, run.createdAt, report.topOpenLimit);
   try {
     const sent = await context.sendMail({
-      to: to.join(', '), subject: reportSubject(facts.month, facts.year),
-      text: renderBody(facts, settings.report.sections, attach, tooBig && settings.report.attach ? 'The workbook is too big to attach: download it from the report history.' : 'Download the workbook from the report history.'),
+      to: to.join(', '), ...(report.cc.length ? { cc: report.cc.join(', ') } : {}), subject: reportSubject(facts.month, facts.year, report.subject),
+      text: renderBody(facts, sectionsOf(report), attach, tooBig && report.attach ? 'The workbook is too big to attach: download it from the report history.' : 'Download the workbook from the report history.', linkOf(report)),
       attachments: attach ? [{ filename: run.fileName, content: run.content, contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }] : [],
     });
-    const mail = await save(sent === false ? { state: 'skipped', at, to, reason: 'mail_not_configured' } : { state: 'sent', at, to, reason: tooBig && settings.report.attach ? 'too_big_to_attach' : '' });
+    const mail = await save(sent === false ? { state: 'skipped', at, to, reason: 'mail_not_configured' } : { state: 'sent', at, to, reason: tooBig && report.attach ? 'too_big_to_attach' : '' });
     await audit(db, { orgId, actor: 'system', action: `inventory.report.email.${mail.state}`, target: runId, requestId });
     return mail;
   } catch {

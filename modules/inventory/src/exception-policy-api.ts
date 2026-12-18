@@ -1,5 +1,5 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, Inject, Param, Post, Put } from '@nestjs/common';
-import { audit, writeSetting } from '@platform/core';
+import { BadRequestException, Body, Controller, Get, HttpCode, Inject, NotFoundException, Param, Post, Put } from '@nestjs/common';
+import { audit, readSetting, writeSetting } from '@platform/core';
 import { type CurrentSession, DB, Permission, RequestId, RequiresModule, Session, Validate } from '@platform/core/nest';
 import type { Db } from '@platform/db';
 import { and, eq, inArray } from 'drizzle-orm';
@@ -12,6 +12,7 @@ import { placeholderReason } from './note-quality.js';
 import { coverageNotes } from './schema.js';
 import { readSettings } from './store.js';
 
+const PREVIOUS_KEY = 'inventory.exception-policy.previous';
 const saveSchema = z.object({ entries: z.array(z.object({ key: z.string().min(1).max(600), note: z.string().trim().max(MAX_NOTE_LENGTH) })).min(1).max(5000) });
 
 /** What happens with a device the scanner did not cover, by the way it was not covered, and the notes that answer for them. */
@@ -24,7 +25,8 @@ export class ExceptionPolicyController {
   @Permission('inventory.vulns.read')
   async read(@Session() session: CurrentSession) {
     const { policy, counts, check } = await coverageNoteItems(this.db, session.orgId);
-    return { policy, counts, check, capabilities: capabilities() };
+    const hasPrevious = exceptionPolicySchema.safeParse(await readSetting(this.db, session.orgId, PREVIOUS_KEY)).success;
+    return { policy, counts, check, capabilities: capabilities(), hasPrevious };
   }
 
   /** The new version of the rules goes up only when the change alters what a report says. */
@@ -48,9 +50,21 @@ export class ExceptionPolicyController {
     const before = settings.exceptionPolicy;
     const changed = materialOf(next) !== materialOf(before);
     const policy = { ...next, policyVersion: changed ? before.policyVersion + 1 : before.policyVersion };
+    if (changed) await writeSetting(this.db, session.orgId, PREVIOUS_KEY, before);
     await writeSetting(this.db, session.orgId, SETTINGS_KEY, { ...settings, exceptionPolicy: policy });
     await audit(this.db, { orgId: session.orgId, actor: session.email, action, detail: { from: before.policyVersion, to: policy.policyVersion }, requestId });
     return (await coverageNoteItems(this.db, session.orgId)).policy;
+  }
+
+  /** Puts back the rules as they were before the last change; doing it again undoes it. */
+  @Post('restore-previous')
+  @HttpCode(200)
+  @Permission('inventory.manage')
+  async restore(@Session() session: CurrentSession, @RequestId() requestId: string) {
+    const previous = await readSetting<z.infer<typeof exceptionPolicySchema>>(this.db, session.orgId, PREVIOUS_KEY);
+    const parsed = exceptionPolicySchema.safeParse(previous);
+    if (!parsed.success) throw new NotFoundException({ error: 'nothing_to_restore' });
+    return this.store(session, requestId, parsed.data, 'inventory.exception_policy.restored');
   }
 
   @Get('notes')
