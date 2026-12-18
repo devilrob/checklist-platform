@@ -1,4 +1,4 @@
-import type { Expectations, ExpectedColumn, MatrixKey } from './model.js';
+import { EXPECTED_COLUMNS, type Expectations, type ExpectedColumn, type MatrixKey } from './model.js';
 
 /** The kinds of device that one shared switch of the simple view covers. */
 export const SIMPLE_GROUPS = {
@@ -17,5 +17,19 @@ export const groupState = (expectations: Expectations, group: SimpleGroup, colum
 export function setGroup(expectations: Expectations, group: SimpleGroup, column: ExpectedColumn, value: boolean): Expectations {
   const next = { ...expectations };
   for (const key of SIMPLE_GROUPS[group]) next[key] = { ...next[key], [column]: value };
+  return next;
+}
+
+/** Every managed endpoint and server is expected in the directory, the management tool and the protection service. */
+export function requireAllManaged(expectations: Expectations): Expectations {
+  let next = expectations;
+  for (const group of ['managedEndpoints', 'managedServers'] as const) for (const column of ['ad', 'manageEngine', 'mdr'] as const) next = setGroup(next, group, column, true);
+  return next;
+}
+
+/** Network gear, peripherals, power units and unknown devices are not expected anywhere but the location tool. */
+export function excludeInfrastructure(expectations: Expectations): Expectations {
+  let next = expectations;
+  for (const column of EXPECTED_COLUMNS) if (column !== 'locationLogic') next = setGroup(next, 'infrastructure', column, false);
   return next;
 }

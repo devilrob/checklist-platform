@@ -1,5 +1,5 @@
 import { candidatesFor } from '../src/coverage-candidates.js';
-import { groupState, setGroup } from '../src/matrix-groups.js';
+import { excludeInfrastructure, groupState, requireAllManaged, setGroup } from '../src/matrix-groups.js';
 import { DEFAULT_EXPECTATIONS } from '../src/model.js';
 import { matchesCombination } from '../src/note-filter.js';
 import { isClosed, scannerTransition, userTransition } from '../src/lifecycle.js';
@@ -311,5 +311,16 @@ describe('report hosts nobody claimed that might be a device', () => {
     expect(candidatesFor({ name: 'pc-1', ip: '10.0.5.4' }, hosts)).toEqual(['10.1.1.1 / PC-1.corp.example.com (same name)', '10.0.5.20 (same network)', '10.0.5.9 / other (same network)']);
     expect(candidatesFor({ name: 'pc-1', ip: '10.0.5.4' }, hosts, 1)).toHaveLength(1);
     expect(candidatesFor({ name: '', ip: '' }, hosts)).toEqual([]);
+  });
+});
+
+describe('the shortcuts of the simple matrix', () => {
+  it('expects every managed device everywhere, and infrastructure only in the location tool', () => {
+    const all = requireAllManaged(DEFAULT_EXPECTATIONS);
+    for (const key of ['laptop', 'workstation', 'pos', 'physical_server', 'virtual_server'] as const) expect([all[key].ad, all[key].manageEngine, all[key].mdr]).toEqual([true, true, true]);
+    expect(all.physical_server.intune).toBe(false);
+    const bare = excludeInfrastructure(DEFAULT_EXPECTATIONS);
+    expect(bare.esxi_appliance).toEqual({ locationLogic: true, ad: false, manageEngine: false, intune: false, mdr: false });
+    expect(bare.laptop).toBe(DEFAULT_EXPECTATIONS.laptop);
   });
 });
