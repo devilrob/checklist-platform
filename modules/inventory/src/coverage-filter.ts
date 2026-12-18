@@ -1,5 +1,5 @@
 import type { CoverageRow, CoverageState, ScannerRow } from './model.js';
-import type { HealthState, ScopeKey } from './scanner-health.js';
+import { SCOPES, type HealthState, type ScopeKey } from './scanner-health.js';
 
 export interface CoverageQuery { q?: string; state?: string; scope?: string; health?: string; attention?: boolean }
 
@@ -25,4 +25,15 @@ export function filterCoverage(rows: CoverageRow[], scanners: ScannerRow[], quer
     && (!query.health || (health.get(row.scope) ?? 'unknown') === query.health)
     && (!query.attention || row.attention)
     && (!needle || [row.name, row.ip, row.task, row.reportHost].some((value) => value.toLowerCase().includes(needle))));
+}
+
+export interface ScopeSummary { scope: ScopeKey; devices: number; scanned: number; health: HealthState }
+
+/** By kind of device: how many are listed, how many have a valid scan, and how far the scanners of that kind can be trusted. */
+export function scopeSummary(rows: CoverageRow[], scanners: ScannerRow[]): ScopeSummary[] {
+  const health = healthByScope(scanners);
+  return SCOPES.flatMap((scope) => {
+    const list = rows.filter((row) => row.scope === scope);
+    return list.length ? [{ scope, devices: list.length, scanned: list.filter((row) => row.state === 'clean' || row.state === 'findings').length, health: health.get(scope) ?? 'unknown' }] : [];
+  });
 }
