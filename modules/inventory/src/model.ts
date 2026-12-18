@@ -398,6 +398,10 @@ export interface CoveragePage {
   page: number;
   pageSize: number;
   summary: Record<CoverageState, number>;
+  /** By kind of device: listed, with a valid scan, and scanner health. */
+  byScope: { scope: ScopeKey; devices: number; scanned: number; health: HealthState }[];
+  /** The newest scan end among the devices, and how many reports it rests on. */
+  latestScan: string | null;
   reports: number;
   scanners: ScannerRow[];
   /** Hosts a report scanned that no inventory device matches. */

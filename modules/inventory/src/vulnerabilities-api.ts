@@ -17,7 +17,7 @@ import { loadReport } from './load-report.js';
 import { findingEvents, findings, scanReports } from './schema.js';
 import { coverageOf, ownersIn } from './coverage.js';
 import { categoryOf, effective } from './exception-policy.js';
-import { filterCoverage, healthByScope } from './coverage-filter.js';
+import { filterCoverage, scopeSummary, healthByScope } from './coverage-filter.js';
 import { coverageTrend, recurringExceptions, scannerHistory } from './coverage-trend.js';
 import { loadAssets, readSettings } from './store.js';
 
@@ -303,6 +303,6 @@ export class VulnerabilitiesController {
     const summary = Object.fromEntries(COVERAGE_STATES.map((name) => [name, rows.filter((row) => row.state === name).length])) as Record<CoverageState, number>;
     const filtered = filterCoverage(rows, scanners, { q: one(q), state, scope, health, attention: attention === '1' });
     const page = Math.max(1, Math.floor(Number(pageText)) || 1);
-    return { items: filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total: filtered.length, page, pageSize: PAGE_SIZE, summary, reports, scanners, unmatched: unmatched.slice(0, 100) };
+    return { items: filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total: filtered.length, page, pageSize: PAGE_SIZE, summary, byScope: scopeSummary(rows, scanners), latestScan: rows.reduce<string | null>((latest, row) => (row.scannedAt && (!latest || row.scannedAt > latest) ? row.scannedAt : latest), null), reports, scanners, unmatched: unmatched.slice(0, 100) };
   }
 }
