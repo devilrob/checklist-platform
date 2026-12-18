@@ -4,10 +4,14 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNotice, onSubmit } from '../forms.js';
+import { Logo, useBranding } from './branding.js';
 
 function Centered({ title, children }: { title: string; children: ReactNode }) {
+  const branding = useBranding().data;
   return (
     <main className="mx-auto mt-10 max-w-md space-y-4 p-4">
+      <Logo branding={branding} className="h-14 w-auto" />
+      {branding?.name && <p className="text-sm font-medium">{branding.name}</p>}
       <h1 className="text-2xl font-semibold">{title}</h1>
       <Card>{children}</Card>
     </main>

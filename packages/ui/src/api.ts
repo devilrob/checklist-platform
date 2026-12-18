@@ -33,10 +33,10 @@ async function send<T>(method: Method, path: string, body?: string | FormData): 
 export const api = <T = unknown>(method: Method, path: string, body?: unknown) =>
   send<T>(method, path, body === undefined ? undefined : JSON.stringify(body));
 
-export function upload<T = unknown>(path: string, file: File): Promise<T> {
+export function upload<T = unknown>(path: string, file: File, method: 'POST' | 'PUT' = 'POST'): Promise<T> {
   const form = new FormData();
   form.append('file', file);
-  return send<T>('POST', path, form);
+  return send<T>(method, path, form);
 }
 
 /** POSTs a request whose answer is a file and hands it to the browser to save. */

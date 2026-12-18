@@ -23,6 +23,7 @@ import { SettingsController } from './controllers/settings.js';
 import { SetupController } from './controllers/setup.js';
 import { SystemController } from './controllers/system.js';
 import { GroupsController } from './controllers/groups.js';
+import { BrandingController } from './controllers/branding.js';
 import { AlertsController } from './controllers/alerts.js';
 import { MaintenanceController } from './controllers/maintenance.js';
 import { DirectorySettingsController } from './controllers/directory-settings.js';
@@ -48,7 +49,7 @@ class AppModule {
     return {
       module: AppModule,
       imports: [context, ...nestModules],
-      controllers: [HealthController, SetupController, AuthController, UsersController, GroupsController, TwoFactorController, SecurityController, DirectorySettingsController, MaintenanceController, AlertsController, SettingsController, AuditController, SystemController],
+      controllers: [HealthController, SetupController, AuthController, UsersController, GroupsController, TwoFactorController, SecurityController, DirectorySettingsController, MaintenanceController, AlertsController, BrandingController, SettingsController, AuditController, SystemController],
       providers: [{ provide: APP_GUARD, useClass: AccessGuard }],
     };
   }

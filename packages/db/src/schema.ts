@@ -1,7 +1,9 @@
 import { sql } from 'drizzle-orm';
-import { bigint, bigserial, boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { bigint, customType, bigserial, boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 const at = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
+
+const bytes = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 
 export const organizations = pgTable('organizations', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -9,6 +11,10 @@ export const organizations = pgTable('organizations', {
   locale: text('locale').$type<'en' | 'es'>().notNull().default('en'),
   timezone: text('timezone').notNull().default('UTC'),
   publicUrl: text('public_url').notNull().default(''),
+  /** The company logo (PNG, JPEG or WebP, small) and when it was set. */
+  logo: bytes('logo'),
+  logoType: text('logo_type'),
+  logoUpdatedAt: at('logo_updated_at'),
   createdAt: at('created_at').notNull().defaultNow(),
 });
 

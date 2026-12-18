@@ -13,7 +13,7 @@ import { enabledModules } from '../enabled-modules.js';
 import { AllowPasswordChange } from '../guard.js';
 import { requireStrongPassword, requiresTwoFactor, totpSecretName } from '../security.js';
 import { attempt, succeed } from '../throttle.js';
-import { createSession, revokeSessions, SESSION_COOKIE } from '../sessions.js';
+import { createSession, IDLE_MS, revokeSessions, SESSION_COOKIE } from '../sessions.js';
 
 // Verified when the account does not exist, so both answers take the same time.
 const decoyHash = hashPassword(randomToken());
@@ -109,6 +109,7 @@ export class AuthController {
       permissions: session.permissions,
       modules: await enabledModules(this.db, session.orgId),
       mustChangePassword: session.mustChangePassword,
+      idleMinutes: IDLE_MS / 60_000,
       twoFactor: { enabled: row!.user.totpEnabledAt !== null, required: await requiresTwoFactor(this.db, session.orgId) },
       csrfToken: session.csrfToken,
       organization: { name: row!.organization.name, locale: row!.organization.locale },

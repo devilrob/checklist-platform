@@ -130,6 +130,8 @@ export interface Me {
   modules: string[];
   mustChangePassword: boolean;
   twoFactor: { enabled: boolean; required: boolean };
+  /** Minutes without activity before the session ends. */
+  idleMinutes: number;
   csrfToken: string;
   organization: { name: string; locale: 'en' | 'es' };
 }
@@ -189,4 +191,14 @@ export interface SystemStatus {
   lastBackupAt: string | null;
   /** A published release newer than the running one. */
   availableVersion: string | null;
+}
+
+export type IdlePhase = 'active' | 'warning' | 'expired';
+
+/** Where a session is in its idle time: the warning comes at half of it, and the end at all of it. */
+export function idlePhase(now: number, lastActivity: number, idleMinutes: number): IdlePhase {
+  const idle = now - lastActivity;
+  const limit = idleMinutes * 60_000;
+  if (idle >= limit) return 'expired';
+  return idle >= limit / 2 ? 'warning' : 'active';
 }

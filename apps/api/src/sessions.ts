@@ -6,7 +6,7 @@ import { requiresTwoFactor } from './security.js';
 import { permissionsOf } from './groups.js';
 
 export const SESSION_COOKIE = 'platform_session';
-const IDLE_MS = 60 * 60 * 1000;
+export const IDLE_MS = 60 * 60 * 1000;
 const ABSOLUTE_MS = 12 * 60 * 60 * 1000;
 
 export async function createSession(db: Pick<Db, 'insert'>, userId: string): Promise<{ token: string; maxAgeSeconds: number }> {

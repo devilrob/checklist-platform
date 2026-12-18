@@ -3,7 +3,7 @@ export const en = {
   nav: {
     menu: 'Menu', skip: 'Skip to content', home: 'Home', operations: 'Operations', communications: 'Communications', users: 'Users',
     assets: 'Assets and security', knowledge: 'Knowledge', reports: 'Reports', configuration: 'Configuration',
-    audit: 'Audit', company: 'Company', mail: 'Mail', accounts: 'Accounts and roles', groups: 'Groups', security: 'Security', backups: 'Backups', modules: 'Modules', status: 'System status',
+    audit: 'Audit', company: 'Company', mail: 'Mail', accounts: 'Accounts and roles', groups: 'Groups', security: 'Security', version: 'Version {{version}}', backups: 'Backups', modules: 'Modules', status: 'System status',
     signOut: 'Sign out', theme: 'Light or dark', language: 'Español',
   },
   auth: {
@@ -13,7 +13,8 @@ export const en = {
   setup: { title: 'First setup', intro: 'The setup code is in the file setup-code.txt in the server data folder.', code: 'Setup code', organization: 'Company name', name: 'Your name', create: 'Create administrator' },
   home: { welcome: 'Welcome, {{name}}', intro: 'Choose a section from the menu.', summary: 'Summary' },
   common: { yes: 'Yes', no: 'No', save: 'Save', saved: 'Saved.', cancel: 'Cancel', more: 'Show older' },
-  company: { name: 'Company name', locale: 'Language', timezone: 'Time zone', publicUrl: 'Public address', publicUrlHint: 'Used in links sent by email.' },
+  company: { name: 'Company name', locale: 'Language', timezone: 'Time zone', publicUrl: 'Public address', publicUrlHint: 'Used in links sent by email.', logo: 'Logo', logoHelp: 'PNG, JPEG or WebP, up to 512 KB. It shows on the sign-in page and in the menu; anyone who can open the sign-in page can see it.', logoRemove: 'Remove logo', logoConfirm: 'Remove the logo?' },
+  idle: { title: 'Are you still there?', body: 'You will be signed out in about {{minutes}} minutes without activity.', stay: 'Stay signed in' },
   mail: {
     server: 'SMTP server', port: 'Port', security: 'Security', tls: 'TLS', starttls: 'STARTTLS', none: 'None (not encrypted)', username: 'User',
     password: 'Password', configured: 'A password is stored. Leave empty to keep it.', remove: 'Remove the stored password', from: 'From address',
@@ -84,6 +85,7 @@ export const en = {
     password_required_for_new_server: 'Type the password again for the new server.', smtp_not_configured: 'Save the mail settings first.',
     updates_not_configured: 'Updates are not set up on this server.', updater_not_running: 'The service that installs updates is not running.', update_in_progress: 'An update is already in progress.',
     backups_not_configured: 'Backups are not set up on this server.',
+    logo_type: 'Use a PNG, JPEG or WebP image.', file_too_large: 'The file is too large.',
     recipients_required: 'Add at least one address.',
     weak_password: 'That password is too easy to guess. Use 12 or more characters with upper and lower case, a number and a symbol, without your name, common words, runs like 1234 or three equal characters in a row.',
     directory_account_disabled: 'Your directory account is disabled.', directory_account_locked: 'Your directory account is locked.', directory_password_expired: 'Your directory password has expired.', directory_account_expired: 'Your directory account has expired.', directory_unreachable: 'The company directory cannot be reached. Try again later.', directory_not_authorized: 'Your account is not allowed here.', directory_password: 'This password is managed by the company directory.', password_required: 'Type the lookup account password.',
@@ -97,7 +99,7 @@ export const es: typeof en = {
   nav: {
     menu: 'Menú', skip: 'Saltar al contenido', home: 'Inicio', operations: 'Operaciones', communications: 'Comunicaciones', users: 'Usuarios',
     assets: 'Activos y seguridad', knowledge: 'Conocimiento', reports: 'Reportes', configuration: 'Configuración',
-    audit: 'Auditoría', company: 'Compañía', mail: 'Correo', accounts: 'Cuentas y roles', groups: 'Grupos', security: 'Seguridad', backups: 'Copias', modules: 'Módulos', status: 'Estado del sistema',
+    audit: 'Auditoría', company: 'Compañía', mail: 'Correo', accounts: 'Cuentas y roles', groups: 'Grupos', security: 'Seguridad', version: 'Versión {{version}}', backups: 'Copias', modules: 'Módulos', status: 'Estado del sistema',
     signOut: 'Cerrar sesión', theme: 'Claro u oscuro', language: 'English',
   },
   auth: {
@@ -107,7 +109,8 @@ export const es: typeof en = {
   setup: { title: 'Configuración inicial', intro: 'El código está en el archivo setup-code.txt de la carpeta de datos del servidor.', code: 'Código de instalación', organization: 'Nombre de la compañía', name: 'Tu nombre', create: 'Crear administrador' },
   home: { welcome: 'Hola, {{name}}', intro: 'Elige una sección del menú.', summary: 'Resumen' },
   common: { yes: 'Sí', no: 'No', save: 'Guardar', saved: 'Guardado.', cancel: 'Cancelar', more: 'Ver anteriores' },
-  company: { name: 'Nombre de la compañía', locale: 'Idioma', timezone: 'Zona horaria', publicUrl: 'Dirección pública', publicUrlHint: 'Se usa en los enlaces de los correos.' },
+  company: { name: 'Nombre de la compañía', locale: 'Idioma', timezone: 'Zona horaria', publicUrl: 'Dirección pública', publicUrlHint: 'Se usa en los enlaces de los correos.', logo: 'Logo', logoHelp: 'PNG, JPEG o WebP, hasta 512 KB. Se ve en la pantalla de acceso y en el menú; cualquiera que abra esa pantalla puede verlo.', logoRemove: 'Quitar logo', logoConfirm: '¿Quitar el logo?' },
+  idle: { title: '¿Sigues ahí?', body: 'Se cerrará tu sesión en unos {{minutes}} minutos sin actividad.', stay: 'Seguir conectado' },
   mail: {
     server: 'Servidor SMTP', port: 'Puerto', security: 'Seguridad', tls: 'TLS', starttls: 'STARTTLS', none: 'Ninguna (sin cifrar)', username: 'Usuario',
     password: 'Contraseña', configured: 'Hay una contraseña guardada. Déjalo vacío para conservarla.', remove: 'Quitar la contraseña guardada', from: 'Remitente',
@@ -178,6 +181,7 @@ export const es: typeof en = {
     password_required_for_new_server: 'Escribe de nuevo la contraseña para el servidor nuevo.', smtp_not_configured: 'Guarda primero la configuración de correo.',
     updates_not_configured: 'Las actualizaciones no están configuradas en este servidor.', updater_not_running: 'El servicio que instala las actualizaciones no está funcionando.', update_in_progress: 'Ya hay una actualización en curso.',
     backups_not_configured: 'Las copias no están configuradas en este servidor.',
+    logo_type: 'Usa una imagen PNG, JPEG o WebP.', file_too_large: 'El archivo es demasiado grande.',
     recipients_required: 'Agrega al menos una dirección.',
     weak_password: 'Esa contraseña es muy fácil de adivinar. Usa 12 o más caracteres con mayúsculas y minúsculas, un número y un símbolo, sin tu nombre, palabras comunes, secuencias como 1234 ni tres caracteres iguales seguidos.',
     directory_account_disabled: 'Tu cuenta del directorio está deshabilitada.', directory_account_locked: 'Tu cuenta del directorio está bloqueada.', directory_password_expired: 'Tu contraseña del directorio expiró.', directory_account_expired: 'Tu cuenta del directorio expiró.', directory_unreachable: 'No se puede llegar al directorio de la empresa. Intenta más tarde.', directory_not_authorized: 'Tu cuenta no tiene permiso aquí.', directory_password: 'Esta contraseña la gestiona el directorio de la empresa.', password_required: 'Escribe la contraseña de la cuenta de consulta.',
