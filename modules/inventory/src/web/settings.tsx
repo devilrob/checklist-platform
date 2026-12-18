@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SCOPES } from '../scanner-health.js';
+import { groupState, setGroup, SIMPLE_GROUP_NAMES } from '../matrix-groups.js';
 import { REPORT_PROFILES, REPORT_SECTIONS } from '../model.js';
 import { BUCKETS, EXPECTED_COLUMNS, type ExpectedColumn, MATRIX_KEYS, NOTE_ISSUES, type Settings } from '../model.js';
 import { Problem, Tabs } from './common.js';
@@ -17,6 +18,7 @@ function Form({ initial }: { initial: Settings }) {
   const [patterns, setPatterns] = useState(() => Object.fromEntries(PATTERN_KINDS.map((kind) => [kind, initial.hostnamePatterns[kind].join('\n')])) as Record<(typeof PATTERN_KINDS)[number], string>);
   const [saved, setSaved] = useState(false);
   const [recipients, setRecipients] = useState(initial.report.recipients.join('\n'));
+  const [advanced, setAdvanced] = useState(false);
   const [cc, setCc] = useState((initial.report.cc ?? []).join('\n'));
   const change = (changes: Partial<Settings>) => { setSaved(false); setForm((current) => ({ ...current, ...changes })); };
   const save = useMutation({
@@ -33,7 +35,23 @@ function Form({ initial }: { initial: Settings }) {
     <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
       <Card title={t('inventory.expectations')}>
         <p className="text-sm opacity-80">{t('inventory.expectationsHelp')}</p>
-        <div className="overflow-x-auto">
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={advanced} onChange={(event) => setAdvanced(event.target.checked)} />{t('inventory.simple.advanced')}</label>
+        {!advanced && (
+          <table className="w-full text-left">
+            <thead><tr><th scope="col">{t('inventory.kind')}</th>{EXPECTED_COLUMNS.map((column) => <th key={column} scope="col">{t(`inventory.columns.${column}`)}</th>)}</tr></thead>
+            <tbody>
+              {SIMPLE_GROUP_NAMES.map((group) => (
+                <tr key={group}>
+                  <th scope="row" className="font-normal">{t(`inventory.simple.groups.${group}`)}</th>
+                  {EXPECTED_COLUMNS.map((column) => (
+                    <td key={column}><input type="checkbox" aria-label={`${t(`inventory.simple.groups.${group}`)}: ${t(`inventory.columns.${column}`)}`} checked={groupState(form.expectations, group, column)} onChange={(event) => change({ expectations: setGroup(form.expectations, group, column, event.target.checked) })} /></td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <div className={advanced ? 'overflow-x-auto' : 'hidden'}>
           <table className="w-full text-left">
             <thead><tr><th scope="col">{t('inventory.kind')}</th>{EXPECTED_COLUMNS.map((column) => <th key={column} scope="col">{t(`inventory.columns.${column}`)}</th>)}</tr></thead>
             <tbody>

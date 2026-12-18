@@ -1,3 +1,5 @@
+import { groupState, setGroup } from '../src/matrix-groups.js';
+import { DEFAULT_EXPECTATIONS } from '../src/model.js';
 import { matchesCombination } from '../src/note-filter.js';
 import { isClosed, scannerTransition, userTransition } from '../src/lifecycle.js';
 import { describe, expect, it } from 'vitest';
@@ -285,5 +287,19 @@ describe('filtering notes by the systems a device is missing from', () => {
     expect(matchesCombination(missing, ['Missing MDR'], 'all')).toBe(true);
     expect(matchesCombination(missing, ['Missing MDR'], 'exact')).toBe(false);
     expect(matchesCombination(missing, ['Missing MDR', 'Missing Intune'], 'exact')).toBe(true);
+  });
+});
+
+describe('the simple view of what each kind of device is expected to be in', () => {
+  it('shows a group on only when every kind in it is on, and sets the whole group at once', () => {
+    expect(groupState(DEFAULT_EXPECTATIONS, 'managedEndpoints', 'ad')).toBe(true);
+    expect(groupState(DEFAULT_EXPECTATIONS, 'managedEndpoints', 'mdr')).toBe(true);
+    expect(groupState(DEFAULT_EXPECTATIONS, 'managedEndpoints', 'intune')).toBe(false);
+    const off = setGroup(DEFAULT_EXPECTATIONS, 'managedServers', 'ad', false);
+    expect(off.physical_server.ad).toBe(false);
+    expect(off.virtual_server.ad).toBe(false);
+    expect(off.virtual_server.locationLogic).toBe(true);
+    expect(off.laptop).toBe(DEFAULT_EXPECTATIONS.laptop);
+    expect(DEFAULT_EXPECTATIONS.physical_server.ad).toBe(true);
   });
 });
