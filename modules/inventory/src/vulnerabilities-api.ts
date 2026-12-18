@@ -7,7 +7,7 @@ import { type Db, users } from '@platform/db';
 import { and, asc, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { parseReport } from './greenbone.js';
-import { type Action, BUCKETS, InvalidTransition, pausedMs, slaOf, type Status, STATUSES, userTransition } from './lifecycle.js';
+import { type Action, BUCKETS, isClosed, InvalidTransition, pausedMs, slaOf, type Status, STATUSES, userTransition } from './lifecycle.js';
 import { manifest } from './manifest.js';
 import {
   type CoveragePage, type CoverageState, COVERAGE_STATES, type FindingDetail, type FindingPage, type FindingView, PAGE_SIZE, type ReportInfo, type Settings,
@@ -107,7 +107,7 @@ export class VulnerabilitiesController {
     const inventory = new Set(assets.map((asset) => asset.key));
     const now = Date.now();
     const all = rows.map((row) => view(row, settings.vulnerabilities, inventory, now));
-    const live = all.filter((finding) => finding.status !== 'REMEDIATED');
+    const live = all.filter((finding) => !isClosed(finding.status));
     const summary: FindingPage['summary'] = {
       byStatus: Object.fromEntries(STATUSES.map((name) => [name, all.filter((finding) => finding.status === name).length])),
       byBucket: Object.fromEntries(BUCKETS.map((name) => [name, live.filter((finding) => finding.bucket === name).length])),
@@ -119,7 +119,7 @@ export class VulnerabilitiesController {
     const wantedStatus = one(status);
     const filtered = all.filter((finding) => {
       // Without a filter the list is what still needs work, not what was fixed long ago.
-      if (!wantedStatus && finding.status === 'REMEDIATED') return false;
+      if (!wantedStatus && isClosed(finding.status)) return false;
       if (wantedStatus && finding.status !== wantedStatus) return false;
       if (bucket && finding.bucket !== bucket) return false;
       if (sla && finding.sla.state !== sla) return false;

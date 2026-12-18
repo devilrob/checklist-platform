@@ -1,8 +1,8 @@
 import type { Db } from '@platform/db';
-import { and, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import type { ScanReport } from './greenbone.js';
 import { reportComplete } from './greenbone.js';
-import { bucketOf, pausedMs, scannerTransition, stableKey, type Status } from './lifecycle.js';
+import { bucketOf, CLOSED, pausedMs, scannerTransition, stableKey, type Status } from './lifecycle.js';
 import { type Asset, type Settings } from './model.js';
 import { normalizeName } from './normalize.js';
 import { findingEvents, findings } from './schema.js';
@@ -78,6 +78,8 @@ export interface Outcome {
   belowQod: number;
   notInInventory: number;
   absenceSkipped: number;
+  /** Findings set aside because their quality of detection is now below the minimum. */
+  excluded: number;
   [key: string]: number;
 }
 
@@ -90,7 +92,7 @@ const sameHost = (hostname: string, assetKey: string): boolean => !hostname.trim
  * judgement; anything else proves nothing about it.
  */
 export async function reconcile(tx: Tx, orgId: string, report: ScanReport, reportId: string, assets: Pick<Asset, 'key' | 'ip'>[], rules: Settings['vulnerabilities'], now = new Date()): Promise<Outcome> {
-  const outcome: Outcome = { results: report.results.length, created: 0, seenAgain: 0, reopened: 0, pendingValidation: 0, remediated: 0, belowQod: 0, notInInventory: 0, absenceSkipped: 0 };
+  const outcome: Outcome = { results: report.results.length, created: 0, seenAgain: 0, reopened: 0, pendingValidation: 0, remediated: 0, belowQod: 0, excluded: 0, notInInventory: 0, absenceSkipped: 0 };
   const scanEnd = new Date(report.scanEnd);
   const match = hostMatcher(assets);
   // Two reports of one organization are applied one after the other: a finding new to both cannot be inserted twice.
@@ -155,8 +157,14 @@ export async function reconcile(tx: Tx, orgId: string, report: ScanReport, repor
     if (weak) {
       outcome.belowQod += 1;
       // Never recorded as new, but a finding already followed was seen again: it is not absent, so its count of clean reports starts over.
-      if (!row || row.status === 'REMEDIATED' || scanEnd < row.lastReportAt) continue;
-      await tx.update(findings).set({ stableKey: key, assetKey, absenceStreak: 0, lastSeen: scanEnd, lastReportAt: scanEnd, updatedAt: now }).where(and(eq(findings.id, row.id), eq(findings.orgId, orgId)));
+      if (!row || row.status === 'REMEDIATED' || row.status === 'EXCLUDED_BY_POLICY' || scanEnd < row.lastReportAt) continue;
+      // What the rules no longer record leaves the work, whatever state it was in; an accepted risk stays, for its owner to decide.
+      const leaves = row.status !== 'RISK_ACCEPTED';
+      await tx.update(findings).set({ stableKey: key, assetKey, absenceStreak: 0, lastSeen: scanEnd, lastReportAt: scanEnd, updatedAt: now, ...(leaves ? { status: 'EXCLUDED_BY_POLICY' as const } : {}) }).where(and(eq(findings.id, row.id), eq(findings.orgId, orgId)));
+      if (leaves) {
+        await event(row.id, 'FINDING_EXCLUDED_BY_POLICY', row.status, 'EXCLUDED_BY_POLICY', 'policy', { minQod: rules.minQod, qod: item.qod });
+        outcome.excluded += 1;
+      }
       continue;
     }
     if (assetKey.startsWith('ip:')) outcome.notInInventory += 1;
@@ -176,6 +184,11 @@ export async function reconcile(tx: Tx, orgId: string, report: ScanReport, repor
       status: row.status, present: true, absenceStreak: row.absenceStreak, confirmations: rules.confirmations,
       riskActive: row.status === 'RISK_ACCEPTED' && row.risk?.status === 'approved' && Date.parse(row.risk.expiresAt) > now.getTime(),
     });
+    // A finding the rules had set aside comes back to where it was before.
+    if (row.status === 'EXCLUDED_BY_POLICY') {
+      const [before] = await tx.select({ from: findingEvents.fromStatus }).from(findingEvents).where(and(eq(findingEvents.findingId, row.id), eq(findingEvents.rule, 'FINDING_EXCLUDED_BY_POLICY'))).orderBy(desc(findingEvents.at)).limit(1);
+      if (before?.from && before.from !== 'EXCLUDED_BY_POLICY') next.status = before.from as Status;
+    }
     await tx.update(findings).set({
       ...fields, status: next.status, absenceStreak: next.absenceStreak, lastSeen: scanEnd, lastReportAt: scanEnd, updatedAt: now,
       ...(row.status === 'REMEDIATED' ? { clockStart: scanEnd } : {}),
@@ -192,7 +205,7 @@ export async function reconcile(tx: Tx, orgId: string, report: ScanReport, repor
   else {
     const ips = new Set(report.hosts.map((host) => host.ip));
     const keys = new Set(report.hosts.map((host) => match(host.ip, host.hostname)));
-    const open = await tx.select().from(findings).where(and(eq(findings.orgId, orgId), eq(findings.taskId, report.taskId), ne(findings.status, 'REMEDIATED'))).for('update');
+    const open = await tx.select().from(findings).where(and(eq(findings.orgId, orgId), eq(findings.taskId, report.taskId), notInArray(findings.status, CLOSED))).for('update');
     for (const row of open) {
       // A finding under an older spelling is still there when the report has it under the current one, moved or not.
       const target = movedTo(row);

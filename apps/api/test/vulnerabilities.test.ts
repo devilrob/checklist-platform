@@ -320,17 +320,17 @@ describe('keeping the evidence honest', () => {
   const one = (end: string, oid: number, severity: number, qod = 80, hosts = ['10.0.0.10']) => report({
     task: 'task-9', end, hosts, results: severity ? [{ id: uuid(), host: '10.0.0.10', oid: hexOid(oid), severity, qod }] : [],
   });
-  const state = async (oid: number) => (await byOid(oid, '?status=')) ?? (await byOid(oid, '?status=PENDING_VALIDATION')) ?? (await byOid(oid, '?status=REMEDIATED'));
+  const state = async (oid: number) => (await byOid(oid, '?status=')) ?? (await byOid(oid, '?status=PENDING_VALIDATION')) ?? (await byOid(oid, '?status=REMEDIATED')) ?? (await byOid(oid, '?status=EXCLUDED_BY_POLICY'));
 
-  it('starts the count of clean reports over when a weak result shows the finding is still there', async () => {
+  it('sets a finding aside when a weak result shows it no longer meets the rules, and clean reports then leave it there', async () => {
     await load(one('2027-02-01T10:00:00Z', 20, 5));
     await load(one('2027-02-08T10:00:00Z', 20, 0));
     expect((await state(20)).status).toBe('PENDING_VALIDATION');
     await load(one('2027-02-15T10:00:00Z', 20, 5, 40));
+    expect((await state(20)).status).toBe('EXCLUDED_BY_POLICY');
     await load(one('2027-02-22T10:00:00Z', 20, 0));
-    expect((await state(20)).status).toBe('PENDING_VALIDATION');
     await load(one('2027-03-01T10:00:00Z', 20, 0));
-    expect((await state(20)).status).toBe('REMEDIATED');
+    expect((await state(20)).status).toBe('EXCLUDED_BY_POLICY');
   });
 
   it('records a change of severity in the history', async () => {
@@ -546,5 +546,28 @@ describe('reports with their duration and severity, and devices that keep coming
     const history = (await admin.call('GET', '/api/inventory/vulnerabilities/scanner-history?days=30')).body;
     expect(history.scopes).toEqual([{ scope: 'server', snapshots: 4, healthy: 3, degraded: 0, incomplete: 1, unknown: 0 }]);
     expect((await viewer.call('GET', '/api/inventory/vulnerabilities/recurring-exceptions')).status).toBe(403);
+  });
+});
+
+describe('findings the rules no longer record', () => {
+  const result = (qod: number) => ({ id: 'q', host: '10.0.0.1', oid: hexOid(950), severity: 8, qod });
+
+  it('sets a followed finding aside when its quality of detection falls below the minimum, and brings it back as it was', async () => {
+    await load(report({ task: 'task-q', end: '2027-03-01T00:00:00Z', hosts: ['10.0.0.1'], results: [result(90)] }));
+    const first = await byOid(950);
+    expect(first.status).toBe('OPEN');
+    const [person] = (await admin.call('GET', '/api/inventory/vulnerabilities/assignees')).body.filter((entry: { name: string }) => entry.name === 'operator');
+    await act(first.id, { action: 'assign', userId: person.id });
+    expect((await act(first.id, { action: 'start_remediation' })).body.finding.status).toBe('IN_REMEDIATION');
+    const working = await byOid(950);
+    const weak = (await load(report({ task: 'task-q', end: '2027-03-02T00:00:00Z', hosts: ['10.0.0.1'], results: [result(40)] }))).body;
+    expect(weak.outcome).toMatchObject({ excluded: 1 });
+    expect((await byOid(950, '?status=EXCLUDED_BY_POLICY')).status).toBe('EXCLUDED_BY_POLICY');
+    expect((await findings()).items.map((item: { id: string }) => item.id)).not.toContain(first.id);
+    expect((await findings('?status=EXCLUDED_BY_POLICY')).items.map((item: { id: string }) => item.id)).toContain(first.id);
+    await load(report({ task: 'task-q', end: '2027-03-03T00:00:00Z', hosts: ['10.0.0.1'], results: [] }));
+    expect((await byOid(950, '?status=EXCLUDED_BY_POLICY')).status).toBe('EXCLUDED_BY_POLICY');
+    await load(report({ task: 'task-q', end: '2027-03-04T00:00:00Z', hosts: ['10.0.0.1'], results: [result(90)] }));
+    expect((await byOid(950)).status).toBe(working.status);
   });
 });

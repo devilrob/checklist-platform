@@ -1,3 +1,4 @@
+import { isClosed } from './lifecycle.js';
 import type { Db } from '@platform/db';
 import { eq } from 'drizzle-orm';
 import { suggestSophos } from './consolidate.js';
@@ -49,8 +50,8 @@ export async function buildWorkbook(db: Db, orgId: string, options: { confirmed:
   const now = new Date();
   const content = await workbook({
     assets: suggestSophos(assets, assets), network, findings: rows.map((row) => view(row, settings.vulnerabilities, keys, now.getTime())), coverage: detail, scanners: coverage.scanners, now,
-    withFindings: reports.length ? new Set(rows.filter((row) => row.status !== 'REMEDIATED').map(ownersIn(assets))) : null,
-    findingAddresses: new Set(rows.filter((row) => row.status !== 'REMEDIATED').map((row) => row.ip)),
+    withFindings: reports.length ? new Set(rows.filter((row) => !isClosed(row.status)).map(ownersIn(assets))) : null,
+    findingAddresses: new Set(rows.filter((row) => !isClosed(row.status)).map((row) => row.ip)),
     sheets: settings.workbook, uploads: Object.values(uploads), notes, policy: settings.notes,
   });
   return { content, now, devices: assets.length, findings: rows.length, uploads: Object.values(uploads).map((upload) => ({ source: upload.source, fileName: upload.fileName, at: upload.at, uploadedBy: upload.uploadedBy })) };

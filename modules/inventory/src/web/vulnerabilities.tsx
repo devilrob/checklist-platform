@@ -11,7 +11,7 @@ import { Problem, ReportLink, Tabs, when } from './common.js';
 
 const KEY = ['inventory', 'vulns'];
 type Assignee = { id: string; name: string };
-const STATUS_NAMES = ['OPEN', 'ASSIGNED', 'IN_REMEDIATION', 'PENDING_VALIDATION', 'REMEDIATED', 'RISK_ACCEPTED', 'REOPENED'] as const;
+const STATUS_NAMES = ['OPEN', 'ASSIGNED', 'IN_REMEDIATION', 'PENDING_VALIDATION', 'REMEDIATED', 'RISK_ACCEPTED', 'REOPENED', 'EXCLUDED_BY_POLICY'] as const;
 const SLA_NAMES = ['overdue', 'due_soon', 'on_track', 'paused', 'closed'] as const;
 const WORKING = ['OPEN', 'ASSIGNED', 'IN_REMEDIATION', 'REOPENED'];
 const base = '/api/inventory/vulnerabilities';
