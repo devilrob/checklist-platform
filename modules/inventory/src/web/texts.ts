@@ -97,6 +97,7 @@ const en = {
     restore: 'Undo the last change',
     notes: 'Notes', target: 'About', note: 'Note', by: 'Written by', saveNotes: 'Save notes', write: 'Write them', confirm: '{{count}} devices were not fully covered by the scanner. Generate the report anyway?',
   },
+  simple: { advanced: 'Show every kind of device', groups: { managedEndpoints: 'Managed endpoints (laptops, workstations, POS)', managedServers: 'Managed servers', infrastructure: 'Infrastructure (network, peripherals, UPS/PDU, ESXi, unknown)' } },
   defaults: {
     export: 'Save the rules as a file', import: 'Load the rules from a file', choose: 'Choose file', imported: 'Rules loaded.',
     title: 'Factory values', help: 'Go back to the values the product ships with, one part at a time. Nothing else changes.',
@@ -230,6 +231,7 @@ const es: typeof en = {
     restore: 'Deshacer el último cambio',
     notes: 'Notas', target: 'Sobre', note: 'Nota', by: 'Escrita por', saveNotes: 'Guardar notas', write: 'Escribirlas', confirm: 'El escáner no cubrió bien {{count}} equipos. ¿Generar el reporte de todos modos?',
   },
+  simple: { advanced: 'Mostrar cada tipo de equipo', groups: { managedEndpoints: 'Equipos de usuario (laptops, estaciones, POS)', managedServers: 'Servidores administrados', infrastructure: 'Infraestructura (red, periféricos, UPS/PDU, ESXi, desconocido)' } },
   defaults: {
     export: 'Guardar las reglas en un archivo', import: 'Cargar las reglas desde un archivo', choose: 'Elegir archivo', imported: 'Reglas cargadas.',
     title: 'Valores de fábrica', help: 'Vuelve a los valores con los que viene el producto, una parte a la vez. Nada más cambia.',
