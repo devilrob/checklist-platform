@@ -1,5 +1,6 @@
 import { candidatesFor } from '../src/coverage-candidates.js';
 import { excludeInfrastructure, groupState, requireAllManaged, setGroup } from '../src/matrix-groups.js';
+import { exportWarnings } from '../src/export-warnings.js';
 import { DEFAULT_EXPECTATIONS } from '../src/model.js';
 import { matchesCombination } from '../src/note-filter.js';
 import { isClosed, scannerTransition, userTransition } from '../src/lifecycle.js';
@@ -322,5 +323,13 @@ describe('the shortcuts of the simple matrix', () => {
     const bare = excludeInfrastructure(DEFAULT_EXPECTATIONS);
     expect(bare.esxi_appliance).toEqual({ locationLogic: true, ad: false, manageEngine: false, intune: false, mdr: false });
     expect(bare.laptop).toBe(DEFAULT_EXPECTATIONS.laptop);
+  });
+});
+
+describe('warning before a file is made from old data', () => {
+  it('names the sources whose last read failed or whose upload is too old', () => {
+    const failed = { state: 'failed', at: '', count: 0, error: 'x' } as const;
+    expect(exportWarnings([{ source: 'ad', stale: false }, { source: 'intune', stale: true }, { source: 'sophos', stale: true, automatic: failed }, { source: 'defender', stale: false, automatic: { ...failed, state: 'ok' } }]))
+      .toEqual([{ source: 'intune', reason: 'stale' }, { source: 'sophos', reason: 'failed' }]);
   });
 });

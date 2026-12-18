@@ -97,6 +97,7 @@ const en = {
     restore: 'Undo the last change',
     notes: 'Notes', target: 'About', note: 'Note', by: 'Written by', saveNotes: 'Save notes', write: 'Write them', confirm: '{{count}} devices were not fully covered by the scanner. Generate the report anyway?',
   },
+  exportWarning: { failed: 'The last automatic read of {{name}} failed: the file will carry its older data.', stale: 'The {{name}} upload is older than the limit: the file will carry old data.' },
   simple: { requireAll: 'Expect every managed device in directory, management tool and protection', noInfra: 'Do not expect infrastructure anywhere but the location tool', advanced: 'Show every kind of device', groups: { managedEndpoints: 'Managed endpoints (laptops, workstations, POS)', managedServers: 'Managed servers', infrastructure: 'Infrastructure (network, peripherals, UPS/PDU, ESXi, unknown)' } },
   defaults: {
     export: 'Save the rules as a file', import: 'Load the rules from a file', choose: 'Choose file', imported: 'Rules loaded.',
@@ -232,6 +233,7 @@ const es: typeof en = {
     notes: 'Notas', target: 'Sobre', note: 'Nota', by: 'Escrita por', saveNotes: 'Guardar notas', write: 'Escribirlas', confirm: 'El escáner no cubrió bien {{count}} equipos. ¿Generar el reporte de todos modos?',
   },
   simple: { requireAll: 'Esperar cada equipo administrado en directorio, herramienta de gestión y protección', noInfra: 'No esperar la infraestructura en ningún sitio salvo la herramienta de ubicación', advanced: 'Mostrar cada tipo de equipo', groups: { managedEndpoints: 'Equipos de usuario (laptops, estaciones, POS)', managedServers: 'Servidores administrados', infrastructure: 'Infraestructura (red, periféricos, UPS/PDU, ESXi, desconocido)' } },
+  exportWarning: { failed: 'La última lectura automática de {{name}} falló: el archivo llevará sus datos anteriores.', stale: 'La carga de {{name}} es más antigua que el límite: el archivo llevará datos viejos.' },
   defaults: {
     export: 'Guardar las reglas en un archivo', import: 'Cargar las reglas desde un archivo', choose: 'Elegir archivo', imported: 'Reglas cargadas.',
     title: 'Valores de fábrica', help: 'Vuelve a los valores con los que viene el producto, una parte a la vez. Nada más cambia.',
