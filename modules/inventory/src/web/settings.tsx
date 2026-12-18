@@ -1,9 +1,9 @@
-import { api, Button, Card, Field, Notice, Page, TextArea } from '@platform/ui';
+import { api, Button, Card, Field, Notice, Page, TextArea, Select } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SCOPES } from '../scanner-health.js';
-import { REPORT_SECTIONS } from '../model.js';
+import { REPORT_PROFILES, REPORT_SECTIONS } from '../model.js';
 import { BUCKETS, EXPECTED_COLUMNS, type ExpectedColumn, MATRIX_KEYS, NOTE_ISSUES, type Settings } from '../model.js';
 import { Problem, Tabs } from './common.js';
 import { Connectors } from './connectors.js';
@@ -17,10 +17,11 @@ function Form({ initial }: { initial: Settings }) {
   const [patterns, setPatterns] = useState(() => Object.fromEntries(PATTERN_KINDS.map((kind) => [kind, initial.hostnamePatterns[kind].join('\n')])) as Record<(typeof PATTERN_KINDS)[number], string>);
   const [saved, setSaved] = useState(false);
   const [recipients, setRecipients] = useState(initial.report.recipients.join('\n'));
+  const [cc, setCc] = useState((initial.report.cc ?? []).join('\n'));
   const change = (changes: Partial<Settings>) => { setSaved(false); setForm((current) => ({ ...current, ...changes })); };
   const save = useMutation({
     mutationFn: () => api('PUT', '/api/inventory/settings', {
-      ...form, report: { ...form.report, recipients: recipients.split(/[\s,;]+/).filter(Boolean) }, hostnamePatterns: Object.fromEntries(PATTERN_KINDS.map((kind) => [kind, patterns[kind].split('\n').map((line) => line.trim()).filter(Boolean)])),
+      ...form, report: { ...form.report, recipients: recipients.split(/[\s,;]+/).filter(Boolean), cc: cc.split(/[\s,;]+/).filter(Boolean) }, hostnamePatterns: Object.fromEntries(PATTERN_KINDS.map((kind) => [kind, patterns[kind].split('\n').map((line) => line.trim()).filter(Boolean)])),
     }),
     onSuccess: () => { setSaved(true); void queries.invalidateQueries({ queryKey: ['inventory'] }); },
   });
@@ -95,8 +96,18 @@ function Form({ initial }: { initial: Settings }) {
           <Field label={t('inventory.runs.maxMb')} type="number" min={1} max={25} value={form.report.maxAttachmentMb} onChange={(event) => report({ maxAttachmentMb: Number(event.target.value) })} />
           <Field label={t('inventory.runs.dayOfMonth')} type="number" min={1} max={28} value={form.report.dayOfMonth} onChange={(event) => report({ dayOfMonth: Number(event.target.value) })} />
         </div>
-        <p className="text-sm font-medium">{t('inventory.runs.sections')}</p>
-        <div className="flex flex-wrap gap-4">
+        <TextArea label={t('inventory.runs.cc')} rows={2} value={cc} onChange={(event) => { setSaved(false); setCc(event.target.value); }} />
+        <Field label={t('inventory.runs.subject')} value={form.report.subject} onChange={(event) => report({ subject: event.target.value })} />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Select label={t('inventory.runs.profile')} value={form.report.profile} onChange={(event) => report({ profile: event.target.value as Settings['report']['profile'] })}>
+            {REPORT_PROFILES.map((name) => <option key={name} value={name}>{t(`inventory.runs.profiles.${name}`)}</option>)}
+          </Select>
+          <Field label={t('inventory.runs.topOpenLimit')} type="number" min={1} max={25} value={form.report.topOpenLimit} onChange={(event) => report({ topOpenLimit: Number(event.target.value) })} />
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.report.link} onChange={(event) => report({ link: event.target.checked })} />{t('inventory.runs.link')}</label>
+          <Field label={t('inventory.runs.publicBaseUrl')} type="url" value={form.report.publicBaseUrl} onChange={(event) => report({ publicBaseUrl: event.target.value })} />
+        </div>
+        {form.report.profile === 'custom' && <p className="text-sm font-medium">{t('inventory.runs.sections')}</p>}
+        <div className={form.report.profile === 'custom' ? 'flex flex-wrap gap-4' : 'hidden'}>
           {REPORT_SECTIONS.map((section) => (
             <label key={section} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.report.sections[section]} onChange={(event) => report({ sections: { ...form.report.sections, [section]: event.target.checked } })} />{t(`inventory.runs.sectionNames.${section}`)}</label>
           ))}

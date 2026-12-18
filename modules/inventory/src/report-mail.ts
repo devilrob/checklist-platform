@@ -2,7 +2,9 @@ import type { ClassHealth, ExecutiveSummary, Observation } from './insights.js';
 import type { ReportSection, Settings } from './model.js';
 import { MONTHS } from './report-name.js';
 
-export const reportSubject = (month: string, year: number) => `Monthly Inventory - ${month} ${year}`;
+export const DEFAULT_SUBJECT = 'Monthly Inventory - {month} {year}';
+/** The subject asked for, with the month and the year filled in. */
+export const reportSubject = (month: string, year: number, subject = '') => (subject.trim() || DEFAULT_SUBJECT).replaceAll('{month}', month).replaceAll('{year}', String(year));
 
 export interface MailFacts {
   month: string;
@@ -25,8 +27,8 @@ const OBSERVATION: Record<Observation['code'], (value: number) => string> = {
 };
 
 /** The message: only the parts chosen, each from numbers the report carries. */
-export function renderBody(facts: MailFacts, sections: Settings['report']['sections'], attached: boolean, attachNote: string): string {
-  const parts: string[] = [`${reportSubject(facts.month, facts.year)}`, attached ? 'The workbook is attached.' : attachNote].filter(Boolean);
+export function renderBody(facts: MailFacts, sections: Settings['report']['sections'], attached: boolean, attachNote: string, link = ''): string {
+  const parts: string[] = [reportSubject(facts.month, facts.year), attached ? 'The workbook is attached.' : attachNote, link ? `The reports, with the workbook of each: ${link}` : ''].filter(Boolean);
   const want = (section: ReportSection) => sections[section];
   if (want('summary')) {
     const s = facts.summary;

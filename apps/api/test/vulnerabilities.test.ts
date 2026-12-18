@@ -481,6 +481,11 @@ describe('rules for devices the scanner did not cover', () => {
     expect((await admin.call('POST', `${base}/quick/reset`)).body.policyVersion).toBe(3);
     expect((await admin.call('POST', `${base}/quick/nonsense`)).status).toBe(400);
     expect((await read()).policy.categories.NO_REPORT_HOST_EVIDENCE.generationBehavior).toBe('warn');
+    expect((await read()).hasPrevious).toBe(true);
+    const before = (await read()).policy.categories.NO_REPORT_HOST_EVIDENCE.generationBehavior;
+    await admin.call('PUT', base, { ...policy, categories: { ...policy.categories, NO_REPORT_HOST_EVIDENCE: { ...policy.categories.NO_REPORT_HOST_EVIDENCE, generationBehavior: 'no_action' } } });
+    expect((await admin.call('POST', `${base}/restore-previous`)).body.categories.NO_REPORT_HOST_EVIDENCE.generationBehavior).toBe(before);
+    expect((await operator.call('POST', `${base}/restore-previous`)).status).toBe(403);
   });
 
   it('keeps the rules when the general settings are saved again', async () => {
