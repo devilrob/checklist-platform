@@ -206,7 +206,7 @@ function TaskScopes({ value, onChange }: { value: Record<string, Scope>; onChang
             const rest = Object.fromEntries(Object.entries(value).filter(([id]) => id !== task.taskId));
             onChange(event.target.value ? { ...rest, [task.taskId]: event.target.value as Scope } : rest);
           }}>
-            <option value="">{t('inventory.vulns.automatic')}</option>
+            <option value="">{t('inventory.vulns.automatic')}{value[task.taskId] ? '' : ` (${t(`inventory.vulns.scopes.${task.scope}`)})`}</option>
             {SCOPES.map((scope) => <option key={scope} value={scope}>{t(`inventory.vulns.scopes.${scope}`)}</option>)}
           </Select>
         ))}
