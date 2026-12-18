@@ -1,6 +1,6 @@
 import { api, Button, Card, Field, Notice, Page, Select, Table, TextArea, upload } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BUCKETS, type CoveragePage, type CoverageState, COVERAGE_STATES, type FindingDetail, type FindingPage, type FindingView, type ReportInfo } from '../model.js';
 import type { Analytics } from '../analytics.js';
@@ -332,7 +332,11 @@ function DeviceWhy({ deviceKey, onClose }: { deviceKey: string; onClose: () => v
   const { t, i18n } = useTranslation();
   const data = useQuery({ queryKey: [...KEY, 'device', deviceKey], queryFn: () => api<DeviceView>('GET', `${base}/coverage/device?key=${encodeURIComponent(deviceKey)}`) });
   const view = data.data;
+  const box = useRef<HTMLDivElement>(null);
+  // The panel takes the keyboard when it opens, and Escape closes it.
+  useEffect(() => { box.current?.focus(); box.current?.scrollIntoView({ block: 'nearest' }); }, [deviceKey]);
   return (
+    <div ref={box} tabIndex={-1} onKeyDown={(event) => { if (event.key === 'Escape') onClose(); }} aria-label={t('inventory.vulns.why.title')} role="region" className="outline-none">
     <Card title={view ? view.row.name : t('inventory.vulns.why.title')}>
       <Problem error={data.error} />
       {view && (
@@ -350,6 +354,7 @@ function DeviceWhy({ deviceKey, onClose }: { deviceKey: string; onClose: () => v
       {view && <Pin deviceKey={deviceKey} pin={view.pin} />}
       <Button variant="secondary" onClick={onClose}>{t('inventory.cancel')}</Button>
     </Card>
+    </div>
   );
 }
 
