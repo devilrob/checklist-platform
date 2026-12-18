@@ -1,7 +1,7 @@
 import { PASSWORD_MIN_LENGTH } from '@platform/contracts';
-import { api, Button, Card, Field } from '@platform/ui';
+import { api, ApiError, Button, Card, Field } from '@platform/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNotice, onSubmit } from '../forms.js';
 
@@ -44,12 +44,16 @@ export function LoginPage() {
     mutationFn: (values: Record<string, string>) => api('POST', '/api/auth/login', values),
     onSuccess: () => queries.resetQueries(),
   });
+  const needsCode = login.error instanceof ApiError && login.error.code === 'totp_required';
+  const [asked, setAsked] = useState(false);
+  useEffect(() => { if (needsCode) setAsked(true); }, [needsCode]);
   return (
     <Centered title={t('auth.signIn')}>
       <form className="space-y-3" onSubmit={onSubmit((values) => login.mutate(values))}>
         <Field label={t('auth.email')} name="email" type="email" required autoComplete="username" />
         <Field label={t('auth.password')} name="password" type="password" required autoComplete="current-password" />
-        <ErrorNotice error={login.error} />
+        {asked && <Field label={t('twoFactor.code')} name="code" required inputMode="numeric" autoComplete="one-time-code" minLength={6} maxLength={6} />}
+        {!needsCode && <ErrorNotice error={login.error} />}
         <Button type="submit" disabled={login.isPending}>{t('auth.signIn')}</Button>
       </form>
     </Centered>

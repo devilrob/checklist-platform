@@ -3,7 +3,7 @@ export const en = {
   nav: {
     menu: 'Menu', skip: 'Skip to content', home: 'Home', operations: 'Operations', communications: 'Communications', users: 'Users',
     assets: 'Assets and security', knowledge: 'Knowledge', reports: 'Reports', configuration: 'Configuration',
-    audit: 'Audit', company: 'Company', mail: 'Mail', accounts: 'Accounts and roles', groups: 'Groups', modules: 'Modules', status: 'System status',
+    audit: 'Audit', company: 'Company', mail: 'Mail', accounts: 'Accounts and roles', groups: 'Groups', security: 'Security', modules: 'Modules', status: 'System status',
     signOut: 'Sign out', theme: 'Light or dark', language: 'Español',
   },
   auth: {
@@ -18,6 +18,11 @@ export const en = {
     server: 'SMTP server', port: 'Port', security: 'Security', tls: 'TLS', starttls: 'STARTTLS', none: 'None (not encrypted)', username: 'User',
     password: 'Password', configured: 'A password is stored. Leave empty to keep it.', remove: 'Remove the stored password', from: 'From address',
     test: 'Send test email', to: 'Send to', queued: 'Test email queued.', sent: 'Test email sent.', failed: 'Test email failed: {{error}}',
+  },
+  twoFactor: {
+    title: 'Authenticator app', on: 'Two-step verification is on for your account.', off: 'Two-step verification is off.', help: 'Sign-in will also ask for a six-digit code from an authenticator app on your phone.', password: 'Your password', start: 'Set up', scan: 'Scan this code with the app, then type the six digits it shows.', qr: 'Code to scan', secret: 'Or type this key into the app', code: 'Six-digit code', enable: 'Turn on', disable: 'Turn off',
+    clear: 'Reset two-step', confirmClear: 'Reset the two-step verification of {{name}}? They will set it up again at their next sign-in.',
+    policy: 'Two-step verification for everyone', require: 'Require it of every account', requireHelp: 'Accounts without it can only set it up until they do. An account cannot turn it off while this is on.', mustEnroll: 'Your organization requires two-step verification. Set it up to continue.',
   },
   groups: {
     help: 'A user can do what the groups they belong to allow, added together. Administrators, Operators and Viewers come with the application; their permissions can change, they cannot be deleted. Someone must always be able to manage groups.',
@@ -58,6 +63,8 @@ export const en = {
     invalid_input: 'Check the highlighted data: {{fields}}', email_in_use: 'That email already has an account.', last_administrator: 'There must be an active administrator.',
     password_required_for_new_server: 'Type the password again for the new server.', smtp_not_configured: 'Save the mail settings first.',
     updates_not_configured: 'Updates are not set up on this server.', updater_not_running: 'The service that installs updates is not running.', update_in_progress: 'An update is already in progress.',
+    weak_password: 'That password is too easy to guess. Use 12 or more characters with upper and lower case, a number and a symbol, without your name, common words, runs like 1234 or three equal characters in a row.',
+    totp_required: 'Type the six-digit code from your authenticator app.', invalid_code: 'That code is not right.', no_setup: 'Start the setup again.', two_factor_required: 'Two-step verification is required of every account.', last_manager: 'Someone must always be able to manage groups.', name_in_use: 'That name is taken.', system_group: 'Built-in groups cannot be deleted.',
     generic: 'It did not work. Try again.',
   },
 };
@@ -67,7 +74,7 @@ export const es: typeof en = {
   nav: {
     menu: 'Menú', skip: 'Saltar al contenido', home: 'Inicio', operations: 'Operaciones', communications: 'Comunicaciones', users: 'Usuarios',
     assets: 'Activos y seguridad', knowledge: 'Conocimiento', reports: 'Reportes', configuration: 'Configuración',
-    audit: 'Auditoría', company: 'Compañía', mail: 'Correo', accounts: 'Cuentas y roles', groups: 'Grupos', modules: 'Módulos', status: 'Estado del sistema',
+    audit: 'Auditoría', company: 'Compañía', mail: 'Correo', accounts: 'Cuentas y roles', groups: 'Grupos', security: 'Seguridad', modules: 'Módulos', status: 'Estado del sistema',
     signOut: 'Cerrar sesión', theme: 'Claro u oscuro', language: 'English',
   },
   auth: {
@@ -82,6 +89,11 @@ export const es: typeof en = {
     server: 'Servidor SMTP', port: 'Puerto', security: 'Seguridad', tls: 'TLS', starttls: 'STARTTLS', none: 'Ninguna (sin cifrar)', username: 'Usuario',
     password: 'Contraseña', configured: 'Hay una contraseña guardada. Déjalo vacío para conservarla.', remove: 'Quitar la contraseña guardada', from: 'Remitente',
     test: 'Enviar correo de prueba', to: 'Enviar a', queued: 'Correo de prueba en cola.', sent: 'Correo de prueba enviado.', failed: 'Falló el correo de prueba: {{error}}',
+  },
+  twoFactor: {
+    title: 'App de autenticación', on: 'La verificación en dos pasos está activada en tu cuenta.', off: 'La verificación en dos pasos está desactivada.', help: 'Al entrar también se pedirá un código de seis dígitos de una app de autenticación en tu teléfono.', password: 'Tu contraseña', start: 'Configurar', scan: 'Escanea este código con la app y escribe los seis dígitos que muestra.', qr: 'Código para escanear', secret: 'O escribe esta clave en la app', code: 'Código de seis dígitos', enable: 'Activar', disable: 'Desactivar',
+    clear: 'Restablecer dos pasos', confirmClear: '¿Restablecer la verificación en dos pasos de {{name}}? La configurará de nuevo en su próximo inicio de sesión.',
+    policy: 'Verificación en dos pasos para todos', require: 'Exigirla a todas las cuentas', requireHelp: 'Las cuentas sin ella solo pueden configurarla hasta que lo hagan. Una cuenta no puede desactivarla mientras esto esté activo.', mustEnroll: 'Tu organización exige la verificación en dos pasos. Configúrala para continuar.',
   },
   groups: {
     help: 'Cada usuario puede hacer lo que permitan los grupos a los que pertenece, sumados. Administradores, Operadores y Lectores vienen con la aplicación; sus permisos pueden cambiar, pero no se pueden borrar. Siempre debe haber alguien que pueda gestionar grupos.',
@@ -122,6 +134,8 @@ export const es: typeof en = {
     invalid_input: 'Revisa estos datos: {{fields}}', email_in_use: 'Ese correo ya tiene una cuenta.', last_administrator: 'Debe quedar un administrador activo.',
     password_required_for_new_server: 'Escribe de nuevo la contraseña para el servidor nuevo.', smtp_not_configured: 'Guarda primero la configuración de correo.',
     updates_not_configured: 'Las actualizaciones no están configuradas en este servidor.', updater_not_running: 'El servicio que instala las actualizaciones no está funcionando.', update_in_progress: 'Ya hay una actualización en curso.',
+    weak_password: 'Esa contraseña es muy fácil de adivinar. Usa 12 o más caracteres con mayúsculas y minúsculas, un número y un símbolo, sin tu nombre, palabras comunes, secuencias como 1234 ni tres caracteres iguales seguidos.',
+    totp_required: 'Escribe el código de seis dígitos de tu app de autenticación.', invalid_code: 'Ese código no es correcto.', no_setup: 'Empieza la configuración de nuevo.', two_factor_required: 'La verificación en dos pasos es obligatoria para todas las cuentas.', last_manager: 'Siempre debe haber alguien que pueda gestionar grupos.', name_in_use: 'Ese nombre ya existe.', system_group: 'Los grupos incluidos no se pueden borrar.',
     generic: 'No funcionó. Intenta de nuevo.',
   },
 };

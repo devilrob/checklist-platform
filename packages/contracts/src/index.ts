@@ -46,7 +46,10 @@ export const setupSchema = z.object({
   password,
 });
 
-export const loginSchema = z.object({ email, password: z.string().min(1).max(200) });
+export const loginSchema = z.object({ email, password: z.string().min(1).max(200), code: z.string().trim().max(10).optional() });
+export const twoFactorSchema = z.object({ password: z.string().min(1).max(200), code: z.string().trim().max(10).optional() });
+export const codeSchema = z.object({ code: z.string().trim().min(6).max(10) });
+export const securitySchema = z.object({ requireTwoFactor: z.boolean() });
 export const changePasswordSchema = z.object({ currentPassword: z.string().min(1).max(200), newPassword: password });
 export const createUserSchema = z.object({ email, displayName: name, role: z.enum(ROLES), password });
 const groupName = z.string().trim().min(2).max(60);
@@ -103,6 +106,7 @@ export interface Me {
   permissions: string[];
   modules: string[];
   mustChangePassword: boolean;
+  twoFactor: { enabled: boolean; required: boolean };
   csrfToken: string;
   organization: { name: string; locale: 'en' | 'es' };
 }

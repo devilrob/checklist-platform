@@ -19,6 +19,8 @@ export interface CurrentSession {
   role: Role;
   permissions: string[];
   mustChangePassword: boolean;
+  /** The organization asks for a second factor and this account has none yet. */
+  mustEnrollTwoFactor: boolean;
   csrfToken: string;
   tokenHash: string;
 }

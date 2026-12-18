@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { bigserial, boolean, index, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { bigint, bigserial, boolean, index, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 const at = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 
@@ -29,6 +29,10 @@ export const users = pgTable('users', {
   mustChangePassword: boolean('must_change_password').notNull().default(false),
   createdAt: at('created_at').notNull().defaultNow(),
   lastLoginAt: at('last_login_at'),
+  /** When the second factor was switched on; the secret itself is in the secret store. */
+  totpEnabledAt: at('totp_enabled_at'),
+  /** The newest 30-second step already used, so a code works once. */
+  totpLastStep: bigint('totp_last_step', { mode: 'number' }),
 }, (table) => [uniqueIndex('users_email_unique').on(sql`lower(${table.email})`)]);
 
 /** A set of permissions given to its members. A user's permissions are the union of their groups' (ADR 0018). */

@@ -7,6 +7,7 @@ import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { hasLanguageChoice } from './i18n.js';
 import { webModules } from './modules.js';
+import { EnrollPage, SecurityPage } from './pages/security.js';
 import { GroupsPage } from './pages/groups.js';
 import { AccountsPage } from './pages/accounts.js';
 import { AuditPage } from './pages/audit.js';
@@ -39,6 +40,7 @@ function buildRouter(me: Me) {
     page('/configuration/mail', MailPage),
     page('/configuration/accounts', AccountsPage),
     page('/configuration/groups', GroupsPage),
+    page('/configuration/security', () => <SecurityPage canManage={me.permissions.includes('settings.manage')} />),
     page('/configuration/modules', ModulesPage),
     page('/configuration/status', StatusPage),
     ...webModules.flatMap((module) => module.pages.map((entry) => page(entry.path, () => entry.render(me)))),
@@ -80,5 +82,6 @@ export function App() {
   if (setup.isError || me.isError) return <Notice tone="error">{t('app.unreachable')}</Notice>;
   if (!me.data) return <p className="p-4">{t('app.loading')}</p>;
   if (me.data.mustChangePassword) return <PasswordPage />;
+  if (me.data.twoFactor.required && !me.data.twoFactor.enabled) return <EnrollPage />;
   return <SignedIn me={me.data} />;
 }

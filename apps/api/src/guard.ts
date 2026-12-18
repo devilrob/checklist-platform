@@ -42,6 +42,9 @@ export class AccessGuard implements CanActivate {
     if (session.mustChangePassword && !this.reflector.getAllAndOverride<boolean>(PASSWORD_CHANGE, targets)) {
       throw new ForbiddenException({ error: 'password_change_required' });
     }
+    if (session.mustEnrollTwoFactor && !this.reflector.getAllAndOverride<boolean>(PASSWORD_CHANGE, targets)) {
+      throw new ForbiddenException({ error: 'two_factor_required' });
+    }
     if (access.kind === 'permission' && !session.permissions.includes(access.permission)) {
       throw new ForbiddenException({ error: 'forbidden' });
     }

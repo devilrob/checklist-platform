@@ -1,3 +1,4 @@
+import { requireStrongPassword } from '../security.js';
 import { setRoleGroup } from '../groups.js';
 import { Body, ConflictException, Controller, ForbiddenException, Get, Inject, Post } from '@nestjs/common';
 import { type SetupInput, setupSchema } from '@platform/contracts';
@@ -23,6 +24,7 @@ export class SetupController {
   async setup(@Body(new Validate(setupSchema)) input: SetupInput, @RequestId() requestId: string) {
     if (!(await needsSetup(this.db))) throw new ConflictException({ error: 'already_set_up' });
     if (!sameText(input.code, await readSetupCode(this.config.DATA_DIR))) throw new ForbiddenException({ error: 'wrong_setup_code' });
+    requireStrongPassword(input.password, input.email);
     const passwordHash = await hashPassword(input.password);
     await this.db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext('platform.setup'))`);
