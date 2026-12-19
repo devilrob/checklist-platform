@@ -9,7 +9,7 @@ import { DIRECTORY_LOGIN } from '../context.js';
 import type { DirectoryLogin } from '../directory-login.js';
 import { directoryPasswordOk } from '../directory-sign-in.js';
 import { AllowPasswordChange } from '../guard.js';
-import { pendingSecretName, requiresTwoFactor, SECURITY_KEY, totpSecretName } from '../security.js';
+import { forgetIdleMinutes, idleMinutesOf, pendingSecretName, requiresTwoFactor, SECURITY_KEY, totpSecretName } from '../security.js';
 import { revokeSessions } from '../sessions.js';
 import { attempt, succeed } from '../throttle.js';
 
@@ -112,13 +112,16 @@ export class SecurityController {
   @Get()
   @Permission('settings.manage')
   async read(@Session() session: CurrentSession) {
-    return { requireTwoFactor: (await readSetting<{ requireTwoFactor?: boolean }>(this.db, session.orgId, SECURITY_KEY))?.requireTwoFactor === true };
+    return { requireTwoFactor: await requiresTwoFactor(this.db, session.orgId), idleMinutes: await idleMinutesOf(this.db, session.orgId) };
   }
 
   @Put()
   @Permission('settings.manage')
   async write(@Body(new Validate(securitySchema)) input: z.infer<typeof securitySchema>, @Session() session: CurrentSession, @RequestId() requestId: string) {
-    await writeSetting(this.db, session.orgId, SECURITY_KEY, input);
+    // What the form did not send stays as it was.
+    const current = (await readSetting<Record<string, unknown>>(this.db, session.orgId, SECURITY_KEY)) ?? {};
+    await writeSetting(this.db, session.orgId, SECURITY_KEY, { ...current, ...input });
+    forgetIdleMinutes(session.orgId);
     await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'security.updated', detail: input, requestId });
     return input;
   }

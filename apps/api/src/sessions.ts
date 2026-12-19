@@ -2,11 +2,10 @@ import { currentOrigin, randomToken, sha256 } from '@platform/core';
 import type { CurrentSession } from '@platform/core/nest';
 import { type Db, sessions, users } from '@platform/db';
 import { and, eq, gt, ne } from 'drizzle-orm';
-import { requiresTwoFactor } from './security.js';
+import { idleMinutesOf, requiresTwoFactor } from './security.js';
 import { permissionsOf } from './groups.js';
 
 export const SESSION_COOKIE = 'platform_session';
-export const IDLE_MS = 60 * 60 * 1000;
 const ABSOLUTE_MS = 12 * 60 * 60 * 1000;
 
 export async function createSession(db: Pick<Db, 'insert'>, userId: string): Promise<{ token: string; maxAgeSeconds: number }> {
@@ -24,8 +23,10 @@ export async function findSession(db: Db, token: string): Promise<CurrentSession
     .select({ session: sessions, user: users })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
-    .where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, now), gt(sessions.lastSeenAt, new Date(now.getTime() - IDLE_MS)), eq(users.active, true)));
+    .where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, now), eq(users.active, true)));
   if (!row) return null;
+  // Unused for longer than the organization allows: the session is over.
+  if (now.getTime() - row.session.lastSeenAt.getTime() > (await idleMinutesOf(db, row.user.orgId)) * 60_000) return null;
   if (now.getTime() - row.session.lastSeenAt.getTime() > 60_000) {
     await db.update(sessions).set({ lastSeenAt: now }).where(eq(sessions.tokenHash, tokenHash));
   }
