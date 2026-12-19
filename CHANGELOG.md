@@ -3,6 +3,26 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.14
+
+The platform part of version 7 is now in version 8: accounts, security, updates, alerts and the status screen. Before updating, read the notes under *Careful*.
+
+- **Groups and permissions.** People belong to groups; each group holds the permissions of what it may do. The three system groups (administrator, operator, viewer) keep what the old roles had. A group can be linked to a directory group.
+- **Sign-in.** Two-step verification (authenticator app), required of everyone if the company chooses; strong passwords; limits on failed attempts. Sign in with the company directory (LDAPS or StartTLS): turned **off** until set up under *Security*. The server warns when a connection to the directory or the mail server is not encrypted. The company's inactivity limit (5 minutes to 8 hours) is set under *Security* and warns before it closes the session.
+- **Sessions and audit.** A list of open sessions with the option to close one or all. The audit trail records denied requests and can be filtered by action, person and dates. It keeps only a hashed network origin, never the address.
+- **Backups.** Scheduled backups with a copy folder, a list, and records retention. Restore from the screen.
+- **Updates.** The *System status* screen shows the update history, compares versions, and can roll back, restore a backup or restart. After an update the old versions and backups beyond `KEEP_COPIES` (5 by default, 2 to 100) are removed; the version running and the one you can return to are never touched. If the application was ready before updating, the new version must be ready too (database and worker) or it goes back by itself; when it fails to start, the report shows the last lines of the service logs. A package that carries data or settings is refused.
+- **Alerts and status.** Alerts for backups, the mail server, the worker and failed sign-in bursts, with an optional email summary. The status screen lists the recent server errors and the slow requests (kept only until the server restarts) and the recent activity.
+- **Mail.** One attachment limit (25 MB) applied before sending; the sender is aligned with the mail account (the wanted address goes in Reply-To). The mail test shows the time it took and the error code.
+- **Look.** Company logo, version in the footer, one set of icons in the menu, toasts, and a phone check at 390 px.
+- Rate limits per kind of request.
+- Administrator recovery from the server: `platform recover-admin <email>`.
+
+**Careful**
+- The first start after updating adds new tables and columns (nothing is removed or renamed), so going back to the previous version keeps working.
+- Directory sign-in, two-step verification, the mail and every connection are off or empty until set up; nothing is contacted by itself.
+- The import from version 7 is not part of this release (Inventory and accounts are not imported).
+
 ## 8.0.0-rc.13
 
 Inventory can read Active Directory by itself. It is **off** until you switch it on.
