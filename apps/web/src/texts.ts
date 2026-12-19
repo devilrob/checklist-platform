@@ -40,7 +40,7 @@ export const en = {
   alerts: {
     title: 'Alerts', none: 'Nothing needs attention.', severity: { info: 'Info', warning: 'Warning', critical: 'Critical' }, seen: 'seen', since: 'Seen {{count}} time(s); last {{when}}', ack: 'I have seen it', resolve: 'Close',
     email: 'Alerts by email', emailEnabled: 'Send new alerts by email', recipients: 'Send to', recipientsHint: 'Separate addresses with commas. One message with everything new.',
-    overview: 'State of the installation', openAlerts: 'Open alerts', counts: '{{critical}} critical, {{warning}} warning', disk: 'Data disk', diskFree: '{{free}} free of {{total}}', recent: 'Recent activity',
+    overview: 'State of the installation', openAlerts: 'Open alerts', counts: '{{critical}} critical, {{warning}} warning', disk: 'Data disk', diskFree: '{{free}} free of {{total}}', recent: 'Recent activity', errors: 'Recent server errors', slow: 'Slow requests (1 s or more)', noneSince: 'None since the server started', requestFor: '{{method}} {{path}} · {{status}} · {{ms}} ms · request {{id}}',
   },
   updateHistory: {
     title: 'Update history', none: 'No update has been made yet.', state: { running: 'running', done: 'done', failed: 'failed' }, older: 'Older than (days)', all: 'All', clean: 'Clean up', confirmClean: 'Remove these entries from the history? Backups are not touched.', reconcile: 'Close stalled updates', removed: '{{count}} entries removed.',
@@ -155,7 +155,7 @@ export const es: typeof en = {
   alerts: {
     title: 'Alertas', none: 'Nada requiere atención.', severity: { info: 'Info', warning: 'Aviso', critical: 'Crítica' }, seen: 'vista', since: 'Vista {{count}} vez/veces; última {{when}}', ack: 'Ya la vi', resolve: 'Cerrar',
     email: 'Alertas por correo', emailEnabled: 'Enviar las alertas nuevas por correo', recipients: 'Enviar a', recipientsHint: 'Separa las direcciones con comas. Un solo mensaje con todo lo nuevo.',
-    overview: 'Estado de la instalación', openAlerts: 'Alertas abiertas', counts: '{{critical}} críticas, {{warning}} avisos', disk: 'Disco de datos', diskFree: '{{free}} libres de {{total}}', recent: 'Actividad reciente',
+    overview: 'Estado de la instalación', openAlerts: 'Alertas abiertas', counts: '{{critical}} críticas, {{warning}} avisos', disk: 'Disco de datos', diskFree: '{{free}} libres de {{total}}', recent: 'Actividad reciente', errors: 'Errores recientes del servidor', slow: 'Peticiones lentas (1 s o más)', noneSince: 'Ninguna desde que arrancó el servidor', requestFor: '{{method}} {{path}} · {{status}} · {{ms}} ms · petición {{id}}',
   },
   updateHistory: {
     title: 'Historial de actualizaciones', none: 'Aún no se ha hecho ninguna actualización.', state: { running: 'en curso', done: 'hecha', failed: 'fallida' }, older: 'Más viejas de (días)', all: 'Todas', clean: 'Limpiar', confirmClean: '¿Quitar estas entradas del historial? Las copias de seguridad no se tocan.', reconcile: 'Cerrar actualizaciones atascadas', removed: '{{count}} entradas quitadas.',

@@ -110,6 +110,7 @@ describe('the screens behind it', () => {
     expect(overview.worker.running).toBe(true);
     expect(overview.recentActivity.length).toBeGreaterThan(0);
     expect(overview.alerts.total).toBeGreaterThan(0);
+    expect(Array.isArray(overview.recentErrors) && Array.isArray(overview.slowRequests)).toBe(true);
     expect((await platform.client().call('GET', '/api/health/ready')).status).toBe(200);
     await database.db.delete(heartbeats);
     const down = await platform.client().call('GET', '/api/health/ready');

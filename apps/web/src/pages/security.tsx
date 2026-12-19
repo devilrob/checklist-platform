@@ -114,8 +114,8 @@ function DirectoryCard() {
         <Field label={t('directory.bindPassword')} hint={current.bindPasswordSet ? t('directory.kept') : undefined} name="bindPassword" type="password" autoComplete="new-password" />
         <Field label={t('directory.certificate')} name="caCertificate" defaultValue={current.caCertificate ?? ''} />
         <div className="flex gap-2">
-          <Button type="submit" disabled={save.isPending}>{t('directory.save')}</Button>
-          <Button type="button" variant="secondary" disabled={test.isPending} onClick={() => test.mutate()}>{t('directory.test')}</Button>
+          <Button type="submit" busy={save.isPending}>{t('directory.save')}</Button>
+          <Button type="button" variant="secondary" busy={test.isPending} onClick={() => test.mutate()}>{t('directory.test')}</Button>
         </div>
       </form>
     </Card>

@@ -4,11 +4,15 @@ import { useTranslation } from 'react-i18next';
 import { ErrorNotice, onSubmit } from '../forms.js';
 
 interface Alert { id: string; key: string; severity: 'info' | 'warning' | 'critical'; title: string; action: string; status: 'active' | 'acknowledged' | 'resolved'; count: number; lastAt: string }
+interface Trail { at: string; method: string; path: string; status: number; milliseconds: number; requestId: string }
+
 interface Overview {
   worker: { running: boolean };
   backups: { enabled: boolean; lastSuccessAt: string | null; lastError: string | null };
   disk: { free: number; total: number } | null;
   alerts: { active: number; critical: number; warning: number };
+  recentErrors: Trail[];
+  slowRequests: Trail[];
   recentActivity: { at: string; actor: string; action: string; target: string }[];
 }
 
@@ -32,6 +36,18 @@ export function OverviewCard() {
           </>
         )}
       </dl>
+      {([['errors', data.recentErrors], ['slow', data.slowRequests]] as const).map(([name, list]) => (
+        <section key={name}>
+          <h3 className="font-semibold">{t(`alerts.${name}`)}</h3>
+          {list.length === 0 ? <p className="text-sm">{t('alerts.noneSince')}</p> : (
+            <ul className="space-y-1 text-sm">
+              {list.map((entry) => (
+                <li key={`${entry.at}${entry.requestId}`}>{new Date(entry.at).toLocaleTimeString(i18n.language)} · {t('alerts.requestFor', { method: entry.method, path: entry.path, status: entry.status, ms: entry.milliseconds, id: entry.requestId })}</li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ))}
       <h3 className="font-semibold">{t('alerts.recent')}</h3>
       <ul className="space-y-1 text-sm">
         {data.recentActivity.map((event) => (
@@ -58,7 +74,7 @@ export function AlertsCard() {
   return (
     <Card title={t('alerts.title')}>
       <ErrorNotice error={list.error ?? ack.error ?? resolve.error ?? save.error} />
-      {open.length === 0 && <Notice tone="success">{t('alerts.none')}</Notice>}
+      {open.length === 0 && <Notice tone="success">{t('alerts.noneSince')}</Notice>}
       <ul className="space-y-2">
         {open.map((alert) => (
           <li key={alert.id} className="rounded border p-2 text-sm">
