@@ -12,3 +12,4 @@ export * from './maintenance.js';
 export * from './alerts.js';
 export * from './health.js';
 export * from './request-context.js';
+export * from './trail.js';

@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Inject, NotFoundException, Param, Pars
 import { alertSettingsSchema } from '@platform/contracts';
 import {
   acknowledgeAlert, ALERT_SETTINGS_KEY, alertSummary, audit, type Config, listAlerts, readAlertSettings, readBackupState, readSystem,
-  resolveAlert, RETENTION_STATE_KEY, writeSetting,
+  requestTrail, resolveAlert, RETENTION_STATE_KEY, writeSetting,
 } from '@platform/core';
 import { type CurrentSession, DB, Permission, RequestId, Session, Validate } from '@platform/core/nest';
 import { auditEvents, type Db, heartbeats } from '@platform/db';
@@ -71,6 +71,8 @@ export class AlertsController {
       retention: await readSystem(this.db, RETENTION_STATE_KEY),
       disk,
       alerts: await alertSummary(this.db, session.orgId),
+      recentErrors: requestTrail.errors().slice(0, 10),
+      slowRequests: requestTrail.slowest().slice(0, 10),
       recentActivity: recent.map((event) => ({ ...event, at: event.at.toISOString() })),
     };
   }

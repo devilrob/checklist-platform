@@ -6,7 +6,7 @@ import fastifyStatic from '@fastify/static';
 import { type DynamicModule, Module } from '@nestjs/common';
 import { APP_GUARD, NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import { type Config, createLogger, describeOrigin, runWithOrigin, SecretStore } from '@platform/core';
+import { type Config, createLogger, describeOrigin, requestTrail, runWithOrigin, SecretStore } from '@platform/core';
 import { DB, ENVIRONMENT, EVIDENCE, JOBS, SECRETS } from '@platform/core/nest';
 import { connect, runMigrations } from '@platform/db';
 import { startJobs } from '@platform/jobs';
@@ -117,6 +117,7 @@ export async function createApp(config: Config, options: { directoryLogin?: Dire
   server.addHook('onResponse', async (request, reply) => {
     // The path only: query strings can carry what people searched for.
     logger.info({ requestId: request.id, method: request.method, path: request.url.split('?')[0], status: reply.statusCode }, 'request');
+    requestTrail.record({ requestId: request.id, method: request.method, path: request.url, status: reply.statusCode, milliseconds: reply.elapsedTime });
   });
   await app.register(fastifyCookie);
   // One file per request; every other body stays under the limit above.
