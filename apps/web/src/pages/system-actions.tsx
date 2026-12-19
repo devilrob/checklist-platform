@@ -25,7 +25,7 @@ export function SystemCard({ canAct }: { canAct: boolean }) {
       <ErrorNotice error={info.error ?? restart.error ?? rollback.error} />
       {data && (
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-          <dt>{t('system.version')}</dt><dd>{data.version}{data.build?.build ? ` (build ${data.build.build})` : ''}</dd>
+          <dt>{t('system.version')}</dt><dd>v{data.version}{data.build?.build ? ` (build ${data.build.build})` : ''}</dd>
           {data.build?.commit && <><dt>{t('system.commit')}</dt><dd>{data.build.commit.slice(0, 10)} · {data.build.branch}</dd></>}
           {data.build?.date && <><dt>{t('system.built')}</dt><dd>{new Date(data.build.date).toLocaleString(i18n.language)}</dd></>}
           <dt>Node</dt><dd>{data.node} · {data.platform} {data.arch}</dd>
