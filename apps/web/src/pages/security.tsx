@@ -95,6 +95,7 @@ function DirectoryCard() {
     <Card title={t('directory.title')}>
       <p className="text-sm">{t('directory.help')}</p>
       <ErrorNotice error={save.error ?? test.error} />
+      {current.security === 'none' && <Notice tone="error">{t('directory.plainWarning')}</Notice>}
       {test.data && <Notice tone={test.data.ok ? 'success' : 'error'}>{test.data.ok ? t('directory.testOk') : t(`directory.reason.${test.data.reason}`)}</Notice>}
       <form className="space-y-3" onSubmit={onSubmit((values) => save.mutate(values))}>
         <Select label={t('directory.enabled')} name="enabled" defaultValue={current.enabled ? 'yes' : 'no'}>

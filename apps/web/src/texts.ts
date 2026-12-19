@@ -16,11 +16,13 @@ export const en = {
   company: { name: 'Company name', locale: 'Language', timezone: 'Time zone', publicUrl: 'Public address', publicUrlHint: 'Used in links sent by email.', logo: 'Logo', logoHelp: 'PNG, JPEG or WebP, up to 512 KB. It shows on the sign-in page and in the menu; anyone who can open the sign-in page can see it.', logoRemove: 'Remove logo', logoConfirm: 'Remove the logo?' },
   idle: { title: 'Are you still there?', body: 'You will be signed out in about {{minutes}} minutes without activity.', stay: 'Stay signed in' },
   mail: {
+    plainWarning: 'The connection to the mail server is not encrypted: the password and the messages travel in the clear.',
     server: 'SMTP server', port: 'Port', security: 'Security', tls: 'TLS', starttls: 'STARTTLS', none: 'None (not encrypted)', username: 'User',
     password: 'Password', configured: 'A password is stored. Leave empty to keep it.', remove: 'Remove the stored password', from: 'From address',
     test: 'Send test email', to: 'Send to', queued: 'Test email queued.', sent: 'Test email sent.', failed: 'Test email failed: {{error}}',
   },
   directory: {
+    plainWarning: 'The connection to the directory is not encrypted: sign-in passwords travel in the clear. Use LDAPS or StartTLS.',
     title: 'Sign in with the company directory', help: 'People sign in with their directory email and password. Only members of a directory group linked to a group of permissions get in; their permissions follow those groups each time they sign in.',
     enabled: 'Use the directory', controller: 'Directory server', port: 'Port (blank for the usual one)', security: 'Connection', plain: 'Not protected (passwords travel in the clear)', baseDn: 'Where to look for people (base DN)', bindUser: 'Lookup account', bindPassword: 'Lookup account password', kept: 'A password is saved. Leave blank to keep it.', certificate: 'Certificate of your authority (PEM, optional)',
     save: 'Save', test: 'Test connection', testOk: 'The directory answered and accepted the lookup account.',
@@ -129,11 +131,13 @@ export const es: typeof en = {
   company: { name: 'Nombre de la compañía', locale: 'Idioma', timezone: 'Zona horaria', publicUrl: 'Dirección pública', publicUrlHint: 'Se usa en los enlaces de los correos.', logo: 'Logo', logoHelp: 'PNG, JPEG o WebP, hasta 512 KB. Se ve en la pantalla de acceso y en el menú; cualquiera que abra esa pantalla puede verlo.', logoRemove: 'Quitar logo', logoConfirm: '¿Quitar el logo?' },
   idle: { title: '¿Sigues ahí?', body: 'Se cerrará tu sesión en unos {{minutes}} minutos sin actividad.', stay: 'Seguir conectado' },
   mail: {
+    plainWarning: 'La conexión con el servidor de correo no está cifrada: la contraseña y los mensajes viajan sin protección.',
     server: 'Servidor SMTP', port: 'Puerto', security: 'Seguridad', tls: 'TLS', starttls: 'STARTTLS', none: 'Ninguna (sin cifrar)', username: 'Usuario',
     password: 'Contraseña', configured: 'Hay una contraseña guardada. Déjalo vacío para conservarla.', remove: 'Quitar la contraseña guardada', from: 'Remitente',
     test: 'Enviar correo de prueba', to: 'Enviar a', queued: 'Correo de prueba en cola.', sent: 'Correo de prueba enviado.', failed: 'Falló el correo de prueba: {{error}}',
   },
   directory: {
+    plainWarning: 'La conexión con el directorio no está cifrada: las contraseñas viajan sin protección. Usa LDAPS o StartTLS.',
     title: 'Entrar con el directorio de la empresa', help: 'Las personas entran con su correo y contraseña del directorio. Solo entran los miembros de un grupo del directorio enlazado a un grupo de permisos; sus permisos siguen esos grupos cada vez que entran.',
     enabled: 'Usar el directorio', controller: 'Servidor del directorio', port: 'Puerto (vacío para el habitual)', security: 'Conexión', plain: 'Sin protección (las contraseñas viajan en claro)', baseDn: 'Dónde buscar personas (base DN)', bindUser: 'Cuenta de consulta', bindPassword: 'Contraseña de la cuenta de consulta', kept: 'Hay una contraseña guardada. Déjalo vacío para conservarla.', certificate: 'Certificado de tu autoridad (PEM, opcional)',
     save: 'Guardar', test: 'Probar conexión', testOk: 'El directorio respondió y aceptó la cuenta de consulta.',
