@@ -6,7 +6,7 @@ import fastifyStatic from '@fastify/static';
 import { type DynamicModule, Module } from '@nestjs/common';
 import { APP_GUARD, NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import { type Config, createLogger, SecretStore } from '@platform/core';
+import { type Config, createLogger, describeOrigin, runWithOrigin, SecretStore } from '@platform/core';
 import { DB, ENVIRONMENT, EVIDENCE, JOBS, SECRETS } from '@platform/core/nest';
 import { connect, runMigrations } from '@platform/db';
 import { startJobs } from '@platform/jobs';
@@ -24,6 +24,7 @@ import { SettingsController } from './controllers/settings.js';
 import { SetupController } from './controllers/setup.js';
 import { SystemController } from './controllers/system.js';
 import { GroupsController } from './controllers/groups.js';
+import { SessionsController } from './controllers/sessions.js';
 import { ModuleHealthController } from './controllers/module-health.js';
 import { UpdateHistoryController } from './controllers/update-history.js';
 import { BrandingController } from './controllers/branding.js';
@@ -52,7 +53,7 @@ class AppModule {
     return {
       module: AppModule,
       imports: [context, ...nestModules],
-      controllers: [HealthController, SetupController, AuthController, UsersController, GroupsController, TwoFactorController, SecurityController, DirectorySettingsController, MaintenanceController, AlertsController, BrandingController, UpdateHistoryController, ModuleHealthController, SettingsController, AuditController, SystemController],
+      controllers: [HealthController, SetupController, AuthController, UsersController, GroupsController, TwoFactorController, SecurityController, DirectorySettingsController, MaintenanceController, AlertsController, BrandingController, UpdateHistoryController, ModuleHealthController, SessionsController, SettingsController, AuditController, SystemController],
       providers: [{ provide: APP_GUARD, useClass: AccessGuard }],
     };
   }
@@ -96,6 +97,10 @@ export async function createApp(config: Config, options: { directoryLogin?: Dire
   app.useGlobalFilters(new ErrorFilter(logger));
 
   const server = app.getHttpAdapter().getInstance();
+  // Who is asking travels with the request, so the audit trail and the list of sessions can say it without keeping the address.
+  server.addHook('onRequest', (request, _reply, done) => {
+    runWithOrigin(describeOrigin(config.APP_MASTER_KEY, request.ip, request.headers['user-agent']), done);
+  });
   server.addHook('onRequest', async (request, reply) => {
     void reply.header('x-request-id', request.id);
   });

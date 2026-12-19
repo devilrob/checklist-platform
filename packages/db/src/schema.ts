@@ -68,6 +68,11 @@ export const groupPermissions = pgTable('group_permissions', {
 }, (table) => [primaryKey({ columns: [table.groupId, table.permission] })]);
 
 export const sessions = pgTable('sessions', {
+  /** What the list of open sessions shows and revokes by; the token hash stays inside. */
+  id: uuid('id').notNull().defaultRandom().unique(),
+  createdAt: at('created_at').notNull().defaultNow(),
+  ipHash: text('ip_hash'),
+  userAgent: text('user_agent'),
   tokenHash: text('token_hash').primaryKey(),
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   csrfToken: text('csrf_token').notNull(),
@@ -89,6 +94,8 @@ export const auditEvents = pgTable('audit_events', {
   target: text('target').notNull().default(''),
   detail: jsonb('detail').$type<Record<string, unknown>>().notNull().default({}),
   requestId: text('request_id').notNull(),
+  ipHash: text('ip_hash'),
+  ipNetwork: text('ip_network'),
   at: at('at').notNull().defaultNow(),
 }, (table) => [index('audit_org').on(table.orgId, table.id)]);
 

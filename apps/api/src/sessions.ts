@@ -1,4 +1,4 @@
-import { randomToken, sha256 } from '@platform/core';
+import { currentOrigin, randomToken, sha256 } from '@platform/core';
 import type { CurrentSession } from '@platform/core/nest';
 import { type Db, sessions, users } from '@platform/db';
 import { and, eq, gt, ne } from 'drizzle-orm';
@@ -11,7 +11,8 @@ const ABSOLUTE_MS = 12 * 60 * 60 * 1000;
 
 export async function createSession(db: Pick<Db, 'insert'>, userId: string): Promise<{ token: string; maxAgeSeconds: number }> {
   const token = randomToken();
-  await db.insert(sessions).values({ tokenHash: sha256(token), userId, csrfToken: randomToken(), expiresAt: new Date(Date.now() + ABSOLUTE_MS) });
+  const origin = currentOrigin();
+  await db.insert(sessions).values({ tokenHash: sha256(token), userId, ipHash: origin?.ipHash ?? null, userAgent: origin?.userAgent ?? null, csrfToken: randomToken(), expiresAt: new Date(Date.now() + ABSOLUTE_MS) });
   return { token, maxAgeSeconds: ABSOLUTE_MS / 1000 };
 }
 

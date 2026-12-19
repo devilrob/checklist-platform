@@ -3,6 +3,7 @@ import { api, Button, Card, Confirm, Field, Notice, Page, Select, Table } from '
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ErrorNotice, onSubmit } from '../forms.js';
+import { SessionsCard } from './sessions.js';
 
 export function AccountsPage() {
   const { t, i18n } = useTranslation();
@@ -87,6 +88,7 @@ export function AccountsPage() {
           </div>
         </form>
       </Card>
+      <SessionsCard />
     </Page>
   );
 }

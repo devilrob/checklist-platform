@@ -1,4 +1,5 @@
 import { auditEvents, type Db } from '@platform/db';
+import { currentOrigin } from './request-context.js';
 
 export interface AuditEntry {
   orgId: string;
@@ -11,5 +12,7 @@ export interface AuditEntry {
 }
 
 export async function audit(db: Pick<Db, 'insert'>, entry: AuditEntry): Promise<void> {
-  await db.insert(auditEvents).values(entry);
+  // Where it came from is kept as a keyed hash and a network, never the address.
+  const origin = currentOrigin();
+  await db.insert(auditEvents).values({ ...entry, ipHash: origin?.ipHash ?? null, ipNetwork: origin?.ipNetwork ?? null });
 }
