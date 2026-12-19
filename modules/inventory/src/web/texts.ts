@@ -7,6 +7,7 @@ const sources = {
 const en = {
   title: 'Inventory', settings: 'Settings', sources, mdr: 'MDR',
   columns: { locationLogic: 'Location Logic', ad: 'Active Directory', manageEngine: 'ManageEngine', intune: 'Intune', mdr: 'MDR (Sophos or Defender)' },
+  syncAll: 'Sync all', syncAllHelp: 'Reads every system that is switched on, now. They are also read every day at 6:00 and when a report is asked for.', syncNone: 'No system is switched on for automatic reading. Turn one on under Inventory settings.',
   uploads: 'Uploads', uploadHelp: 'Upload the export of each system (CSV, .xlsx or the ZIP of Intune). The newest upload of each is what the inventory uses. Nothing here contacts the systems.',
   neverUploaded: 'Not uploaded yet', uploadedAt: 'Uploaded {{when}} by {{who}}', fileInfo: '{{name}}: {{kept}} devices from {{rows}} rows', upload: 'Upload export', needs: 'The file needs a column named: {{columns}}',
   stale: 'Older than {{days}} days: refresh it.', removeUpload: 'Remove this upload', removeConfirm: 'Remove the upload {{name}}? The one before it becomes current again.', removeNow: 'Remove', cancel: 'Cancel', uploaded: 'Uploaded.',
@@ -142,6 +143,7 @@ const en = {
 const es: typeof en = {
   title: 'Inventario', settings: 'Ajustes', sources, mdr: 'MDR',
   columns: { locationLogic: 'Location Logic', ad: 'Active Directory', manageEngine: 'ManageEngine', intune: 'Intune', mdr: 'MDR (Sophos o Defender)' },
+  syncAll: 'Sincronizar todo', syncAllHelp: 'Lee ahora todos los sistemas que estén encendidos. También se leen cada día a las 6:00 y al pedir un reporte.', syncNone: 'Ningún sistema está encendido para lectura automática. Enciende uno en los ajustes de Inventario.',
   uploads: 'Cargas', uploadHelp: 'Sube la exportación de cada sistema (CSV, .xlsx o el ZIP de Intune). La carga más reciente de cada uno es la que usa el inventario. Nada aquí consulta los sistemas.',
   neverUploaded: 'Todavía sin carga', uploadedAt: 'Cargado {{when}} por {{who}}', fileInfo: '{{name}}: {{kept}} equipos de {{rows}} filas', upload: 'Subir exportación', needs: 'El archivo necesita una columna llamada: {{columns}}',
   stale: 'Tiene más de {{days}} días: actualízala.', removeUpload: 'Quitar esta carga', removeConfirm: '¿Quitar la carga {{name}}? La anterior vuelve a ser la vigente.', removeNow: 'Quitar', cancel: 'Cancelar', uploaded: 'Cargado.',

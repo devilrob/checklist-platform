@@ -147,10 +147,12 @@ function Detect() {
 
 export function InventoryPage({ permissions }: { permissions: string[] }) {
   const { t } = useTranslation();
+  const queries = useQueryClient();
   const [filters, setFilters] = useState({ q: '', source: '', missing: '', issue: '', class: '' });
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState<string | null>(null);
-  const sources = useQuery({ queryKey: ['inventory', 'sources'], queryFn: () => api<SourceStatus[]>('GET', '/api/inventory/sources') });
+  const sources = useQuery({ queryKey: ['inventory', 'sources'], queryFn: () => api<SourceStatus[]>('GET', '/api/inventory/sources'), refetchInterval: (query) => (query.state.data?.some((entry) => entry.automatic?.state === 'queued') ? 3000 : false) });
+  const syncAll = useMutation({ mutationFn: () => api('POST', '/api/inventory/sync', {}), onSuccess: () => void queries.invalidateQueries({ queryKey: ['inventory'] }) });
   const query = new URLSearchParams({ ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value)), page: String(page) }).toString();
   const assets = useQuery({ queryKey: ['inventory', 'assets', query], queryFn: () => api<AssetPage & { empty: SourceKey[] }>('GET', `/api/inventory/assets?${query}`), placeholderData: (previous) => previous });
   const change = (changes: Partial<typeof filters>) => { setPage(1); setFilters((current) => ({ ...current, ...changes })); };
@@ -162,6 +164,12 @@ export function InventoryPage({ permissions }: { permissions: string[] }) {
       <section aria-labelledby="inventory-uploads" className="space-y-3">
         <h2 id="inventory-uploads" className="text-lg font-semibold">{t('inventory.uploads')}</h2>
         <p className="text-sm opacity-80">{t('inventory.uploadHelp')}</p>
+        {permissions.includes('inventory.manage') && (
+          <div className="flex flex-wrap items-center gap-3">
+            <Button busy={syncAll.isPending || (sources.data ?? []).some((entry) => entry.automatic?.state === 'queued')} onClick={() => syncAll.mutate()}>{t('inventory.syncAll')}</Button>
+            <span className="text-sm opacity-80">{syncAll.error ? t(`inventory.errors.${(syncAll.error as { code?: string }).code ?? ''}`, { defaultValue: t('inventory.syncNone') }) : t('inventory.syncAllHelp')}</span>
+          </div>
+        )}
         <Problem error={sources.error} />
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {permissions.includes('inventory.upload') && <Detect />}

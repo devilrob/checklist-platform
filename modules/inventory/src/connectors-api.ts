@@ -35,6 +35,29 @@ const sourceOf = (value: string): ConnectorKey => {
   return source.data;
 };
 
+/** Reads every system that is switched on, each by the worker, and says which were asked. */
+@Controller('api/inventory/sync')
+@RequiresModule(manifest.id)
+export class SyncAllController {
+  constructor(@Inject(DB) private readonly db: Db, @Inject(JOBS) private readonly jobs: Jobs) {}
+
+  @Post()
+  @HttpCode(200)
+  @Permission('inventory.manage')
+  async all(@Session() session: CurrentSession, @RequestId() requestId: string) {
+    const asked: ConnectorKey[] = [];
+    for (const source of CONNECTORS) {
+      if (!(await readConnector(this.db, session.orgId, source)).enabled) continue;
+      await writeSetting(this.db, session.orgId, statusKey(source), { state: 'queued', at: new Date().toISOString(), count: 0, error: '' });
+      await this.jobs.send(LONG_JOB, { moduleId: manifest.id, orgId: session.orgId, data: { connector: source }, requestId });
+      asked.push(source);
+    }
+    if (asked.length === 0) throw new UnprocessableEntityException({ error: 'no_connectors' });
+    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'inventory.sync.requested', detail: { sources: asked }, requestId });
+    return { asked };
+  }
+}
+
 @Controller('api/inventory/connectors/:source')
 @RequiresModule(manifest.id)
 export class ConnectorsController {
