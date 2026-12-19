@@ -69,6 +69,7 @@ export const backupScheduleSchema = z.object({
 export const alertSettingsSchema = z
   .object({ emailEnabled: z.boolean(), recipients: z.array(email).max(20) })
   .refine((value) => !value.emailEnabled || value.recipients.length > 0, { message: 'recipients_required' });
+export const historyCleanupSchema = z.object({ olderThanDays: z.union([z.literal(30), z.literal(90), z.literal(180)]).nullable() });
 export const retentionSchema = z.object({ auditDays: z.number().int().min(30).max(3650) });
 export const retentionRunSchema = z.object({ dryRun: z.boolean().default(true) });
 export const securitySchema = z.object({ requireTwoFactor: z.boolean() });
@@ -163,6 +164,8 @@ export interface MailTestResult {
 /** What an administrator needs to decide on an update, and to follow one. */
 export interface UpdateInfo {
   current: string;
+  /** Where the running version stands against the newest published one. */
+  comparison: 'current-unknown' | 'latest-unknown' | 'update-available' | 'local-newer' | 'up-to-date';
   available: { version: string; notes: string } | null;
   /** The last look at GitHub failed (wrong token, no access, no network): "nothing new" would be a wrong answer. */
   checkFailed: boolean;

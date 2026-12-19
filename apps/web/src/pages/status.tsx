@@ -4,9 +4,10 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ErrorNotice } from '../forms.js';
 import { AlertsCard, OverviewCard } from './alerts.js';
+import { UpdateHistoryCard } from './update-history.js';
 import { UpdatesCard } from './updates.js';
 
-export function StatusPage() {
+export function StatusPage({ canClean }: { canClean: boolean }) {
   const { t, i18n } = useTranslation();
   const status = useQuery({ queryKey: ['status'], queryFn: () => api<SystemStatus>('GET', '/api/system/status') });
   const data = status.data;
@@ -32,6 +33,7 @@ export function StatusPage() {
       <AlertsCard />
       <OverviewCard />
       <UpdatesCard />
+      <UpdateHistoryCard canClean={canClean} />
     </Page>
   );
 }

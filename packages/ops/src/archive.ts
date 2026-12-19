@@ -4,6 +4,15 @@ import { dirname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { openPromise } from 'yauzl';
 
+/** The names of every entry in the archive, read without unpacking anything. */
+export async function zipEntries(archive: string): Promise<string[]> {
+  const zip = await openPromise(archive);
+  const names: string[] = [];
+  for await (const entry of zip.eachEntry()) names.push(entry.fileName);
+  await zip.close();
+  return names;
+}
+
 /** The library refuses absolute paths and `..`, so nothing is written outside `target`. */
 export async function extractZip(archive: string, target: string): Promise<void> {
   const zip = await openPromise(archive);
