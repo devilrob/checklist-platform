@@ -498,7 +498,7 @@ describe('history', () => {
     const find = async (query: string) => (await viewer.call('GET', `/api/inspections/inspections?${query}`)).body;
     expect((await find(`field=${field.id}&value=Bad`)).total).toBe(1);
     expect((await find(`field=${field.id}&value=Nothing`)).total).toBe(0);
-    const weekday = new Date().getDay();
+    const weekday = new Date().getUTCDay();
     expect((await find(`weekdays=${weekday}`)).total).toBe(2);
     expect((await find(`weekdays=${(weekday + 1) % 7}`)).total).toBe(0);
     const summary = (await viewer.call('GET', `/api/inspections/inspections/summary?by=${field.id}`)).body;
