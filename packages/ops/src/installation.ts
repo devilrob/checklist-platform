@@ -6,6 +6,7 @@ import { get as httpsGet } from 'node:https';
 import { dirname, join, resolve } from 'node:path';
 import { parseEnv } from 'node:util';
 import { extractZip, zipEntries } from './archive.js';
+import { cleanOldCopies, keepCopiesFrom, recentLogLines } from './care.js';
 import { assertNoOperationalData } from './package-safety.js';
 import { backup, type Database, restore } from './backup.js';
 import { assertVersion, type ReleaseManifest, sha256File, verifyManifest } from './signature.js';
@@ -99,7 +100,8 @@ export function probeAddress(host: string): string {
   return host === '::' ? '::1' : host;
 }
 
-export async function health(root: string): Promise<boolean> {
+/** Whether the application answers. With `ready` it also needs the worker and the database, which is what a load balancer asks. */
+export async function health(root: string, path = '/api/health'): Promise<boolean> {
   const settings = await readServerSettings(root);
   const tls = Boolean(settings.TLS_PFX_PATH);
   const port = Number(settings.PORT ?? 3000);
@@ -107,8 +109,8 @@ export async function health(root: string): Promise<boolean> {
   return new Promise((done) => {
     // Asks this same machine whether it answers; the certificate names the public host, not this address.
     const request = tls
-      ? httpsGet({ host, port, path: '/api/health', rejectUnauthorized: false, timeout: 3000 }, answer)
-      : httpGet({ host, port, path: '/api/health', timeout: 3000 }, answer);
+      ? httpsGet({ host, port, path, rejectUnauthorized: false, timeout: 3000 }, answer)
+      : httpGet({ host, port, path, timeout: 3000 }, answer);
     function answer(response: { statusCode?: number; resume: () => void }) {
       response.resume();
       done(response.statusCode === 200);
@@ -118,9 +120,9 @@ export async function health(root: string): Promise<boolean> {
   });
 }
 
-export async function waitForHealth(root: string, seconds: number): Promise<boolean> {
+export async function waitForHealth(root: string, seconds: number, path?: string): Promise<boolean> {
   for (let elapsed = 0; elapsed < seconds; elapsed += 1) {
-    if (await health(root)) return true;
+    if (await health(root, path)) return true;
     await new Promise((done) => setTimeout(done, 1000));
   }
   return false;
@@ -142,6 +144,8 @@ UPDATE_REPOSITORY=
 UPDATE_TOKEN=
 # stable follows full releases; next also follows pre-releases.
 UPDATE_CHANNEL=stable
+# How many old versions and pre-update backups to keep after an update (2 to 100).
+KEEP_COPIES=5
 `;
 
 /** First installation: unpacks the release and records the key every later update must be signed with. */
@@ -167,6 +171,8 @@ export async function update(root: string, manifestFile: string, services: Servi
   const db = await database(root);
   const manifest = await unpack(root, manifestFile);
   report(`Version ${manifest.version} verified and unpacked`);
+  // If everything worked before, everything must work after; if something was already broken, the update is not blamed for it.
+  const wasReady = await health(root, '/api/health/ready');
   await services.stop();
   let file: string;
   try {
@@ -179,8 +185,11 @@ export async function update(root: string, manifestFile: string, services: Servi
   report(`Database backed up to ${file}`);
   await pointTo(root, manifest.version);
   const started = await services.start().then(() => waitForHealth(root, healthSeconds), () => false);
-  if (!started) {
-    report(`Version ${manifest.version} did not start; going back to ${state.version}`);
+  const complete = started && (!wasReady || (await waitForHealth(root, healthSeconds, '/api/health/ready')));
+  if (!complete) {
+    report(started ? `Version ${manifest.version} runs but the worker or the database is not ready; going back to ${state.version}` : `Version ${manifest.version} did not start; going back to ${state.version}`);
+    // What the services said before they stopped, while it is still there to read.
+    for (const line of await recentLogLines(join(paths(root).data, 'logs'))) report(line);
     await services.stop();
     await pointTo(root, state.version);
     await restore(db, file);
@@ -190,6 +199,13 @@ export async function update(root: string, manifestFile: string, services: Servi
   }
   await writeState(root, { version: manifest.version, previous: { version: state.version, backup: file } });
   report(`Version ${manifest.version} is running`);
+  // Housekeeping never makes a good update fail.
+  try {
+    const removed = await cleanOldCopies(paths(root), { version: manifest.version, previous: { version: state.version, backup: file } }, keepCopiesFrom((await readServerSettings(root)).KEEP_COPIES));
+    if (removed.versions.length + removed.backups.length > 0) report(`Removed ${removed.versions.length} old version(s) and ${removed.backups.length} old backup(s)`);
+  } catch (error) {
+    report(`Old copies could not be removed: ${(error as Error).message}`);
+  }
 }
 
 /** Returns to the version before the last update with the database as it was then. */
