@@ -1,5 +1,5 @@
 // Installs, updates, breaks and rolls back a real packaged release against a real PostgreSQL.
-import { connect, organizations } from '@platform/db';
+import { connect, organizations, sessions, users } from '@platform/db';
 import { startLocalPostgres } from '@platform/db/testing';
 import forge from 'node-forge';
 import { type ChildProcess, spawn } from 'node:child_process';
@@ -223,6 +223,15 @@ describe('a packaged release', () => {
   it('restores a backup, and leaves the database alone if the file is damaged', async () => {
     await services.stop();
     const database = { url, binDirectory: pgBin };
+    // Someone is signed in when the backup is made.
+    const seeded = connect(url);
+    try {
+      const [company] = await seeded.db.select().from(organizations).limit(1);
+      const [person] = await seeded.db.insert(users).values({ orgId: company!.id, email: 'signed-in@example.com', displayName: 'Signed In', passwordHash: 'x', role: 'viewer' }).returning();
+      await seeded.db.insert(sessions).values({ tokenHash: 'restore-test', userId: person!.id, csrfToken: 'x', expiresAt: new Date(Date.now() + 3_600_000) });
+    } finally {
+      await seeded.close();
+    }
     const file = await backup(database, paths(root).backups, 'manual');
     await addCompany('added later');
     const damaged = join(directory, 'damaged.dump');
@@ -234,6 +243,13 @@ describe('a packaged release', () => {
     await services.stop();
     await restore(database, file);
     expect(await companies()).toEqual(['before update']);
+    // The session that was open in the backup is not valid after the restore: everyone signs in again.
+    const after = connect(url);
+    try {
+      expect(await after.db.select().from(sessions)).toEqual([]);
+    } finally {
+      await after.close();
+    }
   });
 });
 

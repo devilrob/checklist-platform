@@ -12,7 +12,7 @@ export const en = {
   },
   setup: { title: 'First setup', intro: 'The setup code is in the file setup-code.txt in the server data folder.', code: 'Setup code', organization: 'Company name', name: 'Your name', create: 'Create administrator' },
   home: { welcome: 'Welcome, {{name}}', intro: 'Choose a section from the menu.', summary: 'Summary' },
-  common: { yes: 'Yes', no: 'No', save: 'Save', saved: 'Saved.', cancel: 'Cancel', more: 'Show older' },
+  common: { yes: 'Yes', no: 'No', save: 'Save', saved: 'Saved.', cancel: 'Cancel', close: 'Close', more: 'Show older' },
   company: { name: 'Company name', locale: 'Language', timezone: 'Time zone', publicUrl: 'Public address', publicUrlHint: 'Used in links sent by email.', logo: 'Logo', logoHelp: 'PNG, JPEG or WebP, up to 512 KB. It shows on the sign-in page and in the menu; anyone who can open the sign-in page can see it.', logoRemove: 'Remove logo', logoConfirm: 'Remove the logo?' },
   idle: { title: 'Are you still there?', body: 'You will be signed out in about {{minutes}} minutes without activity.', stay: 'Stay signed in' },
   mail: {
@@ -45,6 +45,9 @@ export const en = {
   health: {
     title: 'System health', state: { healthy: 'working', degraded: 'needs attention', unhealthy: 'not working', unknown: 'not known yet' },
     names: { platform: 'Platform', database: 'Database', worker: 'Background worker', backups: 'Backups', mail: 'Email', disk: 'Disk', modules: 'Modules' },
+  },
+  sessions: {
+    title: 'Open sessions', device: 'Device', since: 'Signed in', lastSeen: 'Last activity', you: 'This is you', close: 'Sign out', closeOthers: 'Sign out everyone else', confirm: 'Sign out {{name}}?', confirmAll: 'Sign out everyone except you?', closed: 'Session closed.', closedMany: '{{count}} sessions closed.',
   },
   twoFactor: {
     title: 'Authenticator app', on: 'Two-step verification is on for your account.', off: 'Two-step verification is off.', help: 'Sign-in will also ask for a six-digit code from an authenticator app on your phone.', password: 'Your password', start: 'Set up', scan: 'Scan this code with the app, then type the six digits it shows.', qr: 'Code to scan', secret: 'Or type this key into the app', code: 'Six-digit code', enable: 'Turn on', disable: 'Turn off',
@@ -116,7 +119,7 @@ export const es: typeof en = {
   },
   setup: { title: 'Configuración inicial', intro: 'El código está en el archivo setup-code.txt de la carpeta de datos del servidor.', code: 'Código de instalación', organization: 'Nombre de la compañía', name: 'Tu nombre', create: 'Crear administrador' },
   home: { welcome: 'Hola, {{name}}', intro: 'Elige una sección del menú.', summary: 'Resumen' },
-  common: { yes: 'Sí', no: 'No', save: 'Guardar', saved: 'Guardado.', cancel: 'Cancelar', more: 'Ver anteriores' },
+  common: { yes: 'Sí', no: 'No', save: 'Guardar', saved: 'Guardado.', cancel: 'Cancelar', close: 'Cerrar', more: 'Ver anteriores' },
   company: { name: 'Nombre de la compañía', locale: 'Idioma', timezone: 'Zona horaria', publicUrl: 'Dirección pública', publicUrlHint: 'Se usa en los enlaces de los correos.', logo: 'Logo', logoHelp: 'PNG, JPEG o WebP, hasta 512 KB. Se ve en la pantalla de acceso y en el menú; cualquiera que abra esa pantalla puede verlo.', logoRemove: 'Quitar logo', logoConfirm: '¿Quitar el logo?' },
   idle: { title: '¿Sigues ahí?', body: 'Se cerrará tu sesión en unos {{minutes}} minutos sin actividad.', stay: 'Seguir conectado' },
   mail: {
@@ -149,6 +152,9 @@ export const es: typeof en = {
   health: {
     title: 'Salud del sistema', state: { healthy: 'funciona', degraded: 'requiere atención', unhealthy: 'no funciona', unknown: 'aún no se sabe' },
     names: { platform: 'Plataforma', database: 'Base de datos', worker: 'Proceso en segundo plano', backups: 'Copias de seguridad', mail: 'Correo', disk: 'Disco', modules: 'Módulos' },
+  },
+  sessions: {
+    title: 'Sesiones abiertas', device: 'Dispositivo', since: 'Entró', lastSeen: 'Última actividad', you: 'Eres tú', close: 'Cerrar sesión', closeOthers: 'Cerrar la sesión de todos los demás', confirm: '¿Cerrar la sesión de {{name}}?', confirmAll: '¿Cerrar la sesión de todos menos la tuya?', closed: 'Sesión cerrada.', closedMany: '{{count}} sesiones cerradas.',
   },
   twoFactor: {
     title: 'App de autenticación', on: 'La verificación en dos pasos está activada en tu cuenta.', off: 'La verificación en dos pasos está desactivada.', help: 'Al entrar también se pedirá un código de seis dígitos de una app de autenticación en tu teléfono.', password: 'Tu contraseña', start: 'Configurar', scan: 'Escanea este código con la app y escribe los seis dígitos que muestra.', qr: 'Código para escanear', secret: 'O escribe esta clave en la app', code: 'Código de seis dígitos', enable: 'Activar', disable: 'Desactivar',

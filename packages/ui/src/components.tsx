@@ -1,6 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import type { ButtonHTMLAttributes, ComponentProps, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
-import { useId } from 'react';
+import { createContext, useCallback, useContext, useId, useRef, useState } from 'react';
 
 type Variant = 'primary' | 'secondary' | 'danger';
 
@@ -127,3 +127,33 @@ export function Tile({ title, value, state, note, href, tone = 'plain' }: { titl
     </a>
   );
 }
+
+interface ToastItem { id: number; tone: 'success' | 'error' | 'info'; text: string }
+const ToastContext = createContext<(tone: ToastItem['tone'], text: string) => void>(() => undefined);
+
+/** A short message that goes away on its own, for what just happened ("saved", "signed out"). Errors stay longer. Read out by screen readers. */
+export function ToastProvider({ children, closeLabel }: { children: ReactNode; closeLabel: string }) {
+  const [items, setItems] = useState<ToastItem[]>([]);
+  const next = useRef(0);
+  const push = useCallback((tone: ToastItem['tone'], text: string) => {
+    next.current += 1;
+    const id = next.current;
+    setItems((current) => [...current.slice(-3), { id, tone, text }]);
+    setTimeout(() => setItems((current) => current.filter((item) => item.id !== id)), tone === 'error' ? 8000 : 4500);
+  }, []);
+  return (
+    <ToastContext.Provider value={push}>
+      {children}
+      <div className="fixed bottom-4 right-4 z-50 flex max-w-sm flex-col gap-2" role="status" aria-live="polite">
+        {items.map((item) => (
+          <div key={item.id} className={`flex items-start gap-2 rounded border p-3 text-sm shadow ${item.tone === 'error' ? 'border-red-300 bg-red-50 text-red-900' : item.tone === 'success' ? 'border-green-300 bg-green-50 text-green-900' : 'border-blue-300 bg-blue-50 text-blue-900'}`}>
+            <span className="flex-1">{item.text}</span>
+            <button type="button" aria-label={closeLabel} onClick={() => setItems((current) => current.filter((other) => other.id !== item.id))}>×</button>
+          </div>
+        ))}
+      </div>
+    </ToastContext.Provider>
+  );
+}
+
+export const useToast = () => useContext(ToastContext);

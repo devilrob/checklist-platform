@@ -64,6 +64,13 @@
       "when": 1797642930203,
       "tag": "0008_update_history",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797689654081,
+      "tag": "0009_sessions_origin",
+      "breakpoints": true
     }
   ]
 }

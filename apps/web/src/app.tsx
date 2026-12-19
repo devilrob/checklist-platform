@@ -1,6 +1,6 @@
 import { StatusPage as NoticeStatusPage } from '@modules/notifications/web';
 import type { Me } from '@platform/contracts';
-import { api, ApiError, Notice, Page, setCsrfToken } from '@platform/ui';
+import { api, ApiError, Notice, Page, setCsrfToken, ToastProvider } from '@platform/ui';
 import { useQuery } from '@tanstack/react-query';
 import { createRootRoute, createRoute, createRouter, type AnyRoute, RouterProvider } from '@tanstack/react-router';
 import { useEffect, useMemo } from 'react';
@@ -89,9 +89,9 @@ export function App() {
   if (me.data.mustChangePassword) return <PasswordPage />;
   if (me.data.twoFactor.required && !me.data.twoFactor.enabled) return <EnrollPage />;
   return (
-    <>
+    <ToastProvider closeLabel={t('common.close')}>
       <SignedIn me={me.data} />
       <IdleGuard minutes={me.data.idleMinutes} />
-    </>
+    </ToastProvider>
   );
 }

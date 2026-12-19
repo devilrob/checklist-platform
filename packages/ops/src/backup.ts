@@ -74,6 +74,7 @@ export async function restore(database: Database, file: string): Promise<void> {
   const env = connection(database.url);
   const script = `${file}.restore.sql`;
   const prelude = `${file}.prelude.sql`;
+  const postlude = `${file}.postlude.sql`;
   try {
     await run(tool(database, 'pg_restore'), ['--no-owner', '--no-privileges', '--file', script, file]);
     await writeFile(prelude, `do $$ declare name text; begin
@@ -83,10 +84,13 @@ export async function restore(database: Database, file: string): Promise<void> {
 end $$;
 create schema public;
 `);
-    await run(tool(database, 'psql'), ['--no-psqlrc', '--quiet', '--single-transaction', '--set=ON_ERROR_STOP=1', '--file', prelude, '--file', script], { env });
+    // Whoever was signed in when the backup was made must sign in again: the people, their roles or their passwords may have changed since.
+    await writeFile(postlude, `do $$ begin if to_regclass('public.sessions') is not null then delete from public.sessions; end if; end $$;\n`);
+    await run(tool(database, 'psql'), ['--no-psqlrc', '--quiet', '--single-transaction', '--set=ON_ERROR_STOP=1', '--file', prelude, '--file', script, '--file', postlude], { env });
   } finally {
     await rm(script, { force: true });
     await rm(prelude, { force: true });
+    await rm(postlude, { force: true });
   }
 }
 
