@@ -6,6 +6,7 @@ import { noteItems } from './notes.js';
 import { overview } from './overview.js';
 import { buildWorkbook, CoverageHeld, ReportBlocked } from './report-build.js';
 import { monthlyName, reportMonth } from './report-name.js';
+import { syncAll } from './sync.js';
 import { reportOf, sectionsOf, type Settings } from './model.js';
 import { type MailFacts, renderBody, reportSubject } from './report-mail.js';
 import { findings, reportRuns } from './schema.js';
@@ -55,6 +56,8 @@ export async function runReport(context: Pick<TaskContext, 'db' | 'orgId' | 'sec
   const started = Date.now();
   const finish = (changes: Partial<typeof reportRuns.$inferInsert>) => db.update(reportRuns).set({ finishedAt: new Date(), durationMs: Date.now() - started, ...changes }).where(and(eq(reportRuns.id, runId), eq(reportRuns.orgId, orgId)));
   try {
+    // The report is of what the systems say now, not of the last daily read. A source that fails keeps its earlier data and says so.
+    await syncAll(context, requestId);
     const built = await buildWorkbook(db, orgId);
     const fileName = monthlyName(built.now);
     await finish({ status: 'ok', fileName, content: built.content, devices: built.devices, findings: built.findings, uploads: built.uploads });
