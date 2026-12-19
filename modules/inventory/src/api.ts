@@ -23,7 +23,7 @@ import { currentRecords, currentSnapshots, infoOf, readConnector, readConnectorS
 
 import { InsightsController } from './insights-api.js';
 import { NotesController } from './notes-api.js';
-import { ConnectorsController } from './connectors-api.js';
+import { ConnectorsController, SyncAllController } from './connectors-api.js';
 import { VulnerabilitiesController } from './vulnerabilities-api.js';
 import { ReportRunsController } from './report-runs-api.js';
 import { ExceptionPolicyController } from './exception-policy-api.js';
@@ -271,5 +271,5 @@ class InventoryController {
   }
 }
 
-@Module({ controllers: [InventoryController, VulnerabilitiesController, InsightsController, NotesController, ConnectorsController, ReportRunsController, ExceptionPolicyController] })
+@Module({ controllers: [InventoryController, VulnerabilitiesController, InsightsController, NotesController, ConnectorsController, SyncAllController, ReportRunsController, ExceptionPolicyController] })
 export class InventoryModule {}

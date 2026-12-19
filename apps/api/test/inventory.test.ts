@@ -239,6 +239,8 @@ describe('reading Active Directory automatically', () => {
     expect((await operator.call('GET', base)).status).toBe(403);
     expect((await operator.call('PUT', base, { ...off, enabled: true })).status).toBe(403);
     expect((await operator.call('POST', `${base}/run`, {})).status).toBe(403);
+    expect((await admin.call('POST', '/api/inventory/sync', {})).body).toMatchObject({ error: 'no_connectors' });
+    expect((await operator.call('POST', '/api/inventory/sync', {})).status).toBe(403);
   });
 
   it('asks the worker to read, and keeps what it answers as the newest Active Directory data', async () => {
@@ -266,6 +268,14 @@ describe('reading Active Directory automatically', () => {
     await read();
     expect(await current()).toMatchObject({ current: { kept: 2 }, automatic: { state: 'failed', error: 'no_devices' } });
     expect(JSON.stringify(await sql('select * from audit_events'))).not.toContain('not-a-real-password');
+  });
+
+  it('reads every system that is switched on with one press, and marks each as waiting for the worker', async () => {
+    expect((await admin.call('POST', '/api/inventory/sync', {})).body).toEqual({ asked: ['ad'] });
+    expect((await admin.call('GET', base)).body.status.state).toBe('queued');
+    answer = async () => [computer('SYNC-ALL-1')];
+    await read();
+    expect((await admin.call('GET', '/api/inventory/assets?q=sync-all-1')).body.total).toBe(1);
   });
 
   it('is read again when a report is asked for, so the report is of the systems as they are now', async () => {
