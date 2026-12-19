@@ -14,3 +14,15 @@ export function isNewer(candidate: string, current: string): boolean {
   if (!a.pre || !b.pre) return !a.pre;
   return a.pre.localeCompare(b.pre, 'en', { numeric: true }) > 0;
 }
+
+export type VersionComparison = 'current-unknown' | 'latest-unknown' | 'update-available' | 'local-newer' | 'up-to-date';
+
+const VERSION = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
+
+/** Says where the running version stands against the newest published one, including when either is not known. */
+export function compareVersions(current: string | null | undefined, latest: string | null | undefined): VersionComparison {
+  if (!current || !VERSION.test(current)) return 'current-unknown';
+  if (!latest || !VERSION.test(latest)) return 'latest-unknown';
+  if (isNewer(latest, current)) return 'update-available';
+  return isNewer(current, latest) ? 'local-newer' : 'up-to-date';
+}

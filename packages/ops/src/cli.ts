@@ -28,6 +28,7 @@ const USAGE = `platform <command> --root <folder>
   check-update [--channel next]                    Is there a newer release on GitHub?
   rollback  --yes                                  Previous version and its database
   backup
+  recover-admin <email>                  Make an existing local account an administrator again
   import    <module> --from <V7 folder> [--apply]  Trial run unless --apply
   restore   --file <backup> --yes                  Replace the database
 `;
@@ -209,6 +210,11 @@ async function main() {
         `--env-file=${layout.env}`, script, positionals[1] ?? '', '--from', need(values.from, 'from'),
         ...(values.apply ? ['--apply'] : []), ...(values.company ? ['--company', values.company] : []),
       ]));
+    }
+    case 'recover-admin': {
+      const layout = paths(root);
+      const script = join(layout.current, 'app', 'node_modules', '@platform', 'api', 'dist', 'recover-admin.js');
+      return report(await run(join(layout.current, 'node', 'node.exe'), [`--env-file=${layout.env}`, script, need(positionals[1], 'email')]));
     }
     case 'backup':
       return report(await backup(await database(), paths(root).backups, 'manual'));

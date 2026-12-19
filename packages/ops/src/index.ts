@@ -10,3 +10,4 @@ export * from './github.js';
 export * from './versions.js';
 export * from './updates.js';
 export * from './updater.js';
+export * from './package-safety.js';

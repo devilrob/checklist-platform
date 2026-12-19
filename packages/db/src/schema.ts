@@ -122,6 +122,19 @@ export const alerts = pgTable('alerts', {
   notifiedAt: at('notified_at'),
 }, (table) => [uniqueIndex('alerts_key_unique').on(table.orgId, table.key), index('alerts_status').on(table.orgId, table.status)]);
 
+/** One row per update the updater service carried out, with what it did step by step. Installation-wide. */
+export const updateHistory = pgTable('update_history', {
+  id: text('id').primaryKey(),
+  requestedBy: text('requested_by').notNull(),
+  fromVersion: text('from_version'),
+  toVersion: text('to_version'),
+  state: text('state').$type<'running' | 'done' | 'failed'>().notNull(),
+  startedAt: at('started_at').notNull(),
+  finishedAt: at('finished_at'),
+  steps: jsonb('steps').$type<string[]>().notNull().default([]),
+  error: text('error'),
+}, (table) => [index('update_history_started').on(table.startedAt)]);
+
 /** Settings of the whole installation, such as when backups run; the per-company ones are in `settings`. */
 export const systemSettings = pgTable('system_settings', {
   key: text('key').primaryKey(),

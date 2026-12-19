@@ -3,7 +3,7 @@ import type { SystemStatus, UpdateInfo } from '@platform/contracts';
 import { audit, type Config } from '@platform/core';
 import { type CurrentSession, DB, Permission, RequestId, Session } from '@platform/core/nest';
 import { type Db, heartbeats } from '@platform/db';
-import { isNewer, latestRelease, listBackups, readUpdateStatus, requestUpdate, updaterAlive } from '@platform/ops';
+import { compareVersions, isNewer, latestRelease, listBackups, readUpdateStatus, requestUpdate, updaterAlive } from '@platform/ops';
 import { eq } from 'drizzle-orm';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -35,6 +35,7 @@ export class SystemController {
     const available = await this.published();
     return {
       current: version,
+      comparison: compareVersions(version, available?.version ?? this.checked?.latest ?? (this.config.UPDATE_SOURCE && !this.config.UPDATE_REPOSITORY ? version : null)),
       available,
       checkFailed: this.checked?.failed ?? false,
       updaterRunning: await updaterAlive(this.config.DATA_DIR),
@@ -66,7 +67,7 @@ export class SystemController {
     return this.updates();
   }
 
-  private checked: { at: number; failed: boolean; release: { version: string; notes: string } | null } | null = null;
+  private checked: { at: number; failed: boolean; release: { version: string; notes: string } | null; latest: string | null } | null = null;
 
   /** Only an announcement: installing verifies the signature on the server. */
   private async published(): Promise<{ version: string; notes: string } | null> {
@@ -75,9 +76,9 @@ export class SystemController {
       if (this.checked && Date.now() - this.checked.at < (this.checked.failed ? 60_000 : 300_000)) return this.checked.release;
       try {
         const release = await latestRelease({ repository: this.config.UPDATE_REPOSITORY, token: this.config.UPDATE_TOKEN, channel: this.config.UPDATE_CHANNEL });
-        this.checked = { at: Date.now(), failed: false, release: release && isNewer(release.version, version) ? { version: release.version, notes: release.notes } : null };
+        this.checked = { at: Date.now(), failed: false, latest: release?.version ?? null, release: release && isNewer(release.version, version) ? { version: release.version, notes: release.notes } : null };
       } catch {
-        this.checked = { at: Date.now(), failed: true, release: this.checked?.release ?? null };
+        this.checked = { at: Date.now(), failed: true, latest: this.checked?.latest ?? null, release: this.checked?.release ?? null };
       }
       return this.checked.release;
     }

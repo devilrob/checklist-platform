@@ -46,7 +46,7 @@ function buildRouter(me: Me) {
     page('/configuration/security', () => <SecurityPage canManage={me.permissions.includes('settings.manage')} />),
     page('/configuration/modules', ModulesPage),
     page('/configuration/backups', BackupsPage),
-    page('/configuration/status', StatusPage),
+    page('/configuration/status', () => <StatusPage canClean={me.permissions.includes('system.update')} />),
     ...webModules.flatMap((module) => module.pages.map((entry) => page(entry.path, () => entry.render(me)))),
   ];
   return createRouter({ routeTree: root.addChildren(routes) });

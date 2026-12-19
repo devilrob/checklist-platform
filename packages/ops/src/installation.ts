@@ -5,7 +5,8 @@ import { get as httpGet } from 'node:http';
 import { get as httpsGet } from 'node:https';
 import { dirname, join, resolve } from 'node:path';
 import { parseEnv } from 'node:util';
-import { extractZip } from './archive.js';
+import { extractZip, zipEntries } from './archive.js';
+import { assertNoOperationalData } from './package-safety.js';
 import { backup, type Database, restore } from './backup.js';
 import { assertVersion, type ReleaseManifest, sha256File, verifyManifest } from './signature.js';
 
@@ -77,6 +78,8 @@ async function unpack(root: string, manifestFile: string): Promise<ReleaseManife
   const staging = `${target}.staging`;
   await rm(staging, { recursive: true, force: true });
   await mkdir(staging, { recursive: true });
+  // Looked at before anything is written: a release must not carry what belongs to this installation.
+  assertNoOperationalData(await zipEntries(resolve(archive)));
   await extractZip(resolve(archive), staging);
   // Renamed only when complete.
   await renameWhenReleased(staging, target);
