@@ -73,12 +73,42 @@ export function Card({ title, children }: { title?: string; children: ReactNode 
   );
 }
 
-export function Page({ title, children }: { title: string; children: ReactNode }) {
+/** One layout for every screen: title on the left, its actions on the right, then the content, aligned to the menu. */
+export function Page({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
-      <h1 className="text-2xl font-semibold">{title}</h1>
+    <div className="max-w-6xl space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">{title}</h1>
+        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      </div>
       {children}
     </div>
+  );
+}
+
+const badgeTones = {
+  ok: 'bg-green-100 text-green-900 dark:bg-green-950 dark:text-green-100',
+  warn: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100',
+  bad: 'bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-100',
+  neutral: 'bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-100',
+};
+
+/** A state in a word, never in colour alone. */
+export function Badge({ tone = 'neutral', children }: { tone?: keyof typeof badgeTones; children: ReactNode }) {
+  return <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${badgeTones[tone]}`}>{children}</span>;
+}
+
+export interface Tab { key: string; label: string }
+
+/** Sub-pages of a module: the current one is filled and underlined. `link` draws each entry with the app's router. */
+export function TabBar({ label, tabs, current, link }: { label: string; tabs: Tab[]; current: string; link: (tab: Tab, className: string, active: boolean) => ReactNode }) {
+  return (
+    <nav aria-label={label} className="flex flex-wrap gap-1 border-b border-slate-300 dark:border-slate-700">
+      {tabs.map((tab) => {
+        const active = tab.key === current;
+        return link(tab, `-mb-px border-b-[3px] px-4 py-2 text-sm no-underline ${active ? 'border-blue-700 font-bold text-blue-700 dark:border-blue-400 dark:text-blue-300' : 'border-transparent text-slate-700 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white'}`, active);
+      })}
+    </nav>
   );
 }
 

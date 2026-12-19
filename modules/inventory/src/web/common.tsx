@@ -1,4 +1,4 @@
-import { api, ApiError, Notice } from '@platform/ui';
+import { api, ApiError, Notice, TabBar } from '@platform/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -41,8 +41,9 @@ export function Tabs({ permissions, current }: { permissions: string[]; current:
     permissions.includes('inventory.manage') && { to: '/inventory/settings', label: t('inventory.settings') },
   ].filter(Boolean) as { to: string; label: string }[];
   return (
-    <nav aria-label={t('inventory.title')} className="flex flex-wrap gap-3">
-      {tabs.map((tab) => <Link key={tab.to} to={tab.to} className={`underline ${tab.to === current ? 'font-semibold' : ''}`} aria-current={tab.to === current ? 'page' : undefined}>{tab.label}</Link>)}
-    </nav>
+    <TabBar
+      label={t('inventory.title')} current={current} tabs={tabs.map((tab) => ({ key: tab.to, label: tab.label }))}
+      link={(tab, className, active) => <Link key={tab.key} to={tab.key} className={className} aria-current={active ? 'page' : undefined}>{tab.label}</Link>}
+    />
   );
 }

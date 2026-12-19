@@ -11,23 +11,24 @@ interface Run {
 const KEY = ['inventory', 'report-runs'];
 const base = '/api/inventory/report-runs';
 
+/** Asks for a report; the screen's header presses it, and the list below shows the result. */
+export function useAskReport() {
+  const queries = useQueryClient();
+  return useMutation({ mutationFn: (send: boolean) => api('POST', base, { send }), onSuccess: () => void queries.invalidateQueries({ queryKey: KEY }) });
+}
+
 /** The reports asked for, with the workbook of each and what happened to its email. */
-export function ReportRuns({ canManage }: { canManage: boolean }) {
+export function ReportRuns({ canManage, ask }: { canManage: boolean; ask: ReturnType<typeof useAskReport> }) {
   const { t, i18n } = useTranslation();
   const queries = useQueryClient();
   const [removing, setRemoving] = useState<string | null>(null);
   const runs = useQuery({ queryKey: KEY, queryFn: () => api<Run[]>('GET', base), refetchInterval: (query) => (query.state.data?.some((run) => run.status === 'queued') ? 3000 : false) });
   const refresh = () => void queries.invalidateQueries({ queryKey: KEY });
-  const ask = useMutation({ mutationFn: (send: boolean) => api('POST', base, { send }), onSuccess: refresh });
   const resend = useMutation({ mutationFn: (id: string) => api('POST', `${base}/${id}/send`), onSuccess: () => setTimeout(refresh, 1500) });
   const remove = useMutation({ mutationFn: (id: string) => api('DELETE', `${base}/${id}`), onSuccess: () => { setRemoving(null); refresh(); } });
   return (
     <Card title={t('inventory.runs.title')}>
       <p className="text-sm opacity-80">{t('inventory.runs.help')}</p>
-      <div className="flex flex-wrap gap-2">
-        <Button onClick={() => ask.mutate(false)} disabled={ask.isPending}>{t('inventory.runs.generate')}</Button>
-        {canManage && <Button variant="secondary" onClick={() => ask.mutate(true)} disabled={ask.isPending}>{t('inventory.runs.generateSend')}</Button>}
-      </div>
       <Problem error={ask.error ?? runs.error ?? resend.error ?? remove.error} />
       {runs.data && runs.data.length === 0 && <p>{t('inventory.runs.none')}</p>}
       {runs.data && runs.data.length > 0 && (

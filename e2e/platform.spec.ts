@@ -451,6 +451,7 @@ test('fits a phone, shows the icons and follows the chosen language', async ({ p
     }
   }
   if (!(await page.getByRole('navigation', { name: 'Menu' }).isVisible())) await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByText('Admin', { exact: false }).first().click();
   await page.getByRole('button', { name: 'Español' }).click();
   await page.getByRole('link', { name: 'Cuentas y roles' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Cuentas y roles' })).toBeVisible();
