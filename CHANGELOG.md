@@ -3,6 +3,13 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.15
+
+Inventory: asking for a report now reads the systems first.
+
+- Generating the monthly report (or sending it) reads every source that is switched on, then builds the workbook. Before, it used whatever was read last (the daily 6:00 read or *Read now*), so the report could miss devices.
+- A system that does not answer keeps its earlier data, shows why on its card, and does not stop the report.
+
 ## 8.0.0-rc.14
 
 The platform part of version 7 is now in version 8: accounts, security, updates, alerts and the status screen. Before updating, read the notes under *Careful*.
