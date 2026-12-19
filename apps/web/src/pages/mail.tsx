@@ -39,6 +39,7 @@ export function MailPage() {
   return (
     <Page title={t('nav.mail')}>
       <ErrorNotice error={mail.error} />
+      {data?.smtp?.security === 'none' && <Notice tone="error">{t('mail.plainWarning')}</Notice>}
       {data && (
         <>
           <Card>

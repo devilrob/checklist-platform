@@ -46,12 +46,29 @@ beforeAll(async () => {
 
 afterAll(() => platform?.stop());
 
+// A public test certificate: it holds no private key.
+const CA = `-----BEGIN CERTIFICATE-----
+MIIBZTCCAQqgAwIBAgIUEhcwCOgevy2CTm+zwNHVajHsey0wCgYIKoZIzj0EAwIw
+FzEVMBMGA1UEAwwMZXhhbXBsZS50ZXN0MCAXDTI2MTIxNzE5NDIzOVoYDzIxMjYx
+MTIzMTk0MjM5WjAXMRUwEwYDVQQDDAxleGFtcGxlLnRlc3QwWTATBgcqhkjOPQIB
+BggqhkjOPQMBBwNCAAQ2DypoLuxDRFWFKRwBcuX9B1sZHP5EmTljddf0Bv/6jMLL
+WQf/KO/BUvGiKQ5Kv9P9LgxQvn1DIbct2rOthgjsozIwMDAdBgNVHQ4EFgQU6zOt
+N3IeQCevzXJKsm0A1F4/CV4wDwYDVR0TAQH/BAUwAwEB/zAKBggqhkjOPQQDAgNJ
+ADBGAiEA4mWxxunXu7Nrz0T2BEopH1tF1HVcGLQQckrIqSJMoDoCIQCBOuRwdVp/
+pNqyOfNrfeq0/LIIp9RPNMWPfM43UFEpEg==
+-----END CERTIFICATE-----`;
+
 describe('sign-in through the directory', () => {
   it('is off until set up, and the service password is never read back', async () => {
     expect((await platform.client().call('GET', '/api/setup')).body.directory).toBe(false);
     expect((await platform.client().call('POST', '/api/auth/login', { email: 'ana@example.com', password: 'Directory-Pass-1!' })).status).toBe(401);
     expect((await admin.call('PUT', '/api/directory-login', settings({ bindPassword: undefined }))).body.error).toBe('password_required');
     expect((await admin.call('PUT', '/api/directory-login', { ...settings(), controller: '' })).status).toBe(400);
+    // The certificate is checked when it is saved.
+    expect((await admin.call('PUT', '/api/directory-login', { ...settings(), caCertificate: 'not a certificate' })).body.error).toBe('invalid_certificate');
+    expect((await admin.call('PUT', '/api/directory-login', { ...settings(), caCertificate: '-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----' })).body.error).toBe('invalid_certificate');
+    expect((await admin.call('PUT', '/api/directory-login', { ...settings(), caCertificate: `${CA}\nextra words` })).body.error).toBe('invalid_certificate');
+    expect((await admin.call('PUT', '/api/directory-login', { ...settings(), caCertificate: CA })).status).toBe(200);
     const saved = await admin.call('PUT', '/api/directory-login', settings());
     expect(saved.status).toBe(200);
     const read = await admin.call('GET', '/api/directory-login');
