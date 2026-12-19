@@ -93,7 +93,8 @@ export const en = {
       noDatabase: 'This release does not carry PostgreSQL', dbSkipped: 'PostgreSQL was not updated', other: 'Step completed',
     }, done: 'Now running version {{version}}.', reload: 'Reload the page',
   },
-  audit: { when: 'When', who: 'Who', action: 'Action', target: 'Target' },
+  audit: {
+    actionHint: 'Start of the name, for example permission. or user.', since: 'Since', filter: 'Filter', when: 'When', who: 'Who', action: 'Action', target: 'Target' },
   errors: {
     invalid_credentials: 'Wrong email or password.', too_many_attempts: 'Too many attempts. Wait 15 minutes.', wrong_setup_code: 'The setup code is not correct.',
     invalid_input: 'Check the highlighted data: {{fields}}', email_in_use: 'That email already has an account.', last_administrator: 'There must be an active administrator.',
@@ -205,7 +206,8 @@ export const es: typeof en = {
       noDatabase: 'Este release no incluye PostgreSQL', dbSkipped: 'PostgreSQL no se actualizó', other: 'Paso terminado',
     }, done: 'Ahora funciona la versión {{version}}.', reload: 'Recargar la página',
   },
-  audit: { when: 'Cuándo', who: 'Quién', action: 'Acción', target: 'Sobre' },
+  audit: {
+    actionHint: 'Inicio del nombre, por ejemplo permission. o user.', since: 'Desde', filter: 'Filtrar', when: 'Cuándo', who: 'Quién', action: 'Acción', target: 'Sobre' },
   errors: {
     invalid_credentials: 'Correo o contraseña incorrectos.', too_many_attempts: 'Demasiados intentos. Espera 15 minutos.', wrong_setup_code: 'El código no es correcto.',
     invalid_input: 'Revisa estos datos: {{fields}}', email_in_use: 'Ese correo ya tiene una cuenta.', last_administrator: 'Debe quedar un administrador activo.',

@@ -1,7 +1,7 @@
 import { type CanActivate, type ExecutionContext, ForbiddenException, Inject, Injectable, NotFoundException, SetMetadata, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { CLIENT_HEADER, CSRF_HEADER } from '@platform/contracts';
-import { sameText } from '@platform/core';
+import { audit, sameText } from '@platform/core';
 import { ACCESS, type Access, DB, MODULE, type PlatformRequest } from '@platform/core/nest';
 import type { Db } from '@platform/db';
 import { isModuleEnabled } from './enabled-modules.js';
@@ -16,6 +16,19 @@ export const AllowPasswordChange = () => SetMetadata(PASSWORD_CHANGE, true);
 @Injectable()
 export class AccessGuard implements CanActivate {
   constructor(@Inject(Reflector) private readonly reflector: Reflector, @Inject(DB) private readonly db: Db) {}
+
+  private readonly lastDenied = new Map<string, number>();
+
+  /** Somebody asked for what they may not have. Once a minute per person and route, so a loop cannot fill the trail; never changes the answer. */
+  private async recordDenied(session: NonNullable<PlatformRequest['session']>, request: PlatformRequest, permission: string): Promise<void> {
+    const route = `${request.method} ${request.url.split('?')[0]}`;
+    const key = `${session.userId}|${route}`;
+    const now = Date.now();
+    if (now - (this.lastDenied.get(key) ?? 0) < 60_000) return;
+    if (this.lastDenied.size > 5_000) this.lastDenied.clear();
+    this.lastDenied.set(key, now);
+    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'permission.denied', target: route, detail: { permission }, requestId: String(request.id) }).catch(() => undefined);
+  }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const targets = [context.getHandler(), context.getClass()];
@@ -46,6 +59,7 @@ export class AccessGuard implements CanActivate {
       throw new ForbiddenException({ error: 'two_factor_required' });
     }
     if (access.kind === 'permission' && !session.permissions.includes(access.permission)) {
+      await this.recordDenied(session, request, access.permission);
       throw new ForbiddenException({ error: 'forbidden' });
     }
     const moduleId = this.reflector.getAllAndOverride<string | undefined>(MODULE, targets);
