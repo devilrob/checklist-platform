@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ErrorNotice } from '../forms.js';
 import { AlertsCard, OverviewCard } from './alerts.js';
+import { SystemCard } from './system-actions.js';
 import { HealthCard } from './health.js';
 import { UpdateHistoryCard } from './update-history.js';
 import { UpdatesCard } from './updates.js';
@@ -33,6 +34,7 @@ export function StatusPage({ canClean }: { canClean: boolean }) {
       )}
       <AlertsCard />
       <OverviewCard />
+      <SystemCard canAct={canClean} />
       <HealthCard />
       <UpdatesCard />
       <UpdateHistoryCard canClean={canClean} />

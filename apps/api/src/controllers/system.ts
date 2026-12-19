@@ -1,14 +1,17 @@
-import { ConflictException, Controller, Get, HttpCode, Inject, Post, ServiceUnavailableException } from '@nestjs/common';
-import type { SystemStatus, UpdateInfo } from '@platform/contracts';
+import { Body, ConflictException, Controller, Get, HttpCode, Inject, NotFoundException, Post, ServiceUnavailableException } from '@nestjs/common';
+import { restoreSchema, type SystemStatus, type UpdateInfo } from '@platform/contracts';
 import { audit, type Config } from '@platform/core';
-import { type CurrentSession, DB, Permission, RequestId, Session } from '@platform/core/nest';
+import { type CurrentSession, DB, Permission, RequestId, Session, Validate } from '@platform/core/nest';
 import { type Db, heartbeats } from '@platform/db';
-import { compareVersions, isNewer, latestRelease, listBackups, readUpdateStatus, requestUpdate, updaterAlive } from '@platform/ops';
+import { compareVersions, isNewer, latestRelease, listBackups, readUpdaterInfo, readUpdateStatus, requestUpdate, type Job, updaterAlive } from '@platform/ops';
 import { eq } from 'drizzle-orm';
 import { readFile } from 'node:fs/promises';
+import { basename } from 'node:path';
+import { arch, platform } from 'node:os';
+import type { z } from 'zod';
 import { join } from 'node:path';
 import { CONFIG } from '../context.js';
-import { version } from '../version.js';
+import { build, version } from '../version.js';
 
 @Controller('api/system')
 export class SystemController {
@@ -55,6 +58,56 @@ export class SystemController {
     if (queued === 'busy') throw new ConflictException({ error: 'update_in_progress' });
     await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'system.update.requested', requestId });
     return { queued: true, id: queued.id };
+  }
+
+  /** Asks the updater to do something other than update. Refused when it is not running, or while another job is. */
+  private async ask(job: Job, session: CurrentSession, requestId: string, action: string, target = ''): Promise<{ queued: true; id: string }> {
+    if (!(await updaterAlive(this.config.DATA_DIR))) throw new ServiceUnavailableException({ error: 'updater_not_running' });
+    const queued = await requestUpdate(this.config.DATA_DIR, session.email, new Date(), job);
+    if (queued === 'busy') throw new ConflictException({ error: 'update_in_progress' });
+    await audit(this.db, { orgId: session.orgId, actor: session.email, action, target, requestId });
+    return { queued: true, id: queued.id };
+  }
+
+  /** Back to the version before the last update, with the data as it was then. What it would return to is shown first. */
+  @Post('updates/rollback')
+  @HttpCode(202)
+  @Permission('system.update')
+  async rollback(@Session() session: CurrentSession, @RequestId() requestId: string) {
+    const info = await readUpdaterInfo(this.config.DATA_DIR);
+    if (!info.previous) throw new ConflictException({ error: 'no_previous_version' });
+    return this.ask({ action: 'rollback' }, session, requestId, 'system.rollback.requested', info.previous);
+  }
+
+  /** Replaces the data with one of this installation's own backups. The current data is saved first, by the updater. */
+  @Post('backups/restore')
+  @HttpCode(202)
+  @Permission('system.update')
+  async restore(@Body(new Validate(restoreSchema)) input: z.infer<typeof restoreSchema>, @Session() session: CurrentSession, @RequestId() requestId: string) {
+    const known = (await listBackups(join(this.config.DATA_DIR, 'backups'))).some((entry) => basename(entry.file) === input.backup);
+    if (!known) throw new NotFoundException({ error: 'not_found' });
+    return this.ask({ action: 'restore', backup: input.backup }, session, requestId, 'system.restore.requested', input.backup);
+  }
+
+  @Post('restart')
+  @HttpCode(202)
+  @Permission('system.update')
+  restart(@Session() session: CurrentSession, @RequestId() requestId: string) {
+    return this.ask({ action: 'restart' }, session, requestId, 'system.restart.requested');
+  }
+
+  /** Version, build and what this machine runs on. The restart, rollback and restore buttons need the updater, so it is said here. */
+  @Get('info')
+  @Permission('settings.manage')
+  async info() {
+    const updater = await readUpdaterInfo(this.config.DATA_DIR);
+    const memory = process.memoryUsage();
+    return {
+      version, build, node: process.version, platform: platform(), arch: arch(), uptimeSeconds: Math.round(process.uptime()),
+      memoryMb: Math.round(memory.rss / 1_048_576),
+      updaterRunning: await updaterAlive(this.config.DATA_DIR),
+      rollbackTo: updater.previous ?? null,
+    };
   }
 
   /** Asks GitHub right now, for the administrator who just published a release and does not want to wait. */
