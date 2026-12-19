@@ -1,5 +1,8 @@
 import type { SmtpSettings } from '@platform/contracts';
 import { createTransport } from 'nodemailer';
+import { alignSender, AttachmentPolicyError, decideAttachments, isSizeOrPolicyRejection } from './policy.js';
+
+export * from './policy.js';
 
 export interface Mail {
   to: string;
@@ -24,6 +27,8 @@ export interface MailResult {
 }
 
 export async function sendMail(smtp: SmtpSettings, password: string | null, mail: Mail): Promise<MailResult> {
+  const decision = decideAttachments((mail.attachments ?? []).map((file) => ({ filename: file.filename, bytes: file.content.length })));
+  if (!decision.allowed) throw new AttachmentPolicyError('ATTACHMENT_LIMIT_EXCEEDED', decision, `The attachments cannot be sent: ${decision.reasons.join(', ')}`);
   const transport = createTransport({
     host: smtp.host,
     port: smtp.port,
@@ -35,7 +40,11 @@ export async function sendMail(smtp: SmtpSettings, password: string | null, mail
     socketTimeout: 30_000,
   });
   try {
-    const { accepted, rejected } = await transport.sendMail({ from: smtp.from, ...mail });
+    const sender = alignSender(smtp.from, smtp.username, mail.replyTo);
+    const { accepted, rejected } = await transport.sendMail({ ...mail, ...sender }).catch((error: unknown) => {
+      if (mail.attachments?.length && isSizeOrPolicyRejection(error)) throw new AttachmentPolicyError('SMTP_ATTACHMENT_REJECTED', decision, 'The mail server refused the message because of its size or its attachments');
+      throw error;
+    });
     const names = (list: unknown[]) => list.map((entry) => (typeof entry === 'string' ? entry : (entry as { address?: string }).address ?? ''));
     return { accepted: names(accepted), rejected: names(rejected) };
   } finally {
