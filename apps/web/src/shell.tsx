@@ -1,5 +1,5 @@
 import type { Me, NavGroup } from '@platform/contracts';
-import { api, Button } from '@platform/ui';
+import { api, Button, Icon } from '@platform/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useRouterState } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
@@ -79,10 +79,11 @@ export function Shell({ me }: { me: Me }) {
                     <Link
                       key={item.path}
                       to={item.path}
-                      className="block rounded-md px-2 py-1.5 text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
+                      className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
                       activeProps={{ className: 'bg-slate-100 font-semibold dark:bg-slate-800' }}
                       activeOptions={{ exact: true }}
                     >
+                      <Icon name={group} />
                       {t(item.labelKey)}
                     </Link>
                   ))}
@@ -93,9 +94,9 @@ export function Shell({ me }: { me: Me }) {
           <div className="mt-4 space-y-2 border-t border-slate-200 pt-3 text-sm dark:border-slate-800">
             <p className="truncate">{me.displayName}</p>
             <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" onClick={switchLanguage}>{t('nav.language')}</Button>
-              <Button variant="secondary" onClick={switchTheme}>{t('nav.theme')}</Button>
-              <Button variant="secondary" onClick={() => void signOut()}>{t('nav.signOut')}</Button>
+              <Button variant="secondary" onClick={switchLanguage}><Icon name="language" />{t('nav.language')}</Button>
+              <Button variant="secondary" onClick={switchTheme}><Icon name="theme" />{t('nav.theme')}</Button>
+              <Button variant="secondary" onClick={() => void signOut()}><Icon name="signOut" />{t('nav.signOut')}</Button>
             </div>
           </div>
         </div>

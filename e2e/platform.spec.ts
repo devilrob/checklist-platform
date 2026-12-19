@@ -428,11 +428,29 @@ test('IT notices from the address to the public status page', async ({ page }) =
   expect(errors).toEqual([]);
 });
 
-test('fits a phone and follows the chosen language', async ({ page }) => {
+test('fits a phone, shows the icons and follows the chosen language', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
   await expect(page.getByRole('link', { name: 'Accounts and roles' })).toBeHidden();
   await page.getByRole('button', { name: 'Menu' }).click();
+  // Every entry of the menu has its icon, drawn and hidden from screen readers.
+  const links = page.getByRole('navigation', { name: 'Menu' }).getByRole('link');
+  const count = await links.count();
+  expect(count).toBeGreaterThan(5);
+  for (let index = 0; index < count; index += 1) await expect(links.nth(index).locator('svg[aria-hidden="true"]')).toHaveCount(1);
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  for (const name of ['Audit', 'Backups', 'Accounts and roles', 'System status', 'Groups']) {
+    if (!(await page.getByRole('navigation', { name: 'Menu' }).isVisible())) await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('navigation', { name: 'Menu' }).getByRole('link', { name }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    expect([name, await overflow()]).toEqual([name, 0]);
+    // A table that is wider than the phone scrolls in its own box.
+    for (const table of await page.locator('table').all()) {
+      const box = await table.evaluate((element) => ({ wide: element.scrollWidth > element.clientWidth + 1, scrolls: getComputedStyle(element.closest('div') ?? element).overflowX }));
+      if (box.wide) expect(['auto', 'scroll']).toContain(box.scrolls);
+    }
+  }
+  if (!(await page.getByRole('navigation', { name: 'Menu' }).isVisible())) await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: 'Español' }).click();
   await page.getByRole('link', { name: 'Cuentas y roles' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Cuentas y roles' })).toBeVisible();
