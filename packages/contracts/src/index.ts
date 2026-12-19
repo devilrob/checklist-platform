@@ -161,6 +161,9 @@ export interface MailTestResult {
   status: 'queued' | 'sent' | 'failed';
   at: string;
   error?: string;
+  /** How long the server took to answer, and the code it or the connection gave when it failed. */
+  milliseconds?: number;
+  code?: string;
 }
 
 /** What an administrator needs to decide on an update, and to follow one. */

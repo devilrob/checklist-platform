@@ -34,12 +34,14 @@ export async function startWorker(config: Config, logger: Logger): Promise<{ sto
 
   await jobs.work(MAIL_TEST, async ({ orgId, to, requestId }) => {
     let result: MailTestResult;
+    const started = Date.now();
     try {
       const sent = await send(orgId, { to, subject: 'Test email', text: 'The mail settings work.' });
       if (!sent) throw new Error('SMTP is not configured');
-      result = { status: 'sent', at: new Date().toISOString() };
+      result = { status: 'sent', at: new Date().toISOString(), milliseconds: Date.now() - started };
     } catch (error) {
-      result = { status: 'failed', at: new Date().toISOString(), error: error instanceof Error ? error.message : 'Unknown error' };
+      const { code, responseCode } = (error ?? {}) as { code?: string; responseCode?: number };
+      result = { status: 'failed', at: new Date().toISOString(), error: error instanceof Error ? error.message : 'Unknown error', milliseconds: Date.now() - started, ...(code || responseCode ? { code: String(code ?? responseCode) } : {}) };
       logger.warn({ requestId, err: error }, 'test email failed');
     }
     await writeSetting(database.db, orgId, 'smtp.lastTest', result);

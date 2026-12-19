@@ -75,7 +75,7 @@ export function MailPage() {
               <ErrorNotice error={test.error} />
               {result && (
                 <Notice tone={result.status === 'failed' ? 'error' : result.status === 'sent' ? 'success' : 'info'}>
-                  {t(`mail.${result.status}`, { error: result.error })}
+                  {t(`mail.${result.status}`, { error: result.error })}{result.milliseconds !== undefined && ` (${result.milliseconds} ms${result.code ? `, ${result.code}` : ''})`}
                 </Notice>
               )}
               <Button type="submit" variant="secondary" disabled={test.isPending}>{t('mail.test')}</Button>
