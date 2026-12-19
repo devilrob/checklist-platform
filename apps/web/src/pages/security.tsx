@@ -55,17 +55,21 @@ export function TwoFactorCard() {
 function PolicyCard() {
   const { t } = useTranslation();
   const queries = useQueryClient();
-  const policy = useQuery({ queryKey: ['security'], queryFn: () => api<{ requireTwoFactor: boolean }>('GET', '/api/security') });
-  const save = useMutation({ mutationFn: (requireTwoFactor: boolean) => api('PUT', '/api/security', { requireTwoFactor }), onSuccess: () => void queries.invalidateQueries() });
+  const policy = useQuery({ queryKey: ['security'], queryFn: () => api<{ requireTwoFactor: boolean; idleMinutes: number }>('GET', '/api/security') });
+  const save = useMutation({ mutationFn: (changes: { requireTwoFactor?: boolean; idleMinutes?: number }) => api('PUT', '/api/security', { requireTwoFactor: policy.data!.requireTwoFactor, ...changes }), onSuccess: () => void queries.invalidateQueries() });
   if (!policy.data) return null;
   return (
     <Card title={t('twoFactor.policy')}>
       <ErrorNotice error={save.error} />
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={policy.data.requireTwoFactor} disabled={save.isPending} onChange={(event) => save.mutate(event.target.checked)} />
+        <input type="checkbox" checked={policy.data.requireTwoFactor} disabled={save.isPending} onChange={(event) => save.mutate({ requireTwoFactor: event.target.checked })} />
         {t('twoFactor.require')}
       </label>
       <p className="text-sm opacity-80">{t('twoFactor.requireHelp')}</p>
+      <form className="flex flex-wrap items-end gap-2" onSubmit={onSubmit((values) => save.mutate({ idleMinutes: Number(values.idleMinutes) }))}>
+        <Field label={t('twoFactor.idle')} hint={t('twoFactor.idleHint')} name="idleMinutes" type="number" min={5} max={480} defaultValue={policy.data.idleMinutes} required />
+        <Button type="submit" disabled={save.isPending}>{t('common.save')}</Button>
+      </form>
     </Card>
   );
 }

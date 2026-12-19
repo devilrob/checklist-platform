@@ -3,15 +3,15 @@ import { audit } from '@platform/core';
 import { type CurrentSession, DB, Permission, RequestId, Session } from '@platform/core/nest';
 import { type Db, sessions, users } from '@platform/db';
 import { and, asc, eq, gt, inArray, ne } from 'drizzle-orm';
-import { IDLE_MS } from '../sessions.js';
+import { idleMinutesOf } from '../security.js';
 
 /** Who is signed in, for the people who manage users. The token never leaves the server; sessions are told apart by an id. */
 @Controller('api/system/sessions')
 export class SessionsController {
   constructor(@Inject(DB) private readonly db: Db) {}
 
-  private readonly open = (orgId: string) =>
-    and(eq(users.orgId, orgId), gt(sessions.expiresAt, new Date()), gt(sessions.lastSeenAt, new Date(Date.now() - IDLE_MS)));
+  private readonly open = async (orgId: string) =>
+    and(eq(users.orgId, orgId), gt(sessions.expiresAt, new Date()), gt(sessions.lastSeenAt, new Date(Date.now() - (await idleMinutesOf(this.db, orgId)) * 60_000)));
 
   @Get()
   @Permission('users.manage')
@@ -20,7 +20,7 @@ export class SessionsController {
       .select({ id: sessions.id, email: users.email, name: users.displayName, createdAt: sessions.createdAt, lastSeenAt: sessions.lastSeenAt, userAgent: sessions.userAgent, tokenHash: sessions.tokenHash })
       .from(sessions)
       .innerJoin(users, eq(users.id, sessions.userId))
-      .where(this.open(session.orgId))
+      .where(await this.open(session.orgId))
       .orderBy(asc(users.email), asc(sessions.createdAt));
     return rows.map(({ tokenHash, ...row }) => ({ ...row, current: tokenHash === session.tokenHash }));
   }
