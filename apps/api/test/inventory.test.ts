@@ -268,6 +268,23 @@ describe('reading Active Directory automatically', () => {
     expect(JSON.stringify(await sql('select * from audit_events'))).not.toContain('not-a-real-password');
   });
 
+  it('is read again when a report is asked for, so the report is of the systems as they are now', async () => {
+    answer = async () => [computer('REPORT-1')];
+    expect((await admin.call('GET', '/api/inventory/assets?q=report-1')).body.total).toBe(0);
+    expect((await admin.call('POST', '/api/inventory/report-runs', { send: false })).status).toBe(202);
+    const [queued] = (await admin.call('GET', '/api/inventory/report-runs')).body as { id: string }[];
+    const [org] = await database.db.select().from(organizations);
+    await job.run({ db: database.db, orgId: org!.id, secrets: new SecretStore(database.db, platform.config.APP_MASTER_KEY), sendMail: async () => true }, { report: queued!.id, send: false }, 'test');
+    expect((await admin.call('GET', '/api/inventory/assets?q=report-1')).body.total).toBe(1);
+    // A system that does not answer keeps its earlier data and does not stop the report.
+    answer = async () => { throw new DirectoryError('The server has rejected the client credentials.'); };
+    await admin.call('POST', '/api/inventory/report-runs', { send: false });
+    const [again] = (await admin.call('GET', '/api/inventory/report-runs')).body as { id: string }[];
+    await job.run({ db: database.db, orgId: org!.id, secrets: new SecretStore(database.db, platform.config.APP_MASTER_KEY), sendMail: async () => true }, { report: again!.id, send: false }, 'test');
+    expect((await admin.call('GET', '/api/inventory/assets?q=report-1')).body.total).toBe(1);
+    expect((await current()).automatic).toMatchObject({ state: 'failed' });
+  });
+
   it('forgets the password when the account or server changes', async () => {
     const settings = (await admin.call('GET', base)).body.settings;
     await admin.call('PUT', base, { ...settings, server: 'dc2.example.test' });
