@@ -84,6 +84,10 @@ export interface AlertSettings { emailEnabled: boolean; recipients: string[] }
 export const ALERT_SETTINGS_KEY = 'platform.alerts';
 export const readAlertSettings = async (db: Pick<Db, 'select'>, orgId: string): Promise<AlertSettings> => ({ emailEnabled: false, recipients: [], ...(await readSetting<Partial<AlertSettings>>(db, orgId, ALERT_SETTINGS_KEY)) });
 
+/** What the mail server did the last time the platform tried to send, kept so a failure is not forgotten. */
+export interface MailOutcome { ok: boolean; at: string; error: string | null }
+export const MAIL_OUTCOME_KEY = 'smtp.lastSend';
+
 export interface Probes {
   now: Date;
   /** Free and total bytes of the data folder's disk, or null if it cannot be read. */
@@ -121,6 +125,10 @@ export async function evaluateAlerts(db: Db, orgId: string, probes: Probes): Pro
   if (probes.disk && probes.disk.total > 0) {
     const free = probes.disk.free / probes.disk.total;
     if (free < 0.1) await raise({ key: 'system.disk', severity: free < 0.05 ? 'critical' : 'warning', title: 'The data disk is almost full', action: 'Free space or move the data folder: backups and the database need room.', detail: { freePercent: Math.round(free * 100), freeBytes: probes.disk.free } });
+  }
+  const mail = await readSetting<MailOutcome>(db, orgId, MAIL_OUTCOME_KEY);
+  if (mail && !mail.ok && probes.now.getTime() - Date.parse(mail.at) < 24 * 3_600_000) {
+    await raise({ key: 'system.mail', severity: 'warning', title: 'The last email could not be sent', action: 'Check the mail settings and send a test message.', detail: { reason: (mail.error ?? '').slice(0, 200) } });
   }
   const since = new Date(probes.now.getTime() - 15 * 60_000);
   const [failed] = await db.select({ total: count() }).from(auditEvents).where(and(eq(auditEvents.orgId, orgId), eq(auditEvents.action, 'auth.login.failed'), gt(auditEvents.at, since)));

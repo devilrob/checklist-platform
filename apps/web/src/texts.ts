@@ -42,6 +42,10 @@ export const en = {
   updateHistory: {
     title: 'Update history', none: 'No update has been made yet.', state: { running: 'running', done: 'done', failed: 'failed' }, older: 'Older than (days)', all: 'All', clean: 'Clean up', confirmClean: 'Remove these entries from the history? Backups are not touched.', reconcile: 'Close stalled updates', removed: '{{count}} entries removed.',
   },
+  health: {
+    title: 'System health', state: { healthy: 'working', degraded: 'needs attention', unhealthy: 'not working', unknown: 'not known yet' },
+    names: { platform: 'Platform', database: 'Database', worker: 'Background worker', backups: 'Backups', mail: 'Email', disk: 'Disk', modules: 'Modules' },
+  },
   twoFactor: {
     title: 'Authenticator app', on: 'Two-step verification is on for your account.', off: 'Two-step verification is off.', help: 'Sign-in will also ask for a six-digit code from an authenticator app on your phone.', password: 'Your password', start: 'Set up', scan: 'Scan this code with the app, then type the six digits it shows.', qr: 'Code to scan', secret: 'Or type this key into the app', code: 'Six-digit code', enable: 'Turn on', disable: 'Turn off',
     clear: 'Reset two-step', confirmClear: 'Reset the two-step verification of {{name}}? They will set it up again at their next sign-in.',
@@ -141,6 +145,10 @@ export const es: typeof en = {
   },
   updateHistory: {
     title: 'Historial de actualizaciones', none: 'Aún no se ha hecho ninguna actualización.', state: { running: 'en curso', done: 'hecha', failed: 'fallida' }, older: 'Más viejas de (días)', all: 'Todas', clean: 'Limpiar', confirmClean: '¿Quitar estas entradas del historial? Las copias de seguridad no se tocan.', reconcile: 'Cerrar actualizaciones atascadas', removed: '{{count}} entradas quitadas.',
+  },
+  health: {
+    title: 'Salud del sistema', state: { healthy: 'funciona', degraded: 'requiere atención', unhealthy: 'no funciona', unknown: 'aún no se sabe' },
+    names: { platform: 'Plataforma', database: 'Base de datos', worker: 'Proceso en segundo plano', backups: 'Copias de seguridad', mail: 'Correo', disk: 'Disco', modules: 'Módulos' },
   },
   twoFactor: {
     title: 'App de autenticación', on: 'La verificación en dos pasos está activada en tu cuenta.', off: 'La verificación en dos pasos está desactivada.', help: 'Al entrar también se pedirá un código de seis dígitos de una app de autenticación en tu teléfono.', password: 'Tu contraseña', start: 'Configurar', scan: 'Escanea este código con la app y escribe los seis dígitos que muestra.', qr: 'Código para escanear', secret: 'O escribe esta clave en la app', code: 'Código de seis dígitos', enable: 'Activar', disable: 'Desactivar',
