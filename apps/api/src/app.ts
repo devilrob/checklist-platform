@@ -13,6 +13,7 @@ import { startJobs } from '@platform/jobs';
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { canonicalAddress, policyFor, RateLimiter } from './rate-limits.js';
 import { BACKUPS, CONFIG, DIRECTORY_LOGIN } from './context.js';
 import { backup } from '@platform/ops';
 import { join } from 'node:path';
@@ -96,6 +97,16 @@ export async function createApp(config: Config, options: { directoryLogin?: Dire
   server.addHook('onRequest', async (request, reply) => {
     void reply.header('x-request-id', request.id);
   });
+  if (config.RATE_LIMITS === 'on') {
+    const limiter = new RateLimiter();
+    server.addHook('onRequest', async (request, reply) => {
+      const policy = policyFor(request.method, request.url, request.headers['content-type']);
+      const wait = policy ? limiter.hit(policy, canonicalAddress(request.ip)) : 0;
+      if (!policy || wait === 0) return;
+      logger.warn({ requestId: request.id, policy, path: request.url.split('?')[0] }, 'rate limit hit');
+      void reply.header('retry-after', String(wait)).status(429).send({ error: 'rate_limited', policy, requestId: request.id });
+    });
+  }
   server.addHook('onResponse', async (request, reply) => {
     // The path only: query strings can carry what people searched for.
     logger.info({ requestId: request.id, method: request.method, path: request.url.split('?')[0], status: reply.statusCode }, 'request');

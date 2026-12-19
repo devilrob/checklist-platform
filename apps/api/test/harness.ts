@@ -19,6 +19,8 @@ export async function startPlatform(options: Parameters<typeof createApp>[1] = {
     APP_MASTER_KEY: randomBytes(32).toString('base64'),
     DATA_DIR: join(directory, 'data'),
     UPDATE_SOURCE: join(directory, 'updates'),
+    // Tests send far more requests from one address than a person would; the limits have their own test.
+    RATE_LIMITS: 'off',
     ...env,
   });
   const running = await createApp(config, options);
