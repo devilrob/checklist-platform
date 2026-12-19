@@ -217,12 +217,12 @@ describe('activity, preview and file import', () => {
   it('imports a CSV, a JSON and a ZIP, keeping the PIN and saying why a row was left out', async () => {
     const csv = [
       'name,emailaddress,pin,networkname,department',
-      'Cara Csv,cara@example.com,4711,example.com\\cara,Accounting',
+      'Cara Csv,cara@example.com,47119,example.com\\cara,Accounting',
       'No Pin,nopin@example.com,,example.com\\nopin,Accounting',
       'Bad Pin,badpin@example.com,12,example.com\\badpin,Accounting',
-      'Cara Again,cara@example.com,4712,example.com\\cara2,Accounting',
-      'Same Pin,samepin@example.com,4711,example.com\\samepin,Accounting',
-      'No Dept,nodept@example.com,4713,example.com\\nodept,',
+      'Cara Again,cara@example.com,47120,example.com\\cara2,Accounting',
+      'Same Pin,samepin@example.com,47119,example.com\\samepin,Accounting',
+      'No Dept,nodept@example.com,47131,example.com\\nodept,',
     ].join('\n');
     const result = (await admin.upload('/api/printers/import?domain=example.com', 'people.csv', Buffer.from(csv))).body;
     expect(result).toMatchObject({ kind: 'csv', rows: 6, created: 1 });
@@ -231,7 +231,7 @@ describe('activity, preview and file import', () => {
     ]);
     const cara = ((await admin.call('GET', '/api/printers/users?q=cara')).body.items as { id: string; username: string; domain: string }[])[0]!;
     expect(cara).toMatchObject({ username: 'cara', domain: 'example.com' });
-    expect(await pinOf(cara.id)).toBe('4711');
+    expect(await pinOf(cara.id)).toBe('47119');
 
     const json = JSON.stringify({ 'example.com': { jane: { name: 'Jane Json', pin: '5521', department: 'Accounting', email: 'jane@example.com' } } });
     expect((await admin.upload('/api/printers/import', 'people.json', Buffer.from(json))).body).toMatchObject({ kind: 'json', created: 1 });
