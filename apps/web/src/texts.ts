@@ -27,6 +27,7 @@ export const en = {
     reason: { invalid_credentials: 'The lookup account or its password was refused.', unreachable: 'The directory could not be reached.', account_disabled: 'The account is disabled.', account_locked: 'The account is locked.', password_expired: 'The password has expired.', account_expired: 'The account has expired.', not_authorized: 'The account is not allowed.' },
   },
   backups: {
+    restore: 'Restore', restoreAsked: 'Asked. The current data is saved first, then the backup is restored.', confirmRestore: 'Restore {{name}}? The data is replaced by the backup; the current data is saved first and everyone must sign in again.',
     title: 'Backups and retention', notConfigured: 'Backups are not set up on this server (PG_BIN is empty).', schedule: 'Scheduled backup', last: 'Last successful backup: {{when}}.', failed: 'The last try ({{when}}) failed: {{error}}',
     enabled: 'Make a backup every day', hour: 'From this hour (server time)', keep: 'Scheduled backups to keep', extra: 'Extra folder (optional)', extraHint: 'Each backup is also copied there, for example to a network share.',
     files: 'Backups', create: 'Make a backup now', name: 'File', size: 'Size', date: 'Made', delete: 'Delete', confirmDelete: 'Delete {{name}}? It cannot be recovered.',
@@ -48,6 +49,9 @@ export const en = {
   },
   sessions: {
     title: 'Open sessions', device: 'Device', since: 'Signed in', lastSeen: 'Last activity', you: 'This is you', close: 'Sign out', closeOthers: 'Sign out everyone else', confirm: 'Sign out {{name}}?', confirmAll: 'Sign out everyone except you?', closed: 'Session closed.', closedMany: '{{count}} sessions closed.',
+  },
+  system: {
+    title: 'This installation', version: 'Version', commit: 'Commit', built: 'Built', uptime: 'Running for', memory: 'Memory', asked: 'Asked. The updater is doing it; this page may be unavailable for a minute.', restart: 'Restart the service', confirmRestart: 'Restart the application? People will be signed out of nothing, but the page is unavailable for a moment.', rollback: 'Go back to {{version}}', rollbackShort: 'Go back', confirmRollback: 'Go back to version {{version}}? The data returns to how it was before the last update, and what was done since is kept in a copy.', noRollback: 'No previous version', noUpdater: 'The updater service is not running, so restarting and going back are not available.',
   },
   twoFactor: {
     title: 'Authenticator app', on: 'Two-step verification is on for your account.', off: 'Two-step verification is off.', help: 'Sign-in will also ask for a six-digit code from an authenticator app on your phone.', password: 'Your password', start: 'Set up', scan: 'Scan this code with the app, then type the six digits it shows.', qr: 'Code to scan', secret: 'Or type this key into the app', code: 'Six-digit code', enable: 'Turn on', disable: 'Turn off',
@@ -134,6 +138,7 @@ export const es: typeof en = {
     reason: { invalid_credentials: 'Se rechazó la cuenta de consulta o su contraseña.', unreachable: 'No se pudo llegar al directorio.', account_disabled: 'La cuenta está deshabilitada.', account_locked: 'La cuenta está bloqueada.', password_expired: 'La contraseña expiró.', account_expired: 'La cuenta expiró.', not_authorized: 'La cuenta no tiene permiso.' },
   },
   backups: {
+    restore: 'Restaurar', restoreAsked: 'Pedido. Primero se guardan los datos actuales y luego se restaura la copia.', confirmRestore: '¿Restaurar {{name}}? Los datos se reemplazan por la copia; antes se guardan los actuales y todos deberán entrar de nuevo.',
     title: 'Copias de seguridad y retención', notConfigured: 'Las copias no están configuradas en este servidor (PG_BIN vacío).', schedule: 'Copia programada', last: 'Última copia correcta: {{when}}.', failed: 'El último intento ({{when}}) falló: {{error}}',
     enabled: 'Hacer una copia cada día', hour: 'A partir de esta hora (del servidor)', keep: 'Copias programadas que se conservan', extra: 'Carpeta extra (opcional)', extraHint: 'Cada copia también se copia ahí, por ejemplo a un recurso de red.',
     files: 'Copias', create: 'Hacer una copia ahora', name: 'Archivo', size: 'Tamaño', date: 'Hecha', delete: 'Borrar', confirmDelete: '¿Borrar {{name}}? No se puede recuperar.',
@@ -155,6 +160,9 @@ export const es: typeof en = {
   },
   sessions: {
     title: 'Sesiones abiertas', device: 'Dispositivo', since: 'Entró', lastSeen: 'Última actividad', you: 'Eres tú', close: 'Cerrar sesión', closeOthers: 'Cerrar la sesión de todos los demás', confirm: '¿Cerrar la sesión de {{name}}?', confirmAll: '¿Cerrar la sesión de todos menos la tuya?', closed: 'Sesión cerrada.', closedMany: '{{count}} sesiones cerradas.',
+  },
+  system: {
+    title: 'Esta instalación', version: 'Versión', commit: 'Commit', built: 'Compilada', uptime: 'Funcionando desde hace', memory: 'Memoria', asked: 'Pedido. El actualizador lo está haciendo; esta página puede no responder un minuto.', restart: 'Reiniciar el servicio', confirmRestart: '¿Reiniciar la aplicación? Nadie pierde su sesión, pero la página no responde un momento.', rollback: 'Volver a {{version}}', rollbackShort: 'Volver', confirmRollback: '¿Volver a la versión {{version}}? Los datos regresan a como estaban antes de la última actualización, y lo hecho desde entonces queda en una copia.', noRollback: 'No hay versión anterior', noUpdater: 'El servicio actualizador no está en marcha, así que no se puede reiniciar ni volver atrás.',
   },
   twoFactor: {
     title: 'App de autenticación', on: 'La verificación en dos pasos está activada en tu cuenta.', off: 'La verificación en dos pasos está desactivada.', help: 'Al entrar también se pedirá un código de seis dígitos de una app de autenticación en tu teléfono.', password: 'Tu contraseña', start: 'Configurar', scan: 'Escanea este código con la app y escribe los seis dígitos que muestra.', qr: 'Código para escanear', secret: 'O escribe esta clave en la app', code: 'Código de seis dígitos', enable: 'Activar', disable: 'Desactivar',

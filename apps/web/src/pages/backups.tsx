@@ -1,4 +1,4 @@
-import { api, Button, Card, Confirm, Field, Notice, Page, Select } from '@platform/ui';
+import { api, Button, Card, Confirm, Field, Notice, Page, Select, useToast } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ErrorNotice, onSubmit } from '../forms.js';
@@ -26,6 +26,8 @@ export function BackupsPage() {
     onSuccess: refresh,
   });
   const create = useMutation({ mutationFn: () => api('POST', '/api/system/backups'), onSuccess: refresh });
+  const toast = useToast();
+  const restore = useMutation({ mutationFn: (name: string) => api('POST', '/api/system/backups/restore', { backup: name }), onSuccess: () => toast('info', t('backups.restoreAsked')) });
   const remove = useMutation({ mutationFn: (name: string) => api('DELETE', `/api/system/backups/${encodeURIComponent(name)}`), onSuccess: refresh });
   const keep = useMutation({ mutationFn: (values: Record<string, string>) => api('PUT', '/api/system/retention', { auditDays: Number(values.auditDays) }), onSuccess: refresh });
   const preview = useMutation({ mutationFn: (dryRun: boolean) => api<Preview>('POST', '/api/system/retention/run', { dryRun }), onSuccess: refresh });
@@ -61,7 +63,9 @@ export function BackupsPage() {
                 {data.files.map((file) => (
                   <tr key={file.name}>
                     <td>{file.name}</td><td>{megabytes(file.bytes)}</td><td>{when(file.createdAt)}</td>
-                    <td><Confirm trigger={t('backups.delete')} title={t('backups.confirmDelete', { name: file.name })} confirm={t('backups.delete')} cancel={t('common.cancel')} onConfirm={() => remove.mutate(file.name)} /></td>
+                    <td>
+                      <Confirm trigger={t('backups.restore')} title={t('backups.confirmRestore', { name: file.name })} confirm={t('backups.restore')} cancel={t('common.cancel')} onConfirm={() => restore.mutate(file.name)} />{' '}
+                      <Confirm trigger={t('backups.delete')} title={t('backups.confirmDelete', { name: file.name })} confirm={t('backups.delete')} cancel={t('common.cancel')} onConfirm={() => remove.mutate(file.name)} /></td>
                   </tr>
                 ))}
               </tbody>

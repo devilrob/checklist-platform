@@ -272,7 +272,7 @@ describe('system status', () => {
       const queued = await admin.call('POST', '/api/system/updates/install');
       expect([queued.status, queued.body]).toEqual([202, { queued: true, id: expect.any(String) }]);
       // The request names nobody's version or path: only who asked.
-      expect(JSON.parse(await readFile(files.request, 'utf8'))).toEqual({ id: expect.any(String), requestedBy: 'admin@example.com', requestedAt: expect.any(String) });
+      expect(JSON.parse(await readFile(files.request, 'utf8'))).toEqual({ id: expect.any(String), action: 'update', requestedBy: 'admin@example.com', requestedAt: expect.any(String) });
       expect((await admin.call('POST', '/api/system/updates/install')).status).toBe(409);
       const audit = (await admin.call('GET', '/api/audit')).body as { items?: { action: string }[] };
       expect(JSON.stringify(audit)).toContain('system.update.requested');

@@ -3,8 +3,17 @@ import { link, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/prom
 import { join } from 'node:path';
 import { readState, type Report } from './installation.js';
 
+/** What the updater can be asked to do. A request never carries a version, path or address; a restore names a backup the updater itself lists. */
+export type UpdateAction = 'update' | 'rollback' | 'restore' | 'restart';
+export interface Job {
+  action: UpdateAction;
+  /** For `restore`: the file name of one of this installation's backups. */
+  backup?: string;
+}
+
 export interface UpdateStatus {
   id: string;
+  action?: UpdateAction;
   state: 'running' | 'done' | 'failed';
   requestedBy: string;
   from: string | null;
@@ -18,6 +27,8 @@ export interface UpdateStatus {
 
 interface UpdateRequest {
   id: string;
+  action?: UpdateAction;
+  backup?: string;
   requestedBy: string;
   requestedAt: string;
 }
@@ -61,13 +72,18 @@ async function readJson<T>(file: string): Promise<T | null> {
 
 export const readUpdateStatus = (dataDir: string) => readJson<UpdateStatus>(updatePaths(dataDir).status);
 
+/** What the updater says about the installation: the version it runs and the one a rollback would return to. */
+export async function readUpdaterInfo(dataDir: string): Promise<{ current?: string; previous?: string | null }> {
+  return (await readJson<{ current?: string; previous?: string | null }>(updatePaths(dataDir).heartbeat)) ?? {};
+}
+
 export async function updaterAlive(dataDir: string, now = Date.now()): Promise<boolean> {
   const beat = await readJson<{ at?: string }>(updatePaths(dataDir).heartbeat);
   return Boolean(beat?.at) && now - Date.parse(beat!.at!) < ALIVE_MS;
 }
 
 /** The application asks; the updater decides what to install. The request carries no version, path or address. */
-export async function requestUpdate(dataDir: string, requestedBy: string, now = new Date()): Promise<{ id: string } | 'busy'> {
+export async function requestUpdate(dataDir: string, requestedBy: string, now = new Date(), job: Job = { action: 'update' }): Promise<{ id: string } | 'busy'> {
   const files = updatePaths(dataDir);
   await mkdir(files.dir, { recursive: true });
   const status = await readUpdateStatus(dataDir);
@@ -80,7 +96,7 @@ export async function requestUpdate(dataDir: string, requestedBy: string, now = 
   // Written whole first, then linked into place: the name is taken by one caller only and is never seen half written.
   const partial = `${files.request}.${randomUUID()}.partial`;
   const id = randomUUID();
-  await writeFile(partial, JSON.stringify({ id, requestedBy, requestedAt: now.toISOString() } satisfies UpdateRequest));
+  await writeFile(partial, JSON.stringify({ id, requestedBy, requestedAt: now.toISOString(), action: job.action, ...(job.backup ? { backup: job.backup } : {}) } satisfies UpdateRequest));
   try {
     await link(partial, files.request);
   } catch (error) {
@@ -101,7 +117,7 @@ export interface Outcome {
 
 /** Looks for one request and carries it out. Returns what happened. */
 export async function handleRequest(
-  root: string, dataDir: string, perform: (report: Report) => Promise<Outcome>, now = new Date(),
+  root: string, dataDir: string, perform: (report: Report, job: Job) => Promise<Outcome>, now = new Date(),
 ): Promise<'none' | 'handled' | 'restart'> {
   const files = updatePaths(dataDir);
   const request = await readJson<UpdateRequest>(files.request);
@@ -110,7 +126,7 @@ export async function handleRequest(
   await rm(files.request, { force: true });
   if (typeof request.id !== 'string' || typeof request.requestedBy !== 'string' || now.getTime() - Date.parse(request.requestedAt) > REQUEST_LIFE_MS) return 'handled';
   const status: UpdateStatus = {
-    id: request.id, state: 'running', requestedBy: request.requestedBy, from: (await readState(root))?.version ?? null, to: null,
+    id: request.id, action: request.action ?? 'update', state: 'running', requestedBy: request.requestedBy, from: (await readState(root))?.version ?? null, to: null,
     startedAt: now.toISOString(), finishedAt: null, steps: [], error: null,
   };
   await writeJson(files.status, status);
@@ -122,7 +138,7 @@ export async function handleRequest(
     void save();
   };
   try {
-    const outcome = await perform(report);
+    const outcome = await perform(report, { action: request.action ?? 'update', ...(request.backup ? { backup: request.backup } : {}) });
     status.state = 'done';
     status.to = outcome.to ?? status.from;
     status.finishedAt = new Date().toISOString();
@@ -139,8 +155,8 @@ export async function handleRequest(
 
 /** The service: reports in, and looks for a request, every few seconds until told to stop. */
 export async function runUpdater(
-  root: string, dataDir: string, perform: (report: Report) => Promise<Outcome>,
-  options: { intervalMs?: number; signal?: AbortSignal; onRestart?: () => void } = {},
+  root: string, dataDir: string, perform: (report: Report, job: Job) => Promise<Outcome>,
+  options: { intervalMs?: number; signal?: AbortSignal; onRestart?: () => void; describe?: () => Promise<Record<string, unknown>> } = {},
 ): Promise<void> {
   const files = updatePaths(dataDir);
   await mkdir(files.dir, { recursive: true });
@@ -150,7 +166,7 @@ export async function runUpdater(
     await writeJson(files.status, { ...left, state: 'failed', finishedAt: new Date().toISOString(), error: 'interrupted' } satisfies UpdateStatus);
   }
   // Reports in on its own clock: a long update must not look like a stopped service.
-  const beat = () => writeJson(files.heartbeat, { at: new Date().toISOString() }).catch(() => undefined);
+  const beat = async () => writeJson(files.heartbeat, { ...(await options.describe?.().catch(() => ({}))), at: new Date().toISOString() }).catch(() => undefined);
   await beat();
   const timer = setInterval(() => void beat(), Math.min(options.intervalMs ?? 5000, 5000));
   try {

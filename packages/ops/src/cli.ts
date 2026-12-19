@@ -3,12 +3,12 @@ import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { Writable } from 'node:stream';
 import { parseArgs } from 'node:util';
-import { backup } from './backup.js';
+import { backup, listBackups } from './backup.js';
 import { health, install, paths, readServerSettings, readState, restoreBackup, rollback, update } from './installation.js';
 import { run } from './run.js';
 import { existsSync } from 'node:fs';
 import { readFile, rm } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { basename, dirname } from 'node:path';
 import { bundledLayout, removeDatabaseService, updateDatabase } from './postgres.js';
 import { runUpdater } from './updater.js';
 import { type Ask, findPostgres, setup } from './setup.js';
@@ -178,14 +178,37 @@ async function main() {
       process.on('SIGINT', () => controller.abort());
       // The same folder the application uses: its DATA_DIR, relative to the installation folder like the service's working directory.
       const dataDir = resolve(root, (await readServerSettings(root)).DATA_DIR || 'data');
-      await runUpdater(root, dataDir, async (say) => {
+      await runUpdater(root, dataDir, async (say, job) => {
+        if (job.action === 'restart') {
+          await services.stop();
+          await services.start();
+          return { to: null, restart: false };
+        }
+        if (job.action === 'rollback') {
+          await rollback(root, services, say);
+          return { to: (await readState(root))?.version ?? null, restart: true };
+        }
+        if (job.action === 'restore') {
+          // Only a backup this installation made, found by name: no path comes from the request.
+          const file = (await listBackups(join(dataDir, 'backups'))).find((entry) => basename(entry.file) === job.backup);
+          if (!file) throw new Error('That backup does not exist');
+          await restoreBackup(root, file.file, services, say);
+          return { to: null, restart: false };
+        }
         const check = await updateFromGithub(root, services, say);
         if (existsSync(bundledLayout(root).data)) {
           // The application is already updated; a PostgreSQL step that cannot be done is reported, not mistaken for a failed update.
           await updateDatabase(root, services, say).catch((error: Error) => say(`PostgreSQL was not updated: ${error.message}`));
         }
         return { to: check.newer ? check.release!.version : null, restart: check.newer };
-      }, { signal: controller.signal, onRestart: () => { process.exitCode = 3; } });
+      }, {
+        signal: controller.signal,
+        onRestart: () => { process.exitCode = 3; },
+        describe: async () => {
+          const state = await readState(root);
+          return { current: state?.version, previous: state?.previous?.version ?? null };
+        },
+      });
       return;
     }
     case 'update-database':

@@ -40,6 +40,11 @@ export async function buildRelease({ version, out, privateKey, winsw, pgsql, rep
   );
   const manifest = join(stage, 'app', 'node_modules', '@platform', 'api', 'package.json');
   await writeFile(manifest, JSON.stringify({ ...JSON.parse(await readFile(manifest, 'utf8')), version }, null, 2));
+  // Which build this is, so that a person can say it and a screen can show it. Written only by the release build.
+  const git = async (...args) => (await run('git', args, { cwd: repository })).trim();
+  await writeFile(join(stage, 'app', 'node_modules', '@platform', 'api', 'build.json'), JSON.stringify({
+    version, build: process.env.GITHUB_RUN_NUMBER ?? null, commit: await git('rev-parse', 'HEAD'), branch: await git('rev-parse', '--abbrev-ref', 'HEAD'), date: new Date().toISOString(),
+  }, null, 2));
   await copyFile(process.execPath, join(stage, 'node', 'node.exe'));
   await copyFile(winsw, join(stage, 'service', 'WinSW-x64.exe'));
   await writeFile(join(stage, 'platform.cmd'), '@"%~dp0node\\node.exe" "%~dp0app\\node_modules\\@platform\\ops\\dist\\cli.js" %*\r\n');

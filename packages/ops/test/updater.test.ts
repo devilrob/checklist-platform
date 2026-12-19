@@ -25,7 +25,7 @@ describe('asking for an update', () => {
   it('queues one request at a time and carries no version or path', async () => {
     expect(await requestUpdate(data, 'ana@example.com')).toEqual({ id: expect.any(String) });
     expect(await requestUpdate(data, 'ana@example.com')).toBe('busy');
-    expect(Object.keys(JSON.parse(await readFile(updatePaths(data).request, 'utf8'))).sort()).toEqual(['id', 'requestedAt', 'requestedBy']);
+    expect(Object.keys(JSON.parse(await readFile(updatePaths(data).request, 'utf8'))).sort()).toEqual(['action', 'id', 'requestedAt', 'requestedBy']);
     await rm(updatePaths(data).dir, { recursive: true, force: true });
   });
 

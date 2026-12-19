@@ -69,6 +69,7 @@ export const backupScheduleSchema = z.object({
 export const alertSettingsSchema = z
   .object({ emailEnabled: z.boolean(), recipients: z.array(email).max(20) })
   .refine((value) => !value.emailEnabled || value.recipients.length > 0, { message: 'recipients_required' });
+export const restoreSchema = z.object({ backup: z.string().regex(/^[\w.-]{1,120}\.dump$/) });
 export const historyCleanupSchema = z.object({ olderThanDays: z.union([z.literal(30), z.literal(90), z.literal(180)]).nullable() });
 export const retentionSchema = z.object({ auditDays: z.number().int().min(30).max(3650) });
 export const retentionRunSchema = z.object({ dryRun: z.boolean().default(true) });
