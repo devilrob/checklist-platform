@@ -1,5 +1,5 @@
 import type { Me, NavGroup } from '@platform/contracts';
-import { api, Button, Icon } from '@platform/ui';
+import { api, Button, Icon, type IconName } from '@platform/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useRouterState } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
@@ -8,6 +8,13 @@ import { webModules } from './modules.js';
 import { Logo, useBranding } from './pages/branding.js';
 
 const GROUPS: NavGroup[] = ['home', 'operations', 'communications', 'users', 'assets', 'knowledge', 'reports', 'configuration'];
+
+/** The icon of an entry; entries without their own fall back to the icon of their group. */
+const ENTRY_ICONS: Record<string, IconName> = {
+  '/network': 'network', '/inspections': 'inspections', '/notifications': 'bell', '/provisioning': 'userPlus', '/printers': 'printer', '/inventory': 'assets',
+  '/reports/audit': 'reports', '/configuration/company': 'company', '/configuration/mail': 'communications', '/configuration/security': 'shield',
+  '/configuration/accounts': 'users', '/configuration/groups': 'users', '/configuration/modules': 'modules', '/configuration/backups': 'backup', '/configuration/status': 'pulse',
+};
 
 export interface NavItem {
   group: NavGroup;
@@ -28,6 +35,8 @@ const coreNav: NavItem[] = [
   { group: 'configuration', path: '/configuration/backups', labelKey: 'nav.backups', permission: 'settings.manage' },
   { group: 'configuration', path: '/configuration/status', labelKey: 'nav.status', permission: 'settings.manage' },
 ];
+
+const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]!.toUpperCase()).join('') || '?';
 
 export function Shell({ me }: { me: Me }) {
   const { t, i18n } = useTranslation();
@@ -83,7 +92,7 @@ export function Shell({ me }: { me: Me }) {
                       activeProps={{ className: 'bg-slate-100 font-semibold dark:bg-slate-800' }}
                       activeOptions={{ exact: true }}
                     >
-                      <Icon name={group} />
+                      <Icon name={ENTRY_ICONS[item.path] ?? group} />
                       {t(item.labelKey)}
                     </Link>
                   ))}
@@ -91,14 +100,18 @@ export function Shell({ me }: { me: Me }) {
               );
             })}
           </nav>
-          <div className="mt-4 space-y-2 border-t border-slate-200 pt-3 text-sm dark:border-slate-800">
-            <p className="truncate">{me.displayName}</p>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" onClick={switchLanguage}><Icon name="language" />{t('nav.language')}</Button>
-              <Button variant="secondary" onClick={switchTheme}><Icon name="theme" />{t('nav.theme')}</Button>
-              <Button variant="secondary" onClick={() => void signOut()}><Icon name="signOut" />{t('nav.signOut')}</Button>
+          <details className="group relative mt-4 border-t border-slate-200 pt-3 text-sm dark:border-slate-800">
+            <summary className="flex cursor-pointer list-none items-center gap-2 rounded-md p-1 hover:bg-slate-100 dark:hover:bg-slate-800">
+              <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-100 text-xs font-bold text-blue-900 dark:bg-blue-950 dark:text-blue-100">{initials(me.displayName)}</span>
+              <span className="min-w-0 flex-1 truncate font-medium">{me.displayName}</span>
+              <span aria-hidden="true">▾</span>
+            </summary>
+            <div className="mt-1 space-y-1">
+              <Button variant="secondary" className="w-full justify-start" onClick={switchLanguage}><Icon name="language" />{t('nav.language')}</Button>
+              <Button variant="secondary" className="w-full justify-start" onClick={switchTheme}><Icon name="theme" />{t('nav.theme')}</Button>
+              <Button variant="secondary" className="w-full justify-start" onClick={() => void signOut()}><Icon name="signOut" />{t('nav.signOut')}</Button>
             </div>
-          </div>
+          </details>
         </div>
       </header>
       <main id="content" className="min-w-0 p-4">

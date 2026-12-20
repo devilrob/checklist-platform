@@ -1,15 +1,25 @@
 import { exportWarnings } from '../export-warnings.js';
-import { api, Button, Card, Field, Notice, Page, Select, Table, upload } from '@platform/ui';
+import { api, Badge, Button, Card, Field, Notice, Page, Select, Table, upload } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Asset, type AssetPage, EXPECTED_COLUMNS, type ExpectedColumn, ISSUES, type Issue, SOURCES, type SnapshotInfo, type SourceKey, type SourceRecord, type SourceStatus } from '../model.js';
-import { ReportRuns } from './reports.js';
+import { ReportRuns, useAskReport } from './reports.js';
 import { Problem, ReportLink, Tabs, when } from './common.js';
 
 const SOURCE_FIELDS = ['fqdn', 'os', 'osVersion', 'ips', 'lastSeen', 'user', 'type', 'model', 'manufacturer', 'serial', 'assetTag'] as const;
 
-function Source({ status, canUpload }: { status: SourceStatus; canUpload: boolean }) {
+type SourceState = 'ok' | 'failed' | 'empty' | 'stale';
+
+/** One word for how fresh a source is: an error, nothing loaded and old data all need attention. */
+export function stateOf(status: SourceStatus): SourceState {
+  if (status.automatic?.state === 'failed') return 'failed';
+  if (!status.current) return 'empty';
+  return status.stale ? 'stale' : 'ok';
+}
+const TONES = { ok: 'ok', failed: 'bad', empty: 'neutral', stale: 'warn' } as const;
+
+function Source({ status, canUpload, canRead }: { status: SourceStatus; canUpload: boolean; canRead: boolean }) {
   const { t, i18n } = useTranslation();
   const queries = useQueryClient();
   const [done, setDone] = useState(false);
@@ -20,46 +30,76 @@ function Source({ status, canUpload }: { status: SourceStatus; canUpload: boolea
     onSuccess: () => { setDone(true); refresh(); },
   });
   const remove = useMutation({ mutationFn: (id: string) => api('DELETE', `/api/inventory/snapshots/${id}`), onSuccess: () => { setRemoving(false); refresh(); } });
+  const read = useMutation({ mutationFn: () => api('POST', `/api/inventory/connectors/${status.source}/run`, {}), onSuccess: refresh });
   const current = status.current;
+  const state = stateOf(status);
+  const queued = status.automatic?.state === 'queued';
   return (
-    <Card title={t(`inventory.sources.${status.source}`)}>
+    <section className="flex min-h-40 flex-col gap-2 rounded-lg border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-semibold">{t(`inventory.sources.${status.source}`)}</h3>
+        <Badge tone={TONES[state]}>{t(`inventory.state.${state}`)}</Badge>
+      </div>
       {current ? (
         <>
-          <p>{t('inventory.fileInfo', { name: current.fileName, kept: current.kept, rows: current.rowsRead })}</p>
+          <p className="text-sm">{t('inventory.fileInfo', { name: current.fileName, kept: current.kept, rows: current.rowsRead })}</p>
           <p className="text-sm opacity-80">{t('inventory.uploadedAt', { when: when(current.at, i18n.language), who: current.uploadedBy === 'automatic' ? t('inventory.connector.automatic') : current.uploadedBy })}</p>
           {status.stale && <p className="text-sm font-medium">{t('inventory.stale', { days: status.staleDays })}</p>}
           {current.warnings.map((warning) => (
             <p key={warning} className="text-sm">{t(`inventory.warnings.${warning}`, { count: warning === 'rows_without_name' ? current.dropped : current.repeated })}</p>
           ))}
         </>
-      ) : <p>{t('inventory.neverUploaded')}</p>}
-      {status.automatic?.state === 'failed' && <Notice tone="error">{t('inventory.connector.failed', { when: when(status.automatic.at, i18n.language), reason: t(`inventory.errors.${status.automatic.error}`, { defaultValue: status.automatic.error }) })}</Notice>}
-      {status.automatic !== undefined && <p className="text-sm font-medium">{t('inventory.connector.on')}</p>}
-      <p className="text-sm opacity-80">{t('inventory.needs', { columns: status.required.join(', ') })}</p>
-      {canUpload && (
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="cursor-pointer underline">
+      ) : <p className="text-sm">{t('inventory.neverUploaded')}</p>}
+      {status.automatic?.state === 'failed' && <p className="text-sm font-medium text-red-800 dark:text-red-200">{t('inventory.connector.failed', { when: when(status.automatic.at, i18n.language), reason: t(`inventory.errors.${status.automatic.error}`, { defaultValue: status.automatic.error }) })}</p>}
+      <details className="text-sm opacity-80">
+        <summary className="cursor-pointer">{t('inventory.needsTitle')}</summary>
+        <p>{t('inventory.needs', { columns: status.required.join(', ') })}</p>
+      </details>
+      <div className="mt-auto flex flex-wrap items-center gap-2">
+        {canRead && status.automatic !== undefined && <Button variant="secondary" busy={read.isPending || queued} onClick={() => read.mutate()}>{t('inventory.readNow')}</Button>}
+        {canUpload && (
+          <label className="cursor-pointer rounded-md border border-slate-400 bg-white px-3 py-2 text-sm font-medium focus-within:outline-2 dark:border-slate-600 dark:bg-slate-900">
             {t('inventory.upload')}
             <input
               type="file" accept=".csv,.txt,.xlsx,.zip" className="sr-only" aria-label={`${t('inventory.upload')}: ${t(`inventory.sources.${status.source}`)}`}
               onChange={(event) => { const file = event.target.files?.[0]; setDone(false); if (file) send.mutate(file); event.target.value = ''; }}
             />
           </label>
-          {current && !removing && <Button variant="secondary" onClick={() => setRemoving(true)}>{t('inventory.removeUpload')}</Button>}
-        </div>
-      )}
+        )}
+        {canUpload && current && !removing && <Button variant="secondary" onClick={() => setRemoving(true)}>{t('inventory.removeUpload')}</Button>}
+      </div>
       {removing && current && (
         <div className="space-y-2">
-          <p>{t('inventory.removeConfirm', { name: current.fileName })}</p>
+          <p className="text-sm">{t('inventory.removeConfirm', { name: current.fileName })}</p>
           <div className="flex gap-2">
             <Button onClick={() => remove.mutate(current.id)} disabled={remove.isPending}>{t('inventory.removeNow')}</Button>
             <Button variant="secondary" onClick={() => setRemoving(false)}>{t('inventory.cancel')}</Button>
           </div>
         </div>
       )}
-      <Problem error={send.error ?? remove.error} />
+      <Problem error={send.error ?? remove.error ?? read.error} />
       {done && !send.error && <Notice tone="success">{t('inventory.uploaded')}</Notice>}
-    </Card>
+    </section>
+  );
+}
+
+/** The first thing to know: is every source fresh, or does something need attention. */
+function Verdict({ sources }: { sources: SourceStatus[] }) {
+  const { t, i18n } = useTranslation();
+  if (sources.length === 0) return null;
+  const states = sources.map(stateOf);
+  const count = (state: SourceState) => states.filter((entry) => entry === state).length;
+  const attention = states.some((entry) => entry !== 'ok');
+  const newest = sources.map((entry) => entry.current?.at).filter((value): value is string => Boolean(value)).sort().at(-1) ?? null;
+  const parts = [t('inventory.verdict.upToDate', { ok: count('ok'), total: sources.length })];
+  for (const state of ['failed', 'empty', 'stale'] as const) if (count(state) > 0) parts.push(t(`inventory.verdict.${state}`, { count: count(state) }));
+  if (newest) parts.push(t('inventory.verdict.lastData', { when: when(newest, i18n.language) }));
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm dark:border-slate-800 dark:bg-slate-900" role="status">
+      <Badge tone={attention ? 'warn' : 'ok'}>{attention ? t('inventory.verdict.attention') : t('inventory.verdict.allGood')}</Badge>
+      <span>{parts.join(' · ')}</span>
+      <a className="ml-auto underline" href="#sources">{t('inventory.verdict.see')}</a>
+    </div>
   );
 }
 
@@ -152,6 +192,7 @@ export function InventoryPage({ permissions }: { permissions: string[] }) {
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState<string | null>(null);
   const sources = useQuery({ queryKey: ['inventory', 'sources'], queryFn: () => api<SourceStatus[]>('GET', '/api/inventory/sources'), refetchInterval: (query) => (query.state.data?.some((entry) => entry.automatic?.state === 'queued') ? 3000 : false) });
+  const ask = useAskReport();
   const syncAll = useMutation({ mutationFn: () => api('POST', '/api/inventory/sync', {}), onSuccess: () => void queries.invalidateQueries({ queryKey: ['inventory'] }) });
   const query = new URLSearchParams({ ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value)), page: String(page) }).toString();
   const assets = useQuery({ queryKey: ['inventory', 'assets', query], queryFn: () => api<AssetPage & { empty: SourceKey[] }>('GET', `/api/inventory/assets?${query}`), placeholderData: (previous) => previous });
@@ -159,24 +200,18 @@ export function InventoryPage({ permissions }: { permissions: string[] }) {
   const data = assets.data;
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   return (
-    <Page title={t('inventory.title')}>
+    <Page
+      title={t('inventory.title')}
+      actions={(
+        <>
+          {permissions.includes('inventory.manage') && <Button busy={syncAll.isPending || (sources.data ?? []).some((entry) => entry.automatic?.state === 'queued')} onClick={() => syncAll.mutate()}>{t('inventory.syncAll')}</Button>}
+          {permissions.includes('inventory.vulns.read') && <Button variant="secondary" onClick={() => ask.mutate(false)} busy={ask.isPending}>{t('inventory.runs.generate')}</Button>}
+          {permissions.includes('inventory.manage') && <Button variant="secondary" onClick={() => ask.mutate(true)} busy={ask.isPending}>{t('inventory.runs.generateSend')}</Button>}
+        </>
+      )}
+    >
       <Tabs permissions={permissions} current="/inventory" />
-      <section aria-labelledby="inventory-uploads" className="space-y-3">
-        <h2 id="inventory-uploads" className="text-lg font-semibold">{t('inventory.uploads')}</h2>
-        <p className="text-sm opacity-80">{t('inventory.uploadHelp')}</p>
-        {permissions.includes('inventory.manage') && (
-          <div className="flex flex-wrap items-center gap-3">
-            <Button busy={syncAll.isPending || (sources.data ?? []).some((entry) => entry.automatic?.state === 'queued')} onClick={() => syncAll.mutate()}>{t('inventory.syncAll')}</Button>
-            <span className="text-sm opacity-80">{syncAll.error ? t(`inventory.errors.${(syncAll.error as { code?: string }).code ?? ''}`, { defaultValue: t('inventory.syncNone') }) : t('inventory.syncAllHelp')}</span>
-          </div>
-        )}
-        <Problem error={sources.error} />
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {permissions.includes('inventory.upload') && <Detect />}
-          {sources.data?.map((status) => <Source key={status.source} status={status} canUpload={permissions.includes('inventory.upload')} />)}
-        </div>
-      </section>
-      {permissions.includes('inventory.vulns.read') && <ReportRuns canManage={permissions.includes('inventory.manage')} />}
+      <Verdict sources={sources.data ?? []} />
       <section aria-labelledby="inventory-devices" className="space-y-3">
         <h2 id="inventory-devices" className="text-lg font-semibold">{t('inventory.devices')}</h2>
         {permissions.includes('inventory.vulns.read') && <ReportLink label={t('inventory.report')} />}
@@ -185,9 +220,9 @@ export function InventoryPage({ permissions }: { permissions: string[] }) {
         {data && data.empty.length > 0 && data.empty.length < SOURCES.length && <Notice tone="info">{t('inventory.emptySources', { names: data.empty.map((source) => t(`inventory.sources.${source}`)).join(', ') })}</Notice>}
         {data && (
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <div><dt className="text-sm opacity-80">{t('inventory.summary.devices')}</dt><dd className="text-2xl font-semibold">{data.summary.devices}</dd></div>
+            <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"><dt className="text-sm opacity-80">{t('inventory.summary.devices')}</dt><dd className="text-2xl font-semibold">{data.summary.devices}</dd></div>
             {ISSUES.map((issue) => (
-              <div key={issue}><dt className="text-sm opacity-80">{t(`inventory.summary.${issue}`)}</dt><dd className="text-2xl font-semibold">{data.summary.byIssue[issue]}</dd></div>
+              <div key={issue} className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"><dt className="text-sm opacity-80">{t(`inventory.summary.${issue}`)}</dt><dd className="text-2xl font-semibold">{data.summary.byIssue[issue]}</dd></div>
             ))}
           </dl>
         )}
@@ -238,6 +273,18 @@ export function InventoryPage({ permissions }: { permissions: string[] }) {
         )}
         {open && <Detail assetKey={open} onClose={() => setOpen(null)} />}
       </section>
+      <section id="sources" aria-labelledby="inventory-uploads" className="space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="inventory-uploads" className="text-lg font-semibold">{t('inventory.uploads')}</h2>
+          <p className="text-sm opacity-80">{t('inventory.uploadHelp')}</p>
+        </div>
+        <Problem error={sources.error ?? syncAll.error} />
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          {sources.data?.map((status) => <Source key={status.source} status={status} canUpload={permissions.includes('inventory.upload')} canRead={permissions.includes('inventory.manage')} />)}
+          {permissions.includes('inventory.upload') && <Detect />}
+        </div>
+      </section>
+      {permissions.includes('inventory.vulns.read') && <ReportRuns canManage={permissions.includes('inventory.manage')} ask={ask} />}
     </Page>
   );
 }
