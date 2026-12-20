@@ -74,6 +74,7 @@ export const en = {
   },
   modules: { enabled: 'Enabled', 'knowledge-base': 'Knowledge Base' },
   status: {
+    tabSummary: 'Summary', tabUpdates: 'Updates and system', needsAttention: 'Needs attention', allWell: 'All well',
     version: 'Version', worker: 'Background process', running: 'Running', stopped: 'Not answering', lastBackup: 'Last backup', none: 'None yet',
     available: 'Version {{version}} is available. An administrator installs it on the server.',
     workerDown: 'The background process is not running: emails and backups are waiting.',
@@ -189,6 +190,7 @@ export const es: typeof en = {
   },
   modules: { enabled: 'Activado', 'knowledge-base': 'Base de conocimiento' },
   status: {
+    tabSummary: 'Resumen', tabUpdates: 'Actualizaciones y sistema', needsAttention: 'Necesita atención', allWell: 'Todo bien',
     version: 'Versión', worker: 'Proceso en segundo plano', running: 'Funcionando', stopped: 'No responde', lastBackup: 'Último respaldo', none: 'Todavía ninguno',
     available: 'Hay una versión {{version}}. Un administrador la instala en el servidor.',
     workerDown: 'El proceso en segundo plano no funciona: los correos y respaldos están en espera.',

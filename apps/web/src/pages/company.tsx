@@ -19,6 +19,7 @@ export function CompanyPage() {
   const removeLogo = useMutation({ mutationFn: () => api('DELETE', '/api/branding/logo'), onSuccess: refreshLogo });
   return (
     <Page title={t('nav.company')}>
+      <div className="max-w-2xl space-y-4">
       <ErrorNotice error={company.error} />
       {company.data && (
         <Card>
@@ -45,6 +46,7 @@ export function CompanyPage() {
         <input type="file" aria-label={t('company.logo')} accept="image/png,image/jpeg,image/webp" onChange={(event) => { const file = event.target.files?.[0]; if (file) setLogo.mutate(file); event.target.value = ''; }} />
         {branding?.hasLogo && <Confirm trigger={t('company.logoRemove')} title={t('company.logoConfirm')} confirm={t('company.logoRemove')} cancel={t('common.cancel')} onConfirm={() => removeLogo.mutate()} />}
       </Card>
+      </div>
     </Page>
   );
 }
