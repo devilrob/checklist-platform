@@ -3,6 +3,16 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.16
+
+A new look and a Sync all button in Inventory.
+
+- **Sync all.** Inventory has a *Sync all* button that reads every source that is switched on at once.
+- **Inventory screen.** It opens with a verdict (how many sources are up to date, with an error or not loaded), then the devices, then one card per source with its state, when it was read, *Read now* and *Upload*, then the reports. *Generate report* and *Generate and send* are at the top.
+- **Same layout everywhere.** Each screen has its title with its buttons on the right; sub-pages are real tabs with the current one marked (Inventory, Checklist, Inspections, Notices, User provisioning). States are shown as labels in words.
+- **Menu.** Each entry has its own icon. Language, light or dark and sign out moved into the account menu at the bottom.
+- **System status** has *Summary* and *Updates and system* tabs with a verdict on top. Security, Modules, Accounts and Backups use two columns; Company and Mail forms are narrower.
+
 ## 8.0.0-rc.15
 
 Inventory: asking for a report now reads the systems first.
