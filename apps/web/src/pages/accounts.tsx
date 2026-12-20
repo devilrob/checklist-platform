@@ -1,5 +1,5 @@
 import { PASSWORD_MIN_LENGTH, ROLES, type UserRow } from '@platform/contracts';
-import { api, Button, Card, Confirm, Field, Notice, Page, Select, Table } from '@platform/ui';
+import { api, Badge, Button, Card, Confirm, Field, Notice, Page, Select, Table } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ErrorNotice, onSubmit } from '../forms.js';
@@ -40,7 +40,7 @@ export function AccountsPage() {
               </td>
               <td>{user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleString(i18n.language) : t('accounts.never')}</td>
               <td className="space-x-2 whitespace-nowrap">
-                <span>{t(user.active ? 'accounts.active' : 'accounts.disabled')}</span>
+                <Badge tone={user.active ? 'ok' : 'neutral'}>{t(user.active ? 'accounts.active' : 'accounts.disabled')}</Badge>
                 <Confirm trigger={t('twoFactor.clear')} title={t('twoFactor.confirmClear', { name: user.displayName })} confirm={t('twoFactor.clear')} cancel={t('common.cancel')} onConfirm={() => clearTwoFactor.mutate(user.id)} />
                 {user.active ? (
                   <Confirm
@@ -58,13 +58,14 @@ export function AccountsPage() {
           ))}
         </Table>
       </Card>
+      <div className="grid items-start gap-4 lg:grid-cols-2">
       <Card title={t('accounts.reset')}>
-        <form className="grid gap-3 sm:grid-cols-2" onSubmit={onSubmit((values, form) => reset.mutate(values, { onSuccess: () => form.reset() }))}>
+        <form className="grid gap-3" onSubmit={onSubmit((values, form) => reset.mutate(values, { onSuccess: () => form.reset() }))}>
           <Select label={t('accounts.account')} name="id" required>
             {users.data?.map((user) => <option key={user.id} value={user.id}>{user.email}</option>)}
           </Select>
           <Field label={t('accounts.temporary')} hint={t('auth.hint')} name="password" type="password" required minLength={PASSWORD_MIN_LENGTH} autoComplete="new-password" />
-          <div className="space-y-2 sm:col-span-2">
+          <div className="space-y-2">
             <ErrorNotice error={reset.error} />
             {reset.isSuccess && <Notice tone="success">{t('common.saved')}</Notice>}
             <Button type="submit" variant="secondary" disabled={reset.isPending}>{t('accounts.reset')}</Button>
@@ -73,7 +74,7 @@ export function AccountsPage() {
       </Card>
       <Card title={t('accounts.add')}>
         <form
-          className="grid gap-3 sm:grid-cols-2"
+          className="grid gap-3"
           onSubmit={onSubmit((values, form) => create.mutate(values, { onSuccess: () => form.reset() }))}
         >
           <Field label={t('accounts.name')} name="displayName" required />
@@ -82,12 +83,13 @@ export function AccountsPage() {
             {ROLES.map((role) => <option key={role} value={role}>{t(`accounts.${role}`)}</option>)}
           </Select>
           <Field label={t('accounts.temporary')} hint={t('auth.hint')} name="password" type="password" required minLength={PASSWORD_MIN_LENGTH} autoComplete="new-password" />
-          <div className="space-y-2 sm:col-span-2">
+          <div className="space-y-2">
             <ErrorNotice error={create.error} />
             <Button type="submit" disabled={create.isPending}>{t('accounts.create')}</Button>
           </div>
         </form>
       </Card>
+      </div>
       <SessionsCard />
     </Page>
   );
