@@ -38,6 +38,7 @@ export function MailPage() {
 
   return (
     <Page title={t('nav.mail')}>
+      <div className="max-w-2xl space-y-4">
       <ErrorNotice error={mail.error} />
       {data?.smtp?.security === 'none' && <Notice tone="error">{t('mail.plainWarning')}</Notice>}
       {data && (
@@ -84,6 +85,7 @@ export function MailPage() {
           </Card>
         </>
       )}
+      </div>
     </Page>
   );
 }

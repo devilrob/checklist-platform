@@ -14,6 +14,7 @@ export function ModulesPage() {
   return (
     <Page title={t('nav.modules')}>
       <ErrorNotice error={modules.error ?? toggle.error} />
+      <div className="grid gap-4 md:grid-cols-2">
       {modules.data?.map((module) => (
         <Card key={module.id} title={t(`modules.${module.id}`)}>
           <label className="flex items-center gap-2 text-sm">
@@ -22,6 +23,7 @@ export function ModulesPage() {
           </label>
         </Card>
       ))}
+      </div>
     </Page>
   );
 }

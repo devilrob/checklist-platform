@@ -126,8 +126,10 @@ export function SecurityPage({ canManage }: { canManage: boolean }) {
   const { t } = useTranslation();
   return (
     <Page title={t('nav.security')}>
-      <TwoFactorCard />
-      {canManage && <PolicyCard />}
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <TwoFactorCard />
+        {canManage && <PolicyCard />}
+      </div>
       {canManage && <DirectoryCard />}
     </Page>
   );
