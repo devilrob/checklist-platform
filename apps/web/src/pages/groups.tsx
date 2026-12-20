@@ -1,5 +1,5 @@
 import type { UserRow } from '@platform/contracts';
-import { api, Button, Card, Confirm, Field, Page, Select } from '@platform/ui';
+import { api, Badge, Button, Card, Confirm, Field, Page, Select } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -82,7 +82,7 @@ export function GroupsPage() {
           <tbody>
             {groups.data?.map((group) => (
               <tr key={group.id}>
-                <td>{group.name}{group.system ? ` (${t('groups.system')})` : ''}</td>
+                <td>{group.name} {group.system && <Badge>{t('groups.system')}</Badge>}</td>
                 <td>{group.permissions.length}</td>
                 <td>{group.members}</td>
                 <td><Button variant="secondary" onClick={() => setOpen(group.id)}>{t('groups.edit')}</Button></td>
