@@ -36,11 +36,15 @@ export function BackupsPage() {
   const days = retention.data;
   const total = (run: Preview) => run.organizations.reduce((sum, item) => sum + item.auditEvents, 0);
   return (
-    <Page title={t('backups.title')}>
+    <Page
+      title={t('backups.title')}
+      actions={data && <Button onClick={() => create.mutate()} busy={create.isPending} disabled={!data.enabled}>{t('backups.create')}</Button>}
+    >
       <ErrorNotice error={backups.error ?? save.error ?? create.error ?? remove.error} />
       {data && !data.enabled && <Notice tone="info">{t('backups.notConfigured')}</Notice>}
       {data && (
         <>
+          <div className="grid items-start gap-4 lg:grid-cols-2">
           <Card title={t('backups.schedule')}>
             <p className="text-sm">{t('backups.last', { when: when(data.state.lastSuccessAt) })}</p>
             {data.state.lastError && <Notice tone="error">{t('backups.failed', { when: when(data.state.lastAttemptAt), error: data.state.lastError })}</Notice>}
@@ -55,8 +59,24 @@ export function BackupsPage() {
               <Button type="submit" disabled={save.isPending}>{t('common.save')}</Button>
             </form>
           </Card>
+          {days && (
+            <Card title={t('backups.retention')}>
+              <ErrorNotice error={keep.error ?? preview.error} />
+              <p className="text-sm">{t('backups.retentionHelp')}</p>
+              <form key={days.auditDays} className="flex items-end gap-2" onSubmit={onSubmit((values) => keep.mutate(values))}>
+                <Field label={t('backups.auditDays')} name="auditDays" type="number" min={30} max={3650} defaultValue={days.auditDays} required />
+                <Button type="submit" disabled={keep.isPending}>{t('common.save')}</Button>
+              </form>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="secondary" onClick={() => preview.mutate(true)} disabled={preview.isPending}>{t('backups.preview')}</Button>
+                <Confirm trigger={t('backups.runNow')} title={t('backups.confirmRun')} confirm={t('backups.runNow')} cancel={t('common.cancel')} onConfirm={() => preview.mutate(false)} />
+              </div>
+          {preview.data && <Notice tone="info">{t(preview.data.dryRun ? 'backups.wouldRemove' : 'backups.removed', { events: total(preview.data), sessions: preview.data.sessions, attempts: preview.data.loginAttempts })}</Notice>}
+          {days.lastRun && <p className="text-sm">{t('backups.lastRun', { when: when(days.lastRun.at), events: days.lastRun.organizations.reduce((sum, item) => sum + item.auditEvents, 0) })}</p>}
+            </Card>
+          )}
+          </div>
           <Card title={t('backups.files')}>
-            <Button onClick={() => create.mutate()} disabled={!data.enabled || create.isPending}>{t('backups.create')}</Button>
             <table className="w-full text-left text-sm">
               <thead><tr><th>{t('backups.name')}</th><th>{t('backups.size')}</th><th>{t('backups.date')}</th><th /></tr></thead>
               <tbody>
@@ -73,22 +93,6 @@ export function BackupsPage() {
             <p className="text-sm">{t('backups.restoreHelp')}</p>
           </Card>
         </>
-      )}
-      {days && (
-        <Card title={t('backups.retention')}>
-          <ErrorNotice error={keep.error ?? preview.error} />
-          <p className="text-sm">{t('backups.retentionHelp')}</p>
-          <form key={days.auditDays} className="flex items-end gap-2" onSubmit={onSubmit((values) => keep.mutate(values))}>
-            <Field label={t('backups.auditDays')} name="auditDays" type="number" min={30} max={3650} defaultValue={days.auditDays} required />
-            <Button type="submit" disabled={keep.isPending}>{t('common.save')}</Button>
-          </form>
-          <div className="flex gap-2">
-            <Button variant="secondary" onClick={() => preview.mutate(true)} disabled={preview.isPending}>{t('backups.preview')}</Button>
-            <Confirm trigger={t('backups.runNow')} title={t('backups.confirmRun')} confirm={t('backups.runNow')} cancel={t('common.cancel')} onConfirm={() => preview.mutate(false)} />
-          </div>
-          {preview.data && <Notice tone="info">{t(preview.data.dryRun ? 'backups.wouldRemove' : 'backups.removed', { events: total(preview.data), sessions: preview.data.sessions, attempts: preview.data.loginAttempts })}</Notice>}
-          {days.lastRun && <p className="text-sm">{t('backups.lastRun', { when: when(days.lastRun.at), events: days.lastRun.organizations.reduce((sum, item) => sum + item.auditEvents, 0) })}</p>}
-        </Card>
       )}
     </Page>
   );
