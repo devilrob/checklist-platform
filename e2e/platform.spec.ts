@@ -26,6 +26,8 @@ test('first setup, sign in and the knowledge base', async ({ page }) => {
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Create administrator' }).click();
+  // Leaving before the answer arrives cancels the request on a slow start and leaves the setup form up.
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
   await signIn(page);
 
   // A new installation says what is left to set up, with a link to each.
