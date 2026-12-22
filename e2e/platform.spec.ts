@@ -189,7 +189,7 @@ test('the daily checklist from template to report', async ({ page }) => {
   await page.getByRole('link', { name: 'Back to history' }).click();
   await expect(page.getByRole('link', { name: /\d{4}/ }).first()).toBeVisible();
   await expect(page.getByText('1 OK · 1 failed')).toBeVisible();
-  await page.getByRole('link', { name: 'Compliance' }).click();
+  await page.getByRole('link', { name: 'Calendar' }).click();
   await expect(page.getByText(/Last 30 days/)).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -208,7 +208,7 @@ test('closet inspections from setup to report', async ({ page }) => {
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('cell', { name: 'IDF-9' })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Fields', exact: true }).click();
+  await page.getByRole('link', { name: 'Inspection fields', exact: true }).click();
   await page.getByRole('button', { name: 'New field' }).click();
   await page.getByLabel('Field', { exact: true }).fill('Cleanliness');
   await page.getByLabel('Value', { exact: true }).fill('Clean');
@@ -248,7 +248,7 @@ test('closet inspections from setup to report', async ({ page }) => {
 
   await page.getByRole('link', { name: 'History', exact: true }).click();
   await expect(page.getByRole('cell', { name: /IDF-9/ })).toBeVisible();
-  await page.getByRole('link', { name: 'Compliance', exact: true }).click();
+  await page.getByRole('link', { name: 'Overdue', exact: true }).click();
   await expect(page.getByText('Last 30 days').first()).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -277,7 +277,7 @@ test('user provisioning says it is a simulation and asks for the connection befo
   // No domain controller is set, so the directory cannot be read: the screen says so instead of guessing.
   await expect(page.getByText('Active Directory did not answer').first()).toBeVisible();
 
-  await page.getByRole('link', { name: 'Memberships' }).click();
+  await page.getByRole('link', { name: 'Group membership' }).click();
   await expect(page.getByText('No changes have been made.')).toBeVisible();
   await page.getByLabel('Username or address').fill('ana');
   await page.getByRole('button', { name: 'Look up' }).click();

@@ -1,5 +1,5 @@
 const en = {
-  title: 'Daily checklist', run: 'Run checklist', history: 'History', compliance: 'Compliance', templates: 'Templates', settings: 'Settings',
+  title: 'Daily checklist', run: 'Run checklist', history: 'History', compliance: 'Calendar', templates: 'Templates', settings: 'Settings',
   template: 'Checklist', noTemplates: 'There is no checklist to run yet.', noTemplatesAdmin: 'Create the first one under Templates.',
   readOnly: 'Your role can read the history but not send a checklist.', minutes: '{{count}} min', open: 'Open', required: 'Required',
   ok: 'OK', fail: 'Failed', na: 'Not applicable', unanswered: 'Not answered', note: 'Note', noteFail: 'Note (say what failed)',
@@ -47,7 +47,7 @@ const en = {
 };
 
 const es: typeof en = {
-  title: 'Checklist diario', run: 'Ejecutar checklist', history: 'Historial', compliance: 'Cumplimiento', templates: 'Plantillas', settings: 'Ajustes',
+  title: 'Checklist diario', run: 'Ejecutar checklist', history: 'Historial', compliance: 'Calendario', templates: 'Plantillas', settings: 'Ajustes',
   template: 'Checklist', noTemplates: 'Todavía no hay un checklist para ejecutar.', noTemplatesAdmin: 'Crea el primero en Plantillas.',
   readOnly: 'Tu rol puede ver el historial pero no enviar un checklist.', minutes: '{{count}} min', open: 'Abrir', required: 'Obligatoria',
   ok: 'OK', fail: 'Falla', na: 'No aplica', unanswered: 'Sin responder', note: 'Nota', noteFail: 'Nota (di qué falló)',

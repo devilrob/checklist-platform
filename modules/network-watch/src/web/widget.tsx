@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { Overview } from '../model.js';
 
 export function Widget() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const data = useQuery({ queryKey: ['home', 'network'], queryFn: () => api<Overview>('GET', '/api/network/overview'), refetchInterval: 60_000 });
   if (!data.data) return null;
   const { configured, latest } = data.data;
@@ -17,6 +17,6 @@ export function Widget() {
     <Tile href="/network" title={t('network.widget.title')} tone={tone}
       value={t(`network.widget.network.${network}`)}
       state={powerBad ? t('network.widget.power') : power === 'ok' ? t('network.widget.powerOk') : t('network.widget.powerNone')}
-      note={t('network.widget.note', { at: new Date(latest.at).toLocaleString() })} />
+      note={t('network.widget.note', { at: new Date(latest.at).toLocaleString(i18n.language) })} />
   );
 }

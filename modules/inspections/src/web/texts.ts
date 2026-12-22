@@ -1,5 +1,5 @@
 const en = {
-  title: 'Closet inspections', run: 'Inspect', history: 'History', compliance: 'Compliance', closets: 'Closets', fields: 'Fields', settings: 'Settings',
+  title: 'Closet inspections', run: 'Inspect', history: 'History', compliance: 'Overdue', closets: 'Closets', fields: 'Inspection fields', settings: 'Settings',
   moveUp: 'Move up', moveDown: 'Move down', shortcuts: 'Date shortcuts', today: 'Today', last7: 'Last 7 days', last30days: 'Last 30 days', allTime: 'All',
   addStarter: 'Add a starter set (door, cleanliness, UPS battery)', starter: { door: 'Door', cleanliness: 'Cleanliness', upsBattery: 'UPS battery', closed: 'Closed', open: 'Open', clean: 'Clean', dirty: 'Dirty', good: 'Good', replace: 'Replace' },
   byField: 'Field', weekdaysFilter: 'Weekdays', exportExcel: 'Excel with colours', summary: 'Summary', summaryBy: 'By {{by}}', period: 'Any period', groupBy: 'Group by', trend: 'Trend', planned: 'Planned', doneCol: 'Done', bucket: { day: 'Day', week: 'Week', month: 'Month' },
@@ -56,7 +56,7 @@ const en = {
 };
 
 const es: typeof en = {
-  title: 'Inspecciones de closets', run: 'Inspeccionar', history: 'Historial', compliance: 'Cumplimiento', closets: 'Closets', fields: 'Campos', settings: 'Ajustes',
+  title: 'Inspecciones de closets', run: 'Inspeccionar', history: 'Historial', compliance: 'Atrasos', closets: 'Closets', fields: 'Campos de la inspección', settings: 'Ajustes',
   moveUp: 'Subir', moveDown: 'Bajar', shortcuts: 'Atajos de fecha', today: 'Hoy', last7: 'Últimos 7 días', last30days: 'Últimos 30 días', allTime: 'Todo',
   addStarter: 'Agregar un juego inicial (puerta, limpieza, batería del UPS)', starter: { door: 'Puerta', cleanliness: 'Limpieza', upsBattery: 'Batería del UPS', closed: 'Cerrada', open: 'Abierta', clean: 'Limpio', dirty: 'Sucio', good: 'Buena', replace: 'Reemplazar' },
   byField: 'Campo', weekdaysFilter: 'Días de la semana', exportExcel: 'Excel con colores', summary: 'Resumen', summaryBy: 'Por {{by}}', period: 'Cualquier período', groupBy: 'Agrupar por', trend: 'Tendencia', planned: 'Planificadas', doneCol: 'Realizadas', bucket: { day: 'Día', week: 'Semana', month: 'Mes' },
