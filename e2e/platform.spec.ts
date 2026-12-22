@@ -28,6 +28,8 @@ test('first setup, sign in and the knowledge base', async ({ page }) => {
   await page.getByRole('button', { name: 'Create administrator' }).click();
   await signIn(page);
 
+  // A new installation says what is left to set up, with a link to each.
+  await expect(page.getByRole('region', { name: 'First steps' }).getByRole('link', { name: 'Set up mail' })).toBeVisible();
   await page.getByRole('link', { name: 'Knowledge Base' }).click();
   // The first article of an empty library.
   await expect(page.getByText('No articles.')).toBeVisible();
@@ -124,7 +126,7 @@ test('network status from LibreNMS', async ({ page }) => {
 
   await signIn(page);
   await page.getByRole('link', { name: 'Network status' }).click();
-  await expect(page.getByText('LibreNMS is not connected yet.')).toBeVisible();
+  await expect(page.getByText('LibreNMS is not connected yet')).toBeVisible();
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await page.getByLabel('Address').fill(`http://127.0.0.1:${(librenms.address() as { port: number }).port}`);
   await page.getByLabel('API token').fill('test-librenms-token');
@@ -148,6 +150,7 @@ test('the daily checklist from template to report', async ({ page }) => {
   await signIn(page);
   await page.getByRole('link', { name: 'Daily checklist', exact: true }).click();
   await expect(page.getByText('There is no checklist to run yet.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Create a template' })).toBeVisible();
 
   await page.getByRole('link', { name: 'Templates' }).click();
   await page.getByLabel('Name', { exact: true }).fill('Morning round');

@@ -1,4 +1,4 @@
-import { api, ApiError, Button, Card, Notice, Page, Select, TextArea, upload } from '@platform/ui';
+import { api, ApiError, Button, Card, EmptyState, Notice, Page, Select, TextArea, upload } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -249,7 +249,13 @@ export function RunPage({ permissions }: { permissions: string[] }) {
       <Tabs permissions={permissions} current="/inspections" />
       <Problem error={closets.error ?? fields.error ?? config.error} />
       {!canRun && <Notice tone="info">{t('inspections.readOnly')}</Notice>}
-      {canRun && closets.data && !closet && <Notice tone="info">{t('inspections.noClosets')} {permissions.includes('inspections.manage') && t('inspections.noClosetsAdmin')}</Notice>}
+      {canRun && closets.data && !closet && (
+        <EmptyState
+          text={t('inspections.noClosets')}
+          action={permissions.includes('inspections.manage') ? <Link to="/inspections/closets" className="inline-block rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white no-underline">{t('inspections.step.cta')}</Link> : undefined}
+          note={permissions.includes('inspections.manage') ? undefined : t('inspections.askAdmin')}
+        />
+      )}
       {canRun && closet && fields.data && config.data && (
         <>
           {planned && (

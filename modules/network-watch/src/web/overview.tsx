@@ -1,4 +1,4 @@
-import { api, Button, Card, Notice, Page, Table } from '@platform/ui';
+import { api, Button, Card, EmptyState, Notice, Page, Table } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -63,7 +63,13 @@ export function OverviewPage({ permissions }: { permissions: string[] }) {
         {latest && <span className="text-sm opacity-70">{t('network.lastCheck')}: {when(latest.at, i18n.language)}</span>}
       </div>
       <Problem error={overview.error ?? check.error} />
-      {data && !data.configured && <Notice tone="info">{t('network.notConfigured')}</Notice>}
+      {data && !data.configured && (
+        <EmptyState
+          text={t('network.notConfigured')}
+          action={permissions.includes('network.settings') ? <Link to="/network/settings" className="inline-block rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white no-underline">{t('network.step.cta')}</Link> : undefined}
+          note={permissions.includes('network.settings') ? undefined : t('network.askAdmin')}
+        />
+      )}
       {data?.configured && !latest && <Notice tone="info">{t('network.noChecks')}</Notice>}
 
       {latest && data && (

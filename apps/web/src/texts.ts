@@ -11,7 +11,15 @@ export const en = {
     hint: 'At least 12 characters.', change: 'Change password', mustChange: 'Choose your own password to continue.',
   },
   setup: { title: 'First setup', intro: 'The setup code is in the file setup-code.txt in the server data folder.', code: 'Setup code', organization: 'Company name', name: 'Your name', create: 'Create administrator' },
-  home: { welcome: 'Welcome, {{name}}', intro: 'Choose a section from the menu.', summary: 'Summary' },
+  home: {
+    welcome: 'Welcome, {{name}}', intro: 'Choose a section from the menu.', summary: 'Summary', stepDone: 'Done', stepTodo: 'To do',
+    steps: {
+      title: 'First steps', titleLeft: '{{count}} first steps left', help: 'Do these once so the rest of the application works. This card goes away when all are done.',
+      mail: { title: 'Connect the mail server', text: 'Without it nothing can be sent: notices, reports, password resets.', cta: 'Set up mail' },
+      backups: { title: 'Make the first backup', text: 'Turn on scheduled backups and check that one has run.', cta: 'Set up backups' },
+      twoFactor: { title: 'Require two-step verification', text: 'Everyone signs in with a code from an authenticator app.', cta: 'Open security' },
+    },
+  },
   common: { yes: 'Yes', no: 'No', save: 'Save', saved: 'Saved.', cancel: 'Cancel', close: 'Close', more: 'Show older' },
   company: { name: 'Company name', locale: 'Language', timezone: 'Time zone', publicUrl: 'Public address', publicUrlHint: 'Used in links sent by email.', logo: 'Logo', logoHelp: 'PNG, JPEG or WebP, up to 512 KB. It shows on the sign-in page and in the menu; anyone who can open the sign-in page can see it.', logoRemove: 'Remove logo', logoConfirm: 'Remove the logo?' },
   idle: { title: 'Are you still there?', body: 'You will be signed out in about {{minutes}} minutes without activity.', stay: 'Stay signed in' },
@@ -127,7 +135,15 @@ export const es: typeof en = {
     hint: 'Mínimo 12 caracteres.', change: 'Cambiar contraseña', mustChange: 'Elige tu propia contraseña para continuar.',
   },
   setup: { title: 'Configuración inicial', intro: 'El código está en el archivo setup-code.txt de la carpeta de datos del servidor.', code: 'Código de instalación', organization: 'Nombre de la compañía', name: 'Tu nombre', create: 'Crear administrador' },
-  home: { welcome: 'Hola, {{name}}', intro: 'Elige una sección del menú.', summary: 'Resumen' },
+  home: {
+    welcome: 'Hola, {{name}}', intro: 'Elige una sección del menú.', summary: 'Resumen', stepDone: 'Hecho', stepTodo: 'Pendiente',
+    steps: {
+      title: 'Primeros pasos', titleLeft: 'Faltan {{count}} primeros pasos', help: 'Haz esto una vez para que el resto de la aplicación funcione. Esta tarjeta desaparece cuando todo está hecho.',
+      mail: { title: 'Conecta el servidor de correo', text: 'Sin él no se puede enviar nada: avisos, reportes, cambios de contraseña.', cta: 'Configurar correo' },
+      backups: { title: 'Haz la primera copia de seguridad', text: 'Activa las copias programadas y comprueba que se hizo una.', cta: 'Configurar copias' },
+      twoFactor: { title: 'Exige la verificación en dos pasos', text: 'Todos entran con un código de una aplicación de autenticación.', cta: 'Abrir seguridad' },
+    },
+  },
   common: { yes: 'Sí', no: 'No', save: 'Guardar', saved: 'Guardado.', cancel: 'Cancelar', close: 'Cerrar', more: 'Ver anteriores' },
   company: { name: 'Nombre de la compañía', locale: 'Idioma', timezone: 'Zona horaria', publicUrl: 'Dirección pública', publicUrlHint: 'Se usa en los enlaces de los correos.', logo: 'Logo', logoHelp: 'PNG, JPEG o WebP, hasta 512 KB. Se ve en la pantalla de acceso y en el menú; cualquiera que abra esa pantalla puede verlo.', logoRemove: 'Quitar logo', logoConfirm: '¿Quitar el logo?' },
   idle: { title: '¿Sigues ahí?', body: 'Se cerrará tu sesión en unos {{minutes}} minutos sin actividad.', stay: 'Seguir conectado' },

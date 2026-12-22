@@ -1,6 +1,6 @@
-import { api, ApiError, Button, Card, Notice, Page, Select, TextArea, upload } from '@platform/ui';
+import { api, ApiError, Button, Card, EmptyState, Notice, Page, Select, TextArea, upload } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Evidence } from '@platform/core';
@@ -254,7 +254,11 @@ export function RunPage({ permissions }: { permissions: string[] }) {
       <Problem error={templates.error} />
       {!canRun && <Notice tone="info">{t('checklist.readOnly')}</Notice>}
       {canRun && templates.data && !template && (
-        <Notice tone="info">{t('checklist.noTemplates')} {permissions.includes('checklist.manage') && t('checklist.noTemplatesAdmin')}</Notice>
+        <EmptyState
+          text={t('checklist.noTemplates')}
+          action={permissions.includes('checklist.manage') ? <Link to="/checklist/templates" className="inline-block rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white no-underline">{t('checklist.step.cta')}</Link> : undefined}
+          note={permissions.includes('checklist.manage') ? undefined : t('checklist.askAdmin')}
+        />
       )}
       {canRun && template && (
         <>

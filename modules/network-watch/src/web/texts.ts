@@ -1,7 +1,7 @@
 const en = {
   title: 'Network status', devices: 'Devices', settings: 'Settings', back: 'Back to network status',
   checkNow: 'Check now', checking: 'Checking…', lastCheck: 'Last check', listedAt: 'List from',
-  notConfigured: 'LibreNMS is not connected yet. An administrator adds its address and token in the settings.',
+  notConfigured: 'LibreNMS is not connected yet, so there is nothing to show.',
   noChecks: 'No checks yet. A check runs every 15 minutes, or press Check now.',
   network: 'Switches and firewalls', powerTitle: 'Power (PDU and UPS)',
   state: { healthy: 'Healthy', attention: 'Needs attention', unavailable: 'Not verified' },
@@ -46,7 +46,7 @@ const en = {
 const es: typeof en = {
   title: 'Estado de red', devices: 'Equipos', settings: 'Ajustes', back: 'Volver al estado de red',
   checkNow: 'Comprobar ahora', checking: 'Comprobando…', lastCheck: 'Última comprobación', listedAt: 'Lista del',
-  notConfigured: 'LibreNMS aún no está conectado. Un administrador pone su dirección y token en los ajustes.',
+  notConfigured: 'LibreNMS aún no está conectado, así que no hay nada que mostrar.',
   noChecks: 'Aún no hay comprobaciones. Se hace una cada 15 minutos, o pulsa Comprobar ahora.',
   network: 'Switches y firewalls', powerTitle: 'Energía (PDU y UPS)',
   state: { healthy: 'Correcto', attention: 'Requiere atención', unavailable: 'Sin verificar' },
