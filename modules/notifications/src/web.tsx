@@ -5,6 +5,7 @@ import { SettingsPage } from './web/settings.js';
 import { TemplatesPage } from './web/templates.js';
 
 export { manifest } from './manifest.js';
+export { help } from './help.js';
 export { StatusPage } from './web/public.js';
 import { texts as base } from './web/texts.js';
 import { Widget } from './web/widget.js';

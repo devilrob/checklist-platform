@@ -1,7 +1,7 @@
 export const en = {
   app: { loading: 'Loading…', unreachable: 'The server did not answer. Try again.' },
   nav: {
-    menu: 'Menu', skip: 'Skip to content', home: 'Home', operations: 'Operations', communications: 'Communications', users: 'Users',
+    help: 'Help', menu: 'Menu', skip: 'Skip to content', home: 'Home', operations: 'Operations', communications: 'Communications', users: 'Users',
     assets: 'Assets and security', knowledge: 'Knowledge', reports: 'Reports', configuration: 'Configuration',
     audit: 'Audit', company: 'Company', mail: 'Mail', accounts: 'Accounts and roles', groups: 'Groups', security: 'Security', version: 'Version {{version}}', backups: 'Backups', modules: 'Modules', status: 'System status',
     signOut: 'Sign out', theme: 'Light or dark', language: 'Español',
@@ -11,6 +11,7 @@ export const en = {
     hint: 'At least 12 characters.', change: 'Change password', mustChange: 'Choose your own password to continue.',
   },
   setup: { title: 'First setup', intro: 'The setup code is in the file setup-code.txt in the server data folder.', code: 'Setup code', organization: 'Company name', name: 'Your name', create: 'Create administrator' },
+  help: { title: 'Help', how: 'How does this work?', intro: 'How each part of the application works. Only what you can use is listed.', search: 'Search the help', none: 'Nothing in the help matches "{{query}}".', missing: 'That help page does not exist or is not for you.', all: 'All help', open: 'Open this section' },
   home: {
     welcome: 'Welcome, {{name}}', intro: 'Choose a section from the menu.', summary: 'Summary', stepDone: 'Done', stepTodo: 'To do',
     steps: {
@@ -125,7 +126,7 @@ export const en = {
 export const es: typeof en = {
   app: { loading: 'Cargando…', unreachable: 'El servidor no respondió. Intenta de nuevo.' },
   nav: {
-    menu: 'Menú', skip: 'Saltar al contenido', home: 'Inicio', operations: 'Operaciones', communications: 'Comunicaciones', users: 'Usuarios',
+    help: 'Ayuda', menu: 'Menú', skip: 'Saltar al contenido', home: 'Inicio', operations: 'Operaciones', communications: 'Comunicaciones', users: 'Usuarios',
     assets: 'Activos y seguridad', knowledge: 'Conocimiento', reports: 'Reportes', configuration: 'Configuración',
     audit: 'Auditoría', company: 'Compañía', mail: 'Correo', accounts: 'Cuentas y roles', groups: 'Grupos', security: 'Seguridad', version: 'Versión {{version}}', backups: 'Copias', modules: 'Módulos', status: 'Estado del sistema',
     signOut: 'Cerrar sesión', theme: 'Claro u oscuro', language: 'English',
@@ -135,6 +136,7 @@ export const es: typeof en = {
     hint: 'Mínimo 12 caracteres.', change: 'Cambiar contraseña', mustChange: 'Elige tu propia contraseña para continuar.',
   },
   setup: { title: 'Configuración inicial', intro: 'El código está en el archivo setup-code.txt de la carpeta de datos del servidor.', code: 'Código de instalación', organization: 'Nombre de la compañía', name: 'Tu nombre', create: 'Crear administrador' },
+  help: { title: 'Ayuda', how: '¿Cómo funciona?', intro: 'Cómo funciona cada parte de la aplicación. Solo aparece lo que puedes usar.', search: 'Buscar en la ayuda', none: 'Nada en la ayuda coincide con «{{query}}».', missing: 'Esa página de ayuda no existe o no es para ti.', all: 'Toda la ayuda', open: 'Abrir esta sección' },
   home: {
     welcome: 'Hola, {{name}}', intro: 'Elige una sección del menú.', summary: 'Resumen', stepDone: 'Hecho', stepTodo: 'Pendiente',
     steps: {

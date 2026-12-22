@@ -7,6 +7,7 @@ import { RunPage } from './web/run.js';
 import { SettingsPage } from './web/settings.js';
 
 export { manifest } from './manifest.js';
+export { help } from './help.js';
 import { texts as base } from './web/texts.js';
 import { InspectionsStep } from './web/steps.js';
 import { Widget } from './web/widget.js';
