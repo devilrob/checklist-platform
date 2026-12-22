@@ -1,6 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import type { ButtonHTMLAttributes, ComponentProps, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
-import { createContext, useCallback, useContext, useId, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useId, useLayoutEffect, useRef, useState } from 'react';
 
 type Variant = 'primary' | 'secondary' | 'danger';
 
@@ -122,14 +122,21 @@ export function Notice({ tone, children }: { tone: 'error' | 'success' | 'info';
 }
 
 /** Wide tables scroll inside their own box, never the whole page. */
+/** A table; on a phone each row becomes a card whose cells carry their heading, so no column is cut off. */
 export function Table({ headings, children }: { headings: string[]; children: ReactNode }) {
+  const body = useRef<HTMLTableSectionElement>(null);
+  useLayoutEffect(() => {
+    body.current?.querySelectorAll('tr').forEach((row) => {
+      Array.from(row.children).forEach((cell, index) => { if (headings[index]) cell.setAttribute('data-label', headings[index]); });
+    });
+  });
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-left text-sm [&_td]:border-t [&_td]:border-slate-200 [&_td]:p-2 [&_th]:p-2 dark:[&_td]:border-slate-800">
-        <thead>
+      <table className="w-full text-left text-sm max-md:block [&_td]:border-t [&_td]:border-slate-200 [&_td]:p-2 [&_th]:p-2 dark:[&_td]:border-slate-800">
+        <thead className="max-md:sr-only">
           <tr>{headings.map((heading) => <th key={heading} scope="col">{heading}</th>)}</tr>
         </thead>
-        <tbody>{children}</tbody>
+        <tbody ref={body} className="max-md:block max-md:space-y-3 [&_tr]:max-md:block [&_tr]:max-md:rounded-lg [&_tr]:max-md:border [&_tr]:max-md:border-slate-200 [&_tr]:max-md:p-1 dark:[&_tr]:max-md:border-slate-800 [&_td]:max-md:flex [&_td]:max-md:gap-2 [&_td]:max-md:border-0 [&_td]:max-md:before:min-w-28 [&_td[data-label]]:max-md:before:shrink-0 [&_td[data-label]]:max-md:before:font-semibold [&_td[data-label]]:max-md:before:content-[attr(data-label)]">{children}</tbody>
       </table>
     </div>
   );

@@ -3,6 +3,7 @@ import { api, Button, Card, Field, Page, Table } from '@platform/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { actionText } from '../action-text.js';
 import { ErrorNotice, onSubmit } from '../forms.js';
 
 export function AuditPage() {
@@ -30,7 +31,7 @@ export function AuditPage() {
             <tr key={event.id}>
               <td className="whitespace-nowrap">{new Date(event.at).toLocaleString(i18n.language)}</td>
               <td>{event.actor}</td>
-              <td title={event.requestId}>{event.action}</td>
+              <td title={`${event.action} · ${event.requestId}`}>{actionText(event.action)}</td>
               <td>{event.target}</td>
             </tr>
           ))}
