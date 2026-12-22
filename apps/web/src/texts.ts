@@ -11,6 +11,7 @@ export const en = {
     hint: 'At least 12 characters.', change: 'Change password', mustChange: 'Choose your own password to continue.',
   },
   setup: { title: 'First setup', intro: 'The setup code is in the file setup-code.txt in the server data folder.', code: 'Setup code', organization: 'Company name', name: 'Your name', create: 'Create administrator' },
+  noAccess: { title: 'No access', text: 'Your account does not have permission to open this page. If you need it, ask an administrator to add you to a group that has it.', home: 'Back to Home' },
   help: { title: 'Help', how: 'How does this work?', intro: 'How each part of the application works. Only what you can use is listed.', search: 'Search the help', none: 'Nothing in the help matches "{{query}}".', missing: 'That help page does not exist or is not for you.', all: 'All help', open: 'Open this section' },
   home: {
     welcome: 'Welcome, {{name}}', intro: 'Choose a section from the menu.', summary: 'Summary', stepDone: 'Done', stepTodo: 'To do',
@@ -137,6 +138,7 @@ export const es: typeof en = {
     hint: 'Mínimo 12 caracteres.', change: 'Cambiar contraseña', mustChange: 'Elige tu propia contraseña para continuar.',
   },
   setup: { title: 'Configuración inicial', intro: 'El código está en el archivo setup-code.txt de la carpeta de datos del servidor.', code: 'Código de instalación', organization: 'Nombre de la compañía', name: 'Tu nombre', create: 'Crear administrador' },
+  noAccess: { title: 'Sin acceso', text: 'Tu cuenta no tiene permiso para abrir esta página. Si la necesitas, pide a un administrador que te agregue a un grupo que lo tenga.', home: 'Volver al inicio' },
   help: { title: 'Ayuda', how: '¿Cómo funciona?', intro: 'Cómo funciona cada parte de la aplicación. Solo aparece lo que puedes usar.', search: 'Buscar en la ayuda', none: 'Nada en la ayuda coincide con «{{query}}».', missing: 'Esa página de ayuda no existe o no es para ti.', all: 'Toda la ayuda', open: 'Abrir esta sección' },
   home: {
     welcome: 'Hola, {{name}}', intro: 'Elige una sección del menú.', summary: 'Resumen', stepDone: 'Hecho', stepTodo: 'Pendiente',

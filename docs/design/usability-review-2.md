@@ -31,3 +31,5 @@ Accounts made from Accounts and roles; both had to choose their own password fir
 
 - **Menus are right; pages opened by address are not guarded.** An operator who types `/checklist/templates` or `/inventory/settings` sees the whole editor with its Save button, and the server refuses only when saving. A viewer on `/configuration/accounts` sees empty tables and "It did not work". Fixed here: the message now says the account is not allowed (all modules and the core). Still to do: each page declares the permission it needs and shows a "no access" screen instead of the form.
 - **Not covered**: dark mode and phone for these roles, real data, the audit screen for each role.
+
+Update: pages now declare the permission they need (`needs` in each module's `web.tsx`, the module's menu permission by default; core pages use the menu list) and show a "No access" screen otherwise. Checked by the same operator/viewer walk: 19 routes each, restricted ones show "No access". A test checks that every `needs` is a permission the module declares.

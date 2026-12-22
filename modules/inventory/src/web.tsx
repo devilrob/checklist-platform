@@ -19,6 +19,6 @@ type Me = { permissions: string[] };
 export const pages = [
   { path: '/inventory', render: (me: Me) => <InventoryPage permissions={me.permissions} /> },
   { path: '/inventory/notes', render: (me: Me) => <NotesPage permissions={me.permissions} /> },
-  { path: '/inventory/vulnerabilities', render: (me: Me) => <VulnerabilitiesPage permissions={me.permissions} /> },
-  { path: '/inventory/settings', render: (me: Me) => <SettingsPage permissions={me.permissions} /> },
+  { path: '/inventory/vulnerabilities', needs: 'inventory.vulns.read', render: (me: Me) => <VulnerabilitiesPage permissions={me.permissions} /> },
+  { path: '/inventory/settings', needs: 'inventory.manage', render: (me: Me) => <SettingsPage permissions={me.permissions} /> },
 ];

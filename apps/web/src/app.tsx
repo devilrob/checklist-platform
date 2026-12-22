@@ -21,7 +21,8 @@ import { LoginPage, PasswordPage, SetupPage } from './pages/gate.js';
 import { MailPage } from './pages/mail.js';
 import { ModulesPage } from './pages/modules.js';
 import { StatusPage } from './pages/status.js';
-import { Shell } from './shell.js';
+import { NoAccess } from './pages/no-access.js';
+import { coreNav, Shell } from './shell.js';
 
 function Home({ me }: { me: Me }) {
   const { t } = useTranslation();
@@ -37,21 +38,23 @@ function Home({ me }: { me: Me }) {
 
 function buildRouter(me: Me) {
   const root = createRootRoute({ component: () => <Shell me={me} /> });
+  const allowed = (who: Me, permission?: string) => !permission || who.permissions.includes(permission);
   const page = (path: string, component: () => React.ReactNode): AnyRoute => createRoute({ getParentRoute: () => root, path, component });
+  const core = (path: string, component: () => React.ReactNode): AnyRoute => page(path, () => (allowed(me, coreNav.find((item) => item.path === path)?.permission) ? component() : <NoAccess />));
   const routes = [
     page('/', () => <Home me={me} />),
     page('/help', () => <HelpPage me={me} />),
     page('/help/$topic', () => <HelpTopicPage me={me} />),
-    page('/reports/audit', AuditPage),
-    page('/configuration/company', CompanyPage),
-    page('/configuration/mail', MailPage),
-    page('/configuration/accounts', AccountsPage),
-    page('/configuration/groups', GroupsPage),
+    core('/reports/audit', AuditPage),
+    core('/configuration/company', CompanyPage),
+    core('/configuration/mail', MailPage),
+    core('/configuration/accounts', AccountsPage),
+    core('/configuration/groups', GroupsPage),
     page('/configuration/security', () => <SecurityPage canManage={me.permissions.includes('settings.manage')} />),
-    page('/configuration/modules', ModulesPage),
-    page('/configuration/backups', BackupsPage),
-    page('/configuration/status', () => <StatusPage canClean={me.permissions.includes('system.update')} />),
-    ...webModules.flatMap((module) => module.pages.map((entry) => page(entry.path, () => entry.render(me)))),
+    core('/configuration/modules', ModulesPage),
+    core('/configuration/backups', BackupsPage),
+    core('/configuration/status', () => <StatusPage canClean={me.permissions.includes('system.update')} />),
+    ...webModules.flatMap((module) => module.pages.map((entry) => page(entry.path, () => allowed(me, entry.needs ?? module.manifest.nav[0]?.permission) ? entry.render(me) : <NoAccess />))),
   ];
   return createRouter({ routeTree: root.addChildren(routes) });
 }

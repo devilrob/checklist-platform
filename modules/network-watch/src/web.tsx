@@ -18,5 +18,5 @@ export const widgets = [{ permission: 'network.read', render: () => <Widget /> }
 export const pages = [
   { path: '/network', render: (me: { permissions: string[] }) => <OverviewPage permissions={me.permissions} /> },
   { path: '/network/devices', render: () => <DevicesPage /> },
-  { path: '/network/settings', render: () => <SettingsPage /> },
+  { path: '/network/settings', needs: 'network.settings', render: () => <SettingsPage /> },
 ];

@@ -24,7 +24,7 @@ export interface NavItem {
   permission?: string;
 }
 
-const coreNav: NavItem[] = [
+export const coreNav: NavItem[] = [
   { group: 'home', path: '/', labelKey: 'nav.home' },
   { group: 'knowledge', path: '/help', labelKey: 'nav.help' },
   { group: 'reports', path: '/reports/audit', labelKey: 'nav.audit', permission: 'audit.read' },
