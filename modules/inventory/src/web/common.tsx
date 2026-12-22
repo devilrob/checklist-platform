@@ -9,7 +9,7 @@ export function Problem({ error }: { error: unknown }) {
   const { t } = useTranslation();
   if (!error) return null;
   const code = error instanceof ApiError ? error.code : 'failed';
-  return <Notice tone="error">{t(`inventory.errors.${code}`, { defaultValue: t('inventory.errors.failed') })}</Notice>;
+  return <Notice tone="error">{t(`inventory.errors.${code}`, { defaultValue: t(code === 'forbidden' ? 'errors.forbidden' : 'inventory.errors.failed') })}</Notice>;
 }
 
 export const when = (value: string | null, language: string) => (value ? new Date(value).toLocaleString(language) : '—');

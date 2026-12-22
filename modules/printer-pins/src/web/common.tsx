@@ -25,7 +25,7 @@ export function Problem({ error }: { error: unknown }) {
   const { t } = useTranslation();
   if (!error) return null;
   const code = error instanceof ApiError ? error.code : 'failed';
-  return <Notice tone="error">{t(`printers.errors.${code}`, { defaultValue: t('printers.errors.failed') })}</Notice>;
+  return <Notice tone="error">{t(`printers.errors.${code}`, { defaultValue: t(code === 'forbidden' ? 'errors.forbidden' : 'printers.errors.failed') })}</Notice>;
 }
 
 /** What was queued and how far the emails have got. */

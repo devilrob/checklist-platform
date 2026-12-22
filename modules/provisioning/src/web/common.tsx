@@ -11,7 +11,7 @@ export function Problem({ error }: { error: unknown }) {
   if (!error) return null;
   const code = error instanceof ApiError ? error.code : 'failed';
   const fields = error instanceof ApiError ? error.fields.join(', ') : '';
-  return <Notice tone="error">{t(`provisioning.errors.${code}`, { defaultValue: t('provisioning.errors.failed') })}{fields && ` (${fields})`}</Notice>;
+  return <Notice tone="error">{t(`provisioning.errors.${code}`, { defaultValue: t(code === 'forbidden' ? 'errors.forbidden' : 'provisioning.errors.failed') })}{fields && ` (${fields})`}</Notice>;
 }
 
 /** Whether changes are real is always said at the top, never left to be guessed. */

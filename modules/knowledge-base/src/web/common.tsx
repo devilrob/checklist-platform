@@ -74,7 +74,7 @@ export function Problem({ error }: { error: unknown }) {
   const { t } = useTranslation();
   if (!error) return null;
   const code = error instanceof ApiError ? error.code : 'failed';
-  return <Notice tone="error">{t(`kb.errors.${code}`, { defaultValue: t('kb.errors.failed') })}</Notice>;
+  return <Notice tone="error">{t(`kb.errors.${code}`, { defaultValue: t(code === 'forbidden' ? 'errors.forbidden' : 'kb.errors.failed') })}</Notice>;
 }
 
 /** A label that never cuts its text (it wraps, and the full value is the tooltip); `alert` marks critical, high or overdue. */
