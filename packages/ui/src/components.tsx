@@ -198,3 +198,28 @@ export function ToastProvider({ children, closeLabel }: { children: ReactNode; c
 }
 
 export const useToast = () => useContext(ToastContext);
+
+/** What a screen shows when there is nothing yet: a sentence, and the one button that starts it, or why the person cannot. */
+export function EmptyState({ text, action, note }: { text: string; action?: ReactNode; note?: string }) {
+  return (
+    <div className="space-y-3 rounded-lg border border-dashed border-slate-300 bg-white p-6 text-center dark:border-slate-700 dark:bg-slate-900">
+      <p>{text}</p>
+      {action && <div className="flex justify-center">{action}</div>}
+      {note && <p className="text-sm text-slate-600 dark:text-slate-400">{note}</p>}
+    </div>
+  );
+}
+
+/** One first step: done or not, what it is, and the link that does it. */
+export function SetupStep({ done, title, text, href, cta, doneLabel, todoLabel }: { done: boolean; title: string; text: string; href: string; cta: string; doneLabel: string; todoLabel: string }) {
+  return (
+    <li className="flex flex-wrap items-center gap-3 py-3">
+      <Badge tone={done ? 'ok' : 'warn'}>{done ? doneLabel : todoLabel}</Badge>
+      <div className="min-w-0 flex-1">
+        <p className="font-medium">{title}</p>
+        <p className="text-sm text-slate-600 dark:text-slate-400">{text}</p>
+      </div>
+      {!done && <a href={href} className="rounded-md border border-slate-400 px-3 py-1.5 text-sm font-medium dark:border-slate-600">{cta}</a>}
+    </li>
+  );
+}

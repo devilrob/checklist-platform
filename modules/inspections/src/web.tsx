@@ -8,12 +8,14 @@ import { SettingsPage } from './web/settings.js';
 
 export { manifest } from './manifest.js';
 import { texts as base } from './web/texts.js';
+import { InspectionsStep } from './web/steps.js';
 import { Widget } from './web/widget.js';
 
 export const texts = {
-  en: { inspections: { ...base.en.inspections, widget: { title: 'Closet inspections', none: 'Nothing expected', ok: 'Up to date', behind: 'Behind', note: '{{done}} of {{expected}} done in the last 30 days; {{stale}} closets over 30 days without one' } } },
-  es: { inspections: { ...base.es.inspections, widget: { title: 'Inspección de closets', none: 'Nada esperado', ok: 'Al día', behind: 'Atrasada', note: '{{done}} de {{expected}} hechas en los últimos 30 días; {{stale}} closets con más de 30 días sin una' } } },
+  en: { inspections: { ...base.en.inspections, askAdmin: 'Ask an administrator to add the first closet.', step: { title: 'Add the first closet', text: 'List the closets to inspect; each one gets its own inspection.', cta: 'Add a closet' }, widget: { title: 'Closet inspections', none: 'Nothing expected', ok: 'Up to date', behind: 'Behind', note: '{{done}} of {{expected}} done in the last 30 days; {{stale}} closets over 30 days without one' } } },
+  es: { inspections: { ...base.es.inspections, askAdmin: 'Pide a un administrador que agregue el primer armario.', step: { title: 'Agrega el primer armario', text: 'Registra los armarios a inspeccionar; cada uno tiene su inspección.', cta: 'Agregar armario' }, widget: { title: 'Inspección de closets', none: 'Nada esperado', ok: 'Al día', behind: 'Atrasada', note: '{{done}} de {{expected}} hechas en los últimos 30 días; {{stale}} closets con más de 30 días sin una' } } },
 };
+export const steps = [{ id: 'inspections', permission: 'inspections.manage', render: (report: (id: string, done: boolean) => void) => <InspectionsStep report={report} /> }];
 export const widgets = [{ permission: 'inspections.read', render: () => <Widget /> }];
 
 type Me = { permissions: string[] };
