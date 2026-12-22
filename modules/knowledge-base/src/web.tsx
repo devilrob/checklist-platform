@@ -6,6 +6,7 @@ import { ManagePage } from './web/manage.js';
 import { ViewPage } from './web/view.js';
 
 export { manifest } from './manifest.js';
+export { help } from './help.js';
 export { texts } from './web/texts.js';
 
 const rights = (me: Me): Rights => ({

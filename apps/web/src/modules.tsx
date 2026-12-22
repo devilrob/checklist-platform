@@ -1,16 +1,18 @@
-import { manifest as checklist, pages as checklistPages, steps as checklistSteps, texts as checklistTexts, widgets as checklistWidgets } from '@modules/checklist/web';
-import { manifest as inspections, pages as inspectionsPages, steps as inspectionsSteps, texts as inspectionsTexts, widgets as inspectionsWidgets } from '@modules/inspections/web';
-import { manifest as inventory, pages as inventoryPages, texts as inventoryTexts, widgets as inventoryWidgets } from '@modules/inventory/web';
-import { manifest as knowledgeBase, pages as knowledgeBasePages, texts as knowledgeBaseTexts } from '@modules/knowledge-base/web';
-import { manifest as networkWatch, pages as networkWatchPages, steps as networkWatchSteps, texts as networkWatchTexts, widgets as networkWatchWidgets } from '@modules/network-watch/web';
-import { manifest as provisioning, pages as provisioningPages, texts as provisioningTexts } from '@modules/provisioning/web';
-import { manifest as notifications, pages as notificationsPages, texts as notificationsTexts, widgets as notificationsWidgets } from '@modules/notifications/web';
-import { manifest as printerPins, pages as printerPinsPages, texts as printerPinsTexts } from '@modules/printer-pins/web';
-import type { Me, ModuleManifest } from '@platform/contracts';
+import { help as checklistHelp, manifest as checklist, pages as checklistPages, steps as checklistSteps, texts as checklistTexts, widgets as checklistWidgets } from '@modules/checklist/web';
+import { help as inspectionsHelp, manifest as inspections, pages as inspectionsPages, steps as inspectionsSteps, texts as inspectionsTexts, widgets as inspectionsWidgets } from '@modules/inspections/web';
+import { help as inventoryHelp, manifest as inventory, pages as inventoryPages, texts as inventoryTexts, widgets as inventoryWidgets } from '@modules/inventory/web';
+import { help as knowledgeBaseHelp, manifest as knowledgeBase, pages as knowledgeBasePages, texts as knowledgeBaseTexts } from '@modules/knowledge-base/web';
+import { help as networkWatchHelp, manifest as networkWatch, pages as networkWatchPages, steps as networkWatchSteps, texts as networkWatchTexts, widgets as networkWatchWidgets } from '@modules/network-watch/web';
+import { help as provisioningHelp, manifest as provisioning, pages as provisioningPages, texts as provisioningTexts } from '@modules/provisioning/web';
+import { help as notificationsHelp, manifest as notifications, pages as notificationsPages, texts as notificationsTexts, widgets as notificationsWidgets } from '@modules/notifications/web';
+import { help as printerPinsHelp, manifest as printerPins, pages as printerPinsPages, texts as printerPinsTexts } from '@modules/printer-pins/web';
+import type { HelpBook, Me, ModuleManifest } from '@platform/contracts';
 import type { ReactNode } from 'react';
 
 export interface WebModule {
   manifest: ModuleManifest;
+  /** How this module works, in both languages; the Help module collects it. */
+  help: HelpBook;
   texts: { en: object; es: object };
   pages: { path: string; render: (me: Me) => ReactNode }[];
   /** Figures this module adds to the home page, shown to people who hold the permission. */
@@ -23,16 +25,19 @@ export interface WebModule {
 export const webModules: WebModule[] = [
   {
     manifest: knowledgeBase,
+    help: knowledgeBaseHelp,
     texts: knowledgeBaseTexts,
     pages: knowledgeBasePages,
   },
   {
     manifest: printerPins,
+    help: printerPinsHelp,
     texts: printerPinsTexts,
     pages: printerPinsPages,
   },
   {
     manifest: networkWatch,
+    help: networkWatchHelp,
     texts: networkWatchTexts,
     pages: networkWatchPages,
     widgets: networkWatchWidgets,
@@ -40,6 +45,7 @@ export const webModules: WebModule[] = [
   },
   {
     manifest: checklist,
+    help: checklistHelp,
     texts: checklistTexts,
     pages: checklistPages,
     widgets: checklistWidgets,
@@ -47,6 +53,7 @@ export const webModules: WebModule[] = [
   },
   {
     manifest: inspections,
+    help: inspectionsHelp,
     texts: inspectionsTexts,
     pages: inspectionsPages,
     widgets: inspectionsWidgets,
@@ -54,17 +61,20 @@ export const webModules: WebModule[] = [
   },
   {
     manifest: notifications,
+    help: notificationsHelp,
     texts: notificationsTexts,
     pages: notificationsPages,
     widgets: notificationsWidgets,
   },
   {
     manifest: provisioning,
+    help: provisioningHelp,
     texts: provisioningTexts,
     pages: provisioningPages,
   },
   {
     manifest: inventory,
+    help: inventoryHelp,
     texts: inventoryTexts,
     pages: inventoryPages,
     widgets: inventoryWidgets,

@@ -446,6 +446,9 @@ test('fits a phone, shows the icons and follows the chosen language', async ({ p
   const count = await links.count();
   expect(count).toBeGreaterThan(5);
   for (let index = 0; index < count; index += 1) await expect(links.nth(index).locator('svg[aria-hidden="true"]')).toHaveCount(1);
+  await page.getByRole('navigation', { name: 'Menu' }).getByRole('link', { name: 'Help' }).click();
+  await page.getByRole('link', { name: 'Getting started' }).click();
+  await expect(page.getByRole('heading', { name: 'First setup (administrator)' })).toBeVisible();
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   for (const name of ['Audit', 'Backups', 'Accounts and roles', 'System status', 'Groups']) {
     if (!(await page.getByRole('navigation', { name: 'Menu' }).isVisible())) await page.getByRole('button', { name: 'Menu' }).click();

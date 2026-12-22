@@ -22,6 +22,12 @@ export function permissionsFor(role: Role, maps: readonly PermissionMap[]): stri
 export type NavGroup =
   | 'home' | 'operations' | 'communications' | 'users' | 'assets' | 'knowledge' | 'reports' | 'configuration';
 
+/** One part of a help page: a title, then a sentence, numbered steps, or both. */
+export interface HelpSection { title: string; text?: string; steps?: string[] }
+export interface HelpDoc { title: string; summary: string; sections: HelpSection[] }
+/** A help page in both languages; the screen shows the one the person chose. */
+export interface HelpBook { en: HelpDoc; es: HelpDoc }
+
 export interface ModuleManifest {
   id: string;
   permissions: PermissionMap;

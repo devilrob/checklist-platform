@@ -6,13 +6,14 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { webModules } from './modules.js';
 import { Logo, useBranding } from './pages/branding.js';
+import { topicOf } from './pages/help.js';
 
 const GROUPS: NavGroup[] = ['home', 'operations', 'communications', 'users', 'assets', 'knowledge', 'reports', 'configuration'];
 
 /** The icon of an entry; entries without their own fall back to the icon of their group. */
 const ENTRY_ICONS: Record<string, IconName> = {
   '/network': 'network', '/inspections': 'inspections', '/notifications': 'bell', '/provisioning': 'userPlus', '/printers': 'printer', '/inventory': 'assets',
-  '/reports/audit': 'reports', '/configuration/company': 'company', '/configuration/mail': 'communications', '/configuration/security': 'shield',
+  '/help': 'help', '/reports/audit': 'reports', '/configuration/company': 'company', '/configuration/mail': 'communications', '/configuration/security': 'shield',
   '/configuration/accounts': 'users', '/configuration/groups': 'users', '/configuration/modules': 'modules', '/configuration/backups': 'backup', '/configuration/status': 'pulse',
 };
 
@@ -25,6 +26,7 @@ export interface NavItem {
 
 const coreNav: NavItem[] = [
   { group: 'home', path: '/', labelKey: 'nav.home' },
+  { group: 'knowledge', path: '/help', labelKey: 'nav.help' },
   { group: 'reports', path: '/reports/audit', labelKey: 'nav.audit', permission: 'audit.read' },
   { group: 'configuration', path: '/configuration/company', labelKey: 'nav.company', permission: 'settings.manage' },
   { group: 'configuration', path: '/configuration/mail', labelKey: 'nav.mail', permission: 'settings.manage' },
@@ -115,6 +117,7 @@ export function Shell({ me }: { me: Me }) {
         </div>
       </header>
       <main id="content" className="min-w-0 p-4">
+        {topicOf(path) && <p className="mb-2 text-right text-sm"><Link to="/help/$topic" params={{ topic: topicOf(path)! }} className="underline">{t('help.how')}</Link></p>}
         <Outlet />
         <footer className="print:hidden mt-8 border-t border-slate-200 pt-2 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">{t('nav.version', { version: branding?.version ?? '' })}</footer>
       </main>

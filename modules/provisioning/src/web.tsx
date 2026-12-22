@@ -7,6 +7,7 @@ import { NewPage } from './web/new.js';
 import { SettingsPage } from './web/settings.js';
 
 export { manifest } from './manifest.js';
+export { help } from './help.js';
 export { texts } from './web/texts.js';
 
 type Me = { permissions: string[] };

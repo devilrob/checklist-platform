@@ -11,6 +11,7 @@ import { hasLanguageChoice } from './i18n.js';
 import { webModules } from './modules.js';
 import { BackupsPage } from './pages/backups.js';
 import { EnrollPage, SecurityPage } from './pages/security.js';
+import { HelpPage, HelpTopicPage } from './pages/help.js';
 import { FirstSteps } from './pages/first-steps.js';
 import { GroupsPage } from './pages/groups.js';
 import { AccountsPage } from './pages/accounts.js';
@@ -39,6 +40,8 @@ function buildRouter(me: Me) {
   const page = (path: string, component: () => React.ReactNode): AnyRoute => createRoute({ getParentRoute: () => root, path, component });
   const routes = [
     page('/', () => <Home me={me} />),
+    page('/help', () => <HelpPage me={me} />),
+    page('/help/$topic', () => <HelpTopicPage me={me} />),
     page('/reports/audit', AuditPage),
     page('/configuration/company', CompanyPage),
     page('/configuration/mail', MailPage),
