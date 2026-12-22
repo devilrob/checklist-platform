@@ -36,7 +36,7 @@ function Readings({ environment, unit }: { environment: Environment | null; unit
 }
 
 function Runner({ closet, fields, unit, maxPhotos, suggested }: { closet: Closet; fields: Field[]; unit: 'F' | 'C'; maxPhotos: number; suggested: boolean }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const queries = useQueryClient();
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -210,7 +210,7 @@ function Runner({ closet, fields, unit, maxPhotos, suggested }: { closet: Closet
       )}
       <p className="text-sm opacity-80">
         {missing > 0 ? t('inspections.missing', { count: missing }) : t('inspections.allAnswered')}
-        {savedAt && ` · ${t('inspections.draftSaved', { time: savedAt.toLocaleTimeString() })}`}
+        {savedAt && ` · ${t('inspections.draftSaved', { time: savedAt.toLocaleTimeString(i18n.language) })}`}
       </p>
       <div className="flex flex-wrap gap-2">
         {repeated

@@ -94,7 +94,7 @@ function RowCard({ row, value, onChange, invalid }: { row: Row; value: Answers[s
 }
 
 function Runner({ template }: { template: Template }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const queries = useQueryClient();
   const draft = useQuery({ queryKey: ['checklist', 'draft', template.id], queryFn: () => api<Draft | null>('GET', `/api/checklist/templates/${template.id}/draft`), staleTime: Infinity });
@@ -205,7 +205,7 @@ function Runner({ template }: { template: Template }) {
       {restored && <Notice tone="info">{t('checklist.draftRestored')}</Notice>}
       <p className="text-sm opacity-80">
         {t('checklist.answered', { done, total: manual.length })}{minutes > 0 && ` · ${t('checklist.estimated', { count: minutes })}`}
-        {savedAt && ` · ${t('checklist.draftSaved', { time: savedAt.toLocaleTimeString() })}`}
+        {savedAt && ` · ${t('checklist.draftSaved', { time: savedAt.toLocaleTimeString(i18n.language) })}`}
       </p>
       <ul className="space-y-3">
         {rows.map((row) => <RowCard key={row.id} row={row} value={value(row)} invalid={invalid === row.id} onChange={(next) => setAnswers((current) => ({ ...current, [row.id]: next }))} />)}
