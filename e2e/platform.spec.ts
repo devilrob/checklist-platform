@@ -85,7 +85,7 @@ test('a printer PIN from creation to the HP file', async ({ page }) => {
   await expect(page.getByText('Saved.')).toBeVisible();
 
   await page.getByRole('link', { name: 'People', exact: true }).click();
-  await page.getByRole('link', { name: 'Add person' }).click();
+  await page.getByRole('link', { name: 'Add person' }).first().click();
   await expect(page.getByLabel('Domain')).toHaveValue('example.com');
   await page.getByLabel('First name').fill('Alex');
   await page.getByLabel('Last name').fill('Example');
@@ -261,7 +261,7 @@ test('user provisioning says it is a simulation and asks for the connection befo
   await expect(page.getByText('Simulation: nothing is created in Active Directory')).toBeVisible();
   await expect(page.getByText('No users have been created yet.')).toBeVisible();
 
-  await page.getByRole('link', { name: 'New user' }).click();
+  await page.getByRole('link', { name: 'New user' }).first().click();
   await expect(page.getByText('Before creating users, an administrator must set')).toBeVisible();
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await page.getByLabel('Sign-in address suffix').fill('example.com');
@@ -269,7 +269,7 @@ test('user provisioning says it is a simulation and asks for the connection befo
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Saved.')).toBeVisible();
 
-  await page.getByRole('link', { name: 'New user' }).click();
+  await page.getByRole('link', { name: 'New user' }).first().click();
   await expect(page.getByText('Before creating users, an administrator must set')).toBeHidden();
   await page.getByLabel('First name *').fill('José');
   await page.getByLabel('Last name *').fill('Muñoz');
@@ -389,7 +389,7 @@ test('IT notices from the address to the public status page', async ({ page }) =
   await page.getByRole('link', { name: 'IT notifications' }).click();
   await expect(page.getByText('No notices have been sent.')).toBeVisible();
 
-  await page.getByRole('link', { name: 'New notice' }).click();
+  await page.getByRole('link', { name: 'New notice' }).first().click();
   await page.getByLabel('Services affected').fill('Wi-Fi & VPN');
   await page.getByLabel('Description *').fill('The wireless network is down.');
   await page.getByLabel('To', { exact: true }).fill('team@example.com');
@@ -402,7 +402,7 @@ test('IT notices from the address to the public status page', async ({ page }) =
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Saved.')).toBeVisible();
 
-  await page.getByRole('link', { name: 'New notice' }).click();
+  await page.getByRole('link', { name: 'New notice' }).first().click();
   await page.getByLabel('Services affected').fill('Wi-Fi & VPN');
   await page.getByLabel('Description *').fill('The wireless network is down.');
   await page.getByLabel('To', { exact: true }).fill('team@example.com');
