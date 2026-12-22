@@ -1,5 +1,6 @@
 const en = {
   title: 'User provisioning', list: 'Requests', new: 'New user', settings: 'Settings',
+  sections: { directory: 'Mode and directory', cloud: 'Microsoft 365', exchange: 'Exchange', keeping: 'Keeping', groups: 'Privileged groups' },
   simulatedBanner: 'Simulation: nothing is created in Active Directory or Microsoft 365. Requests only show what would happen.',
   liveBanner: 'Real changes: accounts and groups are created in Active Directory.',
   empty: 'No users have been created yet.', user: 'User', address: 'Sign-in address', status: 'Status', pending: 'Groups pending', by: 'Requested by', date: 'Date',
@@ -90,6 +91,7 @@ const en = {
 
 const es: typeof en = {
   title: 'Alta de usuarios', list: 'Solicitudes', new: 'Nuevo usuario', settings: 'Ajustes',
+  sections: { directory: 'Modo y directorio', cloud: 'Microsoft 365', exchange: 'Exchange', keeping: 'Conservación', groups: 'Grupos con privilegios' },
   simulatedBanner: 'Simulación: no se crea nada en Active Directory ni en Microsoft 365. Las solicitudes solo muestran lo que pasaría.',
   liveBanner: 'Cambios reales: las cuentas y grupos se crean en Active Directory.',
   empty: 'Todavía no se ha creado ningún usuario.', user: 'Usuario', address: 'Dirección de inicio de sesión', status: 'Estado', pending: 'Grupos pendientes', by: 'Solicitado por', date: 'Fecha',

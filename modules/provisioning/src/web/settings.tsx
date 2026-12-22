@@ -1,4 +1,4 @@
-import { api, Button, Card, Field, Notice, Page, Select, TextArea } from '@platform/ui';
+import { api, Button, Card, Field, Notice, Page, SectionNav, Select, TextArea } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,7 +7,7 @@ import { Problem, Tabs } from './common.js';
 
 type Loaded = Settings & { hasCredential: boolean; hasGraphSecret: boolean };
 
-function Form({ initial }: { initial: Loaded }) {
+function Form({ initial, section }: { initial: Loaded; section: string }) {
   const { t } = useTranslation();
   const queries = useQueryClient();
   const [form, setForm] = useState({ ...initial, protectedGroups: initial.protectedGroups.join('\n') });
@@ -25,6 +25,8 @@ function Form({ initial }: { initial: Loaded }) {
   });
   return (
     <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
+      {section === 'directory' && (
+        <>
       <Card title={t('provisioning.modeTitle')}>
         <Select label={t('provisioning.mode')} value={form.mode} onChange={(event) => change({ mode: event.target.value as Settings['mode'] })}>
           <option value="simulated">{t('provisioning.modes.simulated')}</option>
@@ -46,6 +48,10 @@ function Form({ initial }: { initial: Loaded }) {
         <TextArea label={t('provisioning.protectedGroups')} rows={3} value={form.protectedGroups} onChange={(event) => change({ protectedGroups: event.target.value })} />
         <p className="text-sm opacity-80">{t('provisioning.protectedHelp')}</p>
       </Card>
+        </>
+      )}
+      {section === 'cloud' && (
+        <>
       <Card title={t('provisioning.cloud')}>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label={t('provisioning.tenantId')} value={form.graphTenantId} onChange={(event) => change({ graphTenantId: event.target.value })} />
@@ -53,6 +59,10 @@ function Form({ initial }: { initial: Loaded }) {
           <Field label={t('provisioning.clientSecret')} hint={initial.hasGraphSecret ? t('provisioning.secretKept') : undefined} type="password" autoComplete="new-password" value={graph} onChange={(event) => setGraph(event.target.value)} />
         </div>
       </Card>
+        </>
+      )}
+      {section === 'exchange' && (
+        <>
       <Card title={t('provisioning.exchange')}>
         <p className="text-sm opacity-80">{t('provisioning.exchangeHelp')}</p>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -69,12 +79,20 @@ function Form({ initial }: { initial: Loaded }) {
         <p className="text-sm opacity-80">{t('provisioning.membershipWritesHelp')}</p>
         <MailboxCache />
       </Card>
+        </>
+      )}
+      {section === 'keeping' && (
+        <>
       <Card title={t('provisioning.keeping')}>
         <Field label={t('provisioning.retention')} type="number" min={12} max={240} value={form.retentionMonths} onChange={(event) => change({ retentionMonths: Number(event.target.value) })} />
       </Card>
+        </>
+      )}
       <Problem error={save.error} />
       {saved && <Notice tone="success">{t('provisioning.saved')}</Notice>}
-      <Button type="submit" disabled={save.isPending}>{t('provisioning.save')}</Button>
+      <div className="sticky bottom-0 border-t border-slate-200 bg-slate-50/95 py-3 dark:border-slate-800 dark:bg-slate-950/95">
+        <Button type="submit" disabled={save.isPending}>{t('provisioning.save')}</Button>
+      </div>
     </form>
   );
 }
@@ -144,15 +162,23 @@ function PrivilegedGroups() {
   );
 }
 
+const SECTIONS = ['directory', 'cloud', 'exchange', 'keeping', 'groups'] as const;
+
 export function SettingsPage({ permissions }: { permissions: string[] }) {
   const { t } = useTranslation();
+  const [section, setSection] = useState<(typeof SECTIONS)[number]>('directory');
   const settings = useQuery({ queryKey: ['provisioning', 'settings'], queryFn: () => api<Loaded>('GET', '/api/provisioning/settings'), staleTime: Infinity });
   return (
     <Page title={t('provisioning.title')}>
       <Tabs permissions={permissions} current="/provisioning/settings" />
       <Problem error={settings.error} />
-      {settings.data && <Form initial={settings.data} />}
-      {settings.data && <PrivilegedGroups />}
+      <div className="flex flex-col gap-4 md:flex-row md:items-start">
+        <SectionNav label={t('provisioning.settings')} sections={SECTIONS.map((key) => ({ key, label: t(`provisioning.sections.${key}`) }))} current={section} onChange={(key) => setSection(key as (typeof SECTIONS)[number])} />
+        <div className="min-w-0 flex-1 space-y-4">
+          {settings.data && section !== 'groups' && <Form initial={settings.data} section={section} />}
+          {settings.data && section === 'groups' && <PrivilegedGroups />}
+        </div>
+      </div>
     </Page>
   );
 }
