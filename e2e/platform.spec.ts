@@ -389,10 +389,11 @@ test('IT notices from the address to the public status page', async ({ page }) =
   await page.getByLabel('Services affected').fill('Wi-Fi & VPN');
   await page.getByLabel('Description *').fill('The wireless network is down.');
   await page.getByLabel('To', { exact: true }).fill('team@example.com');
-  await page.getByRole('button', { name: 'Send notice' }).click();
+  // The missing public address is said first, with a link to where it is set, and sending waits for it.
   await expect(page.getByText('Set the public address under Settings first').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Send notice' })).toBeDisabled();
 
-  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByRole('link', { name: 'Open Settings' }).click();
   await page.getByLabel('Public address of this application').fill('https://status.example.com');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Saved.')).toBeVisible();

@@ -1,6 +1,6 @@
 import { api, Button, Card, Field, Notice, Page, Select } from '@platform/ui';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { itemOf } from '../cloud-read.js';
@@ -198,13 +198,16 @@ function Creator({ permissions }: { permissions: string[] }) {
   const toConfirm = reviewed?.privileged.filter((group) => group.allowed) ?? [];
   const blocked = reviewed && (reviewed.taken || refused.length > 0 || reviewed.unverified.length > 0);
   const unsigned = reviewed && ((!reviewed.simulated && (!operator.username.trim() || !operator.password)) || (toConfirm.length > 0 && (confirmation.reason.trim().length < 10 || !confirmation.password)));
+  const extras = Boolean(form.sam || form.targetOu || form.department || form.office || form.title || form.company || form.description || form.admin);
   const cn = (dn: string) => /^CN=((?:\\.|[^,\\])*)/i.exec(dn)?.[1] ?? dn;
 
   return (
     <Page title={t('provisioning.title')}>
       <Tabs permissions={permissions} current="/provisioning/new" />
       {config.data && <ModeBanner mode={config.data.mode} />}
-      {config.data && !config.data.ready && <Notice tone="error">{t('provisioning.notReady')}</Notice>}
+      {config.data && !config.data.ready && (
+        <Notice tone="error">{t('provisioning.notReady')} {permissions.includes('provisioning.manage') ? <Link to="/provisioning/settings" className="font-semibold underline">{t('provisioning.openSettings')}</Link> : t('provisioning.askAdmin')}</Notice>
+      )}
       <Card title={t('provisioning.copyTitle')}>
         <p className="text-sm opacity-80">{t('provisioning.copyHelp')}</p>
         <div className="flex flex-wrap items-end gap-2">
@@ -222,18 +225,23 @@ function Creator({ permissions }: { permissions: string[] }) {
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label={`${t('provisioning.firstName')} *`} value={form.firstName} onChange={(event) => change({ firstName: event.target.value })} />
           <Field label={`${t('provisioning.lastName')} *`} value={form.lastName} onChange={(event) => change({ lastName: event.target.value })} />
+        </div>
+        <details open={extras} className="space-y-3">
+          <summary className="cursor-pointer text-sm font-medium">{t('provisioning.moreDetails')}</summary>
+          <div className="grid gap-3 pt-3 sm:grid-cols-2">
           <Field label={t('provisioning.username')} hint={t('provisioning.usernameHint')} value={form.sam} maxLength={20} onChange={(event) => change({ sam: event.target.value })} />
           <Field label={t('provisioning.ou')} hint={t('provisioning.ouHint', { ou: config.data?.defaultOu ?? '' })} value={form.targetOu} onChange={(event) => change({ targetOu: event.target.value })} />
           <Field label={t('provisioning.department')} list="role-departments" value={form.department} onChange={(event) => change({ department: event.target.value })} />
           <Field label={t('provisioning.office')} list="role-offices" value={form.office} onChange={(event) => change({ office: event.target.value })} />
           <Field label={t('provisioning.jobTitle')} list="role-titles" value={form.title} onChange={(event) => change({ title: event.target.value })} />
           <Field label={t('provisioning.company')} value={form.company} onChange={(event) => change({ company: event.target.value })} />
-        </div>
+          <div className="sm:col-span-2"><Field label={t('provisioning.description')} value={form.description} onChange={(event) => change({ description: event.target.value })} /></div>
+          </div>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={form.admin} onChange={(event) => change({ admin: event.target.checked })} /> {t('provisioning.adminAccount')}</label>
+        </details>
         <datalist id="role-departments">{scopes.data?.departments.map((entry) => <option key={entry} value={entry} />)}</datalist>
         <datalist id="role-offices">{scopes.data?.offices.map((entry) => <option key={entry} value={entry} />)}</datalist>
         <datalist id="role-titles">{scopes.data?.titles.map((entry) => <option key={entry} value={entry} />)}</datalist>
-        <Field label={t('provisioning.description')} value={form.description} onChange={(event) => change({ description: event.target.value })} />
-        <label className="flex items-center gap-2"><input type="checkbox" checked={form.admin} onChange={(event) => change({ admin: event.target.checked })} /> {t('provisioning.adminAccount')}</label>
       </Card>
       {!copied && suggestions && suggestions.groups.length > 0 && (
         <Card title={t('provisioning.similarTitle')}>
@@ -302,7 +310,10 @@ function Creator({ permissions }: { permissions: string[] }) {
       {copied && copied.mailboxes.status !== 'off' && <Mailboxes title={t('provisioning.mailboxesOfModel', { name: copied.displayName })} view={copied.mailboxes} chosen={boxes} onToggle={toggleBox} />}
       {!copied && suggestions && suggestions.mailboxes.status !== 'off' && <Mailboxes title={t('provisioning.mailboxesOfRole')} view={suggestions.mailboxes} chosen={boxes} onToggle={toggleBox} />}
       <Field label={t('provisioning.passwordOptional')} hint={t('provisioning.passwordOptionalHint')} type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} />
-      <Button disabled={tooMany || review.isPending || !form.firstName.trim() || !form.lastName.trim()} onClick={() => review.mutate()}>{t('provisioning.review')}</Button>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button disabled={tooMany || review.isPending || !form.firstName.trim() || !form.lastName.trim()} onClick={() => review.mutate()}>{t('provisioning.review')}</Button>
+        {(!form.firstName.trim() || !form.lastName.trim()) && <span className="text-sm text-slate-600 dark:text-slate-400">{t('provisioning.reviewNeeds')}</span>}
+      </div>
       <Problem error={review.error ?? create.error} />
       {reviewed && (
         <Card title={t('provisioning.willCreate')}>

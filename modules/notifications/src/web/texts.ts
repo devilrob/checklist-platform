@@ -1,4 +1,5 @@
 const en = {
+  openSettings: 'Open Settings', askAdmin: 'Ask an administrator.', moreDetails: 'More details (optional)',
   auditTitle: 'History of this notification', auditEmpty: 'Nothing recorded yet.', auditAction: { sent: 'sent', updated: 'posted an update', resent: 'resent the email', archived: 'archived it', restored: 'restored it', 'link.renewed': 'renewed the status link', 'link.revoked': 'revoked the status link' },
   selectAll: 'Select the {{count}} listed', selectNone: 'Clear selection', select: 'Select {{number}}', archiveSelected: 'Archive {{count}} selected', confirmArchiveMany: 'Archive {{count}} notifications with this reason?', archivedMany: '{{count}} notifications archived.',
   visual: 'Visual', editorMode: 'Editor', formatting: 'Formatting', linkAddress: 'Link address (https://…)', pageKept: 'This template is a whole page: only its body is edited here, the rest is kept as it is.', format: { bold: 'Bold', italic: 'Italic', underline: 'Underline', list: 'Bulleted list', link: 'Link' },
@@ -48,6 +49,7 @@ const en = {
 };
 
 const es: typeof en = {
+  openSettings: 'Abrir Ajustes', askAdmin: 'Pídeselo a un administrador.', moreDetails: 'Más datos (opcional)',
   auditTitle: 'Historial de este aviso', auditEmpty: 'Todavía no hay nada registrado.', auditAction: { sent: 'lo envió', updated: 'publicó una actualización', resent: 'reenvió el correo', archived: 'lo archivó', restored: 'lo restauró', 'link.renewed': 'renovó el enlace de estado', 'link.revoked': 'revocó el enlace de estado' },
   selectAll: 'Marcar los {{count}} de la lista', selectNone: 'Quitar la selección', select: 'Marcar {{number}}', archiveSelected: 'Archivar {{count}} marcados', confirmArchiveMany: '¿Archivar {{count}} avisos con este motivo?', archivedMany: 'Se archivaron {{count}} avisos.',
   visual: 'Visual', editorMode: 'Editor', formatting: 'Formato', linkAddress: 'Dirección del enlace (https://…)', pageKept: 'Esta plantilla es una página completa: aquí solo se edita su cuerpo, lo demás se conserva igual.', format: { bold: 'Negrita', italic: 'Cursiva', underline: 'Subrayado', list: 'Lista con viñetas', link: 'Enlace' },
