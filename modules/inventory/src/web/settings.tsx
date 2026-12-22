@@ -1,4 +1,4 @@
-import { api, Button, Card, Field, Notice, Page, TextArea, Select } from '@platform/ui';
+import { api, Button, Card, Field, Notice, Page, SectionNav, TextArea, Select } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,7 +11,7 @@ import { Connectors } from './connectors.js';
 
 const PATTERN_KINDS = ['laptop', 'workstation', 'server', 'pos'] as const;
 
-function Form({ initial }: { initial: Settings }) {
+function Form({ initial, section }: { initial: Settings; section: string }) {
   const { t } = useTranslation();
   const queries = useQueryClient();
   const [form, setForm] = useState(initial);
@@ -33,6 +33,8 @@ function Form({ initial }: { initial: Settings }) {
   const toggle = (key: (typeof MATRIX_KEYS)[number], column: ExpectedColumn, value: boolean) => change({ expectations: { ...form.expectations, [key]: { ...form.expectations[key], [column]: value } } });
   return (
     <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
+      {section === 'rules' && (
+        <>
       <Card title={t('inventory.expectations')}>
         <p className="text-sm opacity-80">{t('inventory.expectationsHelp')}</p>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={advanced} onChange={(event) => setAdvanced(event.target.checked)} />{t('inventory.simple.advanced')}</label>
@@ -110,6 +112,10 @@ function Form({ initial }: { initial: Settings }) {
           {(['intune', 'mdr', 'ipReadiness'] as const).map((key) => <Field key={key} label={t(`inventory.notes.thresholds.${key}`)} type="number" min={0} max={100} value={form.notes.thresholds[key]} onChange={(event) => policy({ thresholds: { ...form.notes.thresholds, [key]: Number(event.target.value) } })} />)}
         </div>
       </Card>
+        </>
+      )}
+      {section === 'report' && (
+        <>
       <Card title={t('inventory.runs.settingsTitle')}>
         <p className="text-sm opacity-80">{t('inventory.runs.settingsHelp')}</p>
         <TextArea label={t('inventory.runs.recipients')} rows={2} value={recipients} onChange={(event) => { setSaved(false); setRecipients(event.target.value); }} />
@@ -139,6 +145,10 @@ function Form({ initial }: { initial: Settings }) {
         </div>
         <MailTools />
       </Card>
+        </>
+      )}
+      {section === 'vulnerabilities' && (
+        <>
       <Card title={t('inventory.vulns.settings')}>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <Field label={t('inventory.vulns.minQod')} type="number" min={0} max={100} value={form.vulnerabilities.minQod} onChange={(event) => rules({ minQod: Number(event.target.value) })} />
@@ -163,9 +173,13 @@ function Form({ initial }: { initial: Settings }) {
           {BUCKETS.map((bucket) => <Field key={bucket} label={t(`inventory.vulns.buckets.${bucket}`)} type="number" min={1} max={3650} value={form.vulnerabilities.slaDays[bucket]} onChange={(event) => rules({ slaDays: { ...form.vulnerabilities.slaDays, [bucket]: Number(event.target.value) } })} />)}
         </div>
       </Card>
+        </>
+      )}
       <Problem error={save.error} />
       {saved && <Notice tone="success">{t('inventory.saved')}</Notice>}
-      <Button type="submit" disabled={save.isPending}>{t('inventory.save')}</Button>
+      <div className="sticky bottom-0 border-t border-slate-200 bg-slate-50/95 py-3 dark:border-slate-800 dark:bg-slate-950/95">
+        <Button type="submit" disabled={save.isPending}>{t('inventory.save')}</Button>
+      </div>
     </form>
   );
 }
@@ -282,17 +296,28 @@ function Defaults({ onReset }: { onReset: () => void }) {
   );
 }
 
+const SECTIONS = ['rules', 'report', 'vulnerabilities', 'systems', 'defaults'] as const;
+
 export function SettingsPage({ permissions }: { permissions: string[] }) {
   const { t } = useTranslation();
   const [fresh, setFresh] = useState(0);
+  const [section, setSection] = useState<(typeof SECTIONS)[number]>('rules');
   const settings = useQuery({ queryKey: ['inventory', 'settings'], queryFn: () => api<Settings>('GET', '/api/inventory/settings') });
+  const canManage = permissions.includes('inventory.manage');
+  const visible = SECTIONS.filter((key) => canManage || key === 'rules' || key === 'report' || key === 'vulnerabilities');
+  const inForm = section === 'rules' || section === 'report' || section === 'vulnerabilities';
   return (
     <Page title={t('inventory.title')}>
       <Tabs permissions={permissions} current="/inventory/settings" />
       <Problem error={settings.error} />
-      {settings.data && <Form key={fresh} initial={settings.data} />}
-      {permissions.includes('inventory.manage') && <Defaults onReset={() => setFresh(fresh + 1)} />}
-      <Connectors />
+      <div className="flex flex-col gap-4 md:flex-row md:items-start">
+        <SectionNav label={t('inventory.settings')} sections={visible.map((key) => ({ key, label: t(`inventory.sections.${key}`) }))} current={section} onChange={(key) => setSection(key as (typeof SECTIONS)[number])} />
+        <div className="min-w-0 flex-1 space-y-4">
+          {settings.data && inForm && <Form key={fresh} initial={settings.data} section={section} />}
+          {canManage && section === 'defaults' && <Defaults onReset={() => setFresh(fresh + 1)} />}
+          {canManage && section === 'systems' && <Connectors />}
+        </div>
+      </div>
     </Page>
   );
 }
