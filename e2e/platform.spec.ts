@@ -329,10 +329,13 @@ test('inventory joins uploaded exports and shows what is missing', async ({ page
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await expect(page.getByText('What each kind of device must be present in')).toBeVisible();
   // Off until someone switches it on; this test never does, so no directory is asked.
+  await page.getByRole('button', { name: 'Systems', exact: true }).click();
   for (const name of ['Active Directory', 'Location Logic', 'ManageEngine', 'Intune', 'Sophos', 'Microsoft Defender', 'Greenbone']) {
+    await page.getByLabel('System to set up').selectOption({ label: name === 'Microsoft Defender' ? 'Microsoft Defender' : name });
     await expect(page.getByLabel(`Read ${name} automatically`)).not.toBeChecked();
     await expect(page.getByRole('button', { name: `Read ${name} now` })).toBeDisabled();
   }
+  await page.getByRole('button', { name: 'Rules', exact: true }).click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Saved.')).toBeVisible();
   expect(errors).toEqual([]);
@@ -374,6 +377,7 @@ test('vulnerabilities follow a finding from a report to an owner and show covera
   await expect(page.getByRole('img', { name: 'Open findings by severity after each scan' })).toBeVisible();
   await expect(page.getByRole('link', { name: /Download Excel/ })).toBeVisible();
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByRole('button', { name: 'Vulnerabilities', exact: true }).click();
   await expect(page.getByText('Vulnerability rules')).toBeVisible();
   expect(errors).toEqual([]);
 });

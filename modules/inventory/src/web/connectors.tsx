@@ -198,10 +198,18 @@ function Connector({ source }: { source: ConnectorKey }) {
 }
 
 export function Connectors() {
+  const { t } = useTranslation();
+  const [source, setSource] = useState<ConnectorKey>(CONNECTORS[0]);
   return (
     <>
       <datalist id="inventory-days">{[0, 7, 30, 60, 90].map((day) => <option key={day} value={day} />)}</datalist>
-      {CONNECTORS.map((source) => <Connector key={source} source={source} />)}
+      <label className="block max-w-xs text-sm font-medium">
+        {t('inventory.connector.pick')}
+        <select className="mt-1 w-full rounded-md border border-slate-400 bg-white p-2 dark:border-slate-600 dark:bg-slate-900" value={source} onChange={(event) => setSource(event.target.value as ConnectorKey)}>
+          {CONNECTORS.map((key) => <option key={key} value={key}>{key === 'greenbone' ? 'Greenbone' : t(`inventory.sources.${key}`)}</option>)}
+        </select>
+      </label>
+      <Connector key={source} source={source} />
     </>
   );
 }

@@ -237,3 +237,19 @@ export function FilterFold({ label, active, children }: { label: string; active:
     </details>
   );
 }
+
+/** Sections of one settings screen as a list beside the form; the current one is marked. Sits on top on a phone. */
+export function SectionNav({ label, sections, current, onChange }: { label: string; sections: { key: string; label: string }[]; current: string; onChange: (key: string) => void }) {
+  return (
+    <nav aria-label={label} className="flex shrink-0 gap-1 overflow-x-auto md:w-56 md:flex-col md:overflow-visible">
+      {sections.map((section) => (
+        <button
+          key={section.key} type="button" aria-current={section.key === current ? 'true' : undefined} onClick={() => onChange(section.key)}
+          className={`rounded-md px-3 py-2 text-left text-sm whitespace-nowrap ${section.key === current ? 'bg-blue-100 font-bold text-blue-900 dark:bg-blue-950 dark:text-blue-100' : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}
+        >
+          {section.label}
+        </button>
+      ))}
+    </nav>
+  );
+}

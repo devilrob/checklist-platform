@@ -9,6 +9,7 @@ const en = {
   columns: { locationLogic: 'Location Logic', ad: 'Active Directory', manageEngine: 'ManageEngine', intune: 'Intune', mdr: 'MDR (Sophos or Defender)' },
   syncAll: 'Sync all', syncAllHelp: 'Reads every system that is switched on, now. They are also read every day at 6:00 and when a report is asked for.', syncNone: 'No system is switched on for automatic reading. Turn one on under Inventory settings.',
   uploads: 'Uploads', uploadHelp: 'Upload the export of each system (CSV, .xlsx or the ZIP of Intune). The newest upload of each is what the inventory uses. Nothing here contacts the systems.',
+  sections: { rules: 'Rules', report: 'Monthly report', vulnerabilities: 'Vulnerabilities', systems: 'Systems', defaults: 'Factory values and test' },
   neverUploaded: 'Not uploaded yet', readNow: 'Read now', needsTitle: 'What the file needs', state: { ok: 'Up to date', failed: 'Error', empty: 'Not loaded', stale: 'Old data' }, verdict: { attention: 'Needs attention', allGood: 'All up to date', see: 'See sources', upToDate: '{{ok}} of {{total}} sources up to date', failed: '{{count}} with an error', empty: '{{count}} not loaded', stale: '{{count}} with old data', lastData: 'latest data {{when}}' }, uploadedAt: 'Uploaded {{when}} by {{who}}', fileInfo: '{{name}}: {{kept}} devices from {{rows}} rows', upload: 'Upload export', needs: 'The file needs a column named: {{columns}}',
   stale: 'Older than {{days}} days: refresh it.', removeUpload: 'Remove this upload', removeConfirm: 'Remove the upload {{name}}? The one before it becomes current again.', removeNow: 'Remove', cancel: 'Cancel', uploaded: 'Uploaded.',
   warnings: {
@@ -37,6 +38,7 @@ const en = {
   patternKinds: { laptop: 'Laptops', workstation: 'Workstations', server: 'Servers', pos: 'Points of sale' },
   save: 'Save', saved: 'Saved.', vulns: vulnerabilitiesEn,
   connector: {
+    pick: 'System to set up',
     title: 'Read {{name}} automatically', enabled: 'Read {{name}} automatically', save: 'Save {{name}}', run: 'Read {{name}} now',
     test: 'Test {{name}}', testOk: 'It works: {{count}} devices on the first page ({{sample}}).', testOkScanner: 'It works. Scanner version {{version}}, {{count}} tasks.', testFailed: 'It did not work: {{reason}}',
     lookup: 'Look up one device', lookupHint: 'Why a device Defender knows is missing from the report: what Defender says and which filter leaves it out.', lookupRun: 'Look up', lookupNone: 'Defender does not know a device with that name.',
@@ -145,6 +147,7 @@ const es: typeof en = {
   columns: { locationLogic: 'Location Logic', ad: 'Active Directory', manageEngine: 'ManageEngine', intune: 'Intune', mdr: 'MDR (Sophos o Defender)' },
   syncAll: 'Sincronizar todo', syncAllHelp: 'Lee ahora todos los sistemas que estén encendidos. También se leen cada día a las 6:00 y al pedir un reporte.', syncNone: 'Ningún sistema está encendido para lectura automática. Enciende uno en los ajustes de Inventario.',
   uploads: 'Cargas', uploadHelp: 'Sube la exportación de cada sistema (CSV, .xlsx o el ZIP de Intune). La carga más reciente de cada uno es la que usa el inventario. Nada aquí consulta los sistemas.',
+  sections: { rules: 'Reglas', report: 'Reporte mensual', vulnerabilities: 'Vulnerabilidades', systems: 'Sistemas', defaults: 'Valores de fábrica y prueba' },
   neverUploaded: 'Todavía sin carga', readNow: 'Leer ahora', needsTitle: 'Qué necesita el archivo', state: { ok: 'Al día', failed: 'Error', empty: 'Sin cargar', stale: 'Datos viejos' }, verdict: { attention: 'Necesita atención', allGood: 'Todo al día', see: 'Ver fuentes', upToDate: '{{ok}} de {{total}} fuentes al día', failed: '{{count}} con error', empty: '{{count}} sin cargar', stale: '{{count}} con datos viejos', lastData: 'últimos datos {{when}}' }, uploadedAt: 'Cargado {{when}} por {{who}}', fileInfo: '{{name}}: {{kept}} equipos de {{rows}} filas', upload: 'Subir exportación', needs: 'El archivo necesita una columna llamada: {{columns}}',
   stale: 'Tiene más de {{days}} días: actualízala.', removeUpload: 'Quitar esta carga', removeConfirm: '¿Quitar la carga {{name}}? La anterior vuelve a ser la vigente.', removeNow: 'Quitar', cancel: 'Cancelar', uploaded: 'Cargado.',
   warnings: {
@@ -173,6 +176,7 @@ const es: typeof en = {
   patternKinds: { laptop: 'Portátiles', workstation: 'Puestos de trabajo', server: 'Servidores', pos: 'Puntos de venta' },
   save: 'Guardar', saved: 'Guardado.', vulns: vulnerabilitiesEs,
   connector: {
+    pick: 'Sistema a configurar',
     title: 'Leer {{name}} automáticamente', enabled: 'Leer {{name}} automáticamente', save: 'Guardar {{name}}', run: 'Leer {{name}} ahora',
     test: 'Probar {{name}}', testOk: 'Funciona: {{count}} equipos en la primera página ({{sample}}).', testOkScanner: 'Funciona. Versión del escáner {{version}}, {{count}} tareas.', testFailed: 'No funcionó: {{reason}}',
     lookup: 'Buscar un equipo', lookupHint: 'Por qué un equipo que Defender conoce falta en el reporte: qué dice Defender y qué filtro lo deja fuera.', lookupRun: 'Buscar', lookupNone: 'Defender no conoce un equipo con ese nombre.',
