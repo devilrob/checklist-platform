@@ -1,4 +1,5 @@
 const en = {
+  tabPeople: 'People', tabSettings: 'Settings', filters: 'Filters',
   title: 'Printer PINs', new: 'Add person', setup: 'Departments, email and settings', back: 'All people',
   search: 'Search', domain: 'Domain', status: 'Status', department: 'Department', any: 'All', none: 'Choose one',
   statuses: { active: 'Active', inactive: 'Inactive' },
@@ -47,6 +48,7 @@ const en = {
 };
 
 const es: typeof en = {
+  tabPeople: 'Personas', tabSettings: 'Ajustes', filters: 'Filtros',
   title: 'PIN de impresora', new: 'Agregar persona', setup: 'Departamentos, correo y ajustes', back: 'Todas las personas',
   search: 'Buscar', domain: 'Dominio', status: 'Estado', department: 'Departamento', any: 'Todos', none: 'Elige uno',
   statuses: { active: 'Activo', inactive: 'Inactivo' },

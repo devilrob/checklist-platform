@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fileUrl, type LibraryFile, type Term, type TrashRow } from '../article.js';
-import { Problem, type Rights, termOptions, useTerms } from './common.js';
+import { Problem, type Rights, Tabs, termOptions, useTerms } from './common.js';
 
 function useChange() {
   const queries = useQueryClient();
@@ -121,8 +121,8 @@ function Library({ mayDelete }: { mayDelete: boolean }) {
 export function ManagePage({ rights }: { rights: Rights }) {
   const { t } = useTranslation();
   return (
-    <Page title={t('kb.manage')}>
-      <Link to="/knowledge" className="text-sm underline">{t('kb.back')}</Link>
+    <Page title={t('kb.title')}>
+      <Tabs rights={rights} current="/knowledge/manage" />
       {rights.admin && <Terms kind="category" title={t('kb.categories')} />}
       {rights.admin && <Terms kind="system" title={t('kb.systems')} />}
       <Library mayDelete={rights.admin} />

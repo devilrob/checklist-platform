@@ -1,9 +1,25 @@
-import { api, ApiError, Notice } from '@platform/ui';
+import { api, ApiError, Notice, TabBar } from '@platform/ui';
+import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { Batch, Department, SendResult } from '../pin.js';
 
 export const useDepartments = () => useQuery({ queryKey: ['printers', 'departments'], queryFn: () => api<Department[]>('GET', '/api/printers/departments') });
+
+export function Tabs({ current }: { current: string }) {
+  const { t } = useTranslation();
+  const tabs = [
+    { key: '/printers', label: t('printers.tabPeople') },
+    { key: '/printers/activity', label: t('printers.activity') },
+    { key: '/printers/setup', label: t('printers.tabSettings') },
+  ];
+  return (
+    <TabBar
+      label={t('printers.title')} current={current} tabs={tabs}
+      link={(tab, className, active) => <Link key={tab.key} to={tab.key} className={className} aria-current={active ? 'page' : undefined}>{tab.label}</Link>}
+    />
+  );
+}
 
 export function Problem({ error }: { error: unknown }) {
   const { t } = useTranslation();

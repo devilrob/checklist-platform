@@ -1,4 +1,4 @@
-import { api, Button, Confirm, Field, Notice, Page, Select, Table } from '@platform/ui';
+import { api, Button, Confirm, Field, FilterFold, Notice, Page, Select, Table } from '@platform/ui';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -40,8 +40,9 @@ export function ListPage({ permissions }: { permissions: string[] }) {
   return (
     <Page title={t('notifications.title')}>
       <Tabs permissions={permissions} current="/notifications" />
+      <Field label={t('notifications.search')} type="search" value={filters.q ?? ''} onChange={(event) => set({ q: event.target.value })} />
+      <FilterFold label={t('notifications.filters')} active={['state', 'type', 'from', 'to'].filter((key) => filters[key as keyof typeof filters]).length}>
       <div className="grid gap-2 sm:grid-cols-4">
-        <div className="sm:col-span-2"><Field label={t('notifications.search')} type="search" value={filters.q ?? ''} onChange={(event) => set({ q: event.target.value })} /></div>
         <Select label={t('notifications.show')} value={filters.state ?? ''} onChange={(event) => set({ state: event.target.value })}>
           {['', 'open', 'finished', 'archived', 'all'].map((state) => <option key={state} value={state}>{t(`notifications.states.${state || 'default'}`)}</option>)}
         </Select>
@@ -53,6 +54,7 @@ export function ListPage({ permissions }: { permissions: string[] }) {
         <Field label={t('notifications.to')} type="date" value={filters.to ?? ''} onChange={(event) => set({ to: event.target.value })} />
         {filtered && <div className="self-end"><Button variant="secondary" onClick={() => void navigate({ to: '/notifications', search: {} as never, replace: true })}>{t('notifications.clear')}</Button></div>}
       </div>
+      </FilterFold>
       <Problem error={list.error} />
       {list.data && list.data.items.length === 0 && <p>{filtered ? t('notifications.noMatch') : t('notifications.empty')}</p>}
       {list.data && list.data.items.length > 0 && (

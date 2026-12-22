@@ -1,10 +1,9 @@
 import { api, Button, Card, Confirm, Field, Notice, Page, TextArea } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Department, Settings, Template, TrashRow } from '../pin.js';
-import { Problem, useDepartments } from './common.js';
+import { Problem, Tabs, useDepartments } from './common.js';
 
 function useChange() {
   const queries = useQueryClient();
@@ -138,8 +137,8 @@ export function SetupPage() {
   const settings = useQuery({ queryKey: ['printers', 'settings'], queryFn: () => api<Settings>('GET', '/api/printers/settings') });
   const template = useQuery({ queryKey: ['printers', 'template'], queryFn: () => api<{ published: Template; draft: Template }>('GET', '/api/printers/template') });
   return (
-    <Page title={t('printers.setup')}>
-      <Link to="/printers" className="text-sm underline">{t('printers.back')}</Link>
+    <Page title={t('printers.title')}>
+      <Tabs current="/printers/setup" />
       <Departments />
       {settings.data && <SettingsForm initial={settings.data} />}
       {template.data && <TemplateForm draft={template.data.draft} published={template.data.published} />}

@@ -223,3 +223,17 @@ export function SetupStep({ done, title, text, href, cta, doneLabel, todoLabel }
     </li>
   );
 }
+
+/** Classes for a link that looks like a button, so a screen has one look per kind of action. */
+export const ACTION_PRIMARY = 'inline-block rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white no-underline hover:bg-blue-800';
+export const ACTION_SECONDARY = 'inline-block rounded-md border border-slate-400 bg-white px-4 py-2 text-sm font-semibold text-slate-900 no-underline hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100';
+
+/** Filters out of the way until wanted; open while any is in use, and the label says how many are. */
+export function FilterFold({ label, active, children }: { label: string; active: number; children: ReactNode }) {
+  return (
+    <details open={active > 0} className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+      <summary className="cursor-pointer text-sm font-medium">{active > 0 ? `${label} (${active})` : label}</summary>
+      <div className="pt-3">{children}</div>
+    </details>
+  );
+}

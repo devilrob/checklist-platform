@@ -77,14 +77,14 @@ test('a printer PIN from creation to the HP file', async ({ page }) => {
   page.on('pageerror', (error) => errors.push(error.message));
   await signIn(page);
   await page.getByRole('link', { name: 'Printer PINs' }).click();
-  await page.getByRole('link', { name: 'Departments, email and settings' }).click();
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await page.getByLabel('Add: Department').fill('Accounting');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await page.getByLabel('Default domain').fill('example.com');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Saved.')).toBeVisible();
 
-  await page.getByRole('link', { name: 'All people' }).click();
+  await page.getByRole('link', { name: 'People', exact: true }).click();
   await page.getByRole('link', { name: 'Add person' }).click();
   await expect(page.getByLabel('Domain')).toHaveValue('example.com');
   await page.getByLabel('First name').fill('Alex');
@@ -99,7 +99,7 @@ test('a printer PIN from creation to the HP file', async ({ page }) => {
   await expect(page.getByTestId('pin')).toHaveText(/^[0-9]{4}$/);
   await expect(page.getByText('printer.pin.revealed')).toBeVisible();
 
-  await page.getByRole('link', { name: 'All people' }).click();
+  await page.getByRole('link', { name: 'Printer PINs' }).click();
   await page.getByLabel('Select Alex Example').check();
   const saved = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export for HP' }).click();
