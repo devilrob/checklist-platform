@@ -1,6 +1,7 @@
 import { api, Button, Card, Field, Notice, Select } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { actionText } from '../action-text.js';
 import { ErrorNotice, onSubmit } from '../forms.js';
 
 interface Alert { id: string; key: string; severity: 'info' | 'warning' | 'critical'; title: string; action: string; status: 'active' | 'acknowledged' | 'resolved'; count: number; lastAt: string }
@@ -51,7 +52,7 @@ export function OverviewCard() {
       <h3 className="font-semibold">{t('alerts.recent')}</h3>
       <ul className="space-y-1 text-sm">
         {data.recentActivity.map((event) => (
-          <li key={`${event.at}${event.action}${event.target}`}>{new Date(event.at).toLocaleString(i18n.language)} · {event.actor} · {event.action}{event.target ? ` · ${event.target}` : ''}</li>
+          <li key={`${event.at}${event.action}${event.target}`}>{new Date(event.at).toLocaleString(i18n.language)} · {event.actor} · <span title={event.action}>{actionText(event.action)}</span>{event.target ? ` · ${event.target}` : ''}</li>
         ))}
       </ul>
     </Card>

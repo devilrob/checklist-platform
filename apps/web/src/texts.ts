@@ -56,7 +56,7 @@ export const en = {
   },
   health: {
     title: 'System health', state: { healthy: 'working', degraded: 'needs attention', unhealthy: 'not working', unknown: 'not known yet' },
-    names: { platform: 'Platform', database: 'Database', worker: 'Background worker', backups: 'Backups', mail: 'Email', disk: 'Disk', modules: 'Modules' },
+    names: { platform: 'Platform', database: 'Database', worker: 'Background worker', backups: 'Backups', mail: 'Email', disk: 'Disk', modules: 'Modules', 'knowledge-base': 'Knowledge Base', 'printer-pins': 'Printer PINs', 'network-watch': 'Network status', checklist: 'Daily checklist', inspections: 'Closet inspections', notifications: 'IT notifications', provisioning: 'User provisioning', inventory: 'Inventory' },
   },
   sessions: {
     title: 'Open sessions', device: 'Device', since: 'Signed in', lastSeen: 'Last activity', you: 'This is you', close: 'Sign out', closeOthers: 'Sign out everyone else', confirm: 'Sign out {{name}}?', confirmAll: 'Sign out everyone except you?', closed: 'Session closed.', closedMany: '{{count}} sessions closed.',
@@ -181,7 +181,7 @@ export const es: typeof en = {
   },
   health: {
     title: 'Salud del sistema', state: { healthy: 'funciona', degraded: 'requiere atención', unhealthy: 'no funciona', unknown: 'aún no se sabe' },
-    names: { platform: 'Plataforma', database: 'Base de datos', worker: 'Proceso en segundo plano', backups: 'Copias de seguridad', mail: 'Correo', disk: 'Disco', modules: 'Módulos' },
+    names: { platform: 'Plataforma', database: 'Base de datos', worker: 'Proceso en segundo plano', backups: 'Copias de seguridad', mail: 'Correo', disk: 'Disco', modules: 'Módulos', 'knowledge-base': 'Base de conocimiento', 'printer-pins': 'PIN de impresora', 'network-watch': 'Estado de red', checklist: 'Checklist diario', inspections: 'Inspección de armarios', notifications: 'Avisos de TI', provisioning: 'Alta de usuarios', inventory: 'Inventario' },
   },
   sessions: {
     title: 'Sesiones abiertas', device: 'Dispositivo', since: 'Entró', lastSeen: 'Última actividad', you: 'Eres tú', close: 'Cerrar sesión', closeOthers: 'Cerrar la sesión de todos los demás', confirm: '¿Cerrar la sesión de {{name}}?', confirmAll: '¿Cerrar la sesión de todos menos la tuya?', closed: 'Sesión cerrada.', closedMany: '{{count}} sesiones cerradas.',
