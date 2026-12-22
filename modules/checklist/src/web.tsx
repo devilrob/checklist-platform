@@ -25,6 +25,6 @@ export const pages = [
   { path: '/checklist/history', render: (me: Me) => <HistoryPage permissions={me.permissions} /> },
   { path: '/checklist/history/$id', render: (me: Me) => <DetailPage permissions={me.permissions} /> },
   { path: '/checklist/compliance', render: (me: Me) => <CompliancePage permissions={me.permissions} /> },
-  { path: '/checklist/templates', render: (me: Me) => <TemplatesPage permissions={me.permissions} /> },
-  { path: '/checklist/settings', render: (me: Me) => <SettingsPage permissions={me.permissions} /> },
+  { path: '/checklist/templates', needs: 'checklist.manage', render: (me: Me) => <TemplatesPage permissions={me.permissions} /> },
+  { path: '/checklist/settings', needs: 'checklist.manage', render: (me: Me) => <SettingsPage permissions={me.permissions} /> },
 ];

@@ -20,8 +20,8 @@ type Me = { permissions: string[] };
 
 export const pages = [
   { path: '/notifications', render: (me: Me) => <ListPage permissions={me.permissions} /> },
-  { path: '/notifications/new', render: (me: Me) => <ComposePage permissions={me.permissions} /> },
-  { path: '/notifications/templates', render: (me: Me) => <TemplatesPage permissions={me.permissions} /> },
-  { path: '/notifications/settings', render: (me: Me) => <SettingsPage permissions={me.permissions} /> },
+  { path: '/notifications/new', needs: 'notifications.send', render: (me: Me) => <ComposePage permissions={me.permissions} /> },
+  { path: '/notifications/templates', needs: 'notifications.manage', render: (me: Me) => <TemplatesPage permissions={me.permissions} /> },
+  { path: '/notifications/settings', needs: 'notifications.manage', render: (me: Me) => <SettingsPage permissions={me.permissions} /> },
   { path: '/notifications/$id', render: (me: Me) => <DetailPage permissions={me.permissions} /> },
 ];

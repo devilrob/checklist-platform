@@ -26,7 +26,7 @@ export const pages = [
   { path: '/inspections/history', render: (me: Me) => <HistoryPage permissions={me.permissions} /> },
   { path: '/inspections/history/$id', render: (me: Me) => <DetailPage permissions={me.permissions} /> },
   { path: '/inspections/compliance', render: (me: Me) => <CompliancePage permissions={me.permissions} /> },
-  { path: '/inspections/closets', render: (me: Me) => <ClosetsPage permissions={me.permissions} /> },
-  { path: '/inspections/fields', render: (me: Me) => <FieldsPage permissions={me.permissions} /> },
-  { path: '/inspections/settings', render: (me: Me) => <SettingsPage permissions={me.permissions} /> },
+  { path: '/inspections/closets', needs: 'inspections.manage', render: (me: Me) => <ClosetsPage permissions={me.permissions} /> },
+  { path: '/inspections/fields', needs: 'inspections.manage', render: (me: Me) => <FieldsPage permissions={me.permissions} /> },
+  { path: '/inspections/settings', needs: 'inspections.manage', render: (me: Me) => <SettingsPage permissions={me.permissions} /> },
 ];
