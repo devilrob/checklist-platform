@@ -1,5 +1,5 @@
 import { exportWarnings } from '../export-warnings.js';
-import { api, Badge, Button, Card, Field, Notice, Page, Select, Table, upload } from '@platform/ui';
+import { ACTION_SECONDARY, api, Badge, Button, Card, Field, Notice, Page, Select, Table, upload } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -214,8 +214,10 @@ export function InventoryPage({ permissions }: { permissions: string[] }) {
       <Verdict sources={sources.data ?? []} />
       <section aria-labelledby="inventory-devices" className="space-y-3">
         <h2 id="inventory-devices" className="text-lg font-semibold">{t('inventory.devices')}</h2>
-        {permissions.includes('inventory.vulns.read') && <ReportLink label={t('inventory.report')} />}
-        <p><a className="underline" href={`/api/inventory/assets/export.csv?${new URLSearchParams(Object.entries(filters).filter(([, value]) => value)).toString()}`}>{t('inventory.exportCsv')}</a></p>
+        <div className="flex flex-wrap items-center gap-2">
+          {permissions.includes('inventory.vulns.read') && <ReportLink label={t('inventory.report')} />}
+          <a className={ACTION_SECONDARY} href={`/api/inventory/assets/export.csv?${new URLSearchParams(Object.entries(filters).filter(([, value]) => value)).toString()}`}>{t('inventory.exportCsv')}</a>
+        </div>
         {exportWarnings(sources.data ?? []).map((warning) => <Notice key={warning.source} tone="error">{t(`inventory.exportWarning.${warning.reason}`, { name: t(`inventory.sources.${warning.source}`) })}</Notice>)}
         {data && data.empty.length > 0 && data.empty.length < SOURCES.length && <Notice tone="info">{t('inventory.emptySources', { names: data.empty.map((source) => t(`inventory.sources.${source}`)).join(', ') })}</Notice>}
         {data && (

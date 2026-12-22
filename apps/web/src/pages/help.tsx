@@ -6,6 +6,9 @@ import { useTranslation } from 'react-i18next';
 import { coreHelp } from '../help-core.js';
 import { webModules } from '../modules.js';
 
+/** The order of the menu, so the help lists modules where the person looks for them. */
+const GROUPS = ['operations', 'communications', 'users', 'assets', 'knowledge', 'reports', 'configuration'];
+
 export interface Topic { id: string; doc: HelpDoc; open?: string }
 
 /** The help pages this person may read: the general ones, and those of the modules they can use. */
@@ -15,7 +18,9 @@ export function topicsFor(me: Me, language: string): Topic[] {
   if (me.permissions.includes('settings.manage')) core.push({ id: 'administration', doc: coreHelp.administration[lang], open: '/configuration/accounts' });
   const modules = webModules
     .filter((module) => me.modules.includes(module.manifest.id) && module.manifest.nav.some((entry) => me.permissions.includes(entry.permission)))
-    .map((module) => ({ id: module.manifest.id, doc: module.help[lang], open: module.manifest.nav[0]?.path }));
+    .map((module) => ({ id: module.manifest.id, doc: module.help[lang], open: module.manifest.nav[0]?.path, group: module.manifest.nav[0]?.group }))
+    .sort((one, other) => GROUPS.indexOf(one.group ?? 'configuration') - GROUPS.indexOf(other.group ?? 'configuration'))
+    .map(({ id, doc, open }) => ({ id, doc, open }));
   return [...core, ...modules];
 }
 

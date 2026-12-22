@@ -1,4 +1,4 @@
-import { api, ApiError, Notice, TabBar } from '@platform/ui';
+import { ACTION_SECONDARY, api, ApiError, Notice, TabBar } from '@platform/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -29,7 +29,7 @@ export function ReportLink({ label }: { label: string }) {
   const ask = (event: { preventDefault(): void }) => {
     if (check?.requiresConfirmation && !window.confirm(t('inventory.exceptions.confirm', { count: check.warnings.reduce((sum, entry) => sum + entry.count, 0) }))) event.preventDefault();
   };
-  return <p><a className="underline" href="/api/inventory/export.xlsx?confirm=1" onClick={ask}>{label}</a></p>;
+  return <a className={ACTION_SECONDARY} href="/api/inventory/export.xlsx?confirm=1" onClick={ask}>{label}</a>;
 }
 
 export function Tabs({ permissions, current }: { permissions: string[]; current: string }) {
