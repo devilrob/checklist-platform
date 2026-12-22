@@ -1,10 +1,23 @@
-import { api, ApiError, Notice } from '@platform/ui';
+import { api, ApiError, Notice, TabBar } from '@platform/ui';
+import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { normalize, type Term } from '../article.js';
+
+export function Tabs({ rights, current }: { rights: Rights; current: string }) {
+  const { t } = useTranslation();
+  if (!rights.write) return null;
+  const tabs = [{ key: '/knowledge', label: t('kb.tabArticles') }, { key: '/knowledge/manage', label: t('kb.manage') }];
+  return (
+    <TabBar
+      label={t('kb.title')} current={current} tabs={tabs}
+      link={(tab, className, active) => <Link key={tab.key} to={tab.key} className={className} aria-current={active ? 'page' : undefined}>{tab.label}</Link>}
+    />
+  );
+}
 
 export interface Rights {
   write: boolean;

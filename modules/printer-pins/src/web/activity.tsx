@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ActivityRow, ImportResult } from '../pin.js';
-import { Problem } from './common.js';
+import { Problem, Tabs } from './common.js';
 
 export function ActivityPage() {
   const { t, i18n } = useTranslation();
@@ -12,8 +12,8 @@ export function ActivityPage() {
   const activity = useQuery({ queryKey: ['printers', 'activity'], queryFn: () => api<ActivityRow[]>('GET', '/api/printers/activity') });
   const rows = (activity.data ?? []).filter((row) => !kind || row.kind === kind);
   return (
-    <Page title={t('printers.activity')}>
-      <Link to="/printers" className="text-sm underline">{t('printers.back')}</Link>
+    <Page title={t('printers.title')}>
+      <Tabs current="/printers/activity" />
       <p className="text-sm opacity-80">{t('printers.activityHint')}</p>
       <Select label={t('printers.activity')} value={kind} onChange={(event) => setKind(event.target.value)}>
         <option value="">{t('printers.filterAll')}</option>

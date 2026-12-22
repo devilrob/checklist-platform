@@ -1,9 +1,9 @@
-import { api, Button, Card, Field, Page, Select } from '@platform/ui';
+import { ACTION_PRIMARY, api, Button, Card, Field, FilterFold, Page, Select } from '@platform/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { type ArticleList, PAGE_SIZE, SEVERITIES, STATUSES } from '../article.js';
-import { Badge, Highlight, Problem, type Rights, termLabel, termOptions, useTerms } from './common.js';
+import { Badge, Highlight, Problem, type Rights, Tabs, termLabel, termOptions, useTerms } from './common.js';
 
 type Filters = Partial<Record<'q' | 'category' | 'system' | 'severity' | 'status' | 'tag' | 'review' | 'sort' | 'page', string>>;
 
@@ -36,13 +36,10 @@ export function ListPage({ rights }: { rights: Rights }) {
   const fromTerms = (kind: 'category' | 'system') => termOptions(terms, kind).map((term) => ({ value: term.id, label: term.label }));
 
   return (
-    <Page title={t('kb.title')}>
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="grow"><Field label={t('kb.search')} type="search" value={filters.q ?? ''} onChange={(e) => set({ q: e.target.value })} /></div>
-        {rights.write && <Link to="/knowledge/new" className="rounded-md bg-brand px-3 py-2 text-sm font-medium text-white">{t('kb.new')}</Link>}
-        {rights.write && <Link to="/knowledge/manage" className="px-2 py-2 text-sm underline">{t('kb.manage')}</Link>}
-      </div>
-
+    <Page title={t('kb.title')} actions={rights.write ? <Link to="/knowledge/new" className={ACTION_PRIMARY}>{t('kb.new')}</Link> : undefined}>
+      <Tabs rights={rights} current="/knowledge" />
+      <Field label={t('kb.search')} type="search" value={filters.q ?? ''} onChange={(e) => set({ q: e.target.value })} />
+      <FilterFold label={t('kb.filters')} active={['category', 'system', 'severity', 'tag', 'status', 'sort'].filter((key) => filters[key as keyof typeof filters]).length}>
       <div className="grid gap-2 sm:grid-cols-3">
         {choose(t('kb.category'), 'category', fromTerms('category'))}
         {choose(t('kb.system'), 'system', fromTerms('system'))}
@@ -54,6 +51,7 @@ export function ListPage({ rights }: { rights: Rights }) {
           <option value="views">{t('kb.views')}</option>
         </Select>
       </div>
+      </FilterFold>
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={filters.review === 'due'} onChange={(e) => set({ review: e.target.checked ? 'due' : '' })} />
@@ -68,7 +66,7 @@ export function ListPage({ rights }: { rights: Rights }) {
         <div className="flex flex-col items-center gap-3 rounded-md border border-dashed border-slate-300 p-8 text-center dark:border-slate-700">
           <span aria-hidden="true" className="text-3xl">📚</span>
           <p>{t(filtered ? 'kb.noMatch' : 'kb.empty')}</p>
-          {!filtered && rights.write && <Link to="/knowledge/new" className="rounded-md bg-brand px-3 py-2 text-sm font-medium text-white">{t('kb.new')}</Link>}
+          {!filtered && rights.write && <Link to="/knowledge/new" className={ACTION_PRIMARY}>{t('kb.new')}</Link>}
         </div>
       )}
       {list.data?.items.map((article) => (

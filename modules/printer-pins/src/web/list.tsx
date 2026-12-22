@@ -1,10 +1,10 @@
-import { api, Button, Card, Confirm, download, Field, Notice, Page, Select, Table } from '@platform/ui';
+import { ACTION_PRIMARY, ACTION_SECONDARY, api, Button, Card, Confirm, download, Field, FilterFold, Notice, Page, Select, Table } from '@platform/ui';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Filters, PAGE_SIZE, type PreviewRow, type Selection, type SendResult, STATUSES, type UserList } from '../pin.js';
-import { Problem, Sending, useDepartments } from './common.js';
+import { Problem, Sending, Tabs, useDepartments } from './common.js';
 
 export function ListPage() {
   const { t } = useTranslation();
@@ -51,14 +51,18 @@ export function ListPage() {
   const allOnPage = pageIds.length > 0 && pageIds.every((id) => picked.includes(id));
 
   return (
-    <Page title={t('printers.title')}>
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="grow"><Field label={t('printers.search')} type="search" value={filters.q ?? ''} onChange={(e) => filter({ q: e.target.value })} /></div>
-        <Link to="/printers/new" className="rounded-md bg-brand px-3 py-2 text-sm font-medium text-white">{t('printers.new')}</Link>
-        <Link to="/printers/import" className="px-2 py-2 text-sm underline">{t('printers.importTitle')}</Link>
-        <Link to="/printers/activity" className="px-2 py-2 text-sm underline">{t('printers.activity')}</Link>
-        <Link to="/printers/setup" className="px-2 py-2 text-sm underline">{t('printers.setup')}</Link>
-      </div>
+    <Page
+      title={t('printers.title')}
+      actions={(
+        <>
+          <Link to="/printers/new" className={ACTION_PRIMARY}>{t('printers.new')}</Link>
+          <Link to="/printers/import" className={ACTION_SECONDARY}>{t('printers.importTitle')}</Link>
+        </>
+      )}
+    >
+      <Tabs current="/printers" />
+      <Field label={t('printers.search')} type="search" value={filters.q ?? ''} onChange={(e) => filter({ q: e.target.value })} />
+      <FilterFold label={t('printers.filters')} active={Object.entries(filters).filter(([key, value]) => key !== 'q' && value).length}>
       <div className="grid gap-2 sm:grid-cols-3">
         <Select label={t('printers.department')} value={filters.departmentId ?? ''} onChange={(e) => filter({ departmentId: e.target.value })}>
           <option value="">{t('printers.any')}</option>
@@ -73,6 +77,7 @@ export function ListPage() {
           {STATUSES.map((item) => <option key={item} value={item}>{t(`printers.statuses.${item}`)}</option>)}
         </Select>
       </div>
+      </FilterFold>
 
       <p role="status" className="text-sm">{list.data && t('printers.results', { count: list.data.total })}</p>
       <Problem error={list.error ?? send.error ?? exportFile.error ?? preview.error ?? remove.error ?? assign.error} />

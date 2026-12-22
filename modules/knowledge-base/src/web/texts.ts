@@ -1,4 +1,5 @@
 const en = {
+  tabArticles: 'Articles', filters: 'Filters',
   title: 'Knowledge Base', search: 'Search', new: 'New article', manage: 'Lists, files and trash', back: 'All articles',
   empty: 'No articles.', noMatch: 'Nothing matches these filters.', results: '{{count}} articles', results_one: '{{count}} article', previous: 'Previous', next: 'Next',
   category: 'Category', system: 'System', severity: 'Severity', tag: 'Tag', status: 'Status', any: 'All', none: 'None',
@@ -29,6 +30,7 @@ const en = {
 };
 
 const es: typeof en = {
+  tabArticles: 'Artículos', filters: 'Filtros',
   title: 'Base de conocimiento', search: 'Buscar', new: 'Nuevo artículo', manage: 'Listas, archivos y papelera', back: 'Todos los artículos',
   empty: 'No hay artículos.', noMatch: 'Nada coincide con estos filtros.', results: '{{count}} artículos', results_one: '{{count}} artículo', previous: 'Anterior', next: 'Siguiente',
   category: 'Categoría', system: 'Sistema', severity: 'Severidad', tag: 'Etiqueta', status: 'Estado', any: 'Todos', none: 'Ninguno',
