@@ -119,6 +119,7 @@ export const en = {
     weak_password: 'That password is too easy to guess. Use 12 or more characters with upper and lower case, a number and a symbol, without your name, common words, runs like 1234 or three equal characters in a row.',
     directory_account_disabled: 'Your directory account is disabled.', directory_account_locked: 'Your directory account is locked.', directory_password_expired: 'Your directory password has expired.', directory_account_expired: 'Your directory account has expired.', directory_unreachable: 'The company directory cannot be reached. Try again later.', directory_not_authorized: 'Your account is not allowed here.', directory_password: 'This password is managed by the company directory.', password_required: 'Type the lookup account password.',
     totp_required: 'Type the six-digit code from your authenticator app.', invalid_code: 'That code is not right.', no_setup: 'Start the setup again.', two_factor_required: 'Two-step verification is required of every account.', last_manager: 'Someone must always be able to manage groups.', name_in_use: 'That name is taken.', system_group: 'Built-in groups cannot be deleted.',
+    forbidden: 'Your account is not allowed to do this. Ask an administrator if you need it.',
     generic: 'It did not work. Try again.',
   },
 };
@@ -244,6 +245,7 @@ export const es: typeof en = {
     weak_password: 'Esa contraseña es muy fácil de adivinar. Usa 12 o más caracteres con mayúsculas y minúsculas, un número y un símbolo, sin tu nombre, palabras comunes, secuencias como 1234 ni tres caracteres iguales seguidos.',
     directory_account_disabled: 'Tu cuenta del directorio está deshabilitada.', directory_account_locked: 'Tu cuenta del directorio está bloqueada.', directory_password_expired: 'Tu contraseña del directorio expiró.', directory_account_expired: 'Tu cuenta del directorio expiró.', directory_unreachable: 'No se puede llegar al directorio de la empresa. Intenta más tarde.', directory_not_authorized: 'Tu cuenta no tiene permiso aquí.', directory_password: 'Esta contraseña la gestiona el directorio de la empresa.', password_required: 'Escribe la contraseña de la cuenta de consulta.',
     totp_required: 'Escribe el código de seis dígitos de tu app de autenticación.', invalid_code: 'Ese código no es correcto.', no_setup: 'Empieza la configuración de nuevo.', two_factor_required: 'La verificación en dos pasos es obligatoria para todas las cuentas.', last_manager: 'Siempre debe haber alguien que pueda gestionar grupos.', name_in_use: 'Ese nombre ya existe.', system_group: 'Los grupos incluidos no se pueden borrar.',
+    forbidden: 'Tu cuenta no tiene permiso para esto. Pídeselo a un administrador si lo necesitas.',
     generic: 'No funcionó. Intenta de nuevo.',
   },
 };

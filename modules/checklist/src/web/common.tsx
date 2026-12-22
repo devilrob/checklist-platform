@@ -7,7 +7,7 @@ export function Problem({ error }: { error: unknown }) {
   if (!error) return null;
   const code = error instanceof ApiError ? error.code : 'failed';
   const fields = error instanceof ApiError ? error.fields.join(', ') : '';
-  return <Notice tone="error">{t(`checklist.errors.${code}`, { defaultValue: t('checklist.errors.failed') })}{fields && ` (${fields})`}</Notice>;
+  return <Notice tone="error">{t(`checklist.errors.${code}`, { defaultValue: t(code === 'forbidden' ? 'errors.forbidden' : 'checklist.errors.failed') })}{fields && ` (${fields})`}</Notice>;
 }
 
 const TONES = {

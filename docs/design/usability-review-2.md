@@ -24,3 +24,10 @@ Captured with the same data; dark at 1280 px, phone at 390 px. No screen is wide
 - **Phone, Inventory devices**: the table scrolls sideways and the key column, "Missing", is cut off at the right edge; on a phone the list should show each device as a card with what it lacks.
 - **System status**: module names appear as ids (`knowledge-base`, `printer-pins`) and recent activity shows action codes (`notifications.link.revoked`); both should read as plain words.
 - **Not covered**: the rest of the phone captures by eye, non-administrator screens, real data, long lists.
+
+## Operator and viewer (19 screens each, opened by address)
+
+Accounts made from Accounts and roles; both had to choose their own password first (works). Menus and tabs follow the role: a viewer sees Network status, Daily checklist, Closet inspections, Help, Knowledge Base and Security; an operator also notices, provisioning, printers and inventory.
+
+- **Menus are right; pages opened by address are not guarded.** An operator who types `/checklist/templates` or `/inventory/settings` sees the whole editor with its Save button, and the server refuses only when saving. A viewer on `/configuration/accounts` sees empty tables and "It did not work". Fixed here: the message now says the account is not allowed (all modules and the core). Still to do: each page declares the permission it needs and shows a "no access" screen instead of the form.
+- **Not covered**: dark mode and phone for these roles, real data, the audit screen for each role.
