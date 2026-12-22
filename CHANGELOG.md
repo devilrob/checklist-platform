@@ -3,6 +3,22 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.17
+
+Easier to find your way: first steps, a Help section, clearer screens and screens that fit a phone.
+
+- **First steps.** A new installation lists on Home what is left to set up (mail, backups, two-step verification, and each module's own first step), with a button for each. The card goes away when all is done.
+- **Help.** A *Help* entry in the menu explains how the whole application works and how each module works, in English and Spanish, with a search. Every screen has a *How does this work?* link to its topic. Only what the account may use is listed.
+- **Settings in sections.** Inventory settings (rules, monthly report, vulnerabilities, systems, factory values) and User provisioning settings are a list of sections beside the form with one Save bar. The seven Inventory systems are chosen from a list instead of stacked.
+- **Empty screens offer the first step.** Checklist, Inspections, Network status, Printer PINs, Notices and User provisioning show a button to start instead of an empty table. Notices and User provisioning say what blocks them, with a link to Settings.
+- **Shorter forms.** New notice and New user ask for what is required first and keep the rest under *More details*; filters fold away; tabs of Printer PINs and Knowledge Base group daily work apart from settings.
+- **Clearer names.** *Compliance* is now *Calendar* (Checklist) and *Overdue* (Inspections); *Fields* is *Inspection fields*; *Memberships* is *Group membership*. Modules and activity in System status and Audit read as words (activity words are in English in both languages).
+- **Phone.** On a narrow screen every table turns into cards, so no column is cut off.
+- **Access.** A page the account is not allowed to use shows *No access* instead of a form the server would refuse; errors for a missing permission say so.
+- **Inventory.** The report and CSV downloads are buttons.
+
+Careful: nothing changes in data. Dates in filters still follow the browser's format.
+
 ## 8.0.0-rc.16
 
 A new look and a Sync all button in Inventory.
