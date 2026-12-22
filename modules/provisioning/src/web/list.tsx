@@ -1,4 +1,4 @@
-import { api, Button, Page, Table } from '@platform/ui';
+import { ACTION_PRIMARY, api, Button, EmptyState, Page, Table } from '@platform/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -17,7 +17,9 @@ export function ListPage({ permissions }: { permissions: string[] }) {
       <Tabs permissions={permissions} current="/provisioning" />
       {config.data && <ModeBanner mode={config.data.mode} />}
       <Problem error={list.error} />
-      {list.data && list.data.items.length === 0 && <p>{t('provisioning.empty')}</p>}
+      {list.data && list.data.items.length === 0 && (
+        <EmptyState text={t('provisioning.empty')} action={permissions.includes('provisioning.create') ? <Link to="/provisioning/new" className={ACTION_PRIMARY}>{t('provisioning.new')}</Link> : undefined} />
+      )}
       {list.data && list.data.items.length > 0 && (
         <>
           <Table headings={[t('provisioning.user'), t('provisioning.address'), t('provisioning.status'), t('provisioning.pending'), t('provisioning.by'), t('provisioning.date')]}>

@@ -1,4 +1,4 @@
-import { ACTION_PRIMARY, ACTION_SECONDARY, api, Button, Card, Confirm, download, Field, FilterFold, Notice, Page, Select, Table } from '@platform/ui';
+import { ACTION_PRIMARY, ACTION_SECONDARY, api, Button, Card, Confirm, download, EmptyState, Field, FilterFold, Notice, Page, Select, Table } from '@platform/ui';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -124,7 +124,9 @@ export function ListPage() {
         </Card>
       )}
 
-      {list.data?.total === 0 && <p>{t(Object.keys(filters).length ? 'printers.noMatch' : 'printers.empty')}</p>}
+      {list.data?.total === 0 && (Object.keys(filters).length
+        ? <p>{t('printers.noMatch')}</p>
+        : <EmptyState text={t('printers.empty')} action={<Link to="/printers/new" className={ACTION_PRIMARY}>{t('printers.new')}</Link>} />)}
       {items.length > 0 && (
         <Card>
           <label className="flex items-center gap-2 text-sm">

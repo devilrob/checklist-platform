@@ -1,4 +1,4 @@
-import { api, Button, Confirm, Field, FilterFold, Notice, Page, Select, Table } from '@platform/ui';
+import { ACTION_PRIMARY, api, Button, Confirm, EmptyState, Field, FilterFold, Notice, Page, Select, Table } from '@platform/ui';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -56,7 +56,9 @@ export function ListPage({ permissions }: { permissions: string[] }) {
       </div>
       </FilterFold>
       <Problem error={list.error} />
-      {list.data && list.data.items.length === 0 && <p>{filtered ? t('notifications.noMatch') : t('notifications.empty')}</p>}
+      {list.data && list.data.items.length === 0 && (filtered
+        ? <p>{t('notifications.noMatch')}</p>
+        : <EmptyState text={t('notifications.empty')} action={canSend ? <Link to="/notifications/new" className={ACTION_PRIMARY}>{t('notifications.new')}</Link> : undefined} />)}
       {list.data && list.data.items.length > 0 && (
         <>
           <p className="text-sm opacity-80">{t('notifications.results', { count: list.data.total })}</p>
