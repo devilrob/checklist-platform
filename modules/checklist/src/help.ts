@@ -2,23 +2,23 @@ import type { HelpBook } from '@platform/contracts';
 
 export const help: HelpBook = {
   en: {
-    title: 'Daily checklist',
-    summary: 'A list of points someone checks every day, signed and sent by email as proof it was done.',
+    title: 'Checklist',
+    summary: 'Lists of points someone checks every day, on some days or when needed, signed and sent by email as proof it was done.',
     sections: [
-      { title: 'How it works', text: 'An administrator builds a checklist once (a template). Each day the person on duty opens Run checklist, answers each row, signs and sends. The report goes by email and stays in History.' },
-      { title: 'Set it up (administrator)', steps: ['Open Templates and create the first template: its name, its rows, and the days and due time.', 'Choose who receives the report in the template.', 'Check Settings for the email subject.', 'Make sure mail is connected under Configuration, Mail; without it nothing is sent.'] },
-      { title: 'Run it each day', steps: ['Open Run checklist and pick the template.', 'Answer every row. A row linked to the network or to power shows what the system found; if the system cannot confirm it, write a note.', 'Add evidence if the row asks for it.', 'Sign and send. Sending twice by mistake never makes two reports.'] },
-      { title: 'See what was done', text: 'History lists every report with its PDF. Calendar shows which days were sent and which were missed. Home shows today at a glance.' },
+      { title: 'How it works', text: 'An administrator writes a checklist once. The person on duty opens Today, answers each point and sends it. The report goes by email and stays in History.' },
+      { title: 'Set it up (administrator)', steps: ['Open Templates and press New checklist: write its points, one line each, and its name.', 'Choose when it is due: every day, Monday to Friday, chosen days, or only when needed. A due time is optional; with one, people are told when it was not sent.', 'In Settings, write who receives the reports and the email subject. They are the same for every checklist.', 'Make sure mail is connected under Configuration, Mail; without it nothing is sent.'] },
+      { title: 'Fill it in', steps: ['Open Today. The most urgent checklist is already open; the buttons above show the others and how each one stands.', 'Follow the steps on the right: answer each point, add photos or files if any, and send.', 'If something failed, say what. A point the system reads by itself shows what it found; if it could not read it, write a note.', 'You can leave and come back: your answers are kept as a draft.'] },
+      { title: 'See what was done', text: 'History lists every report; press a date to open it beside the list, with its PDF. Calendar shows which days were sent and which were missed; press a day that was sent to see it.' },
     ],
   },
   es: {
-    title: 'Checklist diario',
-    summary: 'Una lista de puntos que alguien revisa cada día, firmada y enviada por correo como prueba de que se hizo.',
+    title: 'Checklist',
+    summary: 'Listas de puntos que alguien revisa cada día, algunos días o cuando hace falta, firmadas y enviadas por correo como prueba de que se hizo.',
     sections: [
-      { title: 'Cómo funciona', text: 'Un administrador arma el checklist una vez (una plantilla). Cada día la persona de turno abre Ejecutar, responde cada fila, firma y envía. El reporte sale por correo y queda en Historial.' },
-      { title: 'Configurarlo (administrador)', steps: ['Abre Plantillas y crea la primera: su nombre, sus filas, los días y la hora límite.', 'Elige en la plantilla quién recibe el reporte.', 'Revisa en Ajustes el asunto del correo.', 'Comprueba que el correo esté conectado en Configuración, Correo; sin él no se envía nada.'] },
-      { title: 'Ejecutarlo cada día', steps: ['Abre Ejecutar y elige la plantilla.', 'Responde todas las filas. Una fila ligada a la red o a la energía muestra lo que encontró el sistema; si no puede confirmarlo, escribe una nota.', 'Agrega evidencia si la fila la pide.', 'Firma y envía. Enviar dos veces por error nunca crea dos reportes.'] },
-      { title: 'Ver lo que se hizo', text: 'Historial lista cada reporte con su PDF. Calendario muestra qué días se enviaron y cuáles se perdieron. Inicio resume el día de hoy.' },
+      { title: 'Cómo funciona', text: 'Un administrador escribe el checklist una vez. La persona de turno abre Hoy, responde cada punto y lo envía. El reporte sale por correo y queda en Historial.' },
+      { title: 'Configurarlo (administrador)', steps: ['Abre Plantillas y pulsa Nuevo checklist: escribe sus puntos, uno por línea, y su nombre.', 'Elige cuándo toca: todos los días, lunes a viernes, algunos días, o solo cuando haga falta. La hora límite es opcional; si la pones, se avisa cuando no se envió.', 'En Ajustes, escribe quién recibe los reportes y el asunto del correo. Son los mismos para todos los checklists.', 'Comprueba que el correo esté conectado en Configuración, Correo; sin él no se envía nada.'] },
+      { title: 'Llenarlo', steps: ['Abre Hoy. El checklist más urgente ya está abierto; los botones de arriba muestran los demás y cómo va cada uno.', 'Sigue los pasos de la derecha: responde cada punto, agrega fotos o archivos si hay, y envía.', 'Si algo falló, escribe qué. Un punto que el sistema lee solo muestra lo que encontró; si no pudo leerlo, escribe una nota.', 'Puedes salir y volver: tus respuestas quedan como borrador.'] },
+      { title: 'Ver lo que se hizo', text: 'Historial lista cada reporte; pulsa una fecha para abrirlo al lado de la lista, con su PDF. Calendario muestra qué días se enviaron y cuáles faltaron; pulsa un día enviado para verlo.' },
     ],
   },
 };

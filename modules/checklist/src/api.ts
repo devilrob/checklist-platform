@@ -14,9 +14,9 @@ import { renderArchive } from './report.js';
 import {
   type Answer, type ArchiveInput, archiveSchema, count, type Compliance, type Draft, type DraftInput, draftSchema, MAX_UPLOAD_BYTES_PER_PERSON, MAX_UPLOADS_PER_PERSON, PAGE_SIZE,
   refusal, type Row, type Settings, settingsSchema, SETTINGS_KEY, type SubmissionDetail, type SubmissionInput, type SubmissionList,
-  type SubmissionRow, submissionSchema, type Template, type TemplateInput, templateSchema, type UploadedFile, type VersionSummary,
+  type SubmissionRow, submissionSchema, type Template, type TemplateInput, templateSchema, type Today, type UploadedFile, type VersionSummary,
 } from './model.js';
-import { addDays, dayOf, daysOfMonth, stateOf } from './schedule.js';
+import { addDays, dayOf, daysOfMonth, nextDue, stateOf } from './schedule.js';
 import { drafts, files, submissions, templates, templateVersions } from './schema.js';
 import { readSettings, zoneOf } from './store.js';
 
@@ -73,6 +73,41 @@ class ChecklistController {
     if (!rows.length) return [];
     const versions = await this.db.select().from(templateVersions).where(inArray(templateVersions.templateId, rows.map((row) => row.id)));
     return rows.map((row) => toTemplate(row, versions.find((version) => version.templateId === row.id && version.version === row.version)?.rows ?? []));
+  }
+
+  /** What there is to do today: each active checklist, whether it was sent, and how far the person asking has got. */
+  @Get('today')
+  @Permission('checklist.read')
+  async today(@Session() session: CurrentSession): Promise<Today> {
+    const now = new Date();
+    const zone = await zoneOf(this.db, session.orgId);
+    const today = dayOf(now, zone);
+    const [list, sent, mine] = await Promise.all([
+      this.db.select({ template: templates, rows: templateVersions.rows }).from(templates)
+        .innerJoin(templateVersions, and(eq(templateVersions.templateId, templates.id), eq(templateVersions.version, templates.version)))
+        .where(and(eq(templates.orgId, session.orgId), eq(templates.active, true))).orderBy(asc(sql`lower(${templates.name})`)),
+      this.db.select({ id: submissions.id, templateId: submissions.templateId, at: submissions.at, responsible: submissions.responsible }).from(submissions)
+        .where(and(eq(submissions.orgId, session.orgId), eq(submissions.localDate, today))).orderBy(desc(submissions.at)),
+      this.db.select().from(drafts).where(and(eq(drafts.orgId, session.orgId), eq(drafts.userId, session.userId))),
+    ]);
+    return {
+      today,
+      items: list.map(({ template, rows }) => {
+        const last = sent.find((entry) => entry.templateId === template.id);
+        const draft = mine.find((entry) => entry.templateId === template.id);
+        const known = draft?.answers.filter((answer) => rows.some((row) => row.id === answer.rowId)) ?? [];
+        const manual = rows.filter((row) => row.kind === 'manual');
+        const schedule = { days: template.days, dueTime: template.dueTime, graceMinutes: template.graceMinutes, since: dayOf(template.createdAt, zone) };
+        return {
+          id: template.id, name: template.name, days: template.days, dueTime: template.dueTime, points: rows.length,
+          state: stateOf(schedule, today, new Set(last ? [today] : []), now, zone),
+          sent: last ? { id: last.id, at: last.at.toISOString(), responsible: last.responsible } : null,
+          draft: draft && (known.some((answer) => answer.status || answer.note) || draft.fileIds.length)
+            ? { answered: manual.filter((row) => known.some((answer) => answer.rowId === row.id && answer.status)).length, total: manual.length } : null,
+          next: nextDue(template.days, today),
+        };
+      }),
+    };
   }
 
   @Get('templates/:id/versions')

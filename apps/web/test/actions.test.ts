@@ -23,7 +23,7 @@ describe('audit action words', () => {
   it('makes the participle agree with its noun in Spanish', async () => {
     const instance = i18next.createInstance();
     await instance.init({ lng: 'es', resources: { es: { translation: es } } });
-    expect(actionText('checklist.template.created', instance.t)).toBe('Checklist diario: plantilla creada');
+    expect(actionText('checklist.template.created', instance.t)).toBe('Checklist: plantilla creada');
     expect(actionText('settings.saved', instance.t)).toBe('Ajustes: guardado');
     expect(actionText('inventory.settings.saved', instance.t)).toBe('Inventario: ajustes guardados');
     expect(actionText('inventory.notes.saved', instance.t)).toBe('Inventario: notas guardadas');

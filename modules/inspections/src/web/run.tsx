@@ -101,7 +101,7 @@ function Runner({ closet, fields, unit, maxPhotos, suggested }: { closet: Closet
       void navigate({ to: '/inspections/history/$id', params: { id } });
     },
     onError: (error) => {
-      setInvalid((error as { fieldId?: string }).fieldId ?? (error instanceof ApiError ? error.fields[0] : null) ?? null);
+      setInvalid(error instanceof ApiError ? error.at ?? error.fields[0] ?? null : null);
       if (error instanceof ApiError && error.code === 'already_inspected_today') setRepeat(false);
     },
   });

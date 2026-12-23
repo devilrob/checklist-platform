@@ -31,6 +31,10 @@ export const addDays = (day: string, amount: number) => {
   return date.toISOString().slice(0, 10);
 };
 
+/** The next day after `day` it is due, or null when it has no days. */
+export const nextDue = (days: number[], day: string): string | null =>
+  Array.from({ length: 7 }, (_, index) => addDays(day, index + 1)).find((entry) => days.includes(weekdayOf(entry))) ?? null;
+
 export interface Schedule {
   days: number[];
   dueTime: string | null;

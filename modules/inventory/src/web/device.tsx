@@ -1,6 +1,6 @@
-import { api, Button, Icon, type IconName, Notice, TextArea } from '@platform/ui';
+import { api, Button, type IconName, Notice, SidePanel, TextArea } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Asset, type ExpectedColumn, type Issue, type Kind, kindOf, MAX_NOTE_LENGTH, type NoteEntry, type NotesAnswer, type SourceKey, type SourceRecord } from '../model.js';
 import type { TraceRow } from '../trace.js';
@@ -47,12 +47,9 @@ const STATE_CLASS: Record<TraceRow['state'], string> = {
 /** One device beside the list: what is wrong and what to do first, then where it is, then every detail for who wants it. */
 export function DevicePanel({ assetKey, canWrite, onClose }: { assetKey: string; canWrite: boolean; onClose: () => void }) {
   const { t, i18n } = useTranslation();
-  const panel = useRef<HTMLElement>(null);
   const detail = useQuery({ queryKey: ['inventory', 'asset', assetKey], queryFn: () => api<Detail>('GET', `/api/inventory/assets/${encodeURIComponent(assetKey)}`) });
   const notes = useQuery({ queryKey: ['inventory', 'notes'], queryFn: () => api<NotesAnswer>('GET', '/api/inventory/notes') });
   const names = useIssueNames();
-  // Opening it takes the person there, by eye and by keyboard.
-  useEffect(() => { panel.current?.focus({ preventScroll: true }); panel.current?.scrollIntoView({ block: 'nearest' }); }, [assetKey]);
   const data = detail.data;
   const asset = data?.asset;
   const item = notes.data?.items.find((entry) => entry.assetKey === assetKey);
@@ -61,18 +58,10 @@ export function DevicePanel({ assetKey, canWrite, onClose }: { assetKey: string;
     ['os', asset.os], ['address', asset.ip], ['person', asset.user], ['fields.model', asset.model], ['fields.serial', asset.serial],
   ] as const).filter(([, text]) => text) : [];
   return (
-    <aside
-      ref={panel} tabIndex={-1} aria-label={`${t('inventory.detail')}: ${asset?.name ?? assetKey}`} onKeyDown={(event) => { if (event.key === 'Escape') onClose(); }}
-      className="space-y-4 overflow-y-auto border-slate-200 bg-white p-5 max-xl:fixed max-xl:inset-y-0 max-xl:right-0 max-xl:z-40 max-xl:w-[min(28rem,100vw)] max-xl:border-l max-xl:shadow-xl xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:rounded-lg xl:border dark:border-slate-800 dark:bg-slate-900"
+    <SidePanel
+      label={`${t('inventory.detail')}: ${asset?.name ?? assetKey}`} icon={asset && KIND_ICONS[kindOf(asset)]} title={asset?.name ?? assetKey}
+      subtitle={asset && t(`inventory.kinds.${asset.matrixKey}`)} close={t('inventory.close')} onClose={onClose}
     >
-      <div className="flex items-start gap-3">
-        {asset && <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-slate-200 dark:bg-slate-800"><Icon name={KIND_ICONS[kindOf(asset)]} className="h-7 w-7" /></span>}
-        <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-semibold break-words">{asset?.name ?? assetKey}</h2>
-          {asset && <p className="text-sm opacity-80">{t(`inventory.kinds.${asset.matrixKey}`)}</p>}
-        </div>
-        <Button variant="secondary" onClick={onClose}>{t('inventory.close')}</Button>
-      </div>
       <Problem error={detail.error} />
       {asset && data && (
         <>
@@ -120,6 +109,6 @@ export function DevicePanel({ assetKey, canWrite, onClose }: { assetKey: string;
           </details>
         </>
       )}
-    </aside>
+    </SidePanel>
   );
 }

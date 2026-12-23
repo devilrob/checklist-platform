@@ -1,52 +1,29 @@
-import { api, Button, Card, Confirm, download, Field, Notice, Page, Select, Table } from '@platform/ui';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { useState } from 'react';
+import { api, Button, EmptyState, Field, FilterFold, Page, Pill, Select, Table, WITH_PANEL } from '@platform/ui';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useNavigate, useSearch } from '@tanstack/react-router';
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SubmissionList, Template } from '../model.js';
 import { Badge, Problem, Tabs, when } from './common.js';
+import { DetailPanel } from './detail.js';
 
-type Filters = Partial<Record<'q' | 'from' | 'to' | 'template' | 'problems' | 'page', string>>;
-
-/** Only for those who manage the checklists: a ZIP of the history up to a day is handed over, then it is deleted. */
-function Archive() {
-  const { t } = useTranslation();
-  const queries = useQueryClient();
-  const templates = useQuery({ queryKey: ['checklist', 'templates'], queryFn: () => api<Template[]>('GET', '/api/checklist/templates') });
-  const [before, setBefore] = useState('');
-  const [templateId, setTemplateId] = useState('');
-  const run = useMutation({
-    mutationFn: () => download('/api/checklist/history/archive', { before, confirm: true, ...(templateId && { templateId }) }),
-    onSettled: () => queries.invalidateQueries({ queryKey: ['checklist'] }),
-  });
-  return (
-    <Card title={t('checklist.archive')}>
-      <p className="text-sm opacity-80">{t('checklist.archiveHint')}</p>
-      <div className="grid items-end gap-2 sm:grid-cols-3">
-        <Field label={t('checklist.archiveBefore')} type="date" value={before} onChange={(event) => setBefore(event.target.value)} />
-        <Select label={t('checklist.template')} value={templateId} onChange={(event) => setTemplateId(event.target.value)}>
-          <option value="">{t('checklist.any')}</option>
-          {templates.data?.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}
-        </Select>
-        {before ? (
-          <Confirm trigger={t('checklist.archiveRun')} title={t('checklist.archiveConfirm', { date: before })} confirm={t('checklist.archiveRun')} cancel={t('checklist.cancel')} onConfirm={() => run.mutate()} />
-        ) : <Button variant="secondary" disabled>{t('checklist.archiveRun')}</Button>}
-      </div>
-      <Problem error={run.error} />
-      {run.isSuccess && <Notice tone="success">{t('checklist.archived', { count: Number(run.data.get('x-archived') ?? 0) })}</Notice>}
-    </Card>
-  );
-}
+type Filters = Partial<Record<'q' | 'from' | 'to' | 'template' | 'problems' | 'page' | 'open', string>>;
 
 export function HistoryPage({ permissions }: { permissions: string[] }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   // The filters live in the address, so a search can be shared and the back button works.
   const raw = useSearch({ strict: false }) as Record<string, unknown>;
-  const filters = Object.fromEntries(Object.entries(raw).map(([key, value]) => [key, String(value)])) as Filters;
+  const { open = '', ...filters } = Object.fromEntries(Object.entries(raw).map(([key, value]) => [key, String(value)])) as Filters;
+  const opener = useRef<HTMLElement | null>(null);
   const set = (changes: Filters) => {
     const next = Object.fromEntries(Object.entries({ ...filters, page: '', ...changes }).filter(([, value]) => value));
     void navigate({ to: '/checklist/history', search: next as never, replace: true });
+  };
+  const show = (id: string) => {
+    if (id) opener.current = document.activeElement as HTMLElement | null;
+    void navigate({ to: '/checklist/history', search: { ...filters, ...(id && { open: id }) } as never, replace: true });
+    if (!id) opener.current?.focus();
   };
   const templates = useQuery({ queryKey: ['checklist', 'templates'], queryFn: () => api<Template[]>('GET', '/api/checklist/templates') });
   const query = new URLSearchParams(filters as Record<string, string>).toString();
@@ -60,53 +37,70 @@ export function HistoryPage({ permissions }: { permissions: string[] }) {
   const filtered = Object.keys(filters).some((key) => key !== 'page');
   const last = Math.max(1, Math.ceil((list.data?.total ?? 0) / (list.data?.pageSize ?? 1)));
 
+  const empty = list.data?.total === 0;
   return (
-    <Page title={t('checklist.title')}>
+    <Page wide title={t('checklist.title')}>
       <Tabs permissions={permissions} current="/checklist/history" />
-      <div className="grid gap-2 sm:grid-cols-4">
-        <div className="sm:col-span-2"><Field label={t('checklist.search')} type="search" value={filters.q ?? ''} onChange={(event) => set({ q: event.target.value })} /></div>
-        <Field label={t('checklist.from')} type="date" value={filters.from ?? ''} onChange={(event) => set({ from: event.target.value })} />
-        <Field label={t('checklist.to')} type="date" value={filters.to ?? ''} onChange={(event) => set({ to: event.target.value })} />
-        {(templates.data?.length ?? 0) > 1 && (
-          <Select label={t('checklist.template')} value={filters.template ?? ''} onChange={(event) => set({ template: event.target.value })}>
-            <option value="">{t('checklist.any')}</option>
-            {templates.data?.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}
-          </Select>
-        )}
-        <label className="flex items-center gap-2 self-end pb-2 text-sm">
-          <input type="checkbox" checked={filters.problems === '1'} onChange={(event) => set({ problems: event.target.checked ? '1' : '' })} />
-          {t('checklist.onlyProblems')}
-        </label>
-        {filtered && <div className="self-end"><Button variant="secondary" onClick={() => void navigate({ to: '/checklist/history', search: {} as never, replace: true })}>{t('checklist.clear')}</Button></div>}
-      </div>
       <Problem error={list.error} />
-      {list.data && list.data.items.length === 0 && <p>{filtered ? t('checklist.noMatch') : t('checklist.historyEmpty')}</p>}
-      {list.data && list.data.items.length > 0 && (
-        <>
-          <p className="text-sm opacity-70">{t('checklist.results', { count: list.data.total })}</p>
-          <Table headings={[t('checklist.date'), t('checklist.template'), t('checklist.responsible'), t('checklist.result'), t('checklist.report'), t('checklist.email')]}>
-            {list.data.items.map((item) => (
-              <tr key={item.id}>
-                <td><Link to="/checklist/history/$id" params={{ id: item.id }} className="underline">{when(item.at, i18n.language)}</Link></td>
-                <td>{item.templateName}</td>
-                <td>{item.responsible}</td>
-                <td>
-                  {t('checklist.counts', { ...item.counts })}
-                  {item.attention > 0 && <> <Badge state="attention" label={t('checklist.attention', { count: item.attention })} /></>}
-                </td>
-                <td><Badge state={item.reportStatus} label={t(`checklist.reportState.${item.reportStatus}`)} /></td>
-                <td>{item.imported ? '—' : <Badge state={item.emailStatus} label={t(`checklist.emailState.${item.emailStatus}`)} />}</td>
-              </tr>
-            ))}
-          </Table>
-          <div className="flex items-center gap-3">
-            <Button variant="secondary" disabled={page <= 1} onClick={() => set({ page: String(page - 1) })}>{t('checklist.previous')}</Button>
-            <span className="text-sm">{page} / {last}</span>
-            <Button variant="secondary" disabled={page >= last} onClick={() => set({ page: String(page + 1) })}>{t('checklist.next')}</Button>
-          </div>
-        </>
+      {empty && !filtered && <EmptyState text={t('checklist.historyEmpty')} />}
+      {(filtered || (list.data && !empty)) && (
+        <div className={open ? WITH_PANEL : ''}>
+          <section aria-label={t('checklist.history')} className="min-w-0 space-y-3 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+            <Field label={t('checklist.search')} placeholder={t('checklist.searchHint')} type="search" value={filters.q ?? ''} onChange={(event) => set({ q: event.target.value })} />
+            <div role="group" aria-label={t('checklist.result')} className="flex flex-wrap gap-2">
+              <Pill pressed={filters.problems !== '1'} onClick={() => set({ problems: '' })}>{t('checklist.any')}</Pill>
+              <Pill pressed={filters.problems === '1'} onClick={() => set({ problems: '1' })}>{t('checklist.onlyProblems')}</Pill>
+            </div>
+            <FilterFold label={t('checklist.moreFilters')} active={[filters.from, filters.to, filters.template].filter(Boolean).length}>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <Field label={t('checklist.from')} type="date" value={filters.from ?? ''} onChange={(event) => set({ from: event.target.value })} />
+                <Field label={t('checklist.to')} type="date" value={filters.to ?? ''} onChange={(event) => set({ to: event.target.value })} />
+                <Select label={t('checklist.template')} value={filters.template ?? ''} onChange={(event) => set({ template: event.target.value })}>
+                  <option value="">{t('checklist.any')}</option>
+                  {templates.data?.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}
+                </Select>
+              </div>
+            </FilterFold>
+            {empty && <EmptyState text={t('checklist.noMatch')} action={<Button variant="secondary" onClick={() => void navigate({ to: '/checklist/history', search: {} as never, replace: true })}>{t('checklist.clear')}</Button>} />}
+            {list.data && list.data.items.length > 0 && (
+              <>
+                <p className="text-sm opacity-80">{t('checklist.results', { count: list.data.total })}</p>
+                <Table headings={[t('checklist.date'), t('checklist.template'), t('checklist.responsible'), t('checklist.result'), t('checklist.report')]}>
+                  {list.data.items.map((item) => (
+                    <tr key={item.id} className={item.id === open ? 'bg-blue-50 dark:bg-blue-950/50' : undefined}>
+                      <td><button type="button" className="text-left font-semibold text-blue-700 underline dark:text-blue-300" aria-expanded={item.id === open} onClick={() => show(item.id)}>{when(item.at, i18n.language)}</button></td>
+                      <td>{item.templateName}</td>
+                      <td>{item.responsible}</td>
+                      <td>
+                        <span className="flex flex-wrap items-center gap-2">
+                          {item.counts.fail > 0 && <Badge state="fail" label={t('checklist.failures', { count: item.counts.fail })} />}
+                          {item.attention > 0 && <Badge state="attention" label={t('checklist.attention', { count: item.attention })} />}
+                          {item.counts.fail + item.attention + item.counts.unanswered === 0 && <Badge state="ok" label={t('checklist.allOk')} />}
+                          <span className="text-xs opacity-80">{t('checklist.counts', { ...item.counts })}</span>
+                        </span>
+                      </td>
+                      <td>
+                        <span className="flex flex-wrap gap-2">
+                          <Badge state={item.reportStatus} label={t(`checklist.reportState.${item.reportStatus}`)} />
+                          {!item.imported && <Badge state={item.emailStatus} label={t(`checklist.emailState.${item.emailStatus}`)} />}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </Table>
+              </>
+            )}
+            {last > 1 && (
+              <div className="flex items-center gap-3">
+                <Button variant="secondary" disabled={page <= 1} onClick={() => set({ page: String(page - 1) })}>{t('checklist.previous')}</Button>
+                <span className="text-sm">{page} / {last}</span>
+                <Button variant="secondary" disabled={page >= last} onClick={() => set({ page: String(page + 1) })}>{t('checklist.next')}</Button>
+              </div>
+            )}
+          </section>
+          {open && <DetailPanel key={open} id={open} permissions={permissions} onClose={() => show('')} />}
+        </div>
       )}
-      {permissions.includes('checklist.manage') && <Archive />}
     </Page>
   );
 }

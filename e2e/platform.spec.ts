@@ -11,7 +11,7 @@ async function signIn(page: Page) {
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { level: 1, name: /Welcome/ })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Summary' }).getByRole('link', { name: /Daily checklist/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Summary' }).getByRole('link', { name: /^Checklist/ })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Summary' }).getByRole('link', { name: /Network/ })).toBeVisible();
 }
 
@@ -146,38 +146,74 @@ test('network status from LibreNMS', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('the daily checklist from template to report', async ({ page }) => {
+test('a checklist from writing it to its report', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await signIn(page);
-  await page.getByRole('link', { name: 'Daily checklist', exact: true }).click();
+  await page.getByRole('link', { name: 'Checklist', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Checklist' })).toBeVisible();
   await expect(page.getByText('There is no checklist to run yet.')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Create a template' })).toBeVisible();
+  await page.getByRole('link', { name: 'Create a checklist' }).click();
+  await page.getByRole('button', { name: 'Create a checklist' }).click();
 
-  await page.getByRole('link', { name: 'Templates' }).click();
+  await page.getByLabel('Point', { exact: true }).fill('Check the backups');
+  await page.getByLabel('Must be answered').check();
+  // Enter goes on to the next point.
+  await page.getByLabel('Point', { exact: true }).press('Enter');
+  await expect(page.getByLabel('Point', { exact: true }).nth(1)).toBeFocused();
+  await page.keyboard.type('Check the printers');
   await page.getByLabel('Name', { exact: true }).fill('Morning round');
-  await page.getByLabel('Row', { exact: true }).fill('Check the backups');
-  await page.getByLabel('Required').first().check();
-  await page.getByRole('button', { name: 'Add row' }).click();
-  await page.getByLabel('Row', { exact: true }).nth(1).fill('Check the printers');
-  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Every day' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Saved.', { exact: true })).toBeVisible();
+  // Saving again changes it; it does not make another one.
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Saved.', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to the list' }).click();
+  await expect(page.getByRole('row', { name: /Morning round/ })).toHaveCount(1);
+  await expect(page.getByRole('cell', { name: 'Every day' })).toBeVisible();
+  await page.getByRole('button', { name: 'New checklist' }).click();
+  await page.getByLabel('Point', { exact: true }).fill('Check the cameras');
+  await page.getByLabel('Name', { exact: true }).fill('Cameras');
+  await page.getByRole('button', { name: 'Only when needed' }).click();
+  await expect(page.getByLabel('Due time')).toBeHidden();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Saved.', { exact: true })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Run checklist' }).click();
+  // The one that is due opens by itself; the other says it is not due.
+  await page.getByRole('link', { name: 'Today', exact: true }).click();
+  const tile = (name: string) => page.getByRole('group', { name: 'Choose a checklist' }).getByRole('button', { name });
+  await expect(tile('Morning round')).toHaveAttribute('aria-pressed', 'true');
+  await expect(tile('Morning round')).toContainText('To do');
+  await expect(tile('Cameras')).toContainText('Not due today');
   await page.getByRole('group', { name: 'Check the backups' }).getByRole('button', { name: 'OK' }).click();
+  await page.getByRole('button', { name: 'Go to the next one' }).click();
+  await expect(page.getByRole('group', { name: 'Check the printers' }).getByRole('button', { name: 'OK' })).toBeFocused();
   await page.getByRole('group', { name: 'Check the printers' }).getByRole('button', { name: 'Failed' }).click();
   await page.getByLabel('Add a file').setInputFiles({ name: 'proof.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') });
   await expect(page.getByText('proof.png')).toBeVisible();
+  // Nothing can be changed while it is being sent: what is refused or accepted is what is on the screen.
+  const note = page.getByLabel('Note (say what failed)');
+  let answerNow = () => {};
+  const held = new Promise<void>((resolve) => { answerNow = resolve; });
+  await page.route('**/api/checklist/submissions', async (route) => { await held; await route.continue(); }, { times: 1 });
   await page.getByRole('button', { name: 'Send checklist' }).click();
-  await expect(page.getByText('A failed row needs a note.')).toBeVisible();
-  await page.getByLabel('Note (say what failed)').fill('Out of toner');
-  await expect(page.getByText(/Draft saved/)).toBeVisible();
+  await expect(note).toBeDisabled();
+  answerNow();
+  await expect(page.getByText('Write what failed.')).toBeVisible();
+  await expect(note).toBeFocused();
+  await note.fill('Out of toner');
 
-  // The draft, with its file, is still there after a reload.
+  // Going to another checklist at once loses nothing, and neither does a reload.
+  await tile('Cameras').click();
+  await expect(page.getByRole('group', { name: 'Check the cameras' })).toBeVisible();
+  await tile('Morning round').click();
+  await expect(note).toHaveValue('Out of toner');
+  await expect(page.getByText('proof.png')).toBeVisible();
+  await expect(tile('Morning round')).toContainText('2 of 2 answered');
   await page.reload();
   await expect(page.getByText('Your earlier draft was restored.')).toBeVisible();
-  await expect(page.getByText('proof.png')).toBeVisible();
-  await expect(page.getByLabel('Note (say what failed)')).toHaveValue('Out of toner');
+  await expect(note).toHaveValue('Out of toner');
 
   await page.getByRole('button', { name: 'Send checklist' }).click();
   await expect(page.getByRole('heading', { level: 1, name: /Morning round/ })).toBeVisible();
@@ -188,11 +224,39 @@ test('the daily checklist from template to report', async ({ page }) => {
   expect(pdf.headers()['content-type']).toBe('application/pdf');
   expect((await pdf.body()).subarray(0, 5).toString()).toBe('%PDF-');
 
-  await page.getByRole('link', { name: 'Back to history' }).click();
-  await expect(page.getByRole('link', { name: /\d{4}/ }).first()).toBeVisible();
+  // Sent is said before offering to do it again.
+  await page.getByRole('link', { name: "Back to today's checklists" }).click();
+  await expect(page.getByText('Everything due today was sent.')).toBeVisible();
+  await tile('Morning round').click();
+  await expect(page.getByText(/^Admin sent it today at/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Fill it in again' })).toBeVisible();
+
+  // One of the history opens where the person is looking, on a wide screen and on a phone.
+  await page.getByRole('link', { name: 'History', exact: true }).click();
   await expect(page.getByText('1 OK · 1 failed')).toBeVisible();
+  const opener = page.getByRole('row', { name: /Morning round/ }).getByRole('button');
+  const panel = page.getByRole('complementary', { name: /^Sent checklist: Morning round/ });
+  for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size);
+    await opener.click();
+    await expect(panel.getByRole('heading', { name: /Morning round/ })).toBeInViewport();
+    await expect(panel.getByText('Out of toner')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(opener).toBeFocused();
+  }
+  for (const route of ['/checklist', '/checklist/compliance', '/checklist/templates', '/checklist/settings']) {
+    await page.goto(route);
+    await expect(page.getByRole('heading', { level: 1, name: 'Checklist' })).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    expect([route, await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)]).toEqual([route, 0]);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.getByRole('link', { name: 'Calendar' }).click();
   await expect(page.getByText(/Last 30 days/)).toBeVisible();
+  await page.getByRole('main').getByRole('listitem').getByRole('link').click();
+  await expect(page.getByText('1 checklist', { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

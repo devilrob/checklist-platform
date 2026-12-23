@@ -420,6 +420,42 @@ describe('archiving the history', () => {
   });
 });
 
+describe('what there is to do today', () => {
+  const read = async (client: Client, id: string) => (await client.call('GET', '/api/checklist/today')).body.items.find((item: { id: string }) => item.id === id);
+
+  it('says how each checklist stands, and shows a draft only to whoever wrote it', async () => {
+    const weekday = new Date(`${today()}T12:00:00Z`).getUTCDay();
+    const due = await create({ name: 'Due today', days: [weekday] });
+    const idle = await create({ name: 'Other day', days: [(weekday + 2) % 7] });
+    const free = await create({ name: 'When needed' });
+    const off = await create({ name: 'Switched off', days: [weekday], active: false });
+    expect(await read(operator, due.id)).toMatchObject({ state: 'pending', points: 3, sent: null, draft: null, next: daysAgo(-7) });
+    expect(await read(operator, idle.id)).toMatchObject({ state: 'none', next: daysAgo(-2) });
+    expect(await read(operator, free.id)).toMatchObject({ state: 'none', next: null });
+    expect(await read(operator, off.id)).toBeUndefined();
+
+    // Opening it and answering nothing is not a draft; one answer is. The point the system reads is not counted.
+    const save = (answers: object[]) => operator.call('PUT', `/api/checklist/templates/${due.id}/draft`, { version: 1, answers, fileIds: [] });
+    await save([{ rowId: due.rows[0].id, status: null, note: '' }]);
+    expect((await read(operator, due.id)).draft).toBeNull();
+    await save([{ rowId: due.rows[0].id, status: 'ok', note: '' }]);
+    expect((await read(operator, due.id)).draft).toEqual({ answered: 1, total: 2 });
+    expect((await read(other, due.id)).draft).toBeNull();
+
+    const id = (await send(operator, due, [{ status: 'ok' }, {}, { note: 'Looked at it' }])).body.id;
+    expect(await read(viewer, due.id)).toMatchObject({ state: 'submitted', sent: { id }, draft: null });
+    // One that was not due counts as sent too, without pretending it was due.
+    const extra = (await send(operator, free, [{ status: 'ok' }, {}, { note: 'Looked at it' }])).body.id;
+    expect(await read(operator, free.id)).toMatchObject({ state: 'none', sent: { id: extra } });
+  });
+
+  it('is late once the time and its margin have passed', async () => {
+    const made = await create({ name: 'Early', days: [0, 1, 2, 3, 4, 5, 6], dueTime: '00:00', graceMinutes: 0 });
+    // At midnight itself it is not late yet.
+    if (new Date().toISOString().slice(11, 16) !== '00:00') expect((await read(operator, made.id)).state).toBe('missed');
+  });
+});
+
 describe('compliance and notices', () => {
   const stateOf = async (id: string, day: string) => {
     const result = (await viewer.call('GET', `/api/checklist/compliance?month=${day.slice(0, 7)}`)).body;
