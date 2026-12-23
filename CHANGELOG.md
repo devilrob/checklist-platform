@@ -3,6 +3,19 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.21
+
+*Daily checklist* is now called *Checklist*, because it can be daily, on some days or only when needed, and it is easier to follow.
+
+- **Today.** The first screen has one button per checklist with how it stands: late, started, to do, sent or not due today. The most urgent one is already open. If somebody sent it today, it says so before offering to fill it in again.
+- **Filling it in.** The points are on the left, with *OK*, *Failed* and *Not applicable*; three steps on the right: answer, add evidence, send.
+- **History beside the list.** Pressing a date opens that checklist next to the list (over the whole screen on a phone). Archiving moved to *Settings*.
+- **Calendar.** Checklists side by side; pressing a day that was sent shows what was sent.
+- **Templates on one screen.** Enter writes the next point, and the days are buttons: every day, Monday to Friday, chosen days, only when needed.
+- **Sending with something missing** now takes the person to that point. It did not before, in Checklist or in closet inspections.
+
+Checklists, history and settings stay as they were; nothing has to be set up again.
+
 ## 8.0.0-rc.20
 
 Inventory is easier to follow, and only this month's Greenbone scans count. Before updating, read the notes under *Careful*.
