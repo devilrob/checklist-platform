@@ -7,7 +7,7 @@ import type { Analytics } from '../analytics.js';
 import { Bars, Trend } from './charts.js';
 import { SCOPES, type ScopeKey } from '../scanner-health.js';
 import { ExceptionRules } from './exceptions.js';
-import { Problem, ReportLink, Tabs, when } from './common.js';
+import { Problem, monthName, ReportLink, Tabs, when } from './common.js';
 
 const KEY = ['inventory', 'vulns'];
 type Assignee = { id: string; name: string };
@@ -159,7 +159,7 @@ function Detail({ id, permissions, onClose }: { id: string; permissions: string[
 
 function Findings({ permissions }: { permissions: string[] }) {
   const { t, i18n } = useTranslation();
-  const [filters, setFilters] = useState({ q: '', status: '', bucket: '', sla: '', assignee: '' });
+  const [filters, setFilters] = useState({ q: '', status: '', bucket: '', sla: '', assignee: '', period: '' });
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState<string | null>(null);
   const query = new URLSearchParams({ ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value)), page: String(page) }).toString();
@@ -175,6 +175,10 @@ function Findings({ permissions }: { permissions: string[] }) {
           {tile('open', data.summary.open)}{tile('overdue', data.summary.overdue)}{tile('unassigned', data.summary.unassigned)}
           {BUCKETS.map((bucket) => tile(bucket, data.summary.byBucket[bucket] ?? 0))}
         </dl>
+      )}
+      {data && <p className="text-sm opacity-80">{t('inventory.vulns.month.rule', { month: monthName(data.month, i18n.language) })}</p>}
+      {data && data.summary.earlierOpen > 0 && filters.period !== 'earlier' && (
+        <Notice tone="info">{t('inventory.vulns.month.earlierOpen', { count: data.summary.earlierOpen })} <button type="button" className="underline" onClick={() => change({ period: 'earlier' })}>{t('inventory.vulns.month.see')}</button></Notice>
       )}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <Field label={t('inventory.vulns.search')} hint={t('inventory.vulns.searchHint')} value={filters.q} onChange={(event) => change({ q: event.target.value })} />
@@ -194,6 +198,11 @@ function Findings({ permissions }: { permissions: string[] }) {
           <option value="">{t('inventory.vulns.anyone')}</option>
           <option value="none">{t('inventory.vulns.nobody')}</option>
           {people.data?.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+        </Select>
+        <Select label={t('inventory.vulns.month.period')} value={filters.period} onChange={(event) => change({ period: event.target.value })}>
+          <option value="">{t('inventory.vulns.month.this')}</option>
+          <option value="earlier">{t('inventory.vulns.month.earlier')}</option>
+          <option value="all">{t('inventory.vulns.month.all')}</option>
         </Select>
       </div>
       <Problem error={list.error} />
@@ -232,18 +241,20 @@ function Coverage() {
   const query = new URLSearchParams({ ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value)), page: String(page) }).toString();
   const view = useQuery({ queryKey: [...KEY, 'coverage', query], queryFn: () => api<CoveragePage>('GET', `${base}/coverage?${query}`), placeholderData: (previous) => previous });
   const data = view.data;
+  // Old within the month and not scanned in it are both "stale", but they are told apart.
+  const stateName = (row: CoveragePage['items'][number]) => (row.state === 'stale' && !row.scannedThisMonth ? t('inventory.vulns.month.notScanned') : t(`inventory.vulns.states.${row.state}`));
   const change = (changes: Partial<typeof filters>) => { setPage(1); setFilters((current) => ({ ...current, ...changes })); };
   return (
     <section className="space-y-3">
       <p className="text-sm opacity-80">{t('inventory.vulns.coverageHelp')}</p>
       <Problem error={view.error} />
-      {data && data.reports === 0 && <Notice tone="info">{t('inventory.vulns.noCoverage')}</Notice>}
+      {data && data.reports === 0 && <Notice tone="info">{data.leftOut.length ? t('inventory.vulns.month.noScans', { month: monthName(data.month, i18n.language) }) : t('inventory.vulns.noCoverage')}</Notice>}
       {data && (
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           {COVERAGE_STATES.map((state: CoverageState) => <div key={state}><dt className="text-sm opacity-80">{t(`inventory.vulns.states.${state}`)}</dt><dd className="text-2xl font-semibold">{data.summary[state]}</dd></div>)}
         </dl>
       )}
-      {data && data.latestScan && <p className="text-sm opacity-80">{t('inventory.vulns.meta', { reports: data.reports, when: when(data.latestScan, i18n.language) })}</p>}
+      {data && data.latestScan && <p className="text-sm opacity-80">{t('inventory.vulns.meta', { reports: data.reports, month: monthName(data.month, i18n.language), when: when(data.latestScan, i18n.language) })}</p>}
       {data && data.byScope.length > 0 && (
         <Table headings={[t('inventory.vulns.kind'), t('inventory.summary.devices'), t('inventory.vulns.withScan'), t('inventory.vulns.scanners.title')]}>
           {data.byScope.map((row) => <tr key={row.scope}><td><button type="button" className="underline" onClick={() => change({ scope: row.scope })}>{t(`inventory.vulns.scopes.${row.scope}`)}</button></td><td>{row.devices}</td><td>{row.scanned}</td><td>{t(`inventory.vulns.scanners.states.${row.health}`)}</td></tr>)}
@@ -252,10 +263,16 @@ function Coverage() {
       {data && data.scanners.length > 0 && (
         <div>
           <h3 className="font-semibold">{t('inventory.vulns.scanners.title')}</h3>
-          <Table headings={[t('inventory.vulns.scanners.task'), t('inventory.vulns.scanners.hosts'), t('inventory.vulns.scanners.usual'), t('inventory.vulns.state')]}>
-            {data.scanners.map((scanner) => <tr key={scanner.taskId}><td>{scanner.taskName}</td><td>{scanner.hosts}</td><td>{scanner.usual ?? '—'}</td><td>{t(`inventory.vulns.scanners.states.${scanner.state}`)}</td></tr>)}
+          <Table headings={[t('inventory.vulns.scanners.task'), t('inventory.vulns.scanners.hosts'), t('inventory.vulns.scanners.usual'), t('inventory.vulns.lastScan'), t('inventory.vulns.state')]}>
+            {data.scanners.map((scanner) => <tr key={scanner.taskId}><td>{scanner.taskName || scanner.taskId}</td><td>{scanner.hosts}</td><td>{scanner.usual ?? '—'}</td><td>{when(scanner.scanEnd, i18n.language)}</td><td>{t(`inventory.vulns.scanners.states.${scanner.state}`)}</td></tr>)}
           </Table>
         </div>
+      )}
+      {data && data.leftOut.length > 0 && (
+        <details>
+          <summary>{t('inventory.vulns.month.leftOut', { month: monthName(data.month, i18n.language) })} ({data.leftOut.length})</summary>
+          <ul className="list-disc pl-5">{data.leftOut.map((scan) => <li key={scan.taskId}>{scan.taskName || scan.taskId} — {when(scan.scanEnd, i18n.language)}</li>)}</ul>
+        </details>
       )}
       {data && data.summary.unknown > 0 && <p className="text-sm">{t('inventory.vulns.unknownHelp')}</p>}
       <div className="grid gap-3 sm:grid-cols-2">
@@ -279,7 +296,7 @@ function Coverage() {
           <Table headings={[t('inventory.vulns.device'), t('inventory.kind'), t('inventory.address'), t('inventory.vulns.state'), t('inventory.vulns.lastScan'), t('inventory.vulns.open'), t('inventory.vulns.activeIn'), t('inventory.vulns.action')]}>
             {data.items.map((row) => (
               <tr key={row.key}>
-                <td><button type="button" className="underline" onClick={() => setDevice(row.key)}>{row.name}</button></td><td>{t(`inventory.classes.${row.assetClass}`)}</td><td>{row.ip || '—'}</td><td>{t(`inventory.vulns.states.${row.state}`)}</td>
+                <td><button type="button" className="underline" onClick={() => setDevice(row.key)}>{row.name}</button></td><td>{t(`inventory.classes.${row.assetClass}`)}</td><td>{row.ip || '—'}</td><td>{stateName(row)}</td>
                 <td>{when(row.scannedAt, i18n.language)}</td><td>{row.activeFindings}</td><td>{row.activeIn.map((source) => t(`inventory.sources.${source}`, { defaultValue: source })).join(', ') || '—'}{row.attention && <span className="block text-xs font-medium">{t('inventory.vulns.attention')}</span>}</td><td>{t(`inventory.vulns.coverageActions.${row.action}`)}</td>
               </tr>
             ))}
@@ -301,7 +318,7 @@ function Coverage() {
 interface DeviceView {
   row: CoveragePage['items'][number]; health: string; tasks: { taskId: string; taskName: string; state: string; hosts: number; usual: number | null; scanEnd: string }[]; evidenceDays: number;
   pin: { scope: ScopeKey; reason: string } | null;
-  category: string | null; findings: { id: string; title: string; bucket: string; status: string }[];
+  category: string | null; findings: { id: string; title: string; bucket: string; status: string; earlier: boolean }[];
 }
 
 /** Judge one device's scan age as another kind of device, with the reason; or go back to what its class implies. */
@@ -341,14 +358,14 @@ function DeviceWhy({ deviceKey, onClose }: { deviceKey: string; onClose: () => v
       <Problem error={data.error} />
       {view && (
         <dl className="grid gap-2 text-sm sm:grid-cols-2">
-          <div><dt className="font-medium">{t('inventory.vulns.state')}</dt><dd>{t(`inventory.vulns.states.${view.row.state}`)}{view.category ? ` · ${t(`inventory.exceptions.categories.${view.category}`)}` : ''}</dd></div>
+          <div><dt className="font-medium">{t('inventory.vulns.state')}</dt><dd>{view.row.state === 'stale' && !view.row.scannedThisMonth ? t('inventory.vulns.month.notScanned') : t(`inventory.vulns.states.${view.row.state}`)}{view.category ? ` · ${t(`inventory.exceptions.categories.${view.category}`)}` : ''}</dd></div>
           <div><dt className="font-medium">{t('inventory.vulns.lastScan')}</dt><dd>{when(view.row.scannedAt, i18n.language)} ({t('inventory.vulns.why.limit', { count: view.evidenceDays })})</dd></div>
           <div><dt className="font-medium">{t('inventory.vulns.scanners.task')}</dt><dd>{view.row.task || '—'}{view.row.reportHost ? ` · ${view.row.reportHost}` : ''}</dd></div>
           {view.row.candidates.length > 0 && <div><dt className="font-medium">{t('inventory.vulns.candidates')}</dt><dd>{view.row.candidates.join('; ')}</dd></div>}
           <div><dt className="font-medium">{t('inventory.vulns.activeIn')}</dt><dd>{view.row.activeIn.map((source) => t(`inventory.sources.${source}`, { defaultValue: source })).join(', ') || '—'}</dd></div>
           <div><dt className="font-medium">{t('inventory.vulns.scanners.title')}</dt><dd>{t(`inventory.vulns.scanners.states.${view.health}`)}: {view.tasks.map((task) => `${task.taskName} (${task.hosts}/${task.usual ?? '—'})`).join(', ') || '—'}</dd></div>
           <div><dt className="font-medium">{t('inventory.vulns.action')}</dt><dd>{t(`inventory.vulns.coverageActions.${view.row.action}`)}</dd></div>
-          <div className="sm:col-span-2"><dt className="font-medium">{t('inventory.vulns.why.open')}</dt><dd>{view.findings.length ? <ul className="list-disc pl-5">{view.findings.map((finding) => <li key={finding.id}>{t(`inventory.vulns.buckets.${finding.bucket}`)} · {finding.title}</li>)}</ul> : '—'}</dd></div>
+          <div className="sm:col-span-2"><dt className="font-medium">{t('inventory.vulns.why.open')}</dt><dd>{view.findings.length ? <ul className="list-disc pl-5">{view.findings.map((finding) => <li key={finding.id}>{t(`inventory.vulns.buckets.${finding.bucket}`)} · {finding.title}{finding.earlier && ` (${t('inventory.vulns.month.earlierMark')})`}</li>)}</ul> : '—'}</dd></div>
         </dl>
       )}
       {view && <Pin deviceKey={deviceKey} pin={view.pin} />}

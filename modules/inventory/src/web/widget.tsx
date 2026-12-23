@@ -2,20 +2,24 @@ import type { Analytics } from '../analytics.js';
 import { api, Tile } from '@platform/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { BUCKETS } from '../model.js';
+import { type Bucket, BUCKETS } from '../model.js';
 
 export function Widget() {
   const { t } = useTranslation();
-  const data = useQuery({ queryKey: ['home', 'inventory'], queryFn: () => api<Analytics>('GET', '/api/inventory/vulnerabilities/analytics'), refetchInterval: 60_000 });
+  const data = useQuery({ queryKey: ['home', 'inventory'], queryFn: () => api<Analytics & { scansThisMonth: number }>('GET', '/api/inventory/vulnerabilities/analytics'), refetchInterval: 60_000 });
   if (!data.data) return null;
   const last = data.data.trend.at(-1);
   if (!last) return <Tile href="/inventory/vulnerabilities" title={t('inventory.widget.title')} value="—" state={t('inventory.widget.none')} />;
-  const open = BUCKETS.reduce((sum, bucket) => sum + last[bucket], 0);
+  if (!data.data.scansThisMonth) return <Tile href="/inventory/vulnerabilities" title={t('inventory.widget.title')} tone="warn" value="—" state={t('inventory.widget.noneThisMonth')} note={t('inventory.widget.lastScan', { date: last.date })} />;
+  // The findings a scan of this month looked for, the same ones the Vulnerabilities page counts.
+  const openOf = (bucket: Bucket) => { const row = data.data.sla[bucket]; return row.on_track + row.due_soon + row.overdue + row.paused; };
+  const [critical, high] = [openOf('critical'), openOf('high')];
+  const open = BUCKETS.reduce((sum, bucket) => sum + openOf(bucket), 0);
   const overdue = BUCKETS.reduce((sum, bucket) => sum + data.data.sla[bucket].overdue, 0);
-  const tone = last.critical > 0 || overdue > 0 ? 'bad' : last.high > 0 ? 'warn' : 'good';
+  const tone = critical > 0 || overdue > 0 ? 'bad' : high > 0 ? 'warn' : 'good';
   return (
     <Tile href="/inventory/vulnerabilities" title={t('inventory.widget.title')} tone={tone} value={String(open)}
       state={overdue > 0 ? t('inventory.widget.overdue', { count: overdue }) : t('inventory.widget.onTime')}
-      note={t('inventory.widget.note', { critical: last.critical, high: last.high, date: last.date })} />
+      note={t('inventory.widget.note', { critical, high, date: last.date })} />
   );
 }

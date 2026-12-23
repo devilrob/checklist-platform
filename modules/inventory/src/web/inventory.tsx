@@ -1,11 +1,12 @@
 import { exportWarnings } from '../export-warnings.js';
 import { ACTION_SECONDARY, api, Badge, Button, Card, Field, Notice, Page, Select, Table, upload } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type Asset, type AssetPage, EXPECTED_COLUMNS, type ExpectedColumn, ISSUES, type Issue, SOURCES, type SnapshotInfo, type SourceKey, type SourceRecord, type SourceStatus } from '../model.js';
+import { type Asset, type AssetPage, EXPECTED_COLUMNS, type ExpectedColumn, ISSUES, type Issue, SOURCES, type SnapshotInfo, type SourceKey, type SourceRecord, type ScannerStatus, type SourceStatus } from '../model.js';
 import { ReportRuns, useAskReport } from './reports.js';
-import { Problem, ReportLink, Tabs, when } from './common.js';
+import { Problem, monthName, ReportLink, Tabs, when } from './common.js';
 
 const SOURCE_FIELDS = ['fqdn', 'os', 'osVersion', 'ips', 'lastSeen', 'user', 'type', 'model', 'manufacturer', 'serial', 'assetTag'] as const;
 
@@ -84,15 +85,16 @@ function Source({ status, canUpload, canRead }: { status: SourceStatus; canUploa
 }
 
 /** The first thing to know: is every source fresh, or does something need attention. */
-function Verdict({ sources }: { sources: SourceStatus[] }) {
+function Verdict({ sources, scanner }: { sources: SourceStatus[]; scanner: ScannerStatus | null }) {
   const { t, i18n } = useTranslation();
   if (sources.length === 0) return null;
-  const states = sources.map(stateOf);
+  const states = [...sources.map(stateOf), ...(scanner ? [scanner.state] : [])];
   const count = (state: SourceState) => states.filter((entry) => entry === state).length;
   const attention = states.some((entry) => entry !== 'ok');
   const newest = sources.map((entry) => entry.current?.at).filter((value): value is string => Boolean(value)).sort().at(-1) ?? null;
-  const parts = [t('inventory.verdict.upToDate', { ok: count('ok'), total: sources.length })];
+  const parts = [t('inventory.verdict.upToDate', { ok: count('ok'), total: states.length })];
   for (const state of ['failed', 'empty', 'stale'] as const) if (count(state) > 0) parts.push(t(`inventory.verdict.${state}`, { count: count(state) }));
+  if (scanner && scanner.state !== 'ok') parts.push(t(`inventory.scanner.verdict.${scanner.state}`, { month: monthName(scanner.month, i18n.language) }));
   if (newest) parts.push(t('inventory.verdict.lastData', { when: when(newest, i18n.language) }));
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm dark:border-slate-800 dark:bg-slate-900" role="status">
@@ -100,6 +102,28 @@ function Verdict({ sources }: { sources: SourceStatus[] }) {
       <span>{parts.join(' · ')}</span>
       <a className="ml-auto underline" href="#sources">{t('inventory.verdict.see')}</a>
     </div>
+  );
+}
+
+/** Greenbone gives scans, not devices: when it was last read, its newest scan, and whether this month has any. */
+function Scanner({ scanner, canOpen }: { scanner: ScannerStatus; canOpen: boolean }) {
+  const { t, i18n } = useTranslation();
+  const month = monthName(scanner.month, i18n.language);
+  return (
+    <section className="flex min-h-40 flex-col gap-2 rounded-lg border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-semibold">Greenbone</h3>
+        <Badge tone={TONES[scanner.state]}>{t(`inventory.state.${scanner.state}`)}</Badge>
+      </div>
+      <p className="text-sm">{scanner.latestScan ? t('inventory.scanner.latest', { when: when(scanner.latestScan, i18n.language) }) : t('inventory.scanner.none')}</p>
+      <p className="text-sm">{scanner.counted ? t('inventory.scanner.counted', { count: scanner.counted, month }) : t('inventory.scanner.noneThisMonth', { month })}</p>
+      {scanner.automatic?.state === 'ok' && <p className="text-sm opacity-80">{t('inventory.scanner.read', { when: when(scanner.automatic.at, i18n.language) })}</p>}
+      {scanner.automatic?.state === 'queued' && <p className="text-sm opacity-80">{t('inventory.connector.queued')}</p>}
+      {scanner.enabled && !scanner.automatic && <p className="text-sm opacity-80">{t('inventory.scanner.neverRead')}</p>}
+      {!scanner.enabled && <p className="text-sm opacity-80">{t('inventory.scanner.byHand')}</p>}
+      {scanner.automatic?.state === 'failed' && <p className="text-sm font-medium text-red-800 dark:text-red-200">{t('inventory.scanner.failed', { when: when(scanner.automatic.at, i18n.language), reason: t(`inventory.errors.${scanner.automatic.error}`, { defaultValue: scanner.automatic.error }) })}</p>}
+      {canOpen && <Link className="mt-auto text-sm underline" to="/inventory/vulnerabilities">{t('inventory.scanner.open')}</Link>}
+    </section>
   );
 }
 
@@ -191,6 +215,8 @@ export function InventoryPage({ permissions }: { permissions: string[] }) {
   const [filters, setFilters] = useState({ q: '', source: '', missing: '', issue: '', class: '' });
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState<string | null>(null);
+  const scan = useQuery({ queryKey: ['inventory', 'scanner'], queryFn: () => api<{ scanner: ScannerStatus | null }>('GET', '/api/inventory/scanner'), refetchInterval: (query) => (query.state.data?.scanner?.automatic?.state === 'queued' ? 3000 : false) });
+  const scanner = scan.data?.scanner ?? null;
   const sources = useQuery({ queryKey: ['inventory', 'sources'], queryFn: () => api<SourceStatus[]>('GET', '/api/inventory/sources'), refetchInterval: (query) => (query.state.data?.some((entry) => entry.automatic?.state === 'queued') ? 3000 : false) });
   const ask = useAskReport();
   const syncAll = useMutation({ mutationFn: () => api('POST', '/api/inventory/sync', {}), onSuccess: () => void queries.invalidateQueries({ queryKey: ['inventory'] }) });
@@ -211,7 +237,7 @@ export function InventoryPage({ permissions }: { permissions: string[] }) {
       )}
     >
       <Tabs permissions={permissions} current="/inventory" />
-      <Verdict sources={sources.data ?? []} />
+      <Verdict sources={sources.data ?? []} scanner={scanner} />
       <section aria-labelledby="inventory-devices" className="space-y-3">
         <h2 id="inventory-devices" className="text-lg font-semibold">{t('inventory.devices')}</h2>
         <div className="flex flex-wrap items-center gap-2">
@@ -280,9 +306,10 @@ export function InventoryPage({ permissions }: { permissions: string[] }) {
           <h2 id="inventory-uploads" className="text-lg font-semibold">{t('inventory.uploads')}</h2>
           <p className="text-sm opacity-80">{t('inventory.uploadHelp')}</p>
         </div>
-        <Problem error={sources.error ?? syncAll.error} />
+        <Problem error={sources.error ?? scan.error ?? syncAll.error} />
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           {sources.data?.map((status) => <Source key={status.source} status={status} canUpload={permissions.includes('inventory.upload')} canRead={permissions.includes('inventory.manage')} />)}
+          {scanner && <Scanner scanner={scanner} canOpen={permissions.includes('inventory.vulns.read')} />}
           {permissions.includes('inventory.upload') && <Detect />}
         </div>
       </section>

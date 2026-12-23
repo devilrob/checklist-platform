@@ -352,7 +352,7 @@ test('vulnerabilities follow a finding from a report to an owner and show covera
   await page.getByRole('button', { name: 'Reports' }).click();
   await expect(page.getByText('No report loaded yet.')).toBeVisible();
 
-  const xml = '<get_reports_response><report id="r1"><report id="r1"><scan_run_status>Done</scan_run_status><task id="t1"><name>Weekly</name></task><scan_end>2026-12-01T10:00:00Z</scan_end>'
+  const xml = '<get_reports_response><report id="r1"><report id="r1"><scan_run_status>Done</scan_run_status><task id="t1"><name>Weekly</name></task><scan_end>' + new Date().toISOString() + '</scan_end>'
     + '<hosts><count>2</count></hosts><result_count><full>1</full><filtered>1</filtered></result_count><host><ip>10.0.0.1</ip></host><host><ip>10.0.0.9</ip></host><results>'
     + '<result id="00000000-0000-4000-8000-000000000001"><host>10.0.0.1</host><port>443/tcp</port><nvt oid="1.2.3"><name>Weak TLS</name><cve>CVE-2020-0001</cve></nvt><severity>9.1</severity><qod><value>90</value></qod></result>'
     + '</results></report></report></get_reports_response>';
@@ -365,6 +365,7 @@ test('vulnerabilities follow a finding from a report to an owner and show covera
   await expect(page.getByText('This is not a Greenbone report.')).toBeVisible();
 
   await page.getByRole('button', { name: 'Findings' }).click();
+  await expect(page.getByText(/Only scans that ended in \w+ \d{4} count\./)).toBeVisible();
   await page.getByRole('button', { name: 'Weak TLS' }).click();
   await expect(page.getByText('Finding detail: Weak TLS')).toBeVisible();
   await page.getByLabel('Assign to').selectOption({ label: 'Admin' });
@@ -381,6 +382,10 @@ test('vulnerabilities follow a finding from a report to an owner and show covera
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Vulnerabilities', exact: true }).click();
   await expect(page.getByText('Vulnerability rules')).toBeVisible();
+  // How Greenbone stands is seen from the inventory itself, not only from the settings.
+  await page.getByRole('link', { name: 'Devices', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Greenbone' })).toBeVisible();
+  await expect(page.getByText(/Tasks scanned in \w+ \d{4}: 1/)).toBeVisible();
   expect(errors).toEqual([]);
 });
 

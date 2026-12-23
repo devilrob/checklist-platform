@@ -9,8 +9,8 @@ import { texts as base } from './web/texts.js';
 import { Widget } from './web/widget.js';
 
 export const texts = {
-  en: { inventory: { ...base.en.inventory, widget: { title: 'Open vulnerabilities', none: 'No scan loaded', overdue: '{{count}} past their term', onTime: 'None past their term', note: '{{critical}} critical, {{high}} high (after the scan of {{date}})' } } },
-  es: { inventory: { ...base.es.inventory, widget: { title: 'Vulnerabilidades abiertas', none: 'Sin escaneo cargado', overdue: '{{count}} fuera de plazo', onTime: 'Ninguna fuera de plazo', note: '{{critical}} críticas, {{high}} altas (tras el escaneo del {{date}})' } } },
+  en: { inventory: { ...base.en.inventory, widget: { title: 'Open vulnerabilities', none: 'No scan loaded', noneThisMonth: 'No scan has ended this month', lastScan: 'Last scan: {{date}}', overdue: '{{count}} past their term', onTime: 'None past their term', note: '{{critical}} critical, {{high}} high (after the scan of {{date}})' } } },
+  es: { inventory: { ...base.es.inventory, widget: { title: 'Vulnerabilidades abiertas', none: 'Sin escaneo cargado', noneThisMonth: 'Ningún escaneo terminó este mes', lastScan: 'Último escaneo: {{date}}', overdue: '{{count}} fuera de plazo', onTime: 'Ninguna fuera de plazo', note: '{{critical}} críticas, {{high}} altas (tras el escaneo del {{date}})' } } },
 };
 export const widgets = [{ permission: 'inventory.vulns.read', render: () => <Widget /> }];
 

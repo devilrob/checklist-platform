@@ -7,6 +7,7 @@ export const EXCEPTIONS_SHEET = 'Vulnerability Exceptions';
 
 const SCOPE_NAMES: Record<ScopeKey, string> = { workstation: 'Workstations', server: 'Servers', network: 'Network', pos: 'Point of sale', other: 'Other' };
 const STATE_NAMES: Record<CoverageRow['state'], string> = { clean: 'Scanned, clean', findings: 'Scanned, with findings', stale: 'Scan too old', not_scanned: 'Not scanned', unknown: 'Cannot tell' };
+const stateName = (row: CoverageRow) => (row.state === 'stale' && !row.scannedThisMonth ? 'Not scanned this month' : STATE_NAMES[row.state]);
 const ACTION_NAMES: Record<CoverageRow['action'], string> = {
   none: '', add_to_scan: 'Add it to a scan task', rescan: 'Scan it again', check_scanner: 'Check the scanner: its last report was incomplete', fix_address: 'It has no address: fix it first',
 };
@@ -42,7 +43,7 @@ export function coverageSheet(rows: CoverageRow[], scanners: ScannerRow[]): Cove
     }),
   ];
   const devices: Cell[][] = rows.map((row) => [
-    row.name, SCOPE_NAMES[row.scope], row.ip, STATE_NAMES[row.state], row.scannedAt ?? null,
+    row.name, SCOPE_NAMES[row.scope], row.ip, stateName(row), row.scannedAt ?? null,
     ...BUCKETS.map((bucket) => row.bySeverity[bucket]), HEALTH_NAMES[health.get(row.scope) ?? 'unknown'], row.task, row.reportHost, row.activeIn.join(', '), row.attention ? 'Yes' : '', ACTION_NAMES[row.action],
   ]);
   return {

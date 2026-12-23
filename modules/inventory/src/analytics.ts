@@ -6,15 +6,17 @@ export interface FindingFacts {
   /** The device and the check the finding is about, to say which come back most. */
   hostname: string; oid: string;
   risk: { status: 'pending' | 'approved'; expiresAt: string } | null;
+  /** No scan of the month looked for it: it stays in the history, not in how things stand now. */
+  earlier?: boolean;
 }
 export interface EventFacts { findingId: string; fromStatus: string | null; toStatus: string; rule: string; detail: Record<string, unknown>; at: Date; reportId: string | null }
 
 export interface Analytics {
   /** Open findings per severity at the end of each of the last reports, oldest first. */
   trend: ({ date: string } & Record<Bucket, number>)[];
-  /** Open findings by how long ago they were first seen. */
+  /** Open findings of the month by how long ago they were first seen. */
   aging: { upTo30: number; upTo90: number; upTo180: number; over180: number };
-  /** Open findings by severity and state of their term. */
+  /** Open findings of the month by severity and state of their term. */
   sla: Record<Bucket, Record<SlaState, number>>;
   /** Fixed findings: how many, how long they took from first sighting, and how many met their term. */
   remediation: Record<Bucket, { count: number; meanDays: number | null; withinTerm: number }>;
@@ -98,6 +100,7 @@ export function analyse(findings: FindingFacts[], events: EventFacts[], reportDa
       if (took <= slaDays[finding.bucket]) row.withinTerm += 1;
       continue;
     }
+    if (finding.earlier) continue;
     sla[finding.bucket][finding.slaState] += 1;
     const age = (now.getTime() - finding.firstSeen.getTime()) / DAY;
     if (age <= 30) aging.upTo30 += 1; else if (age <= 90) aging.upTo90 += 1; else if (age <= 180) aging.upTo180 += 1; else aging.over180 += 1;

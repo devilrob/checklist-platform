@@ -14,7 +14,7 @@ const covered = (row: CoverageRow) => row.state === 'clean' || row.state === 'fi
 
 /** Writes how much of the inventory has a valid scan, as of the report just loaded. One per report. */
 export async function recordCoverage(db: Db, orgId: string, reportId: string, at: Date): Promise<void> {
-  const { rows, scanners, unmatched } = await coverageOf(db, orgId);
+  const { rows, scanners, unmatched } = await coverageOf(db, orgId, at);
   const byScope = Object.fromEntries(SCOPES.map((scope) => {
     const list = rows.filter((row) => row.scope === scope);
     return [scope, { total: list.length, covered: list.filter(covered).length }];

@@ -16,6 +16,7 @@ import { categoryOf, DEFAULT_EXCEPTION_POLICY, effective, exceptionPolicySchema,
 import { renderBody } from '../src/report-mail.js';
 import { matchHost } from '../src/reconcile.js';
 import { monthlyName } from '../src/report-name.js';
+import { scanMonthOf } from '../src/scan-month.js';
 import { detectSource } from '../src/source-detector.js';
 import { suggestNote } from '../src/suggest-note.js';
 import { traceOf } from '../src/trace.js';
@@ -64,6 +65,8 @@ describe('the trace of a device', () => {
 describe('names and notes that say something', () => {
   it('names the workbook by its month, and falls back to now when the date is not a date', () => {
     expect(monthlyName(new Date('2026-12-17T10:00:00Z'))).toBe('Monthly Inventory - December 2026.xlsx');
+    // The evening of the 31st in New York is already January in UTC.
+    expect(monthlyName(new Date('2027-01-01T02:00:00Z'), new Date(), 'America/New_York')).toBe('Monthly Inventory - December 2026.xlsx');
     expect(monthlyName('nonsense', new Date('2027-03-02T00:00:00Z'))).toBe('Monthly Inventory - March 2027.xlsx');
   });
 
@@ -111,10 +114,38 @@ describe('scanner health', () => {
   });
 });
 
+describe('the month a scan counts in', () => {
+  const at = (text: string) => new Date(text);
+
+  it('is the calendar month of the company, not the one of UTC', () => {
+    const december = scanMonthOf(at('2026-12-15T12:00:00Z'), 'America/New_York');
+    expect(december.month).toBe('2026-12');
+    expect(december.scanned(at('2027-01-01T04:59:00Z'))).toBe(true);
+    expect(december.scanned(at('2027-01-01T05:00:00Z'))).toBe(false);
+    expect(december.scanned(at('2026-12-01T04:59:00Z'))).toBe(false);
+    expect(december.scanned(at('2025-12-15T12:00:00Z'))).toBe(false);
+  });
+
+  it('counts a finding a scan of the month looked for, however old it is, and no other', () => {
+    const scan = (scanEnd: string, taskId = 't1', ip = '10.0.0.1') => ({ taskId, scanEnd: at(scanEnd), hosts: [{ ip, hostname: '', key: `ip:${ip}` }] });
+    const december = scanMonthOf(at('2026-12-15T12:00:00Z'), 'UTC', [scan('2026-12-05T00:00:00Z')]);
+    const finding = (firstSeen: string, lastReportAt: string) => ({ firstSeen: at(firstSeen), lastReportAt: at(lastReportAt), taskId: 't1', ip: '10.0.0.1', assetKey: 'SRV-1' });
+    expect(december.counts(finding('2026-03-01T00:00:00Z', '2026-12-02T00:00:00Z'))).toBe(true);
+    expect(december.counts(finding('2026-03-01T00:00:00Z', '2026-11-30T23:59:00Z'))).toBe(false);
+    // Seen from January, a December report still has the finding later scans went on seeing, but not one that came after.
+    expect(december.counts(finding('2026-12-02T00:00:00Z', '2027-01-09T00:00:00Z'))).toBe(true);
+    expect(december.counts(finding('2027-01-02T00:00:00Z', '2027-01-09T00:00:00Z'))).toBe(false);
+    // Seen before and after proves nothing by itself: a scan of December, of its task, must have looked at its device.
+    for (const reports of [[], [scan('2026-11-05T00:00:00Z')], [scan('2026-12-05T00:00:00Z', 't2')], [scan('2026-12-05T00:00:00Z', 't1', '10.0.0.2')]]) {
+      expect(scanMonthOf(at('2026-12-15T12:00:00Z'), 'UTC', reports).counts(finding('2026-11-02T00:00:00Z', '2027-01-09T00:00:00Z'))).toBe(false);
+    }
+  });
+});
+
 describe('the coverage sheets', () => {
   const row = (name: string, scope: 'server' | 'workstation', state: 'clean' | 'findings' | 'stale' | 'not_scanned' | 'unknown', ip = '10.0.0.1') => ({
     key: name, name, ip, assetClass: 'endpoint', state, scannedAt: state === 'not_scanned' ? null : '2026-12-01T00:00:00.000Z', activeFindings: 0,
-    bySeverity: { critical: 1, high: 0, medium: 0, low: 0 }, scope, action: actionFor(state, Boolean(ip)), task: '', reportHost: '', activeIn: [], attention: false, candidates: [],
+    bySeverity: { critical: 1, high: 0, medium: 0, low: 0 }, scope, action: actionFor(state, Boolean(ip)), task: '', reportHost: '', activeIn: [], attention: false, candidates: [], scannedThisMonth: true,
   });
   const scanners = [{ taskId: 't1', taskName: 'Servers', scope: 'server' as const, state: 'incomplete' as const, hosts: 3, usual: 40, scanEnd: '2026-12-01T00:00:00.000Z' }];
 
@@ -158,7 +189,7 @@ describe('which device a scanned host is', () => {
 
 describe('the executive reading', () => {
   const row = (scope: 'server' | 'workstation', state: 'clean' | 'stale' | 'not_scanned') => ({
-    key: Math.random().toString(), name: 'x', ip: '1', assetClass: 'endpoint', state, scannedAt: null, activeFindings: 0, bySeverity: { critical: 0, high: 0, medium: 0, low: 0 }, scope, action: 'none' as const, task: '', reportHost: '', activeIn: [], attention: false, candidates: [],
+    key: Math.random().toString(), name: 'x', ip: '1', assetClass: 'endpoint', state, scannedAt: null, activeFindings: 0, bySeverity: { critical: 0, high: 0, medium: 0, low: 0 }, scope, action: 'none' as const, task: '', reportHost: '', activeIn: [], attention: false, candidates: [], scannedThisMonth: true,
   });
   const none = { critical: 0, high: 0, medium: 0, low: 0 };
   const analytics = { trend: [], aging: { upTo30: 0, upTo90: 0, upTo180: 0, over180: 0 }, sla: {}, remediation: { critical: { count: 0, meanDays: 3, withinTerm: 0 }, high: { count: 0, meanDays: null, withinTerm: 0 }, medium: { count: 0, meanDays: null, withinTerm: 0 }, low: { count: 0, meanDays: null, withinTerm: 0 } }, reopen: { fixed: 4, reopened: 1, rate: 25, hosts: [{ name: 'h', count: 1 }], oids: [] }, riskCalendar: { overdue: 1, within7: 0, within30: 2, within60: 0, later: 0, pending: 0 } } as unknown as Analytics;
@@ -176,9 +207,11 @@ describe('the executive reading', () => {
   it('says only facts the numbers carry, and writes the analysis as a CSV that cannot run as a formula', () => {
     const trend = { days: 30, points: [{ at: '2026-12-01T00:00:00Z', percent: 80, byScope: {} }], change: -6, warning: true };
     const classes = classHealth([row('server', 'clean')], [], []);
-    const codes = observations(analytics, trend, classes, 3, 2).map((entry) => entry.code);
+    const codes = observations(analytics, trend, classes, 3, 2, { scans: 1, earlierOpen: 0 }).map((entry) => entry.code);
     expect(codes).toEqual(['coverage_down', 'critical_open', 'overdue', 'risks_ending', 'reopened']);
-    expect(observations(analytics, { ...trend, change: 0 }, classes, 0, 0).map((entry) => entry.code)).toEqual(['risks_ending', 'reopened']);
+    expect(observations(analytics, { ...trend, change: 0 }, classes, 0, 0, { scans: 1, earlierOpen: 0 }).map((entry) => entry.code)).toEqual(['risks_ending', 'reopened']);
+    // A month without scans must never read as a clean one.
+    expect(observations(analytics, { ...trend, change: 0 }, classes, 0, 0, { scans: 0, earlierOpen: 4 })).toEqual(expect.arrayContaining([{ code: 'no_scans', value: 0 }, { code: 'earlier_open', value: 4 }]));
     const summary = executiveSummary([row('server', 'clean'), row('server', 'not_scanned')], analytics, 3, 2);
     expect(summary).toMatchObject({ coverage: 50, openCriticalHigh: 3, overdue: 2, risksEndingIn30: 3, reopenRate: 25 });
     const csv = analysisCsv(summary, [{ ...classes[0]!, scope: '=bad' as 'server' }], analytics, trend);

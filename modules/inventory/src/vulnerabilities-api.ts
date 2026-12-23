@@ -14,6 +14,7 @@ import {
 } from './model.js';
 import { MAX_FILE_BYTES, Refused } from './readers.js';
 import { loadReport } from './load-report.js';
+import { readScanMonth } from './scan-month.js';
 import { findingEvents, findings, scanReports } from './schema.js';
 import { coverageOf, ownersIn } from './coverage.js';
 import { categoryOf, effective } from './exception-policy.js';
@@ -103,14 +104,16 @@ export class VulnerabilitiesController {
   @Permission('inventory.vulns.read')
   async list(
     @Session() session: CurrentSession,
-    @Query('q') q?: string, @Query('status') status?: string, @Query('bucket') bucket?: string, @Query('sla') sla?: string, @Query('assignee') assignee?: string, @Query('page') pageText?: string,
+    @Query('q') q?: string, @Query('status') status?: string, @Query('bucket') bucket?: string, @Query('sla') sla?: string, @Query('assignee') assignee?: string, @Query('period') period?: string, @Query('page') pageText?: string,
   ): Promise<FindingPage> {
-    const [settings, rows, assets] = await Promise.all([
-      readSettings(this.db, session.orgId), this.db.select().from(findings).where(eq(findings.orgId, session.orgId)), loadAssets(this.db, session.orgId),
+    const [month, settings, rows, assets] = await Promise.all([
+      readScanMonth(this.db, session.orgId), readSettings(this.db, session.orgId), this.db.select().from(findings).where(eq(findings.orgId, session.orgId)), loadAssets(this.db, session.orgId),
     ]);
     const inventory = new Set(assets.map((asset) => asset.key));
     const now = Date.now();
-    const all = rows.map((row) => view(row, settings.vulnerabilities, inventory, now));
+    const views = (list: typeof rows) => list.map((row) => view(row, settings.vulnerabilities, inventory, now));
+    const all = views(rows.filter(month.counts));
+    const earlier = views(rows.filter((row) => !month.counts(row)));
     const live = all.filter((finding) => !isClosed(finding.status));
     const summary: FindingPage['summary'] = {
       byStatus: Object.fromEntries(STATUSES.map((name) => [name, all.filter((finding) => finding.status === name).length])),
@@ -118,10 +121,13 @@ export class VulnerabilitiesController {
       overdue: live.filter((finding) => finding.sla.state === 'overdue').length,
       unassigned: live.filter((finding) => !finding.assigneeId && finding.status !== 'RISK_ACCEPTED').length,
       open: live.length,
+      earlierOpen: earlier.filter((finding) => !isClosed(finding.status)).length,
     };
     const needle = one(q).toLowerCase();
     const wantedStatus = one(status);
-    const filtered = all.filter((finding) => {
+    // Unless asked, only what a scan of the month looked for: the same findings the numbers count.
+    const listed = period === 'all' ? [...all, ...earlier] : period === 'earlier' ? earlier : all;
+    const filtered = listed.filter((finding) => {
       // Without a filter the list is what still needs work, not what was fixed long ago.
       if (!wantedStatus && isClosed(finding.status)) return false;
       if (wantedStatus && finding.status !== wantedStatus) return false;
@@ -131,7 +137,7 @@ export class VulnerabilitiesController {
       return !needle || [finding.hostname, finding.ip, finding.title, finding.assetKey, ...finding.cves].some((value) => value.toLowerCase().includes(needle));
     }).sort((a, b) => b.severity - a.severity || Date.parse(a.sla.dueAt) - Date.parse(b.sla.dueAt));
     const page = Math.max(1, Math.floor(Number(pageText)) || 1);
-    return { items: filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total: filtered.length, page, pageSize: PAGE_SIZE, summary };
+    return { items: filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total: filtered.length, page, pageSize: PAGE_SIZE, summary, month: month.month };
   }
 
   @Get('findings/:id')
@@ -287,9 +293,10 @@ export class VulnerabilitiesController {
     const row = rows.find((entry) => entry.key === key);
     if (!row) throw new NotFoundException({ error: 'not_found' });
     const settings = await readSettings(this.db, session.orgId);
+    const month = await readScanMonth(this.db, session.orgId);
     const own = await this.db.select().from(findings).where(and(eq(findings.orgId, session.orgId), notInArray(findings.status, CLOSED)));
     const owner = ownersIn(await loadAssets(this.db, session.orgId));
-    const open = own.filter((finding) => owner(finding) === row.key).map((finding) => ({ id: finding.id, title: finding.title, bucket: finding.bucket, status: finding.status }));
+    const open = own.filter((finding) => owner(finding) === row.key).map((finding) => ({ id: finding.id, title: finding.title, bucket: finding.bucket, status: finding.status, earlier: !month.counts(finding) }));
     const tasks = scanners.filter((scanner) => scanner.scope === row.scope);
     const category = categoryOf(row);
     return { row, pin: settings.vulnerabilities.deviceScopes[row.key] ?? null, health: healthByScope(scanners).get(row.scope) ?? 'unknown', tasks, evidenceDays: settings.vulnerabilities.evidenceDays[row.scope], category, rule: category ? effective(settings.exceptionPolicy, category) : null, review: unmatched.filter((host) => host.reason === 'review').slice(0, 5), findings: open };
@@ -315,10 +322,10 @@ export class VulnerabilitiesController {
     @Session() session: CurrentSession,
     @Query('q') q?: string, @Query('state') state?: string, @Query('scope') scope?: string, @Query('health') health?: string, @Query('attention') attention?: string, @Query('page') pageText?: string,
   ): Promise<CoveragePage> {
-    const { rows, reports, scanners, unmatched } = await coverageOf(this.db, session.orgId);
+    const { rows, reports, scanners, unmatched, month, leftOut } = await coverageOf(this.db, session.orgId);
     const summary = Object.fromEntries(COVERAGE_STATES.map((name) => [name, rows.filter((row) => row.state === name).length])) as Record<CoverageState, number>;
     const filtered = filterCoverage(rows, scanners, { q: one(q), state, scope, health, attention: attention === '1' });
     const page = Math.max(1, Math.floor(Number(pageText)) || 1);
-    return { items: filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total: filtered.length, page, pageSize: PAGE_SIZE, summary, byScope: scopeSummary(rows, scanners), latestScan: rows.reduce<string | null>((latest, row) => (row.scannedAt && (!latest || row.scannedAt > latest) ? row.scannedAt : latest), null), reports, scanners, unmatched: unmatched.slice(0, 100) };
+    return { items: filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), total: filtered.length, page, pageSize: PAGE_SIZE, summary, byScope: scopeSummary(rows, scanners), latestScan: rows.reduce<string | null>((latest, row) => (row.scannedAt && (!latest || row.scannedAt > latest) ? row.scannedAt : latest), null), reports, scanners, month, leftOut, unmatched: unmatched.slice(0, 100) };
   }
 }

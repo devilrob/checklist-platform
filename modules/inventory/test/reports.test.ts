@@ -7,6 +7,13 @@ import { safe } from '../src/export.js';
 const D = (value: string) => new Date(`${value}T10:00:00Z`);
 
 describe('analytics', () => {
+  it('keeps a finding no scan of the month looked for in the history, and out of how things stand now', () => {
+    const facts = { id: 'a', bucket: 'high' as const, firstSeen: D('2026-01-05'), status: 'OPEN', slaState: 'overdue' as const, hostname: 'h', oid: 'o', risk: null };
+    const run = (earlier: boolean) => analyse([{ ...facts, earlier }], [], new Map(), [D('2026-01-05')], { critical: 7, high: 30, medium: 90, low: 180 }, D('2026-03-01'));
+    expect(run(false)).toMatchObject({ sla: { high: { overdue: 1 } }, aging: { upTo90: 1 } });
+    expect(run(true)).toMatchObject({ sla: { high: { overdue: 0 } }, aging: { upTo90: 0 }, trend: [{ high: 1 }] });
+  });
+
   const slaDays = { critical: 7, high: 30, medium: 90, low: 180 };
   const finding = (id: string, firstSeen: string, status: string, bucket = 'high' as const) => ({ id, bucket, firstSeen: D(firstSeen), status, slaState: 'on_track' as const, hostname: `host-${id}`, oid: `oid-${id}`, risk: null as { status: 'pending' | 'approved'; expiresAt: string } | null });
   const reports = new Map([['r1', D('2026-01-05')], ['r2', D('2026-01-12')], ['r3', D('2026-01-19')]]);

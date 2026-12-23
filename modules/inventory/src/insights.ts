@@ -39,11 +39,12 @@ export function classHealth(coverage: CoverageRow[], scanners: ScannerRow[], ope
 
 export type Observation =
   | { code: 'coverage_up' | 'coverage_down'; value: number }
-  | { code: 'critical_open' | 'overdue' | 'risks_ending' | 'reopened' | 'scanner_trouble' | 'classes_critical'; value: number };
+  | { code: 'critical_open' | 'overdue' | 'risks_ending' | 'reopened' | 'scanner_trouble' | 'classes_critical' | 'no_scans' | 'earlier_open'; value: number };
 
 /** Plain facts worth saying first. Nothing here is a judgment the data does not carry. */
-export function observations(analytics: Analytics, trend: CoverageTrend, classes: ClassHealth[], openCriticalHigh: number, overdue: number): Observation[] {
+export function observations(analytics: Analytics, trend: CoverageTrend, classes: ClassHealth[], openCriticalHigh: number, overdue: number, month: { scans: number; earlierOpen: number }): Observation[] {
   const list: Observation[] = [];
+  if (!month.scans) list.push({ code: 'no_scans', value: 0 });
   if (trend.change !== null && trend.change > 0) list.push({ code: 'coverage_up', value: trend.change });
   if (trend.change !== null && trend.change < 0) list.push({ code: 'coverage_down', value: -trend.change });
   if (openCriticalHigh) list.push({ code: 'critical_open', value: openCriticalHigh });
@@ -55,6 +56,7 @@ export function observations(analytics: Analytics, trend: CoverageTrend, classes
   if (trouble) list.push({ code: 'scanner_trouble', value: trouble });
   const critical = classes.filter((entry) => entry.state === 'critical').length;
   if (critical) list.push({ code: 'classes_critical', value: critical });
+  if (month.earlierOpen) list.push({ code: 'earlier_open', value: month.earlierOpen });
   return list;
 }
 

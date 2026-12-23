@@ -361,7 +361,9 @@ export interface FindingPage {
   total: number;
   page: number;
   pageSize: number;
-  summary: { byStatus: Record<string, number>; byBucket: Record<string, number>; overdue: number; unassigned: number; open: number };
+  /** Over the findings a scan of the month looked for; `earlierOpen` are the open ones no scan of the month looked for. */
+  summary: { byStatus: Record<string, number>; byBucket: Record<string, number>; overdue: number; unassigned: number; open: number; earlierOpen: number };
+  month: string;
 }
 
 export interface FindingDetail {
@@ -392,6 +394,18 @@ export interface CoverageRow {
   attention: boolean;
   /** Report hosts nobody claimed that might be this device; only for one with no valid scan. */
   candidates: string[];
+  /** Its last scan ended in the month looked at. Without this the state is never "clean" or "findings". */
+  scannedThisMonth: boolean;
+}
+/** How Greenbone stands, for the people who only see the inventory. */
+export interface ScannerStatus {
+  state: 'ok' | 'failed' | 'empty' | 'stale';
+  enabled: boolean;
+  automatic: ConnectorStatus | null;
+  month: string;
+  /** Tasks with a scan ended in the month. */
+  counted: number;
+  latestScan: string | null;
 }
 export interface ScannerRow { taskId: string; taskName: string; scope: ScopeKey; state: HealthState; hosts: number; usual: number | null; scanEnd: string }
 export interface CoveragePage {
@@ -406,6 +420,10 @@ export interface CoveragePage {
   latestScan: string | null;
   reports: number;
   scanners: ScannerRow[];
+  /** The month looked at, `YYYY-MM`: only scans that ended in it count. */
+  month: string;
+  /** Tasks whose newest scan ended in another month: they do not count. */
+  leftOut: ScannerRow[];
   /** Hosts a report scanned that no inventory device matches. */
   unmatched: { ip: string; hostname: string; scannedAt: string; reason: 'none' | 'review' }[];
 }

@@ -12,6 +12,9 @@ export function Problem({ error }: { error: unknown }) {
   return <Notice tone="error">{t(`inventory.errors.${code}`, { defaultValue: t(code === 'forbidden' ? 'errors.forbidden' : 'inventory.errors.failed') })}</Notice>;
 }
 
+/** "December 2026", from `2026-12`. */
+export const monthName = (month: string, language: string) => new Date(`${month}-15T12:00:00Z`).toLocaleString(language, { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
 export const when = (value: string | null, language: string) => (value ? new Date(value).toLocaleString(language) : '—');
 
 /** The report link, or why there is none yet: the policy can ask for the notes first. */

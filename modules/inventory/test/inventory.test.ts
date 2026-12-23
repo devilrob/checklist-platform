@@ -193,8 +193,9 @@ describe('consolidation', () => {
   });
 
   it('matches each network row by its own address, not by the name it shares', () => {
-    const rows = networkRows({ assets: [], network: [{ key: 'SW-1', name: 'SW-1', ip: '10.1.0.1' }, { key: 'SW-1', name: 'SW-1', ip: '10.1.0.2' }], withFindings: new Set(['SW-1']), findingAddresses: new Set(['10.1.0.2']) });
-    expect(rows.map((row) => row[3])).toEqual(['No Finding Match', 'Finding Match']);
+    const rows = networkRows({ assets: [], network: [{ key: 'SW-1', name: 'SW-1', ip: '10.1.0.1' }, { key: 'SW-1', name: 'SW-1', ip: '10.1.0.2' }, { key: 'SW-2', name: 'SW-2', ip: '10.1.0.3' }], withFindings: new Set(['SW-1']), findingAddresses: new Set(['10.1.0.2']), scanned: { keys: new Set(), addresses: new Set(['10.1.0.1', '10.1.0.2']) } });
+    // Without a scan of the month, having no finding is not a clean result.
+    expect(rows.map((row) => row[3])).toEqual(['No Finding Match', 'Finding Match', 'Not Scanned This Month']);
   });
 
   it('keeps every unit of a report about one kind only', () => {
@@ -314,7 +315,7 @@ describe('notes about what a device is missing', () => {
   });
 
   it('moves an approved exception out of the open lists and counts it as handled in the report', () => {
-    const input = (saved: SavedNote[]): ReportInput => ({ assets, network: [], withFindings: null, findingAddresses: new Set(), notes: items(saved), policy: DEFAULT_NOTE_POLICY });
+    const input = (saved: SavedNote[]): ReportInput => ({ assets, network: [], withFindings: null, findingAddresses: new Set(), scanned: { keys: new Set(), addresses: new Set() }, notes: items(saved), policy: DEFAULT_NOTE_POLICY });
     const names = (saved: SavedNote[]) => actionSheets(input(saved)).map((sheet) => sheet.name);
     expect(names([])).toEqual(['Action - Missing ManageEngine', 'Action - Missing MDR', 'Action - Missing Location Logic', 'Action - Missing Systems'].sort((a, b) => names([]).indexOf(a) - names([]).indexOf(b)));
     expect(names([kept({ status: 'Approved Exception' })])).toEqual(['Action - Approved Exceptions']);

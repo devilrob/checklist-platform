@@ -125,7 +125,7 @@ function Form({ initial, section }: { initial: Settings; section: string }) {
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label={t('inventory.runs.maxMb')} type="number" min={1} max={25} value={form.report.maxAttachmentMb} onChange={(event) => report({ maxAttachmentMb: Number(event.target.value) })} />
-          <Field label={t('inventory.runs.dayOfMonth')} type="number" min={1} max={28} value={form.report.dayOfMonth} onChange={(event) => report({ dayOfMonth: Number(event.target.value) })} />
+          <Field label={t('inventory.runs.dayOfMonth')} hint={t('inventory.runs.dayHint')} type="number" min={1} max={28} value={form.report.dayOfMonth} onChange={(event) => report({ dayOfMonth: Number(event.target.value) })} />
         </div>
         <TextArea label={t('inventory.runs.cc')} rows={2} value={cc} onChange={(event) => { setSaved(false); setCc(event.target.value); }} />
         <Field label={t('inventory.runs.subject')} value={form.report.subject} onChange={(event) => report({ subject: event.target.value })} />
@@ -207,8 +207,9 @@ function MailTools() {
 /** Which kind of device each scan task covers: by default the one most of its hosts are, or the one pinned here. */
 function TaskScopes({ value, onChange }: { value: Record<string, Scope>; onChange: (next: Record<string, Scope>) => void }) {
   const { t } = useTranslation();
-  const view = useQuery({ queryKey: ['inventory', 'coverage-tasks'], queryFn: () => api<{ scanners: { taskId: string; taskName: string; scope: Scope }[] }>('GET', '/api/inventory/vulnerabilities/coverage') });
-  const tasks = view.data?.scanners ?? [];
+  const view = useQuery({ queryKey: ['inventory', 'coverage-tasks'], queryFn: () => api<Record<'scanners' | 'leftOut', { taskId: string; taskName: string; scope: Scope }[]>>('GET', '/api/inventory/vulnerabilities/coverage') });
+  // Every task can be told its kind, scanned this month or not.
+  const tasks = [...(view.data?.scanners ?? []), ...(view.data?.leftOut ?? [])];
   if (!tasks.length) return null;
   return (
     <div className="space-y-2">

@@ -1,5 +1,5 @@
 import { readSetting } from '@platform/core';
-import type { Db } from '@platform/db';
+import { type Db, organizations } from '@platform/db';
 import { and, desc, eq } from 'drizzle-orm';
 import { consolidate } from './consolidate.js';
 import { splitLocationLogic } from './location-logic.js';
@@ -7,6 +7,12 @@ import { CONNECTOR_DEFAULTS, CONNECTOR_SCHEMAS, type ConnectorKey, type Connecto
 import { type Asset, DEFAULT_SETTINGS, SETTINGS_KEY, type Settings, SOURCES, type SnapshotInfo, type SourceKey, type SourceRecord } from './model.js';
 import type { SavedNote } from './notes.js';
 import { notes, snapshots } from './schema.js';
+
+/** The company's time zone: the month of a scan is read in it. */
+export async function zoneOf(db: Pick<Db, 'select'>, orgId: string): Promise<string> {
+  const [row] = await db.select({ zone: organizations.timezone }).from(organizations).where(eq(organizations.id, orgId));
+  return row?.zone ?? 'UTC';
+}
 
 export async function readSettings(db: Pick<Db, 'select'>, orgId: string): Promise<Settings> {
   return { ...DEFAULT_SETTINGS, ...(await readSetting<Partial<Settings>>(db, orgId, SETTINGS_KEY)) };

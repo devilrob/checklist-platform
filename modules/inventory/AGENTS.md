@@ -32,6 +32,10 @@ API (and Greenbone reports over GMP, see `connectors/greenbone.ts`: only `authen
   `lifecycle.ts` holds the pure rules (scanner and person transitions, SLA). Findings, events and reports are rows;
   coverage and SLA are computed on read. This module imports its own files only: it needs the inventory assets, so
   findings live here and not in a separate module.
+- Only scans that ended in the current month of the company's time zone say how things stand (`scan-month.ts`; never compare
+  months anywhere else). It covers findings, coverage, terms, Home tile, workbook and email; trend, time to fix, reopened and
+  the risk calendar are history. A device without a scan of the month is never "clean". `coverageOf` takes `asOf` to look
+  back. `scanner-status.ts` gives the Inventory page how the Greenbone read went.
 - `location-logic.ts` splits a Location Logic report as V7 does: in a mixed one only computers are devices, network
   equipment goes to its own sheet (and stays listed with nothing expected). `report.ts` says what the Excel report
   says (devices, network, summary, action lists); `export.ts` only draws it.
