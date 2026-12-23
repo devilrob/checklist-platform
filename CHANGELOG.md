@@ -3,6 +3,15 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.19
+
+Two Knowledge Base fixes. Update if you installed rc.17 or rc.18.
+
+- **File library for writers.** People who write articles but do not administer the Knowledge Base saw the *Lists, files and trash* tab and got *No access* when opening it. It opens again with their files; categories, systems and trash stay for administrators.
+- **Article excerpts.** The list no longer drops `>` and `-` from inside the text (*Wi-Fi* showed as *Wi Fi*).
+
+Careful: nothing changes in data.
+
 ## 8.0.0-rc.18
 
 Activity and Audit read in Spanish.
