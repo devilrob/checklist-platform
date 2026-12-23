@@ -18,7 +18,7 @@ const rights = (me: Me): Rights => ({
 export const pages = [
   { path: '/knowledge', render: (me: Me) => <ListPage rights={rights(me)} /> },
   { path: '/knowledge/new', needs: 'kb.write', render: (me: Me) => <EditorPage rights={rights(me)} /> },
-  { path: '/knowledge/manage', needs: 'kb.admin', render: (me: Me) => <ManagePage rights={rights(me)} /> },
+  { path: '/knowledge/manage', needs: 'kb.write', render: (me: Me) => <ManagePage rights={rights(me)} /> },
   { path: '/knowledge/$id', render: (me: Me) => <ViewPage rights={rights(me)} /> },
   { path: '/knowledge/$id/edit', needs: 'kb.write', render: (me: Me) => <EditorPage rights={rights(me)} /> },
 ];
