@@ -246,21 +246,19 @@ export function RunPage({ permissions }: { permissions: string[] }) {
   const active = (templates.data ?? []).filter((template) => template.active);
   const [chosen, setChosen] = useState('');
   const template = active.find((entry) => entry.id === chosen) ?? active[0];
-  const canRun = permissions.includes('checklist.run');
 
   return (
     <Page title={t('checklist.title')}>
       <Tabs permissions={permissions} current="/checklist" />
       <Problem error={templates.error} />
-      {!canRun && <Notice tone="info">{t('checklist.readOnly')}</Notice>}
-      {canRun && templates.data && !template && (
+      {templates.data && !template && (
         <EmptyState
           text={t('checklist.noTemplates')}
           action={permissions.includes('checklist.manage') ? <Link to="/checklist/templates" className="inline-block rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white no-underline">{t('checklist.step.cta')}</Link> : undefined}
           note={permissions.includes('checklist.manage') ? undefined : t('checklist.askAdmin')}
         />
       )}
-      {canRun && template && (
+      {template && (
         <>
           {active.length > 1 && (
             <Select label={t('checklist.template')} value={template.id} onChange={(event) => setChosen(event.target.value)}>

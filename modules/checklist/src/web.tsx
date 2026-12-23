@@ -1,3 +1,4 @@
+import { Navigate } from '@tanstack/react-router';
 import { CompliancePage } from './web/compliance.js';
 import { DetailPage } from './web/detail.js';
 import { HistoryPage } from './web/history.js';
@@ -21,7 +22,8 @@ export const widgets = [{ permission: 'checklist.read', render: () => <Widget />
 type Me = { permissions: string[] };
 
 export const pages = [
-  { path: '/checklist', render: (me: Me) => <RunPage permissions={me.permissions} /> },
+  // Someone who may only read has nothing to fill in here: the history is what they came for.
+  { path: '/checklist', render: (me: Me) => me.permissions.includes('checklist.run') ? <RunPage permissions={me.permissions} /> : <Navigate to="/checklist/history" replace /> },
   { path: '/checklist/history', render: (me: Me) => <HistoryPage permissions={me.permissions} /> },
   { path: '/checklist/history/$id', render: (me: Me) => <DetailPage permissions={me.permissions} /> },
   { path: '/checklist/compliance', render: (me: Me) => <CompliancePage permissions={me.permissions} /> },
