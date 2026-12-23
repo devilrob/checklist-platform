@@ -3,11 +3,12 @@ import { api, Button, Card, Field, Page, Table } from '@platform/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { actionText } from '../action-text.js';
+import { useActionText } from '../action-text.js';
 import { ErrorNotice, onSubmit } from '../forms.js';
 
 export function AuditPage() {
   const { t, i18n } = useTranslation();
+  const actionText = useActionText();
   const [filter, setFilter] = useState<Record<string, string>>({});
   const query = (extra: string) => `/api/audit?${new URLSearchParams(Object.entries(filter).filter(([, value]) => value !== ''))}${extra}`;
   const events = useInfiniteQuery({
