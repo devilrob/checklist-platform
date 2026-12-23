@@ -3,6 +3,20 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.20
+
+Inventory is easier to follow, and only this month's Greenbone scans count. Before updating, read the notes under *Careful*.
+
+- **Three steps.** *Devices* opens with what the month asks for: the data, the notes, the report. The one to do now is marked, with its button.
+- **The device beside the list.** Pressing a device opens it next to the list (over the whole screen on a phone): what is wrong, what to do, and a box to write the note. Before, it was at the end of the page.
+- **Icons and counts by kind.** Laptops, workstations, servers, points of sale, network, printers and unknown. The list opens on the devices that need something; *All* shows the rest.
+- **Sources and Reports have their own tabs.** Uploads and *Sync all* moved to *Sources*; generating and downloading reports moved to *Reports*.
+- **Greenbone scans of this month.** Findings, coverage, analysis, the Home tile and the monthly report count only the scans that ended in the current month, in the company's time zone. Scans of other months are kept and listed as not counted. *Sources* shows the last scan, how many tasks were scanned this month and any reading error.
+- **Footer.** Centred on every screen, with the year, the company and the version.
+- **Read-only accounts** open Checklist and Inspections on the history instead of a notice that they cannot send.
+
+Careful: nothing stored changes, but the vulnerability numbers may drop after updating, and they start empty each month and fill as scans end. A monthly report sent on day 1 has no scans of that month yet.
+
 ## 8.0.0-rc.19
 
 Two Knowledge Base fixes. Update if you installed rc.17 or rc.18.
