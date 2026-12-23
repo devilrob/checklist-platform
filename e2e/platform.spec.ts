@@ -352,6 +352,25 @@ test('inventory joins uploaded exports and shows what is missing', async ({ page
   await page.getByRole('link', { name: 'Devices', exact: true }).click();
   await expect(page.getByText('Notes done')).toBeVisible();
   await expect(page.getByText('Ready to be made.')).toBeVisible();
+  // A note written in the panel says what became of it, as the Notes screen does.
+  await page.getByRole('button', { name: 'LPT-1' }).click();
+  await expect(panel.getByText('State: Needs review')).toBeVisible();
+  await panel.getByLabel('Why is it missing?').fill('Agent rollout planned for next week');
+  await panel.getByRole('button', { name: 'Save the note' }).click();
+  await expect(panel.getByText('Saved: 1.')).toBeVisible();
+  // A report made late on the last day belongs to the company's month, whatever month it is where the browser is.
+  await page.route('**/api/inventory/scanner', (route) => route.fulfill({ json: { scanner: null, month: '2026-02', zone: 'America/New_York' } }));
+  await page.route('**/api/inventory/report-runs', (route) => route.fulfill({ json: [{ id: 'x', requestedBy: 'admin@example.com', createdAt: '2026-03-01T00:30:00Z', finishedAt: null, status: 'ok', fileName: 'x.xlsx', devices: 1, findings: 0, uploads: [], error: null, durationMs: 1, mail: { state: 'none' } }] }));
+  await page.route('**/api/inventory/notes', async (route) => route.request().method() === 'POST' ? route.fulfill({ json: { changed: 1, awaitingApproval: ['x'], unknown: [] } }) : route.continue());
+  await page.reload();
+  await expect(page.getByText('Report of February 2026')).toBeVisible();
+  await expect(page.getByText('Ready to be made.')).toBeHidden();
+  await page.getByRole('button', { name: 'LPT-1' }).click();
+  await panel.getByLabel('Why is it missing?').fill('Agent rollout planned for next month');
+  await panel.getByRole('button', { name: 'Save the note' }).click();
+  await expect(panel.getByText('1 saved for review')).toBeVisible();
+  await page.unrouteAll();
+  await page.reload();
 
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await expect(page.getByText('What each kind of device must be present in')).toBeVisible();

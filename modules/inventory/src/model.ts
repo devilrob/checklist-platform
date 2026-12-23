@@ -127,6 +127,14 @@ export interface NoteEntry {
   claimsCoverage: boolean;
 }
 
+/** Greenbone, and the month reports are for: the company's, not the one of whoever looks. */
+export interface ScannerAnswer {
+  scanner: ScannerStatus | null;
+  /** `YYYY-MM` */
+  month: string;
+  zone: string;
+}
+
 export interface NotesAnswer {
   items: NoteEntry[];
   /** Notes kept for devices that have no gap now. */

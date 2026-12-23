@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { type Asset, type ExpectedColumn, type Issue, type Kind, kindOf, MAX_NOTE_LENGTH, type NoteEntry, type NotesAnswer, type SourceKey, type SourceRecord } from '../model.js';
 import type { TraceRow } from '../trace.js';
 import { Problem, when } from './common.js';
+import { Outcome, type Saved } from './notes.js';
 
 export const KIND_ICONS: Record<Kind, IconName> = { laptop: 'laptop', workstation: 'workstation', server: 'server', pos: 'register', network: 'switch', printer: 'printer', unknown: 'help' };
 
@@ -23,16 +24,17 @@ function NoteForm({ item }: { item: NoteEntry }) {
   const queries = useQueryClient();
   const [note, setNote] = useState(item.note);
   const save = useMutation({
-    mutationFn: () => api<{ unknown: string[] }>('POST', '/api/inventory/notes', { entries: [{ key: item.key, status: item.status, note }] }),
+    mutationFn: () => api<Saved>('POST', '/api/inventory/notes', { entries: [{ key: item.key, status: item.status, note }] }),
     onSuccess: () => void queries.invalidateQueries({ queryKey: ['inventory'] }),
   });
   return (
     <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
       <TextArea label={t('inventory.panel.why')} rows={3} maxLength={MAX_NOTE_LENGTH} value={note} onChange={(event) => { save.reset(); setNote(event.target.value); }} />
+      {item.note && <p className="text-sm">{t('inventory.notes.status')}: {t(`inventory.notes.statuses.${item.status}`)}</p>}
       {!note.trim() && item.suggestion && <Button variant="secondary" className="mr-2" onClick={() => setNote(item.suggestion)}>{t('inventory.panel.suggest')}</Button>}
       <Button type="submit" busy={save.isPending} disabled={!note.trim() || note === item.note}>{t('inventory.panel.saveNote')}</Button>
       <Problem error={save.error} />
-      {save.data && <Notice tone={save.data.unknown.length ? 'error' : 'success'}>{save.data.unknown.length ? t('inventory.notes.gone', { count: save.data.unknown.length }) : t('inventory.saved')}</Notice>}
+      <Outcome result={save.data} />
     </form>
   );
 }

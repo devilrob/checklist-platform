@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Preflight } from '../exception-policy.js';
 import type { NotesAnswer } from '../model.js';
+import { monthReader } from '../report-name.js';
 import { monthName, Problem, when } from './common.js';
 import { useAskReport, useRuns } from './reports.js';
 import { type SourceState, stateOf, useScanner, useSources } from './sources.js';
@@ -33,13 +34,14 @@ export function Steps({ permissions, onNote }: { permissions: string[]; onNote: 
   const { t, i18n } = useTranslation();
   const canReport = permissions.includes('inventory.vulns.read');
   const sources = useSources();
-  const scanner = useScanner().data?.scanner ?? null;
+  const scan = useScanner();
   const notes = useQuery({ queryKey: ['inventory', 'notes'], queryFn: () => api<NotesAnswer>('GET', '/api/inventory/notes') });
   const rules = useQuery({ queryKey: ['inventory', 'exception-policy'], queryFn: () => api<{ check: Preflight }>('GET', '/api/inventory/vulnerabilities/exception-policy'), enabled: canReport });
   const runs = useRuns(canReport);
   const ask = useAskReport();
-  if (!sources.data || !notes.data || (canReport && (!runs.data || !rules.data))) return <Problem error={sources.error ?? notes.error ?? runs.error ?? rules.error} />;
+  if (!sources.data || !scan.data || !notes.data || (canReport && (!runs.data || !rules.data))) return <Problem error={sources.error ?? scan.error ?? notes.error ?? runs.error ?? rules.error} />;
 
+  const { scanner, month, zone } = scan.data;
   const states = [...sources.data.map(stateOf), ...(scanner ? [scanner.state] : [])];
   const count = (state: SourceState) => states.filter((entry) => entry === state).length;
   const loaded = sources.data.some((entry) => entry.current);
@@ -51,9 +53,8 @@ export function Steps({ permissions, onNote }: { permissions: string[]; onNote: 
   if (newest) facts.push(t('inventory.verdict.lastData', { when: when(newest, i18n.language) }));
 
   const pending = notes.data.items.filter((item) => item.required && !item.satisfied);
-  const today = new Date();
-  const month = monthName(`${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`, i18n.language);
-  const ofMonth = (runs.data ?? []).filter((run) => { const at = new Date(run.createdAt); return at.getFullYear() === today.getFullYear() && at.getMonth() === today.getMonth(); });
+  const monthOf = monthReader(zone);
+  const ofMonth = (runs.data ?? []).filter((run) => monthOf(new Date(run.createdAt)) === month);
   const ready = ofMonth.find((run) => run.status === 'ok');
   const waiting = ofMonth.some((run) => run.status === 'queued');
   const failed = !ready && ofMonth[0]?.status === 'failed';
@@ -74,7 +75,7 @@ export function Steps({ permissions, onNote }: { permissions: string[]; onNote: 
           {pending.length > 1 && <Link className="underline" to="/inventory/notes">{t('inventory.steps.allNotes')}</Link>}
         </Step>
         {canReport && (
-          <Step number={3} state={reportState} title={t('inventory.steps.report', { month })} text={reportText}>
+          <Step number={3} state={reportState} title={t('inventory.steps.report', { month: monthName(month, i18n.language) })} text={reportText}>
             {reportState === 'now' && !heldByScans && <Button busy={ask.isPending} onClick={() => ask.mutate(false)}>{t('inventory.runs.generate')}</Button>}
             {reportState === 'now' && !heldByScans && permissions.includes('inventory.manage') && <Button variant="secondary" busy={ask.isPending} onClick={() => ask.mutate(true)}>{t('inventory.runs.generateSend')}</Button>}
             {heldByScans && !ready && <Link className="underline" to="/inventory/vulnerabilities">{t('inventory.exceptions.write')}</Link>}

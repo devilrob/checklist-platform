@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ScannerStatus, SnapshotInfo, SourceKey, SourceStatus } from '../model.js';
+import type { ScannerAnswer, ScannerStatus, SnapshotInfo, SourceKey, SourceStatus } from '../model.js';
 import { monthName, Problem, Tabs, when } from './common.js';
 
 export type SourceState = 'ok' | 'failed' | 'empty' | 'stale';
@@ -17,7 +17,7 @@ export function stateOf(status: SourceStatus): SourceState {
 const TONES = { ok: 'ok', failed: 'bad', empty: 'neutral', stale: 'warn' } as const;
 
 export const useSources = () => useQuery({ queryKey: ['inventory', 'sources'], queryFn: () => api<SourceStatus[]>('GET', '/api/inventory/sources'), refetchInterval: (query) => (query.state.data?.some((entry) => entry.automatic?.state === 'queued') ? 3000 : false) });
-export const useScanner = () => useQuery({ queryKey: ['inventory', 'scanner'], queryFn: () => api<{ scanner: ScannerStatus | null }>('GET', '/api/inventory/scanner'), refetchInterval: (query) => (query.state.data?.scanner?.automatic?.state === 'queued' ? 3000 : false) });
+export const useScanner = () => useQuery({ queryKey: ['inventory', 'scanner'], queryFn: () => api<ScannerAnswer>('GET', '/api/inventory/scanner'), refetchInterval: (query) => (query.state.data?.scanner?.automatic?.state === 'queued' ? 3000 : false) });
 
 /** One line of the list: what the source is, what it last gave, how it stands, and what can be done about it. */
 function Row({ name, brings, state, facts, actions, children }: { name: string; brings: string; state: SourceState; facts: ReactNode; actions?: ReactNode; children?: ReactNode }) {

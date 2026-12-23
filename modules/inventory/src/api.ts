@@ -15,10 +15,11 @@ import { issuesOf } from './issues.js';
 import { manifest } from './manifest.js';
 import {
   type Asset, type AssetPage, DEFAULT_SETTINGS, type ExpectedColumn, EXPECTED_COLUMNS, type Issue, type Kind, kindOf, KINDS, PAGE_SIZE, SETTINGS_KEY, type Settings, settingsSchema, SOURCES, type SnapshotInfo, type SourceKey,
-  type SourceRecord, type ScannerStatus, type SourceStatus, sourceParam,
+  type SourceRecord, type ScannerAnswer, type SourceStatus, sourceParam,
 } from './model.js';
 import { MAX_FILE_BYTES, readTable, Refused } from './readers.js';
 import { parseRows, requiredColumns } from './records.js';
+import { readScanMonth } from './scan-month.js';
 import { scannerStatus } from './scanner-status.js';
 import { snapshots } from './schema.js';
 import { currentRecords, currentSnapshots, infoOf, readConnector, readConnectorStatus, readSettings, withoutRecords } from './store.js';
@@ -65,11 +66,13 @@ class InventoryController {
     }));
   }
 
-  /** Greenbone is not a list of devices, so it answers apart from the sources: how its last read went and whether its scans are of this month. */
+  /** Greenbone is not a list of devices, so it answers apart from the sources: how its last read went and whether its scans are of the company's month, which goes with it. */
   @Get('scanner')
   @Permission('inventory.read')
-  async scanner(@Session() session: CurrentSession): Promise<{ scanner: ScannerStatus | null }> {
-    return { scanner: await scannerStatus(this.db, session.orgId) };
+  async scanner(@Session() session: CurrentSession): Promise<ScannerAnswer> {
+    const now = new Date();
+    const [scanner, { month, zone }] = await Promise.all([scannerStatus(this.db, session.orgId, now), readScanMonth(this.db, session.orgId, now)]);
+    return { scanner, month, zone };
   }
 
   /** A file is read, checked and kept as the newest upload of its source, or refused with the reason. */

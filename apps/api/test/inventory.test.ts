@@ -78,7 +78,15 @@ describe('uploading', () => {
     expect(sources[0]).toMatchObject({ current: { fileName: 'ad-2.csv' }, stale: false });
     expect(sources[1]).toMatchObject({ current: null, required: expect.arrayContaining(['asset / device name']) });
     // A company that does not use Greenbone is not told that it is missing.
-    expect((await admin.call('GET', '/api/inventory/scanner')).body).toEqual({ scanner: null });
+    expect((await admin.call('GET', '/api/inventory/scanner')).body).toMatchObject({ scanner: null });
+    // The month of the report is the company's: at the same moment these two zones, 26 hours apart, are on different days.
+    const [before] = await sql('select timezone from organizations');
+    for (const zone of ['Pacific/Kiritimati', 'Etc/GMT+12']) {
+      await sql('update organizations set timezone = $1', [zone]);
+      const month = new Intl.DateTimeFormat('sv-SE', { timeZone: zone, year: 'numeric', month: '2-digit' }).format(new Date());
+      expect((await admin.call('GET', '/api/inventory/scanner')).body).toEqual({ scanner: null, month, zone });
+    }
+    await sql('update organizations set timezone = $1', [before!.timezone]);
     expect((await viewer.call('GET', '/api/inventory/scanner')).status).toBe(403);
   });
 
