@@ -36,6 +36,8 @@ export interface ReportInput {
   withFindings: Set<string> | null;
   /** The addresses those findings were seen on. */
   findingAddresses: Set<string>;
+  /** What a scan of the month looked at. Without one, no finding means nothing. */
+  scanned: { keys: Set<string>; addresses: Set<string> };
   /** Each device with something missing, with its note. */
   notes: NoteItem[];
   policy: NotePolicy;
@@ -52,27 +54,27 @@ const MDR_LABELS: Record<Asset['mdr'], string> = { '': '', Sophos: 'Sophos', Def
 const IP_SOURCES: Record<SourceKey | '', string> = { ad: 'AD', locationLogic: 'LL', manageEngine: 'ME', intune: 'Intune', sophos: 'Sophos', defender: 'Defender', '': '' };
 const IP_CHECKS: Record<Asset['ipValidation'], string> = { OK: 'OK', 'From AD': 'From AD', 'From Location Logic': 'From LL', Missing: 'Missing' };
 
-const finding = (withFindings: ReportInput['withFindings'], key: string, ip: string) => {
+const finding = (withFindings: ReportInput['withFindings'], scanned: Set<string>, key: string, ip: string) => {
   if (!ip) return 'No valid IP for finding match';
   if (!withFindings) return 'No Findings Data';
-  return withFindings.has(key) ? 'Finding Match' : 'No Finding Match';
+  return withFindings.has(key) ? 'Finding Match' : scanned.has(key) ? 'No Finding Match' : 'Not Scanned This Month';
 };
 
 /** Every device of the main sheet: network-only equipment is on its own sheet. */
 const listed = (assets: Asset[]) => assets.filter((asset) => !asset.network);
 
-export function deviceRows({ assets, withFindings, notes }: ReportInput): Cell[][] {
+export function deviceRows({ assets, withFindings, scanned, notes }: ReportInput): Cell[][] {
   const written = new Map(notes.filter((item) => item.satisfied).map((item) => [item.asset.key, item.note]));
   return listed(assets).map((asset) => [
     asset.name, asset.presence.ad ? 'AD' : null, asset.presence.locationLogic ? 'LL' : null, MDR_LABELS[asset.mdr] || null, asset.presence.manageEngine ? 'ME' : null,
     asset.presence.intune ? 'Yes' : null, asset.os || null, typeLabel(asset.subClass), asset.ip || null, IP_SOURCES[asset.ipSource] || null, IP_CHECKS[asset.ipValidation],
-    finding(withFindings, asset.key, asset.ip), written.get(asset.key) ?? null,
+    finding(withFindings, scanned.keys, asset.key, asset.ip), written.get(asset.key) ?? null,
   ]);
 }
 
 // A network row is one unit with its own address, as V7 matches it: another unit of the same name does not count for it.
-export const networkRows = ({ network, withFindings, findingAddresses }: ReportInput): Cell[][] =>
-  network.map((row) => [row.name || null, 'LL', row.ip || null, finding(withFindings && findingAddresses, row.ip, row.ip), null]);
+export const networkRows = ({ network, withFindings, findingAddresses, scanned }: ReportInput): Cell[][] =>
+  network.map((row) => [row.name || null, 'LL', row.ip || null, finding(withFindings && findingAddresses, scanned.addresses, row.ip, row.ip), null]);
 
 const percent = (part: number, whole: number) => (whole ? `${((part / whole) * 100).toFixed(1)}%` : '0.0%');
 const DEFAULT_TARGET = 95;

@@ -1,7 +1,7 @@
 import { expireRisks } from '@modules/inventory/tasks';
 import { connect, organizations } from '@platform/db';
 import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PASSWORD, startPlatform } from './harness.js';
 
 type Platform = Awaited<ReturnType<typeof startPlatform>>;
@@ -57,7 +57,19 @@ function report(options: { task?: string; end: string; hosts: string[]; expected
 }
 
 const load = (content: Buffer, client: Client = admin) => client.upload('/api/inventory/vulnerabilities/reports', 'report.xml', content);
-const findings = async (query = '') => (await admin.call('GET', `/api/inventory/vulnerabilities/findings${query}`)).body;
+// The reports here have fixed dates in many months: the lists are asked for whole, and what counts by month is tried at a fixed date.
+const findings = async (query = '') => (await admin.call('GET', `/api/inventory/vulnerabilities/findings${query}${query ? '&' : '?'}period=all`)).body;
+/** Runs with the server's clock at a date. The open sessions are kept alive, or the jump in time would end them. */
+async function on(date: string, run: () => Promise<void>) {
+  await sql("update sessions set last_seen_at = '2099-01-01', expires_at = '2099-01-01'");
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(date) });
+  try {
+    await run();
+  } finally {
+    vi.useRealTimers();
+    await sql("update sessions set last_seen_at = now(), expires_at = now() + interval '1 hour'");
+  }
+}
 const byOid = async (oid: number, query = '') => {
   const list = await findings(query);
   return list.items.find((item: { oid: string }) => item.oid === hexOid(oid));
@@ -98,7 +110,9 @@ describe('loading reports', () => {
     expect(all.items[0]).toMatchObject({ assetKey: 'LPT-1', bucket: 'critical', status: 'OPEN', inInventory: true, cves: ['CVE-2020-0001'], port: '443', protocol: 'tcp' });
     expect(all.items[1]).toMatchObject({ assetKey: 'SRV-1', bucket: 'medium', port: 'general' });
     expect(all.items[2]).toMatchObject({ assetKey: 'ip:10.9.9.9', inInventory: false });
-    expect(all.summary).toMatchObject({ open: 3, unassigned: 3, byBucket: { critical: 1, medium: 1, low: 1 } });
+    await on('2026-12-02T12:00:00Z', async () => {
+      expect((await findings()).summary).toMatchObject({ open: 3, unassigned: 3, byBucket: { critical: 1, medium: 1, low: 1 }, earlierOpen: 0 });
+    });
   });
 
   it('applies the same report only once', async () => {
@@ -240,51 +254,70 @@ describe('due dates', () => {
 });
 
 describe('coverage', () => {
-  it('says which devices the newest reports looked at, which are stale, and which nobody scanned', async () => {
-    const view = (await admin.call('GET', '/api/inventory/vulnerabilities/coverage')).body;
-    expect(view.reports).toBe(2);
-    const state = (name: string) => view.items.find((item: { name: string }) => item.name === name)?.state;
-    expect(state('SRV-2')).toBe('not_scanned');
-    expect(state('LPT-1')).toBe('not_scanned');
-    expect(state('SRV-1')).toBe('findings');
+  const coverage = async (query = '') => (await admin.call('GET', `/api/inventory/vulnerabilities/coverage${query}`)).body;
+  const named = (view: { items: { name: string }[] }, name: string) => view.items.find((item) => item.name === name) as Record<string, unknown> & { reportHost: string; action: string };
+  const taskIds = (list: { taskId: string }[]) => list.map((entry) => entry.taskId).sort();
+
+  it('says which devices the newest reports of the month looked at, and which nobody scanned', () => on('2027-01-20T12:00:00Z', async () => {
+    const view = await coverage();
+    expect(view).toMatchObject({ month: '2027-01', reports: 2, leftOut: [] });
+    expect(named(view, 'SRV-2').state).toBe('not_scanned');
+    expect(named(view, 'LPT-1').state).toBe('not_scanned');
+    expect(named(view, 'SRV-1')).toMatchObject({ state: 'findings', scannedThisMonth: true });
     expect(view.unmatched).toEqual([expect.objectContaining({ ip: '10.9.9.9' })]);
-    expect((await admin.call('GET', '/api/inventory/vulnerabilities/coverage?state=not_scanned')).body.items.map((item: { name: string }) => item.name)).toEqual(['LPT-1', 'SRV-2']);
+    expect((await coverage('?state=not_scanned')).items.map((item: { name: string }) => item.name)).toEqual(['LPT-1', 'SRV-2']);
     expect((await viewer.call('GET', '/api/inventory/vulnerabilities/coverage')).status).toBe(403);
-  });
+  }));
 
   it('does not call a device unscanned when a report left its host list incomplete', async () => {
     await load(report({ task: 'task-3', end: '2027-01-26T10:00:00Z', hosts: ['10.0.0.9'], expected: 2 }));
-    const view = (await admin.call('GET', '/api/inventory/vulnerabilities/coverage')).body;
-    expect(view.items.find((item: { name: string }) => item.name === 'SRV-2').state).toBe('unknown');
+    await on('2027-01-27T12:00:00Z', async () => {
+      const view = await coverage();
+      expect(named(view, 'SRV-2').state).toBe('unknown');
+      expect(taskIds(view.scanners)).toEqual(['task-1', 'task-2', 'task-3']);
+      // task-3 listed 1 host of the 2 it expected: its report is not to be trusted.
+      expect(view.scanners.find((scanner: { taskId: string }) => scanner.taskId === 'task-3').state).toBe('incomplete');
+    });
   });
 
-  it('marks a device stale when its last scan is older than the limit', async () => {
-    await sql("update inventory_scan_reports set scan_end = scan_end - interval '400 days' where task_id = 'task-3'");
-    await sql("update inventory_scan_reports set scan_end = scan_end - interval '400 days' where task_id = 'task-2'");
-    await sql("update inventory_scan_reports set scan_end = scan_end - interval '400 days' where task_id = 'task-1'");
-    const view = (await admin.call('GET', '/api/inventory/vulnerabilities/coverage')).body;
-    expect(view.items.find((item: { name: string }) => item.name === 'SRV-1').state).toBe('stale');
-  });
-
-  it('says what to do about a stale or unscanned device, and how healthy each scan task is', async () => {
-    const view = (await admin.call('GET', '/api/inventory/vulnerabilities/coverage')).body;
-    const row = (name: string) => view.items.find((item: { name: string }) => item.name === name);
-    expect(row('SRV-1')).toMatchObject({ scope: 'server', action: 'rescan', task: 'Weekly', activeIn: expect.any(Array), attention: expect.any(Boolean) });
-    expect(row('SRV-1').reportHost).not.toBe('');
-    expect(row('LPT-1')).toMatchObject({ task: '', reportHost: '' });
-    expect(row('LPT-1').action).toMatch(/add_to_scan|fix_address|check_scanner/);
-    expect(view.scanners.map((scanner: { taskId: string }) => scanner.taskId).sort()).toEqual(['task-1', 'task-2', 'task-3']);
-    // task-3 listed 1 host of the 2 it expected: its report is not to be trusted.
-    expect(view.scanners.find((scanner: { taskId: string }) => scanner.taskId === 'task-3').state).toBe('incomplete');
-  });
-
-  it('judges how old a scan may be by the kind of device', async () => {
+  it('judges how old a scan of the month may be by the kind of device', () => on('2027-01-30T12:00:00Z', async () => {
+    expect(named(await coverage(), 'SRV-1').state).toBe('findings');
     const settings = (await admin.call('GET', '/api/inventory/settings')).body;
-    const longer = { ...settings, vulnerabilities: { ...settings.vulnerabilities, evidenceDays: { ...settings.vulnerabilities.evidenceDays, server: 1000 } } };
-    expect((await admin.call('PUT', '/api/inventory/settings', longer)).status).toBe(200);
-    const view = (await admin.call('GET', '/api/inventory/vulnerabilities/coverage')).body;
-    expect(view.items.find((item: { name: string }) => item.name === 'SRV-1').state).toBe('findings');
+    const shorter = { ...settings, vulnerabilities: { ...settings.vulnerabilities, evidenceDays: { ...settings.vulnerabilities.evidenceDays, server: 2 } } };
+    expect((await admin.call('PUT', '/api/inventory/settings', shorter)).status).toBe(200);
+    expect(named(await coverage(), 'SRV-1')).toMatchObject({ state: 'stale', scannedThisMonth: true });
     await admin.call('PUT', '/api/inventory/settings', settings);
+  }));
+
+  it('counts nothing from the scans of another month: it says when they were, and never calls a device clean', () => on('2027-02-01T00:30:00Z', async () => {
+    const view = await coverage();
+    expect(view).toMatchObject({ month: '2027-02', reports: 0, scanners: [], unmatched: [], summary: { clean: 0, findings: 0 }, latestScan: '2027-01-26T10:00:00.000Z' });
+    expect(taskIds(view.leftOut)).toEqual(['task-1', 'task-2', 'task-3']);
+    expect(named(view, 'SRV-1')).toMatchObject({ state: 'stale', scannedThisMonth: false, scannedAt: '2027-01-26T10:00:00.000Z', activeFindings: 0, scope: 'server', action: 'rescan', task: 'Weekly', activeIn: expect.any(Array), attention: expect.any(Boolean) });
+    expect(named(view, 'SRV-1').reportHost).not.toBe('');
+    expect(named(view, 'LPT-1')).toMatchObject({ task: '', reportHost: '' });
+    expect(named(view, 'LPT-1').action).toMatch(/add_to_scan|fix_address|check_scanner/);
+
+    const month = (await admin.call('GET', '/api/inventory/vulnerabilities/findings')).body;
+    expect(month).toMatchObject({ month: '2027-02', total: 0, summary: { open: 0, overdue: 0, unassigned: 0 } });
+    expect(month.summary.earlierOpen).toBeGreaterThan(0);
+    const earlier = (await admin.call('GET', '/api/inventory/vulnerabilities/findings?period=earlier')).body;
+    expect(earlier.total).toBe(month.summary.earlierOpen);
+
+    const executive = (await admin.call('GET', '/api/inventory/vulnerabilities/summary')).body;
+    expect(executive.summary).toMatchObject({ coverage: 0, openCriticalHigh: 0 });
+    expect(executive.classes.every((entry: { state: string }) => entry.state !== 'healthy')).toBe(true);
+    expect(executive.observations.map((entry: { code: string }) => entry.code)).toEqual(expect.arrayContaining(['no_scans', 'earlier_open']));
+    const mail = (await admin.call('POST', '/api/inventory/report-runs/email-preview')).body as { body: string };
+    expect(mail.body).toContain('No Greenbone scan has ended this month yet');
+  }));
+
+  it('takes the coverage as of the date of the report, so one loaded late does not count with today', async () => {
+    const point = async (task: string) => (await sql<{ at: Date; covered: number }>('select s.at, s.covered from inventory_coverage_snapshots s join inventory_scan_reports r on r.id = s.report_id where r.task_id = $1 order by s.at desc limit 1', [task]))[0]!;
+    await load(report({ task: 'task-late', end: '2026-06-10T10:00:00Z', hosts: ['10.0.0.9'] }));
+    // In June only this report existed, whatever was scanned afterwards.
+    expect(await point('task-late')).toMatchObject({ at: new Date('2026-06-10T10:00:00Z'), covered: 1 });
+    await sql("delete from inventory_scan_reports where task_id = 'task-late'");
   });
 });
 
@@ -622,14 +655,16 @@ describe('pinning a scan task to a kind of device', () => {
   it('uses the kind that was set instead of guessing from its hosts, and refuses an unknown kind', async () => {
     const current = (await admin.call('GET', '/api/inventory/settings')).body;
     const put = (taskScopes: object) => admin.call('PUT', '/api/inventory/settings', { ...current, vulnerabilities: { ...current.vulnerabilities, taskScopes } });
-    const [task] = (await admin.call('GET', '/api/inventory/vulnerabilities/coverage')).body.scanners as { taskId: string; scope: string }[];
+    // A task that was not scanned this month can be told its kind too.
+    const tasks = async () => { const view = (await admin.call('GET', '/api/inventory/vulnerabilities/coverage')).body; return [...view.scanners, ...view.leftOut] as { taskId: string; scope: string }[]; };
+    const [task] = await tasks();
     const other = task!.scope === 'pos' ? 'network' : 'pos';
     expect((await put({ [task!.taskId]: other })).status).toBe(200);
-    const after = (await admin.call('GET', '/api/inventory/vulnerabilities/coverage')).body.scanners as { taskId: string; scope: string }[];
+    const after = await tasks();
     expect(after.find((row) => row.taskId === task!.taskId)!.scope).toBe(other);
     expect((await put({ [task!.taskId]: 'moon' })).status).toBe(400);
     expect((await put({})).status).toBe(200);
-    expect(((await admin.call('GET', '/api/inventory/vulnerabilities/coverage')).body.scanners as { taskId: string; scope: string }[]).find((row) => row.taskId === task!.taskId)!.scope).toBe(task!.scope);
+    expect((await tasks()).find((row) => row.taskId === task!.taskId)!.scope).toBe(task!.scope);
   });
 });
 

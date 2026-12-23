@@ -10,6 +10,11 @@ const en = {
   syncAll: 'Sync all', syncAllHelp: 'Reads every system that is switched on, now. They are also read every day at 6:00 and when a report is asked for.', syncNone: 'No system is switched on for automatic reading. Turn one on under Inventory settings.',
   uploads: 'Uploads', uploadHelp: 'Upload the export of each system (CSV, .xlsx or the ZIP of Intune). The newest upload of each is what the inventory uses. Nothing here contacts the systems.',
   sections: { rules: 'Rules', report: 'Monthly report', vulnerabilities: 'Vulnerabilities', systems: 'Systems', defaults: 'Factory values and test' },
+  scanner: {
+    latest: 'Last scan: {{when}}', none: 'No scan loaded yet.', counted: 'Tasks scanned in {{month}}: {{count}}', noneThisMonth: 'No scan has ended in {{month}} yet.', read: 'Read {{when}}', neverRead: 'Not read yet.',
+    byHand: 'Reports are loaded by hand.', failed: 'The last read ({{when}}) had errors: {{reason}} The scans loaded before are kept.', open: 'See vulnerabilities',
+    verdict: { failed: 'the last Greenbone read had errors', empty: 'Greenbone has no scans', stale: 'no Greenbone scan in {{month}}' },
+  },
   neverUploaded: 'Not uploaded yet', readNow: 'Read now', needsTitle: 'What the file needs', state: { ok: 'Up to date', failed: 'Error', empty: 'Not loaded', stale: 'Old data' }, verdict: { attention: 'Needs attention', allGood: 'All up to date', see: 'See sources', upToDate: '{{ok}} of {{total}} sources up to date', failed: '{{count}} with an error', empty: '{{count}} not loaded', stale: '{{count}} with old data', lastData: 'latest data {{when}}' }, uploadedAt: 'Uploaded {{when}} by {{who}}', fileInfo: '{{name}}: {{kept}} devices from {{rows}} rows', upload: 'Upload export', needs: 'The file needs a column named: {{columns}}',
   stale: 'Older than {{days}} days: refresh it.', removeUpload: 'Remove this upload', removeConfirm: 'Remove the upload {{name}}? The one before it becomes current again.', removeNow: 'Remove', cancel: 'Cancel', uploaded: 'Uploaded.',
   warnings: {
@@ -83,7 +88,7 @@ const en = {
     states: { queued: 'Waiting', ok: 'Ready', failed: 'Failed' }, mails: { sent: 'Sent', failed: 'Not sent', skipped: 'Not sent' },
     reasons: { no_recipients: 'no recipients are set', mail_not_configured: 'mail is not set up', send_failed: 'the mail server refused it', no_workbook: 'no workbook', too_big_to_attach: 'sent without the file: too big' },
     settingsTitle: 'Monthly report by email', settingsHelp: 'Who gets the report, which parts the message tells, and whether the workbook goes with it.', recipients: 'Recipients (one per line)',
-    attach: 'Attach the workbook', autoSend: 'Build and send it by itself once a month', maxMb: 'Largest attachment (MB)', dayOfMonth: 'Day of the month to send it', sections: 'Parts of the message',
+    attach: 'Attach the workbook', autoSend: 'Build and send it by itself once a month', maxMb: 'Largest attachment (MB)', dayOfMonth: 'Day of the month to send it', dayHint: 'Only scans that ended in that month count: choose a day after your scans.', sections: 'Parts of the message',
     profile: 'Message', profiles: { executive: 'Executive', audit: 'Audit (everything)', custom: 'Choose the parts' }, topOpenLimit: 'Main open findings to list', cc: 'Copy to (one per line)', subject: 'Subject ({month} and {year} are filled in)', link: 'Add a link to the reports', publicBaseUrl: 'Address of this application (for the link)',
     sectionNames: { summary: 'Summary', actions: 'Devices with something missing', coverage: 'Coverage', exceptions: 'Approved exceptions', health: 'Health by kind of device', topOpen: 'Main open findings' },
     preview: 'See the message', testTo: 'Send a test message to', test: 'Send test', testAsked: 'The test message was asked for: it arrives in a minute.',
@@ -148,6 +153,11 @@ const es: typeof en = {
   syncAll: 'Sincronizar todo', syncAllHelp: 'Lee ahora todos los sistemas que estén encendidos. También se leen cada día a las 6:00 y al pedir un reporte.', syncNone: 'Ningún sistema está encendido para lectura automática. Enciende uno en los ajustes de Inventario.',
   uploads: 'Cargas', uploadHelp: 'Sube la exportación de cada sistema (CSV, .xlsx o el ZIP de Intune). La carga más reciente de cada uno es la que usa el inventario. Nada aquí consulta los sistemas.',
   sections: { rules: 'Reglas', report: 'Reporte mensual', vulnerabilities: 'Vulnerabilidades', systems: 'Sistemas', defaults: 'Valores de fábrica y prueba' },
+  scanner: {
+    latest: 'Último escaneo: {{when}}', none: 'Todavía no hay escaneos cargados.', counted: 'Tareas escaneadas en {{month}}: {{count}}', noneThisMonth: 'Todavía no terminó ningún escaneo en {{month}}.', read: 'Leído {{when}}', neverRead: 'Todavía no se leyó.',
+    byHand: 'Los informes se cargan a mano.', failed: 'La última lectura ({{when}}) tuvo errores: {{reason}} Se conservan los escaneos cargados antes.', open: 'Ver vulnerabilidades',
+    verdict: { failed: 'la última lectura de Greenbone tuvo errores', empty: 'Greenbone no tiene escaneos', stale: 'ningún escaneo de Greenbone en {{month}}' },
+  },
   neverUploaded: 'Todavía sin carga', readNow: 'Leer ahora', needsTitle: 'Qué necesita el archivo', state: { ok: 'Al día', failed: 'Error', empty: 'Sin cargar', stale: 'Datos viejos' }, verdict: { attention: 'Necesita atención', allGood: 'Todo al día', see: 'Ver fuentes', upToDate: '{{ok}} de {{total}} fuentes al día', failed: '{{count}} con error', empty: '{{count}} sin cargar', stale: '{{count}} con datos viejos', lastData: 'últimos datos {{when}}' }, uploadedAt: 'Cargado {{when}} por {{who}}', fileInfo: '{{name}}: {{kept}} equipos de {{rows}} filas', upload: 'Subir exportación', needs: 'El archivo necesita una columna llamada: {{columns}}',
   stale: 'Tiene más de {{days}} días: actualízala.', removeUpload: 'Quitar esta carga', removeConfirm: '¿Quitar la carga {{name}}? La anterior vuelve a ser la vigente.', removeNow: 'Quitar', cancel: 'Cancelar', uploaded: 'Cargado.',
   warnings: {
@@ -221,7 +231,7 @@ const es: typeof en = {
     states: { queued: 'En espera', ok: 'Listo', failed: 'Falló' }, mails: { sent: 'Enviado', failed: 'No enviado', skipped: 'No enviado' },
     reasons: { no_recipients: 'no hay destinatarios', mail_not_configured: 'el correo no está configurado', send_failed: 'el servidor de correo lo rechazó', no_workbook: 'no hay libro', too_big_to_attach: 'enviado sin el archivo: pesa demasiado' },
     settingsTitle: 'Reporte mensual por correo', settingsHelp: 'Quién recibe el reporte, qué partes cuenta el mensaje y si el libro va adjunto.', recipients: 'Destinatarios (uno por línea)',
-    attach: 'Adjuntar el libro', autoSend: 'Armarlo y enviarlo solo una vez al mes', maxMb: 'Adjunto máximo (MB)', dayOfMonth: 'Día del mes para enviarlo', sections: 'Partes del mensaje',
+    attach: 'Adjuntar el libro', autoSend: 'Armarlo y enviarlo solo una vez al mes', maxMb: 'Adjunto máximo (MB)', dayOfMonth: 'Día del mes para enviarlo', dayHint: 'Solo cuentan los escaneos terminados en ese mes: elige un día posterior a tus escaneos.', sections: 'Partes del mensaje',
     profile: 'Mensaje', profiles: { executive: 'Ejecutivo', audit: 'Auditoría (todo)', custom: 'Elegir las partes' }, topOpenLimit: 'Principales hallazgos abiertos a listar', cc: 'Con copia a (uno por línea)', subject: 'Asunto ({month} y {year} se rellenan)', link: 'Agregar un enlace a los reportes', publicBaseUrl: 'Dirección de esta aplicación (para el enlace)',
     sectionNames: { summary: 'Resumen', actions: 'Equipos con algo que falta', coverage: 'Cobertura', exceptions: 'Excepciones aprobadas', health: 'Salud por tipo de equipo', topOpen: 'Principales hallazgos abiertos' },
     preview: 'Ver el mensaje', testTo: 'Enviar un mensaje de prueba a', test: 'Enviar prueba', testAsked: 'Se pidió el mensaje de prueba: llega en un minuto.',

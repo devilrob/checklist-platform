@@ -3,6 +3,25 @@
 Port of V7's `inventory-master`. Rules for agents: [`AGENTS.md`](AGENTS.md). Function-by-function table against V7:
 [`docs/parity/inventory-functions.md`](../../docs/parity/inventory-functions.md).
 
+## Which Greenbone scans count
+
+Written before the change, on 2026-12-23. Two faults were reported: scans of other months were added to the current
+numbers, and a failed Greenbone read could only be seen in Settings.
+
+- **Rule.** Only scans that **ended in the current month**, in the company's time zone, say how things stand
+  (`scan-month.ts`, one place). Of each task, only its newest report counts, as before.
+- **Findings.** One counts when a scan of the month looked for it (`lastReportAt`), still there or not. The others stay
+  stored with their history and are listed apart ("earlier months"); nothing is closed or deleted by the calendar.
+- **Coverage.** A device last scanned in another month is "stale" with that date, never "clean". On the first of the
+  month every device is, until its scan ends.
+- **Where.** Findings and their numbers, coverage, executive summary, terms and age, Home tile, workbook and monthly
+  email. The workbook and the coverage screen name the scans that count and the ones left out. The trend, the time to fix,
+  the reopened ones and the calendar of accepted risks are history and keep every month.
+- **Looking back.** A coverage snapshot is taken as of its report's date, so an old report loaded late does not count
+  with today's month; an email sent again is of the month of its report.
+- **Greenbone in Inventory.** `GET /api/inventory/scanner` says how the last read went, the last scan and how many tasks
+  were scanned this month. The status line counts it as one more source, and it has its card under Sources.
+
 ## Automatic reading of the systems (porting step 4)
 
 Each system is read by itself, read only, off until an administrator switches it on in Inventory settings. The result is

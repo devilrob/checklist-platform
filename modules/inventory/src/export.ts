@@ -128,6 +128,8 @@ export interface WorkbookInput extends ReportInput {
   findings: FindingView[];
   coverage: CoverageRow[];
   scanners: ScannerRow[];
+  /** The month whose scans count, the tasks left out, and the open findings no scan of the month looked for. */
+  scans: { month: string; leftOut: ScannerRow[]; earlierOpen: number };
   sheets: Settings['workbook'];
   uploads: SnapshotInfo[];
   now: Date;
@@ -169,6 +171,9 @@ export async function workbook(input: WorkbookInput): Promise<Buffer> {
       ['Open findings', live.length], ['Late findings', live.filter((finding) => finding.sla.state === 'overdue').length],
       ['Unassigned open findings', live.filter((finding) => !finding.assigneeId && finding.status !== 'RISK_ACCEPTED').length],
       ['Devices not scanned', input.coverage.filter((row) => row.state === 'not_scanned').length],
+      ['Devices whose last scan is too old or from another month', input.coverage.filter((row) => row.state === 'stale').length],
+      [`Scans counted (ended in ${input.scans.month})`, input.scanners.length], ['Scans of other months, not counted', input.scans.leftOut.length],
+      ['Open findings no scan of the month looked for, not counted', input.scans.earlierOpen],
     ],
   });
   table(book, DEVICE_SHEET, DEVICE_HEADERS, deviceRows(input), true);
@@ -189,6 +194,9 @@ export async function workbook(input: WorkbookInput): Promise<Buffer> {
   }
   table(book, 'Workbook Metadata', ['Workbook Metadata', 'Value'], [
     ['Workbook Generated At', input.now.toISOString()],
+    ['Month of the scans that count', input.scans.month],
+    ...input.scanners.map((scan): Cell[] => ['Scan counted', `${scan.taskName || scan.taskId} — ${scan.scanEnd}`]),
+    ...input.scans.leftOut.map((scan): Cell[] => ['Scan not counted (another month)', `${scan.taskName || scan.taskId} — ${scan.scanEnd}`]),
     ...input.uploads.map((upload): Cell[] => [`${upload.source} file`, `${upload.fileName} — ${upload.at} — ${upload.uploadedBy}`]),
   ]);
   // A link to a sheet that was left out of this workbook says so instead of failing when clicked.

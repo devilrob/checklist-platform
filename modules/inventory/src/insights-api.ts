@@ -37,8 +37,9 @@ export class InsightsController {
   /** Trend, age, terms and time to fix, replayed from the findings and their events. */
   @Get('vulnerabilities/analytics')
   @Permission('inventory.vulns.read')
-  async analytics(@Session() session: CurrentSession): Promise<Analytics> {
-    return (await compute(this.db, session.orgId)).analytics;
+  async analytics(@Session() session: CurrentSession): Promise<Analytics & { scansThisMonth: number }> {
+    const { analytics, scansThisMonth } = await compute(this.db, session.orgId);
+    return { ...analytics, scansThisMonth };
   }
 
   /** Where each kind of device stands, what is worth saying first, and the few numbers an executive reads. */
@@ -71,11 +72,11 @@ export class InsightsController {
       if (error instanceof ReportBlocked) throw new BadRequestException({ error: 'notes_required', count: error.count, devices: error.devices });
       throw error;
     });
-    const { content, now, devices, findings: found } = built;
+    const { content, now, zone, devices, findings: found } = built;
     await audit(this.db, { orgId, actor: session.email, action: 'inventory.export', detail: { devices, findings: found }, requestId });
     reply
       .header('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-      .header('content-disposition', `attachment; filename="${monthlyName(now)}"`)
+      .header('content-disposition', `attachment; filename="${monthlyName(now, now, zone)}"`)
       .header('cache-control', 'no-store')
       .send(content);
   }

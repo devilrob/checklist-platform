@@ -24,6 +24,7 @@ const OBSERVATION: Record<Observation['code'], (value: number) => string> = {
   coverage_up: (v) => `Scan coverage rose ${v} points.`, coverage_down: (v) => `Scan coverage fell ${v} points.`, critical_open: (v) => `${v} critical or high findings are open.`,
   overdue: (v) => `${v} findings are past their term.`, risks_ending: (v) => `${v} accepted risks have ended or end within 30 days.`, reopened: (v) => `${v} fixed findings came back.`,
   scanner_trouble: (v) => `${v} scan tasks gave a report smaller than usual or incomplete.`, classes_critical: (v) => `${v} kinds of device are in a critical state.`,
+  no_scans: () => 'No Greenbone scan has ended this month yet: the scan numbers below are not a clean result.', earlier_open: (v) => `${v} open findings are not counted: no scan of this month looked for them.`,
 };
 
 /** The message: only the parts chosen, each from numbers the report carries. */

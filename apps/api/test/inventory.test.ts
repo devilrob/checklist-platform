@@ -77,6 +77,9 @@ describe('uploading', () => {
     expect(sources.map((entry) => entry.source)).toEqual(['ad', 'locationLogic', 'manageEngine', 'intune', 'sophos', 'defender']);
     expect(sources[0]).toMatchObject({ current: { fileName: 'ad-2.csv' }, stale: false });
     expect(sources[1]).toMatchObject({ current: null, required: expect.arrayContaining(['asset / device name']) });
+    // A company that does not use Greenbone is not told that it is missing.
+    expect((await admin.call('GET', '/api/inventory/scanner')).body).toEqual({ scanner: null });
+    expect((await viewer.call('GET', '/api/inventory/scanner')).status).toBe(403);
   });
 
   it('takes back an upload made by mistake, and the one before it is current again', async () => {
@@ -353,6 +356,8 @@ describe('reading the other systems automatically', () => {
 
   it('loads Greenbone reports by itself, once', async () => {
     const id = '11111111-2222-3333-4444-555555555555';
+    const end = new Date().toISOString();
+    const scanner = async () => (await operator.call('GET', '/api/inventory/scanner')).body.scanner;
     useConnections({
       activeDirectory: () => ({ computers: async () => [] }),
       http: async () => { throw new Error('not used'); },
@@ -360,15 +365,27 @@ describe('reading the other systems automatically', () => {
         close: () => {},
         send: async (command) => {
           if (command.startsWith('<authenticate')) return '<authenticate_response status="200"/>';
-          if (command.startsWith('<get_tasks')) return `<get_tasks_response status="200"><task id="auto"><name>Automatic</name><last_report><report id="${id}"><scan_end>2026-12-02T10:00:00Z</scan_end></report></last_report></task></get_tasks_response>`;
-          return `<get_reports_response status="200"><report id="${id}"><report id="${id}"><scan_run_status>Done</scan_run_status><task id="auto"><name>Automatic</name></task><scan_end>2026-12-02T10:00:00Z</scan_end><hosts><count>1</count></hosts><host><ip>10.9.9.9</ip></host><results/><result_count><filtered>0</filtered></result_count></report></report></get_reports_response>`;
+          if (command.startsWith('<get_tasks')) return `<get_tasks_response status="200"><task id="auto"><name>Automatic</name><last_report><report id="${id}"><scan_end>${end}</scan_end></report></last_report></task></get_tasks_response>`;
+          return `<get_reports_response status="200"><report id="${id}"><report id="${id}"><scan_run_status>Done</scan_run_status><task id="auto"><name>Automatic</name></task><scan_end>${end}</scan_end><hosts><count>1</count></hosts><host><ip>10.9.9.9</ip></host><results/><result_count><filtered>0</filtered></result_count></report></report></get_reports_response>`;
         },
       }),
     });
     await switchOn('greenbone', { host: 'scanner.example.test', username: 'reader' }, 'not-a-real-secret');
+    expect(await scanner()).toMatchObject({ state: 'empty', enabled: true, latestScan: null });
     expect(await read('greenbone')).toMatchObject({ state: 'ok', count: 1 });
+    expect(await scanner()).toMatchObject({ state: 'ok', counted: 1, latestScan: end, automatic: { state: 'ok' } });
     expect(await read('greenbone')).toMatchObject({ state: 'ok', count: 0 });
     expect((await admin.call('GET', '/api/inventory/vulnerabilities/reports')).body).toContainEqual(expect.objectContaining({ taskName: 'Automatic', uploadedBy: 'automatic' }));
+
+    // Read well, but nothing ended this month: the people who see the inventory are told.
+    await sql("update inventory_scan_reports set scan_end = scan_end - interval '60 days' where task_id = 'auto'");
+    expect(await scanner()).toMatchObject({ state: 'stale', counted: 0, automatic: { state: 'ok' } });
+    await sql("update inventory_scan_reports set scan_end = $1 where task_id = 'auto'", [end]);
+
+    // A read that fails shows here too, not only in Settings, and what was loaded stays.
+    useConnections({ activeDirectory: () => ({ computers: async () => [] }), http: async () => { throw new Error('not used'); }, greenbone: async () => { throw new Error('unreachable'); } });
+    expect(await read('greenbone')).toMatchObject({ state: 'failed' });
+    expect(await scanner()).toMatchObject({ state: 'failed', counted: 1, latestScan: end, automatic: { state: 'failed', error: expect.stringMatching(/./) } });
   });
 
   it('says a secret is missing, and refuses an address that is not a server', async () => {

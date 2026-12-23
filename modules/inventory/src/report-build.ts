@@ -7,6 +7,7 @@ import { workbook } from './export.js';
 import { missingRequired, noteItems } from './notes.js';
 import { coverageNoteItems } from './coverage-notes.js';
 import { categoryOf, effective, type Preflight } from './exception-policy.js';
+import { readScanMonth } from './scan-month.js';
 import { findings, scanReports } from './schema.js';
 import { currentSnapshots, loadNotes, loadReport } from './store.js';
 import { view } from './vulnerabilities-api.js';
@@ -28,6 +29,7 @@ export class CoverageHeld extends Error {
 export interface Built {
   content: Buffer;
   now: Date;
+  zone: string;
   devices: number;
   findings: number;
   uploads: { source: string; fileName: string; at: string; uploadedBy: string }[];
@@ -35,7 +37,9 @@ export interface Built {
 
 /** The workbook as of now, from the newest upload of each source and the findings. Nothing is changed. */
 export async function buildWorkbook(db: Db, orgId: string, options: { confirmed: boolean } = { confirmed: true }): Promise<Built> {
-  const [{ settings, assets, network }, rows, coverage, uploads, reports, saved] = await Promise.all([
+  const now = new Date();
+  const month = await readScanMonth(db, orgId, now);
+  const [{ settings, assets, network }, all, coverage, uploads, reports, saved] = await Promise.all([
     loadReport(db, orgId), db.select().from(findings).where(eq(findings.orgId, orgId)), coverageOf(db, orgId), currentSnapshots(db, orgId),
     db.select({ id: scanReports.id }).from(scanReports).where(eq(scanReports.orgId, orgId)).limit(1),
     loadNotes(db, orgId),
@@ -47,12 +51,16 @@ export async function buildWorkbook(db: Db, orgId: string, options: { confirmed:
   if (!check.allowed || (check.requiresConfirmation && !options.confirmed)) throw new CoverageHeld(check);
   const detail = coverage.rows.filter((row) => { const category = categoryOf(row); return !category || effective(policy, category).includeInWorkbookDetail; });
   const keys = new Set(assets.map((asset) => asset.key));
-  const now = new Date();
+  // Only what a scan of the month looked for is reported; the rest is counted apart.
+  const rows = all.filter(month.counts);
+  const live = rows.filter((row) => !isClosed(row.status));
   const content = await workbook({
     assets: suggestSophos(assets, assets), network, findings: rows.map((row) => view(row, settings.vulnerabilities, keys, now.getTime())), coverage: detail, scanners: coverage.scanners, now,
-    withFindings: reports.length ? new Set(rows.filter((row) => !isClosed(row.status)).map(ownersIn(assets))) : null,
-    findingAddresses: new Set(rows.filter((row) => !isClosed(row.status)).map((row) => row.ip)),
+    withFindings: reports.length ? new Set(live.map(ownersIn(assets))) : null,
+    findingAddresses: new Set(live.map((row) => row.ip)),
+    scanned: { keys: new Set(coverage.rows.filter((row) => row.scannedThisMonth).map((row) => row.key)), addresses: coverage.scannedAddresses },
+    scans: { month: month.month, leftOut: coverage.leftOut, earlierOpen: all.filter((row) => !isClosed(row.status)).length - live.length },
     sheets: settings.workbook, uploads: Object.values(uploads), notes, policy: settings.notes,
   });
-  return { content, now, devices: assets.length, findings: rows.length, uploads: Object.values(uploads).map((upload) => ({ source: upload.source, fileName: upload.fileName, at: upload.at, uploadedBy: upload.uploadedBy })) };
+  return { content, now, zone: month.zone, devices: assets.length, findings: rows.length, uploads: Object.values(uploads).map((upload) => ({ source: upload.source, fileName: upload.fileName, at: upload.at, uploadedBy: upload.uploadedBy })) };
 }

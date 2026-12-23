@@ -3,6 +3,7 @@ import { and, desc, eq, inArray, lt, notInArray, sql } from 'drizzle-orm';
 import { pausedMs } from './lifecycle.js';
 import { manifest } from './manifest.js';
 import { reportOf, type Settings, SOURCES } from './model.js';
+import { readScanMonth } from './scan-month.js';
 import { syncAll } from './sync.js';
 import { findingEvents, findings, reportRuns, snapshots } from './schema.js';
 import { readSettings } from './store.js';
@@ -61,8 +62,10 @@ async function keepReports(context: TaskContext, settings: Settings): Promise<vo
   if (stale.length) await db.delete(reportRuns).where(and(eq(reportRuns.orgId, orgId), inArray(reportRuns.id, stale)));
   const report = reportOf(settings);
   const now = new Date();
-  const thisMonth = runs.some((run) => run.createdAt.getUTCFullYear() === now.getUTCFullYear() && run.createdAt.getUTCMonth() === now.getUTCMonth());
-  if (!report.autoSend || !report.recipients.length || thisMonth || now.getUTCDate() < report.dayOfMonth || !context.queueLong) return;
+  const month = await readScanMonth(db, orgId, now);
+  const thisMonth = runs.some((run) => month.scanned(run.createdAt));
+  const day = Number(new Intl.DateTimeFormat('en-GB', { timeZone: month.zone, day: 'numeric' }).format(now));
+  if (!report.autoSend || !report.recipients.length || thisMonth || day < report.dayOfMonth || !context.queueLong) return;
   const [run] = await db.insert(reportRuns).values({ orgId, requestedBy: 'automatic', status: 'queued' }).returning({ id: reportRuns.id });
   await context.queueLong(manifest.id, { report: run!.id, send: true });
 }

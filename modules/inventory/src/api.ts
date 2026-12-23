@@ -14,10 +14,11 @@ import { consolidate, issuesOf, summarize, suggestSophos } from './consolidate.j
 import { manifest } from './manifest.js';
 import {
   type Asset, type AssetPage, DEFAULT_SETTINGS, type ExpectedColumn, EXPECTED_COLUMNS, type Issue, PAGE_SIZE, SETTINGS_KEY, type Settings, settingsSchema, SOURCES, type SnapshotInfo, type SourceKey,
-  type SourceRecord, type SourceStatus, sourceParam,
+  type SourceRecord, type ScannerStatus, type SourceStatus, sourceParam,
 } from './model.js';
 import { MAX_FILE_BYTES, readTable, Refused } from './readers.js';
 import { parseRows, requiredColumns } from './records.js';
+import { scannerStatus } from './scanner-status.js';
 import { snapshots } from './schema.js';
 import { currentRecords, currentSnapshots, infoOf, readConnector, readConnectorStatus, readSettings, withoutRecords } from './store.js';
 
@@ -61,6 +62,13 @@ class InventoryController {
       staleDays: settings.staleDays,
       stale: current[source] ? Date.now() - Date.parse(current[source]!.at) > settings.staleDays * DAY : false,
     }));
+  }
+
+  /** Greenbone is not a list of devices, so it answers apart from the sources: how its last read went and whether its scans are of this month. */
+  @Get('scanner')
+  @Permission('inventory.read')
+  async scanner(@Session() session: CurrentSession): Promise<{ scanner: ScannerStatus | null }> {
+    return { scanner: await scannerStatus(this.db, session.orgId) };
   }
 
   /** A file is read, checked and kept as the newest upload of its source, or refused with the reason. */

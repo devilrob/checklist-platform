@@ -9,6 +9,7 @@ import { monthlyName, reportMonth } from './report-name.js';
 import { syncAll } from './sync.js';
 import { reportOf, sectionsOf, type Settings } from './model.js';
 import { type MailFacts, renderBody, reportSubject } from './report-mail.js';
+import { readScanMonth } from './scan-month.js';
 import { findings, reportRuns } from './schema.js';
 import { loadAssets, loadNotes, readSettings } from './store.js';
 import type { TaskContext } from '@platform/core';
@@ -18,20 +19,20 @@ export type Mail = typeof reportRuns.$inferSelect['mail'];
 
 /** What the message says, taken from the same numbers as the screen. */
 export async function mailFacts(db: Db, orgId: string, now: Date, topLimit = 5): Promise<MailFacts> {
-  const [data, settings, assets, saved, rows] = await Promise.all([
-    overview(db, orgId, 90), readSettings(db, orgId), loadAssets(db, orgId), loadNotes(db, orgId), db.select().from(findings).where(eq(findings.orgId, orgId)),
+  const [month, data, settings, assets, saved, rows] = await Promise.all([
+    readScanMonth(db, orgId, now), overview(db, orgId, 90, now), readSettings(db, orgId), loadAssets(db, orgId), loadNotes(db, orgId), db.select().from(findings).where(eq(findings.orgId, orgId)),
   ]);
   const items = noteItems(assets, saved, settings.notes);
   const byProblem = new Map<string, number>();
   for (const item of items.filter((entry) => !entry.satisfied)) byProblem.set(item.problem, (byProblem.get(item.problem) ?? 0) + 1);
   const keys = new Set(assets.map((asset) => asset.key));
   const order = { critical: 0, high: 1, medium: 2, low: 3 };
-  const open = rows.filter((row) => !isClosed(row.status) && (row.bucket === 'critical' || row.bucket === 'high'))
+  const open = rows.filter((row) => !isClosed(row.status) && month.counts(row) && (row.bucket === 'critical' || row.bucket === 'high'))
     .map((row) => ({ row, overdue: view(row, settings.vulnerabilities, keys, now.getTime()).sla.state === 'overdue' }))
     .sort((a, b) => order[a.row.bucket] - order[b.row.bucket] || Number(b.overdue) - Number(a.overdue) || b.row.severity - a.row.severity).slice(0, topLimit);
-  const { month, year } = reportMonth(now, now);
+  const name = reportMonth(now, now, month.zone);
   return {
-    month, year, summary: data.executive, observations: data.notes, classes: data.classes,
+    month: name.month, year: name.year, summary: data.executive, observations: data.notes, classes: data.classes,
     actions: [...byProblem.entries()].map(([problem, devices]) => ({ problem, devices })).sort((a, b) => b.devices - a.devices),
     approvedExceptions: items.filter((entry) => entry.status === 'Approved Exception').length,
     topOpen: open.map(({ row, overdue }) => ({ device: row.hostname || row.ip, title: row.title, bucket: row.bucket, overdue })),
@@ -59,7 +60,7 @@ export async function runReport(context: Pick<TaskContext, 'db' | 'orgId' | 'sec
     // The report is of what the systems say now, not of the last daily read. A source that fails keeps its earlier data and says so.
     await syncAll(context, requestId);
     const built = await buildWorkbook(db, orgId);
-    const fileName = monthlyName(built.now);
+    const fileName = monthlyName(built.now, built.now, built.zone);
     await finish({ status: 'ok', fileName, content: built.content, devices: built.devices, findings: built.findings, uploads: built.uploads });
     if (send) await sendRun(context, runId, requestId);
     await audit(db, { orgId, actor: 'system', action: 'inventory.report.ready', target: runId, detail: { devices: built.devices, findings: built.findings }, requestId });
