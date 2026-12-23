@@ -224,7 +224,6 @@ function Runner({ closet, fields, unit, maxPhotos, suggested }: { closet: Closet
 
 export function RunPage({ permissions }: { permissions: string[] }) {
   const { t, i18n } = useTranslation();
-  const canRun = permissions.includes('inspections.run');
   const closets = useQuery({ queryKey: ['inspections', 'closets'], queryFn: () => api<Closet[]>('GET', '/api/inspections/closets') });
   const fields = useQuery({ queryKey: ['inspections', 'fields'], queryFn: () => api<Field[]>('GET', '/api/inspections/fields') });
   const config = useQuery({ queryKey: ['inspections', 'config'], queryFn: () => api<{ unit: 'F' | 'C'; maxPhotos: number; perDay: number; today: string }>('GET', '/api/inspections/config') });
@@ -248,15 +247,14 @@ export function RunPage({ permissions }: { permissions: string[] }) {
     <Page title={t('inspections.title')}>
       <Tabs permissions={permissions} current="/inspections" />
       <Problem error={closets.error ?? fields.error ?? config.error} />
-      {!canRun && <Notice tone="info">{t('inspections.readOnly')}</Notice>}
-      {canRun && closets.data && !closet && (
+      {closets.data && !closet && (
         <EmptyState
           text={t('inspections.noClosets')}
           action={permissions.includes('inspections.manage') ? <Link to="/inspections/closets" className="inline-block rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white no-underline">{t('inspections.step.cta')}</Link> : undefined}
           note={permissions.includes('inspections.manage') ? undefined : t('inspections.askAdmin')}
         />
       )}
-      {canRun && closet && fields.data && config.data && (
+      {closet && fields.data && config.data && (
         <>
           {planned && (
             <p className="text-sm opacity-80">

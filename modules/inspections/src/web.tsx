@@ -1,3 +1,4 @@
+import { Navigate } from '@tanstack/react-router';
 import { ClosetsPage } from './web/closets.js';
 import { CompliancePage } from './web/compliance.js';
 import { DetailPage } from './web/detail.js';
@@ -22,7 +23,8 @@ export const widgets = [{ permission: 'inspections.read', render: () => <Widget 
 type Me = { permissions: string[] };
 
 export const pages = [
-  { path: '/inspections', render: (me: Me) => <RunPage permissions={me.permissions} /> },
+  // Someone who may only read has nothing to fill in here: the history is what they came for.
+  { path: '/inspections', render: (me: Me) => me.permissions.includes('inspections.run') ? <RunPage permissions={me.permissions} /> : <Navigate to="/inspections/history" replace /> },
   { path: '/inspections/history', render: (me: Me) => <HistoryPage permissions={me.permissions} /> },
   { path: '/inspections/history/$id', render: (me: Me) => <DetailPage permissions={me.permissions} /> },
   { path: '/inspections/compliance', render: (me: Me) => <CompliancePage permissions={me.permissions} /> },

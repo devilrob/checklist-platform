@@ -61,6 +61,11 @@ test('operators and viewers see only what their role allows', async ({ page }) =
     await expect(menu.getByRole('link', { name: 'Inventory' })).toHaveCount(account.menu ? 1 : 0);
     await expect(menu.getByRole('link', { name: 'Accounts and roles' })).toHaveCount(0);
     await walk(page, account.allowed, account.refused);
+    // Who may only read lands on the history instead of an empty form.
+    for (const module of ['checklist', 'inspections']) {
+      await page.goto(`/${module}`);
+      await expect(page).toHaveURL(new RegExp(account.role === 'viewer' ? `/${module}/history$` : `/${module}$`));
+    }
     // The excerpt keeps what was typed: a ">" inside a line is text, not a quote mark.
     await page.goto('/knowledge');
     await expect(page.getByText('<b>Stuck</b> queue.', { exact: false })).toBeVisible();
