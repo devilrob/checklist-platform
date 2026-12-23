@@ -70,7 +70,7 @@ test('first setup, sign in and the knowledge base', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Update now' })).toHaveCount(0);
 
   await page.getByRole('link', { name: 'Audit' }).click();
-  await expect(page.getByRole('cell', { name: 'Kb: article created' })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'Knowledge Base: article created' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

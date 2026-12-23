@@ -1,7 +1,7 @@
 import { api, Button, Card, Field, Notice, Select } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { actionText } from '../action-text.js';
+import { useActionText } from '../action-text.js';
 import { ErrorNotice, onSubmit } from '../forms.js';
 
 interface Alert { id: string; key: string; severity: 'info' | 'warning' | 'critical'; title: string; action: string; status: 'active' | 'acknowledged' | 'resolved'; count: number; lastAt: string }
@@ -22,6 +22,7 @@ const gigabytes = (bytes: number) => `${(bytes / 1_073_741_824).toFixed(1)} GB`;
 /** One look at the state of the installation: what is running, what needs attention, and what happened lately. */
 export function OverviewCard() {
   const { t, i18n } = useTranslation();
+  const actionText = useActionText();
   const overview = useQuery({ queryKey: ['overview'], queryFn: () => api<Overview>('GET', '/api/system/overview'), refetchInterval: 60_000 });
   const data = overview.data;
   if (!data) return null;
