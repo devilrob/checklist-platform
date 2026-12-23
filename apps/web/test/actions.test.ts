@@ -29,4 +29,12 @@ describe('audit action words', () => {
     expect(actionText('inventory.notes.saved', instance.t)).toBe('Inventario: notas guardadas');
     expect(actionText('something.unknown.thing', instance.t)).toBe('Something: unknown thing');
   });
+  it('has a whole phrase for the actions that do not read well word by word', async () => {
+    const instance = i18next.createInstance();
+    await instance.init({ lng: 'es', resources: { es: { translation: es } } });
+    expect(actionText('notifications.link.revoked', instance.t)).toBe('Avisos de TI: enlace revocado');
+    expect(actionText('provisioning.cloud.applied', instance.t)).toBe('Alta de usuarios: cambio en Microsoft 365 aplicado');
+    expect(actionText('permission.denied', instance.t)).toBe('Permisos: denegado');
+    expect(actionText('inspections.submitted', instance.t)).toBe('Inspección de armarios: respuestas enviadas');
+  });
 });

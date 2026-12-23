@@ -14,6 +14,8 @@ export function actionText(action: string, t: TFunction): string {
   {
     const [area = '', ...rest] = action.split('.');
     const head = t(`actions.areas.${area}`, { defaultValue: area.charAt(0).toUpperCase() + area.slice(1) });
+    const phrase = t(`actions.phrases.${action.replace(/\./g, '_')}`, { defaultValue: '' });
+    if (phrase) return `${head}: ${phrase}`;
     const words: string[] = [];
     for (const word of rest.join(' ').split(/[ _-]+/).filter(Boolean)) {
       let text = t(`actions.words.${word}`, { defaultValue: word });
