@@ -48,6 +48,8 @@ API (and Greenbone reports over GMP, see `connectors/greenbone.ts`: only `authen
   through `connections().http` and Active Directory through `@platform/directory`: tests replace both, and a
   development run is never pointed at a real system. Secrets are write-only, forgotten when their destination
   changes, and never part of an error message (the Location Logic key travels in the address).
+- Screens (`web/`): `inventory.tsx` is the list, `steps.tsx` what the month asks for, `device.tsx` the panel beside the list, `sources.tsx`
+  and `reports.tsx` their own tabs. `issues.ts` is shared by the API and the browser, so it imports the model only.
 - Tests use the compiled `dist` of this module: run `pnpm exec tsc -b` here before the API tests.
 - The daily task also reopens findings whose accepted risk has ended (`expireRisks`).
 - `insights-api.ts`: analysis (`analytics.ts`, pure), Excel (`export.ts`; every cell goes through `safe`), and finding records

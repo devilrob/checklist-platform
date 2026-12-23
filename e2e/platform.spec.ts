@@ -299,6 +299,9 @@ test('inventory joins uploaded exports and shows what is missing', async ({ page
   page.on('pageerror', (error) => errors.push(error.message));
   await signIn(page);
   await page.getByRole('link', { name: 'Inventory', exact: true }).click();
+  // With nothing loaded the first step is the one to do, and it leads to the sources.
+  await expect(page.getByText('Start here: bring in the devices')).toBeVisible();
+  await page.getByRole('link', { name: 'See sources' }).first().click();
   await expect(page.getByText('Not uploaded yet').first()).toBeVisible();
 
   await page.getByLabel('Upload export: Active Directory').setInputFiles({
@@ -306,27 +309,49 @@ test('inventory joins uploaded exports and shows what is missing', async ({ page
   });
   await expect(page.getByText('Uploaded.')).toBeVisible();
   await expect(page.getByText('1 rows had data but no device name')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'LPT-1' })).toBeVisible();
-  await expect(page.getByText('No upload yet for:')).toBeVisible();
-
   // The wrong export for a system is refused with the reason.
   await page.getByLabel('Upload export: Intune').setInputFiles({ name: 'x.csv', mimeType: 'text/csv', buffer: Buffer.from('Name\nLPT-1\n') });
   await expect(page.getByText('This is not the right export for that system')).toBeVisible();
 
-  await page.getByRole('button', { name: 'LPT-1' }).click();
-  await expect(page.getByText('Device detail: LPT-1')).toBeVisible();
+  await page.getByRole('link', { name: 'Devices', exact: true }).click();
+  await expect(page.getByText('No upload yet for:')).toBeVisible();
+  // The device opens where the person is looking, on a wide screen and on a phone, and closing goes back to it.
+  const panel = page.getByRole('complementary', { name: 'Device detail: LPT-1' });
+  for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size);
+    await page.getByRole('button', { name: 'LPT-1' }).click();
+    await expect(panel.getByRole('heading', { name: 'LPT-1' })).toBeInViewport();
+    await expect(panel.getByText('Add it there, or write a note with the reason.')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(page.getByRole('button', { name: 'LPT-1' })).toBeFocused();
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.getByRole('button', { name: /^1 Servers$/ }).click();
+  await expect(page.getByRole('button', { name: 'LPT-1' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'SRV-1' })).toBeVisible();
+  await page.getByRole('button', { name: /^2 All kinds$/ }).click();
   await page.getByLabel('Search').fill('srv');
   await expect(page.getByRole('button', { name: 'LPT-1' })).toBeHidden();
+  await expect(page.getByRole('contentinfo')).toContainText(`© ${new Date().getFullYear()} Example Co · Version`);
 
   // The report waits for the required notes; writing them opens it.
+  await expect(page.getByText('It can be made once the notes are written.')).toBeVisible();
+  await page.getByRole('button', { name: 'Write the note' }).click();
+  await expect(page.getByLabel('Why is it missing?')).toBeVisible();
+  await page.getByRole('link', { name: 'Reports', exact: true }).click();
   await expect(page.getByText('the report cannot be downloaded yet')).toBeVisible();
   await page.getByRole('link', { name: 'Notes', exact: true }).click();
   await page.getByRole('button', { name: 'Select or clear this page' }).click();
   await page.getByLabel('Note for the selected devices').fill('Agent rollout pending');
   await page.getByRole('button', { name: /^Save for \d+ selected$/ }).click();
   await expect(page.getByText('Saved: ')).toBeVisible();
-  await page.getByRole('link', { name: 'Devices', exact: true }).click();
+  await page.getByRole('link', { name: 'Reports', exact: true }).click();
   await expect(page.getByRole('link', { name: 'Download the Excel report' })).toBeVisible();
+  await page.getByRole('link', { name: 'Devices', exact: true }).click();
+  await expect(page.getByText('Notes done')).toBeVisible();
+  await expect(page.getByText('Ready to be made.')).toBeVisible();
 
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await expect(page.getByText('What each kind of device must be present in')).toBeVisible();
@@ -383,7 +408,7 @@ test('vulnerabilities follow a finding from a report to an owner and show covera
   await page.getByRole('button', { name: 'Vulnerabilities', exact: true }).click();
   await expect(page.getByText('Vulnerability rules')).toBeVisible();
   // How Greenbone stands is seen from the inventory itself, not only from the settings.
-  await page.getByRole('link', { name: 'Devices', exact: true }).click();
+  await page.getByRole('link', { name: 'Sources', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Greenbone' })).toBeVisible();
   await expect(page.getByText(/Tasks scanned in \w+ \d{4}: 1/)).toBeVisible();
   expect(errors).toEqual([]);

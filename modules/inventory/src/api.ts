@@ -10,10 +10,11 @@ import { classify } from './classify.js';
 import { safe } from './export.js';
 import { traceOf } from './trace.js';
 import { detectSource } from './source-detector.js';
-import { consolidate, issuesOf, summarize, suggestSophos } from './consolidate.js';
+import { consolidate, summarize, suggestSophos } from './consolidate.js';
+import { issuesOf } from './issues.js';
 import { manifest } from './manifest.js';
 import {
-  type Asset, type AssetPage, DEFAULT_SETTINGS, type ExpectedColumn, EXPECTED_COLUMNS, type Issue, PAGE_SIZE, SETTINGS_KEY, type Settings, settingsSchema, SOURCES, type SnapshotInfo, type SourceKey,
+  type Asset, type AssetPage, DEFAULT_SETTINGS, type ExpectedColumn, EXPECTED_COLUMNS, type Issue, type Kind, kindOf, KINDS, PAGE_SIZE, SETTINGS_KEY, type Settings, settingsSchema, SOURCES, type SnapshotInfo, type SourceKey,
   type SourceRecord, type ScannerStatus, type SourceStatus, sourceParam,
 } from './model.js';
 import { MAX_FILE_BYTES, readTable, Refused } from './readers.js';
@@ -200,18 +201,18 @@ class InventoryController {
   }
 
   /** The devices the screen's filters leave, all of them (not one page). */
-  private async filtered(session: CurrentSession, q?: string, source?: string, missing?: string, issue?: string, assetClass?: string) {
+  private async filtered(session: CurrentSession, q?: string, source?: string, missing?: string, issue?: string, kind?: string) {
     const { assets, empty } = await this.assets(session);
     const needle = one(q).toLowerCase();
-    const list = assets.filter((asset) => {
+    const others = assets.filter((asset) => {
       if (needle && ![asset.name, asset.ip, asset.os, asset.user, asset.serial, asset.model].some((value) => value.toLowerCase().includes(needle))) return false;
       if (source && !asset.presence[source as SourceKey]) return false;
       if (missing && !asset.missing.includes(missing as ExpectedColumn)) return false;
-      if (issue && !issuesOf(asset).includes(issue as Issue)) return false;
-      if (assetClass && asset.assetClass !== assetClass) return false;
+      if (issue && !(issue === 'any' ? issuesOf(asset).length > 0 : issuesOf(asset).includes(issue as Issue))) return false;
       return true;
     });
-    return { assets, empty, list };
+    const byKind = Object.fromEntries(KINDS.map((name) => [name, others.filter((asset) => kindOf(asset) === name).length])) as Record<Kind, number>;
+    return { assets, empty, byKind, list: kind ? others.filter((asset) => kindOf(asset) === kind) : others };
   }
 
   /** Reading never reaches a provider and never writes: it only joins what was uploaded. */
@@ -219,11 +220,11 @@ class InventoryController {
   @Permission('inventory.read')
   async list(
     @Session() session: CurrentSession,
-    @Query('q') q?: string, @Query('source') source?: string, @Query('missing') missing?: string, @Query('issue') issue?: string, @Query('class') assetClass?: string, @Query('page') pageText?: string,
+    @Query('q') q?: string, @Query('source') source?: string, @Query('missing') missing?: string, @Query('issue') issue?: string, @Query('kind') kind?: string, @Query('page') pageText?: string,
   ): Promise<AssetPage & { empty: SourceKey[] }> {
-    const { assets, empty, list } = await this.filtered(session, q, source, missing, issue, assetClass);
+    const { assets, empty, byKind, list } = await this.filtered(session, q, source, missing, issue, kind);
     const page = Math.max(1, Math.floor(Number(pageText)) || 1);
-    return { items: suggestSophos(assets, list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)), total: list.length, page, pageSize: PAGE_SIZE, summary: summarize(assets), empty };
+    return { items: suggestSophos(assets, list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)), total: list.length, page, pageSize: PAGE_SIZE, summary: summarize(assets), byKind, empty };
   }
 
   /** The same filters as the screen, as a CSV. Text that could run as a formula is made plain text. */
@@ -231,9 +232,9 @@ class InventoryController {
   @Permission('inventory.read')
   async exportCsv(
     @Session() session: CurrentSession, @RequestId() requestId: string, @Res() reply: { header(name: string, value: string): typeof reply; send(body: string): void },
-    @Query('q') q?: string, @Query('source') source?: string, @Query('missing') missing?: string, @Query('issue') issue?: string, @Query('class') assetClass?: string,
+    @Query('q') q?: string, @Query('source') source?: string, @Query('missing') missing?: string, @Query('issue') issue?: string, @Query('kind') kind?: string,
   ) {
-    const { list } = await this.filtered(session, q, source, missing, issue, assetClass);
+    const { list } = await this.filtered(session, q, source, missing, issue, kind);
     const quote = (value: unknown) => `"${String(safe(value as string)).replaceAll('"', '""')}"`;
     const head = ['Name', 'Address', 'Operating system', 'Kind', 'Person', 'Model', 'Serial', 'Known by', 'Missing'];
     const lines = list.map((asset) => [asset.name, asset.ip, asset.os, asset.matrixKey, asset.user, asset.model, asset.serial, Object.keys(asset.presence).join(' '), asset.missing.join(' ')].map(quote).join(','));

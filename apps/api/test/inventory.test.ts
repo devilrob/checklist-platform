@@ -103,12 +103,18 @@ describe('the consolidated inventory', () => {
     expect(laptop).toMatchObject({ user: 'Ana Lopez', ip: '10.0.0.1', ipSource: 'ad', assetClass: 'endpoint', missing: ['manageEngine', 'mdr'] });
   });
 
-  it('filters by text, source, class, gap and issue, and pages', async () => {
+  it('filters by text, source, kind, gap and issue, and pages', async () => {
     const find = async (query: string) => ((await admin.call('GET', `/api/inventory/assets?${query}`)).body.items as { name: string }[]).map((asset) => asset.name);
     expect(await find('q=ana')).toEqual(['LPT-1']);
     expect(await find('q=10.0.0.9')).toEqual(['SRV-1']);
     expect(await find('source=locationLogic')).toEqual(['LPT-1', 'FW-1']);
-    expect(await find('class=server')).toEqual(['SRV-1']);
+    expect(await find('kind=server')).toEqual(['SRV-1']);
+    expect(await find('issue=any')).toEqual(expect.arrayContaining(['LPT-1', 'MYSTERY']));
+    expect(await find('issue=any')).not.toContain('FW-1');
+    // The count of each kind follows the other filters, and not the kind chosen.
+    const { byKind, total } = (await admin.call('GET', '/api/inventory/assets?source=locationLogic&kind=laptop')).body;
+    expect(total).toBe(1);
+    expect(byKind).toEqual({ laptop: 1, workstation: 0, server: 0, pos: 0, network: 1, printer: 0, unknown: 0 });
     expect(await find('missing=mdr')).toEqual(['LPT-1']);
     expect(await find('issue=unknownClass')).toEqual(['MYSTERY']);
     expect((await admin.call('GET', '/api/inventory/assets?page=2')).body).toMatchObject({ items: [], total: 4, page: 2 });
@@ -199,7 +205,7 @@ describe('settings and retention', () => {
     const settings = (await admin.call('GET', '/api/inventory/settings')).body;
     const changed = { ...settings, expectations: { ...settings.expectations, physical_server: { ...settings.expectations.physical_server, mdr: true } } };
     expect((await admin.call('PUT', '/api/inventory/settings', changed)).status).toBe(200);
-    const server = (await admin.call('GET', '/api/inventory/assets?class=server')).body.items[0];
+    const server = (await admin.call('GET', '/api/inventory/assets?kind=server')).body.items[0];
     expect(server).toMatchObject({ expected: ['locationLogic', 'ad', 'mdr'], missing: ['locationLogic', 'mdr'] });
     await admin.call('PUT', '/api/inventory/settings', settings);
   });

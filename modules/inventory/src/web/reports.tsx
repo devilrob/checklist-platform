@@ -1,8 +1,10 @@
-import { api, Button, Card, Notice, Table } from '@platform/ui';
+import { api, Button, Card, Notice, Page, Table } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Problem, when } from './common.js';
+import { exportWarnings } from '../export-warnings.js';
+import { Problem, ReportLink, Tabs, when } from './common.js';
+import { useSources } from './sources.js';
 
 interface Run {
   id: string; requestedBy: string; createdAt: string; finishedAt: string | null; status: 'queued' | 'ok' | 'failed'; fileName: string; devices: number; findings: number;
@@ -11,25 +13,27 @@ interface Run {
 const KEY = ['inventory', 'report-runs'];
 const base = '/api/inventory/report-runs';
 
-/** Asks for a report; the screen's header presses it, and the list below shows the result. */
+export const useRuns = (enabled = true) => useQuery({ queryKey: KEY, queryFn: () => api<Run[]>('GET', base), enabled, refetchInterval: (query) => (query.state.data?.some((run) => run.status === 'queued') ? 3000 : false) });
+
+/** Asks for a report; the list of reports shows the result. */
 export function useAskReport() {
   const queries = useQueryClient();
   return useMutation({ mutationFn: (send: boolean) => api('POST', base, { send }), onSuccess: () => void queries.invalidateQueries({ queryKey: KEY }) });
 }
 
 /** The reports asked for, with the workbook of each and what happened to its email. */
-export function ReportRuns({ canManage, ask }: { canManage: boolean; ask: ReturnType<typeof useAskReport> }) {
+function ReportRuns({ canManage, error }: { canManage: boolean; error: unknown }) {
   const { t, i18n } = useTranslation();
   const queries = useQueryClient();
   const [removing, setRemoving] = useState<string | null>(null);
-  const runs = useQuery({ queryKey: KEY, queryFn: () => api<Run[]>('GET', base), refetchInterval: (query) => (query.state.data?.some((run) => run.status === 'queued') ? 3000 : false) });
+  const runs = useRuns();
   const refresh = () => void queries.invalidateQueries({ queryKey: KEY });
   const resend = useMutation({ mutationFn: (id: string) => api('POST', `${base}/${id}/send`), onSuccess: () => setTimeout(refresh, 1500) });
   const remove = useMutation({ mutationFn: (id: string) => api('DELETE', `${base}/${id}`), onSuccess: () => { setRemoving(null); refresh(); } });
   return (
     <Card title={t('inventory.runs.title')}>
       <p className="text-sm opacity-80">{t('inventory.runs.help')}</p>
-      <Problem error={ask.error ?? runs.error ?? resend.error ?? remove.error} />
+      <Problem error={error ?? runs.error ?? resend.error ?? remove.error} />
       {runs.data && runs.data.length === 0 && <p>{t('inventory.runs.none')}</p>}
       {runs.data && runs.data.length > 0 && (
         <Table headings={[t('inventory.runs.when'), t('inventory.runs.who'), t('inventory.runs.state'), t('inventory.runs.counts'), t('inventory.runs.mail'), '']}>
@@ -59,5 +63,32 @@ export function ReportRuns({ canManage, ask }: { canManage: boolean; ask: Return
         </div>
       )}
     </Card>
+  );
+}
+
+/** Making the report, the workbook as things stand now, and every report made before. */
+export function ReportsPage({ permissions }: { permissions: string[] }) {
+  const { t } = useTranslation();
+  const canManage = permissions.includes('inventory.manage');
+  const ask = useAskReport();
+  const warnings = exportWarnings(useSources().data ?? []);
+  return (
+    <Page
+      wide title={t('inventory.title')}
+      actions={(
+        <>
+          <Button onClick={() => ask.mutate(false)} busy={ask.isPending}>{t('inventory.runs.generate')}</Button>
+          {canManage && <Button variant="secondary" onClick={() => ask.mutate(true)} busy={ask.isPending}>{t('inventory.runs.generateSend')}</Button>}
+        </>
+      )}
+    >
+      <Tabs permissions={permissions} current="/inventory/reports" />
+      {warnings.map((warning) => <Notice key={warning.source} tone="error">{t(`inventory.exportWarning.${warning.reason}`, { name: t(`inventory.sources.${warning.source}`) })}</Notice>)}
+      <ReportRuns canManage={canManage} error={ask.error} />
+      <Card title={t('inventory.runs.nowTitle')}>
+        <p className="text-sm opacity-80">{t('inventory.runs.nowHelp')}</p>
+        <ReportLink label={t('inventory.report')} />
+      </Card>
+    </Page>
   );
 }

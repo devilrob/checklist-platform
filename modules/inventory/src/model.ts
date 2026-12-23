@@ -294,6 +294,14 @@ export interface Asset {
   network: boolean;
 }
 
+/** The kinds of device a person tells apart at a glance; several rows of the matrix can be one of them. */
+export const KINDS = ['laptop', 'workstation', 'server', 'pos', 'network', 'printer', 'unknown'] as const;
+export type Kind = (typeof KINDS)[number];
+const KIND_OF: Record<MatrixKey, Kind> = {
+  laptop: 'laptop', workstation: 'workstation', pos: 'pos', physical_server: 'server', virtual_server: 'server', esxi_appliance: 'server', network: 'network', ups_pdu: 'network', peripheral: 'printer', unknown: 'unknown',
+};
+export const kindOf = (asset: Pick<Asset, 'matrixKey'>): Kind => KIND_OF[asset.matrixKey];
+
 export type Issue = 'missing' | 'stale' | 'osConflict' | 'noIp' | 'unknownClass';
 export const ISSUES: Issue[] = ['missing', 'stale', 'osConflict', 'noIp', 'unknownClass'];
 
@@ -308,9 +316,13 @@ export interface AssetPage {
     bySource: Record<SourceKey, number>;
     byClass: Record<AssetClass, number>;
     byIssue: Record<Issue, number>;
+    /** Devices with at least one issue. */
+    withIssue: number;
     /** Devices that need a source and lack it, per source. */
     missingBy: Record<ExpectedColumn, number>;
   };
+  /** Devices of each kind among the ones the other filters leave. */
+  byKind: Record<Kind, number>;
   /** Sources with no upload at all: a gap the numbers cannot show. */
   empty: SourceKey[];
 }

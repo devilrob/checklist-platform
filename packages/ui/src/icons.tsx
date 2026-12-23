@@ -21,6 +21,12 @@ const PATHS = {
   help: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01',
   language: 'M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18',
   theme: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5',
+  laptop: 'M5 5h14v11H5zM2 19h20',
+  workstation: 'M3 4h18v12H3zM12 16v4M8 20h8',
+  server: 'M4 3h16v7H4zM4 14h16v7H4zM8 6.5h.01M8 17.5h.01M12 6.5h4M12 17.5h4',
+  switch: 'M3 9h18v7H3zM7 12.5h.01M11 12.5h.01M15 12.5h.01M18 12.5h.01',
+  register: 'M7 3h10v7H7zM5 14h14l2 7H3zM8 17.5h.01M12 17.5h.01M16 17.5h.01M12 10v4',
+  check: 'M5 12l5 5L20 7',
   signOut: 'M10 4H5v16h5M14 8l4 4-4 4M18 12H9',
 } as const;
 

@@ -116,11 +116,13 @@ export function Shell({ me }: { me: Me }) {
           </details>
         </div>
       </header>
-      <main id="content" className="min-w-0 p-4">
-        {topicOf(path) && <p className="mb-2 text-right text-sm"><Link to="/help/$topic" params={{ topic: topicOf(path)! }} className="underline">{t('help.how')}</Link></p>}
-        <Outlet />
-        <footer className="print:hidden mt-8 border-t border-slate-200 pt-2 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">{t('nav.version', { version: branding?.version ?? '' })}</footer>
-      </main>
+      <div className="flex min-w-0 flex-col p-4 print:block">
+        <main id="content" className="flex-1">
+          {topicOf(path) && <p className="mb-2 text-right text-sm"><Link to="/help/$topic" params={{ topic: topicOf(path)! }} className="underline">{t('help.how')}</Link></p>}
+          <Outlet />
+        </main>
+        <footer className="print:hidden mt-8 border-t border-slate-200 pt-3 text-center text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400">{t('nav.footer', { year: new Date().getFullYear(), company: me.organization.name, version: branding?.version ?? '' })}</footer>
+      </div>
     </div>
   );
 }

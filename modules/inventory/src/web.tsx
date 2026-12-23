@@ -1,7 +1,9 @@
 import { InventoryPage } from './web/inventory.js';
 import { VulnerabilitiesPage } from './web/vulnerabilities.js';
 import { NotesPage } from './web/notes.js';
+import { ReportsPage } from './web/reports.js';
 import { SettingsPage } from './web/settings.js';
+import { SourcesPage } from './web/sources.js';
 
 export { manifest } from './manifest.js';
 export { help } from './help.js';
@@ -20,5 +22,7 @@ export const pages = [
   { path: '/inventory', render: (me: Me) => <InventoryPage permissions={me.permissions} /> },
   { path: '/inventory/notes', render: (me: Me) => <NotesPage permissions={me.permissions} /> },
   { path: '/inventory/vulnerabilities', needs: 'inventory.vulns.read', render: (me: Me) => <VulnerabilitiesPage permissions={me.permissions} /> },
+  { path: '/inventory/reports', needs: 'inventory.vulns.read', render: (me: Me) => <ReportsPage permissions={me.permissions} /> },
+  { path: '/inventory/sources', render: (me: Me) => <SourcesPage permissions={me.permissions} /> },
   { path: '/inventory/settings', needs: 'inventory.manage', render: (me: Me) => <SettingsPage permissions={me.permissions} /> },
 ];

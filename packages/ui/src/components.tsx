@@ -73,10 +73,10 @@ export function Card({ title, children }: { title?: string; children: ReactNode 
   );
 }
 
-/** One layout for every screen: title on the left, its actions on the right, then the content, aligned to the menu. */
-export function Page({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
+/** One layout for every screen: title on the left, its actions on the right, then the content, aligned to the menu. `wide` is for lists that use the whole screen. */
+export function Page({ title, actions, wide = false, children }: { title: string; actions?: ReactNode; wide?: boolean; children: ReactNode }) {
   return (
-    <div className="max-w-6xl space-y-4">
+    <div className={`space-y-4 ${wide ? 'max-w-[110rem]' : 'max-w-6xl'}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">{title}</h1>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
