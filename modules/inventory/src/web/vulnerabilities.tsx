@@ -256,7 +256,7 @@ function Coverage() {
       )}
       {data && data.latestScan && <p className="text-sm opacity-80">{t('inventory.vulns.meta', { reports: data.reports, month: monthName(data.month, i18n.language), when: when(data.latestScan, i18n.language) })}</p>}
       {data && data.byScope.length > 0 && (
-        <Table headings={[t('inventory.vulns.kind'), t('inventory.summary.devices'), t('inventory.vulns.withScan'), t('inventory.vulns.scanners.title')]}>
+        <Table headings={[t('inventory.vulns.kind'), t('inventory.devices'), t('inventory.vulns.withScan'), t('inventory.vulns.scanners.title')]}>
           {data.byScope.map((row) => <tr key={row.scope}><td><button type="button" className="underline" onClick={() => change({ scope: row.scope })}>{t(`inventory.vulns.scopes.${row.scope}`)}</button></td><td>{row.devices}</td><td>{row.scanned}</td><td>{t(`inventory.vulns.scanners.states.${row.health}`)}</td></tr>)}
         </Table>
       )}

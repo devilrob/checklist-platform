@@ -1,4 +1,5 @@
 import { adRowOf, classify, isWindowsClient } from './classify.js';
+import { issuesOf } from './issues.js';
 import { splitLocationLogic } from './location-logic.js';
 import {
   type Asset, type AssetClass, type ExpectedColumn, EXPECTED_COLUMNS, type Issue, ISSUES, type Settings, type SourceKey, type SourceRecord, SOURCES,
@@ -127,26 +128,19 @@ export function suggestSophos(all: Asset[], shown: Asset[]): Asset[] {
   });
 }
 
-export function issuesOf(asset: Asset): Issue[] {
-  return ISSUES.filter((issue) => {
-    if (issue === 'missing') return asset.missing.length > 0;
-    if (issue === 'stale') return asset.staleIn.length > 0;
-    if (issue === 'osConflict') return asset.osConflict;
-    if (issue === 'noIp') return asset.ipValidation === 'Missing' && asset.assetClass !== 'unknown';
-    return asset.assetClass === 'unknown';
-  });
-}
-
 export function summarize(assets: Asset[]) {
   const bySource = Object.fromEntries(SOURCES.map((source) => [source, 0])) as Record<SourceKey, number>;
   const byClass: Record<AssetClass, number> = { endpoint: 0, server: 0, network: 0, peripheral: 0, unknown: 0 };
   const byIssue = Object.fromEntries(ISSUES.map((issue) => [issue, 0])) as Record<Issue, number>;
   const missingBy = Object.fromEntries(EXPECTED_COLUMNS.map((column) => [column, 0])) as Record<ExpectedColumn, number>;
+  let withIssue = 0;
   for (const asset of assets) {
     for (const source of Object.keys(asset.presence) as SourceKey[]) bySource[source] += 1;
     byClass[asset.assetClass] += 1;
-    for (const issue of issuesOf(asset)) byIssue[issue] += 1;
+    const issues = issuesOf(asset);
+    if (issues.length) withIssue += 1;
+    for (const issue of issues) byIssue[issue] += 1;
     for (const column of asset.missing) missingBy[column] += 1;
   }
-  return { devices: assets.length, bySource, byClass, byIssue, missingBy };
+  return { devices: assets.length, bySource, byClass, byIssue, withIssue, missingBy };
 }

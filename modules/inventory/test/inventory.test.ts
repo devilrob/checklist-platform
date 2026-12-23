@@ -3,7 +3,8 @@ import { missingRequired, noteItems, resolvedNotes, type SavedNote } from '../sr
 import { splitLocationLogic } from '../src/location-logic.js';
 import { describe, expect, it } from 'vitest';
 import { classify, hasWord } from '../src/classify.js';
-import { consolidate, issuesOf, summarize, suggestSophos } from '../src/consolidate.js';
+import { consolidate, summarize, suggestSophos } from '../src/consolidate.js';
+import { issuesOf } from '../src/issues.js';
 import { DEFAULT_NOTE_POLICY, DEFAULT_SETTINGS, type SourceKey, type SourceRecord } from '../src/model.js';
 import { normalizeName, osFamily, timeOf } from '../src/normalize.js';
 import { readTable, Refused } from '../src/readers.js';
@@ -282,7 +283,7 @@ describe('consolidation', () => {
 
   it('summarizes the whole picture, and lists sources nobody uploaded', () => {
     const assets = run([{ source: 'ad', records: [record('SRV-1', { os: 'Windows Server 2019' }), record('MYSTERY')] }]);
-    expect(summarize(assets)).toMatchObject({ devices: 2, bySource: { ad: 2, sophos: 0 }, byClass: { server: 1, unknown: 1 }, byIssue: { unknownClass: 1, missing: 1 }, missingBy: { locationLogic: 1 } });
+    expect(summarize(assets)).toMatchObject({ devices: 2, bySource: { ad: 2, sophos: 0 }, byClass: { server: 1, unknown: 1 }, byIssue: { unknownClass: 1, missing: 1 }, withIssue: 2, missingBy: { locationLogic: 1 } });
   });
 });
 

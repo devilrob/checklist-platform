@@ -16,10 +16,11 @@ const inView = (item: NoteEntry, shown: Shown) => {
   return shown === (item.satisfied ? 'documented' : 'pending');
 };
 
-interface Saved { changed: number; awaitingApproval: string[]; unknown: string[] }
+export interface Saved { changed: number; awaitingApproval: string[]; unknown: string[] }
 type Entry = { key: string; status: NoteStatus; note: string };
 
-const Outcome = ({ result }: { result: Saved | undefined }) => {
+/** What saving did, said the same way wherever a note is written. */
+export const Outcome = ({ result }: { result: Saved | undefined }) => {
   const { t } = useTranslation();
   if (!result) return null;
   return (

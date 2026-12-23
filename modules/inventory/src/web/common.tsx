@@ -41,6 +41,8 @@ export function Tabs({ permissions, current }: { permissions: string[]; current:
     { to: '/inventory', label: t('inventory.devices') },
     { to: '/inventory/notes', label: t('inventory.notes.title') },
     permissions.includes('inventory.vulns.read') && { to: '/inventory/vulnerabilities', label: t('inventory.vulns.title') },
+    permissions.includes('inventory.vulns.read') && { to: '/inventory/reports', label: t('inventory.runs.title') },
+    { to: '/inventory/sources', label: t('inventory.sourcesPage.title') },
     permissions.includes('inventory.manage') && { to: '/inventory/settings', label: t('inventory.settings') },
   ].filter(Boolean) as { to: string; label: string }[];
   return (

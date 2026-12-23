@@ -43,8 +43,8 @@ describe('source detection', () => {
 describe('a note to start from', () => {
   it('says only what the data shows, and ends where the reason begins', () => {
     const text = suggestNote({ name: 'PC-1', missing: ['intune', 'mdr'], hasIp: false, presence: { ad: { stale: false } }, staleIn: ['ad'], possibleSophos: 'PC-1.' });
-    expect(text).toContain('PC-1 is missing from Intune, Sophos or Defender but appears in ad');
-    expect(text).toContain('Not seen recently in ad.');
+    expect(text).toContain('PC-1 is missing from Intune, Sophos or Defender but appears in Active Directory');
+    expect(text).toContain('Not seen recently in Active Directory.');
     expect(text).toContain('No valid IP');
     expect(text.endsWith('Reason:')).toBe(true);
     expect(suggestNote({ name: 'x', missing: [], hasIp: true, presence: {}, staleIn: [], possibleSophos: '' })).toBe('');

@@ -3,6 +3,24 @@
 Port of V7's `inventory-master`. Rules for agents: [`AGENTS.md`](AGENTS.md). Function-by-function table against V7:
 [`docs/parity/inventory-functions.md`](../../docs/parity/inventory-functions.md).
 
+## How the screens are arranged
+
+Written before the change, on 2026-12-23. What was asked: open a device without going to the end of the page, take the
+uploads off the main screen (the systems are read by themselves at 6:00), show what each device is with an icon, and make
+the next thing to do obvious.
+
+- **Devices** starts with the steps of the month: the data, the notes still needed, the report. One is marked as the one to
+  do now, with its button. A source with trouble is said in the first step and never holds back the other two.
+- **Kinds** are buttons with an icon and a count: laptop, workstation, server, point of sale, network, printer, unknown
+  (`kindOf`). The counts follow the search and the other filters, so a number is always what its button shows.
+- **What to show** opens on the devices that need something. Writing in the search looks through all of them, so a healthy
+  device is never "not found".
+- **A device** opens beside the list (over it on a narrow screen), with what is wrong, what to do, the note to write and
+  which systems know it. What each system reports word for word is folded below.
+- **Sources** and **Reports** are tabs of their own. Uploading by hand stays for a source that is not read by itself, and is
+  folded away for one that is.
+- The footer, for every module, is centred: year, company and version.
+
 ## Which Greenbone scans count
 
 Written before the change, on 2026-12-23. Two faults were reported: scans of other months were added to the current
