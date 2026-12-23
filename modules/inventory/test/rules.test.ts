@@ -127,13 +127,18 @@ describe('the month a scan counts in', () => {
   });
 
   it('counts a finding a scan of the month looked for, however old it is, and no other', () => {
-    const december = scanMonthOf(at('2026-12-15T12:00:00Z'), 'UTC');
-    const finding = (firstSeen: string, lastReportAt: string) => ({ firstSeen: at(firstSeen), lastReportAt: at(lastReportAt) });
+    const scan = (scanEnd: string, taskId = 't1', ip = '10.0.0.1') => ({ taskId, scanEnd: at(scanEnd), hosts: [{ ip, hostname: '', key: `ip:${ip}` }] });
+    const december = scanMonthOf(at('2026-12-15T12:00:00Z'), 'UTC', [scan('2026-12-05T00:00:00Z')]);
+    const finding = (firstSeen: string, lastReportAt: string) => ({ firstSeen: at(firstSeen), lastReportAt: at(lastReportAt), taskId: 't1', ip: '10.0.0.1', assetKey: 'SRV-1' });
     expect(december.counts(finding('2026-03-01T00:00:00Z', '2026-12-02T00:00:00Z'))).toBe(true);
     expect(december.counts(finding('2026-03-01T00:00:00Z', '2026-11-30T23:59:00Z'))).toBe(false);
     // Seen from January, a December report still has the finding later scans went on seeing, but not one that came after.
     expect(december.counts(finding('2026-12-02T00:00:00Z', '2027-01-09T00:00:00Z'))).toBe(true);
     expect(december.counts(finding('2027-01-02T00:00:00Z', '2027-01-09T00:00:00Z'))).toBe(false);
+    // Seen before and after proves nothing by itself: a scan of December, of its task, must have looked at its device.
+    for (const reports of [[], [scan('2026-11-05T00:00:00Z')], [scan('2026-12-05T00:00:00Z', 't2')], [scan('2026-12-05T00:00:00Z', 't1', '10.0.0.2')]]) {
+      expect(scanMonthOf(at('2026-12-15T12:00:00Z'), 'UTC', reports).counts(finding('2026-11-02T00:00:00Z', '2027-01-09T00:00:00Z'))).toBe(false);
+    }
   });
 });
 

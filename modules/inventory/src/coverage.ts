@@ -50,7 +50,7 @@ export async function coverageOf(db: Pick<Db, 'select'>, orgId: string, asOf?: D
     const [month, settings, assets, allReports, allOpen] = await Promise.all([
       readScanMonth(db, orgId, now), readSettings(db, orgId), loadAssets(db, orgId),
       db.select().from(scanReports).where(eq(scanReports.orgId, orgId)).orderBy(desc(scanReports.scanEnd)),
-      db.select({ assetKey: findings.assetKey, ip: findings.ip, hostname: findings.hostname, bucket: findings.bucket, firstSeen: findings.firstSeen, lastReportAt: findings.lastReportAt }).from(findings).where(and(eq(findings.orgId, orgId), notInArray(findings.status, CLOSED))),
+      db.select({ assetKey: findings.assetKey, ip: findings.ip, hostname: findings.hostname, bucket: findings.bucket, firstSeen: findings.firstSeen, lastReportAt: findings.lastReportAt, taskId: findings.taskId }).from(findings).where(and(eq(findings.orgId, orgId), notInArray(findings.status, CLOSED))),
     ]);
     // Looking back, a report that came later did not exist yet.
     const reportRows = asOf ? allReports.filter((report) => report.scanEnd <= asOf) : allReports;

@@ -61,7 +61,8 @@ export async function runReport(context: Pick<TaskContext, 'db' | 'orgId' | 'sec
     await syncAll(context, requestId);
     const built = await buildWorkbook(db, orgId);
     const fileName = monthlyName(built.now, built.now, built.zone);
-    await finish({ status: 'ok', fileName, content: built.content, devices: built.devices, findings: built.findings, uploads: built.uploads });
+    // The email takes its numbers as of this moment, so it counts the scans the workbook counts.
+    await finish({ status: 'ok', finishedAt: built.now, fileName, content: built.content, devices: built.devices, findings: built.findings, uploads: built.uploads });
     if (send) await sendRun(context, runId, requestId);
     await audit(db, { orgId, actor: 'system', action: 'inventory.report.ready', target: runId, detail: { devices: built.devices, findings: built.findings }, requestId });
   } catch (error) {
@@ -85,7 +86,7 @@ export async function sendRun(context: Parameters<typeof runReport>[0], runId: s
   if (!to.length) return save({ state: 'skipped', at, to, reason: 'no_recipients' });
   const tooBig = run.content.length > report.maxAttachmentMb * 1024 * 1024;
   const attach = report.attach && !tooBig;
-  const facts = await mailFacts(db, orgId, run.createdAt, report.topOpenLimit);
+  const facts = await mailFacts(db, orgId, run.finishedAt ?? run.createdAt, report.topOpenLimit);
   try {
     const sent = await context.sendMail({
       to: to.join(', '), ...(report.cc.length ? { cc: report.cc.join(', ') } : {}), subject: reportSubject(facts.month, facts.year, report.subject),

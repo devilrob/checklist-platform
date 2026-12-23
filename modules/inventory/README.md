@@ -18,7 +18,9 @@ numbers, and a failed Greenbone read could only be seen in Settings.
   email. The workbook and the coverage screen name the scans that count and the ones left out. The trend, the time to fix,
   the reopened ones and the calendar of accepted risks are history and keep every month.
 - **Looking back.** A coverage snapshot is taken as of its report's date, so an old report loaded late does not count
-  with today's month; an email sent again is of the month of its report.
+  with today's month; an email sent again is of the month of its report. Its numbers are taken as of the moment the
+  workbook was built, not when it was asked for, so both count the same scans. In a month already over, a finding seen
+  before and after counts only if a scan of its task that ended in that month looked at its device.
 - **Greenbone in Inventory.** `GET /api/inventory/scanner` says how the last read went, the last scan and how many tasks
   were scanned this month. The status line counts it as one more source, and it has its card under Sources.
 

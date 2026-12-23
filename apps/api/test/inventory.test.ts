@@ -525,6 +525,35 @@ describe('the report by email, and its history', () => {
     expect(sent).toHaveLength(2);
   });
 
+  it('counts in the email the scans the workbook counts, also when the report is of a month already over', async () => {
+    const open = () => /Open critical and high findings: (\d+)/.exec(sent.at(-1)!.text)![1];
+    await sql('delete from inventory_findings');
+    await sql('delete from inventory_scan_reports');
+    await admin.call('POST', '/api/inventory/report-runs', { send: true });
+    const [queued] = await runs();
+    // The scan ends while the report waits its turn.
+    const end = new Date().toISOString();
+    const xml = `<get_reports_response><report id="late"><report id="late"><scan_run_status>Done</scan_run_status><task id="late"><name>Late</name></task><scan_end>${end}</scan_end><hosts><count>1</count></hosts><result_count><full>1</full><filtered>1</filtered></result_count><host><ip>10.0.0.9</ip></host><results><result id="00000000-0000-4000-8000-0000000000a1"><host>10.0.0.9</host><port>443/tcp</port><nvt oid="1.2.3"><name>Weak TLS</name></nvt><severity>9.5</severity><qod><value>90</value></qod></result></results></report></report></get_reports_response>`;
+    expect((await admin.upload('/api/inventory/vulnerabilities/reports', 'r.xml', Buffer.from(xml, 'utf8'))).body.outcome).toMatchObject({ created: 1 });
+    await runJob({ report: queued!.id, send: true });
+    expect(open()).toBe('1');
+    expect(sent.at(-1)!.text).not.toContain('No Greenbone scan has ended this month');
+
+    // The same report, of a month between two scans that saw the finding.
+    await sql("update inventory_report_runs set created_at = now() - interval '40 days', finished_at = now() - interval '40 days' where id = $1", [queued!.id]);
+    await sql("update inventory_findings set first_seen = now() - interval '100 days'");
+    await runJob({ sendReport: queued!.id });
+    expect(open()).toBe('0');
+    expect(sent.at(-1)!.text).toContain('No Greenbone scan has ended this month');
+    // A scan of that month that looked at the device makes it count.
+    await sql("insert into inventory_scan_reports (org_id, external_id, task_id, task_name, scan_end, file_name, uploaded_by, hosts, hosts_complete, result_count, outcome) select org_id, 'then', task_id, task_name, (select finished_at from inventory_report_runs where id = $1), file_name, uploaded_by, hosts, hosts_complete, result_count, outcome from inventory_scan_reports", [queued!.id]);
+    await runJob({ sendReport: queued!.id });
+    expect(open()).toBe('1');
+    await sql('delete from inventory_findings');
+    await sql('delete from inventory_scan_reports');
+    sent.length = 0;
+  });
+
   it('uses the subject, copy, profile, limit and link that were set, and says nothing about a link when the address is missing', async () => {
     await settingsWith({ recipients: ['team@example.com'], cc: ['boss@example.com'], subject: 'Inventory {month}/{year}', profile: 'executive', topOpenLimit: 2, link: true, publicBaseUrl: 'https://inventory.example.com/', attach: false });
     const preview = (await admin.call('POST', '/api/inventory/report-runs/email-preview')).body as { subject: string; cc: string[]; body: string };
