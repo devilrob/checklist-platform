@@ -3,6 +3,15 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.18
+
+Activity and Audit read in Spanish.
+
+- **Audit and recent activity.** Each action is written as words in the language chosen: in Spanish, for example, *Inventario: ajustes guardados* or *Alta de usuarios: cambio en Microsoft 365 aplicado*. Before, the words were in English in both languages. Point at an action to see its code; the Audit filter by action still takes the code.
+- A few less common actions are still translated word by word and may read roughly.
+
+Careful: nothing changes in data.
+
 ## 8.0.0-rc.17
 
 Easier to find your way: first steps, a Help section, clearer screens and screens that fit a phone.
