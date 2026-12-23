@@ -1,7 +1,7 @@
 import { api, Badge, Button, Card, EmptyState, Field, Icon, Notice, Page, Pill, Select, Table, WITH_PANEL } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Row, Template, TemplateInput, VersionSummary } from '../model.js';
 import { EVERY_DAY, Problem, sameDays, scheduleText, Tabs, when, WORKING_DAYS } from './common.js';
@@ -37,7 +37,12 @@ function Editor({ initial, id, sources, onSaved, onClose }: { initial: Draft; id
   const [form, setForm] = useState<Draft>(initial);
   const [changed, setChanged] = useState(false);
   const [choice, setChoice] = useState<When>(() => whenOf(initial.days));
-  const [added, setAdded] = useState(-1);
+  // Points not saved yet have no id of their own, so a new one between two others is reached by its place.
+  const [added, setAdded] = useState<{ at: number } | null>(null);
+  const points = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    if (added) points.current?.children[added.at]?.querySelector('input')?.focus();
+  }, [added]);
   const save = useMutation({
     mutationFn: () => (id ? api<Template>('PUT', `/api/checklist/templates/${id}`, form) : api<Template>('POST', '/api/checklist/templates', form)),
     onSuccess: (template) => {
@@ -62,7 +67,7 @@ function Editor({ initial, id, sources, onSaved, onClose }: { initial: Draft; id
     change({ rows });
   };
   const add = (index: number) => {
-    setAdded(index);
+    setAdded({ at: index });
     change({ rows: [...form.rows.slice(0, index), blankRow(), ...form.rows.slice(index)] });
   };
   const small = 'rounded-md border border-slate-300 px-2.5 py-1.5 text-sm hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:hover:bg-slate-800';
@@ -76,7 +81,7 @@ function Editor({ initial, id, sources, onSaved, onClose }: { initial: Draft; id
             <h2 className="text-base font-semibold">{t('checklist.rows')}</h2>
             <p className="text-sm opacity-80">{t('checklist.rowsHelp')}</p>
           </header>
-          <ol className="divide-y divide-slate-200 dark:divide-slate-800">
+          <ol ref={points} className="divide-y divide-slate-200 dark:divide-slate-800">
             {form.rows.map((row, index) => {
               const name = row.label || String(index + 1);
               return (
@@ -85,7 +90,7 @@ function Editor({ initial, id, sources, onSaved, onClose }: { initial: Draft; id
                   <div className="min-w-0 flex-1 space-y-2">
                     <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_13rem]">
                       <Field
-                        label={t('checklist.label')} placeholder={t('checklist.labelHint')} value={row.label} maxLength={200} required autoFocus={index === added}
+                        label={t('checklist.label')} placeholder={t('checklist.labelHint')} value={row.label} maxLength={200} required
                         onChange={(event) => setRow(index, { label: event.target.value })}
                         // Enter goes on to the next point: a list is written without leaving the keyboard.
                         onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); if (row.label.trim() && form.rows.length < 80) add(index + 1); } }}

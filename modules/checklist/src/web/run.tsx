@@ -248,8 +248,8 @@ export function Runner({ template, badge }: { template: Template; badge: ReactNo
           {manual.length > 0 && <progress className="h-2 w-full accent-green-700" max={manual.length} value={done} aria-label={t('checklist.answered', { done, total: manual.length })} />}
           {restored && <Notice tone="info">{t('checklist.draftRestored')}</Notice>}
         </header>
-        {/* What is sent is what is on the screen: nothing changes until the server answers. */}
-        <fieldset disabled={send.isPending} className="min-w-0">
+        {/* Closed until the draft arrives, or an early answer would be saved over it; and while sending, so that what is sent is what is on the screen. */}
+        <fieldset disabled={!loaded || send.isPending} className="min-w-0">
           <ol className="divide-y divide-slate-200 dark:divide-slate-800">
             {rows.map((row, index) => <Point key={row.id} row={row} number={index + 1} value={value(row)} error={invalid === row.id ? send.error : null} onChange={(next) => answer(row, next)} />)}
           </ol>
@@ -274,7 +274,7 @@ export function Runner({ template, badge }: { template: Template; badge: ReactNo
             )}
             <label className="cursor-pointer rounded-md border border-slate-400 bg-white px-3 py-2 text-sm font-medium focus-within:outline-2 dark:border-slate-600 dark:bg-slate-900">
               {t('checklist.addEvidence')}
-              <input ref={picker} type="file" multiple className="sr-only" disabled={uploading || send.isPending} onChange={(event) => void attach(event.target.files)} />
+              <input ref={picker} type="file" multiple className="sr-only" disabled={!loaded || uploading || send.isPending} onChange={(event) => void attach(event.target.files)} />
             </label>
             {uploading && <p>{t('checklist.uploading')}</p>}
             <Problem error={uploadError} />

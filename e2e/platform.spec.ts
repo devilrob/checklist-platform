@@ -162,6 +162,12 @@ test('a checklist from writing it to its report', async ({ page }) => {
   await page.getByLabel('Point', { exact: true }).press('Enter');
   await expect(page.getByLabel('Point', { exact: true }).nth(1)).toBeFocused();
   await page.keyboard.type('Check the printers');
+  // Also when the new point goes between two others.
+  await page.getByLabel('Point', { exact: true }).first().press('Enter');
+  await expect(page.getByLabel('Point', { exact: true }).nth(1)).toBeFocused();
+  await expect(page.getByLabel('Point', { exact: true }).nth(1)).toHaveValue('');
+  await page.getByRole('button', { name: 'Remove point: 2' }).click();
+  await expect(page.getByLabel('Point', { exact: true }).nth(1)).toHaveValue('Check the printers');
   await page.getByLabel('Name', { exact: true }).fill('Morning round');
   await page.getByRole('button', { name: 'Every day' }).click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -211,7 +217,13 @@ test('a checklist from writing it to its report', async ({ page }) => {
   await expect(note).toHaveValue('Out of toner');
   await expect(page.getByText('proof.png')).toBeVisible();
   await expect(tile('Morning round')).toContainText('2 of 2 answered');
+  // Nothing can be answered before the draft arrives: it would be saved over it.
+  let draftNow = () => {};
+  const waiting = new Promise<void>((resolve) => { draftNow = resolve; });
+  await page.route('**/api/checklist/templates/*/draft', async (route) => { await waiting; await route.continue(); }, { times: 1 });
   await page.reload();
+  await expect(page.getByRole('group', { name: 'Check the backups' }).getByRole('button', { name: 'OK' })).toBeDisabled();
+  draftNow();
   await expect(page.getByText('Your earlier draft was restored.')).toBeVisible();
   await expect(note).toHaveValue('Out of toner');
 
