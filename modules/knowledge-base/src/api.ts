@@ -63,10 +63,12 @@ function wordMatches(word: string): SQL {
 
 function snippet(article: { problem: string; solution: string; notes: string }, words: string[]): string {
   const plain = [article.problem, article.solution, article.notes]
-    .join(' ')
+    .join('\n')
+    // Quote and list marks only where they are marks: at the start of a line. Elsewhere they are text.
+    .replace(/^[ \t]*(?:>+|[-+] )/gm, ' ')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/[#*_`>|~-]+/g, ' ')
+    .replace(/[#*_`|~]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
   const searchable = normalize(plain);

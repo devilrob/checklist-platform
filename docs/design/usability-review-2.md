@@ -33,3 +33,7 @@ Accounts made from Accounts and roles; both had to choose their own password fir
 - **Not covered**: dark mode and phone for these roles, real data, the audit screen for each role.
 
 Update: pages now declare the permission they need (`needs` in each module's `web.tsx`, the module's menu permission by default; core pages use the menu list) and show a "No access" screen otherwise. Checked by the same operator/viewer walk: 19 routes each, restricted ones show "No access". A test checks that every `needs` is a permission the module declares.
+
+## Operator and viewer on a phone and in dark mode
+
+Every route each role may open (15 for the operator, 8 for the viewer), captured at 390 px and in dark mode at 1280 px; none is wider than the phone. Found and fixed: the Knowledge Base tab "Lists, files and trash" led an operator to "No access" (writers have their file library there), and the article excerpt dropped ">" and "-" from inside the text. Left: a viewer opening Daily checklist or Closet inspections lands on a note saying the role cannot send, with History one click away.

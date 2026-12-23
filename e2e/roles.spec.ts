@@ -6,9 +6,9 @@ const temporary = 'Another-Long-Pass-7!';
 const chosen = 'Third-Long-Pass-5!';
 
 const everyone = ['/', '/checklist', '/checklist/history', '/network', '/inspections', '/inspections/history', '/knowledge', '/help'];
-const operatorOnly = ['/notifications', '/provisioning', '/provisioning/membership', '/inventory', '/inventory/notes', '/inventory/vulnerabilities', '/knowledge/new'];
+const operatorOnly = ['/notifications', '/provisioning', '/provisioning/membership', '/inventory', '/inventory/notes', '/inventory/vulnerabilities', '/knowledge/new', '/knowledge/manage'];
 const adminOnly = ['/checklist/templates', '/checklist/settings', '/network/settings', '/inspections/closets', '/inspections/fields', '/inspections/settings',
-  '/notifications/settings', '/notifications/templates', '/provisioning/settings', '/provisioning/activity', '/provisioning/health', '/provisioning/new', '/notifications/new', '/printers', '/printers/new', '/knowledge/manage', '/inventory/settings',
+  '/notifications/settings', '/notifications/templates', '/provisioning/settings', '/provisioning/activity', '/provisioning/health', '/provisioning/new', '/notifications/new', '/printers', '/printers/new', '/inventory/settings',
   '/reports/audit', '/configuration/company', '/configuration/mail', '/configuration/accounts', '/configuration/groups', '/configuration/modules', '/configuration/backups', '/configuration/status'];
 
 async function signIn(page: Page, email: string, password: string) {
@@ -61,5 +61,8 @@ test('operators and viewers see only what their role allows', async ({ page }) =
     await expect(menu.getByRole('link', { name: 'Inventory' })).toHaveCount(account.menu ? 1 : 0);
     await expect(menu.getByRole('link', { name: 'Accounts and roles' })).toHaveCount(0);
     await walk(page, account.allowed, account.refused);
+    // The excerpt keeps what was typed: a ">" inside a line is text, not a quote mark.
+    await page.goto('/knowledge');
+    await expect(page.getByText('<b>Stuck</b> queue.', { exact: false })).toBeVisible();
   }
 });
