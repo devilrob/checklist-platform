@@ -192,9 +192,15 @@ test('a checklist from writing it to its report', async ({ page }) => {
   await page.getByRole('group', { name: 'Check the printers' }).getByRole('button', { name: 'Failed' }).click();
   await page.getByLabel('Add a file').setInputFiles({ name: 'proof.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') });
   await expect(page.getByText('proof.png')).toBeVisible();
-  await page.getByRole('button', { name: 'Send checklist' }).click();
-  await expect(page.getByText('Write what failed.')).toBeVisible();
+  // Nothing can be changed while it is being sent: what is refused or accepted is what is on the screen.
   const note = page.getByLabel('Note (say what failed)');
+  let answerNow = () => {};
+  const held = new Promise<void>((resolve) => { answerNow = resolve; });
+  await page.route('**/api/checklist/submissions', async (route) => { await held; await route.continue(); }, { times: 1 });
+  await page.getByRole('button', { name: 'Send checklist' }).click();
+  await expect(note).toBeDisabled();
+  answerNow();
+  await expect(page.getByText('Write what failed.')).toBeVisible();
   await expect(note).toBeFocused();
   await note.fill('Out of toner');
 

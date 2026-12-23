@@ -144,6 +144,8 @@ export function Runner({ template, badge }: { template: Template; badge: ReactNo
     return () => clearTimeout(timer);
   }, [payload, files, template.id, template.version]);
   useEffect(() => () => saveNow.current?.(), []);
+  // The save put off while sending. It runs if the send is refused, even when the person has gone to another screen by then.
+  const putOff = useRef<(() => void) | null>(null);
   const forget = () => {
     touched.current = false;
     saveNow.current = null;
@@ -172,6 +174,7 @@ export function Runner({ template, badge }: { template: Template; badge: ReactNo
       void navigate({ to: '/checklist/history/$id', params: { id } });
     },
     onError: (error) => {
+      putOff.current?.();
       setConfirming(false);
       if (error instanceof ApiError && error.code === 'template_changed') void queries.invalidateQueries({ queryKey: ['checklist', 'templates'] });
     },
@@ -226,10 +229,10 @@ export function Runner({ template, badge }: { template: Template; badge: ReactNo
   const submit = () => {
     if (left.length > 0 && !confirming) setConfirming(true);
     else {
-      // From here the send carries the answers; a draft written behind it would come back as work to do. If it is refused, the draft is saved after all.
-      const unsaved = saveNow.current;
+      // From here the send carries the answers; a draft written behind it would come back as work to do.
+      putOff.current = saveNow.current;
       saveNow.current = null;
-      send.mutate(undefined, { onError: () => unsaved?.() });
+      send.mutate();
     }
   };
 
@@ -245,9 +248,12 @@ export function Runner({ template, badge }: { template: Template; badge: ReactNo
           {manual.length > 0 && <progress className="h-2 w-full accent-green-700" max={manual.length} value={done} aria-label={t('checklist.answered', { done, total: manual.length })} />}
           {restored && <Notice tone="info">{t('checklist.draftRestored')}</Notice>}
         </header>
-        <ol className="divide-y divide-slate-200 dark:divide-slate-800">
-          {rows.map((row, index) => <Point key={row.id} row={row} number={index + 1} value={value(row)} error={invalid === row.id ? send.error : null} onChange={(next) => answer(row, next)} />)}
-        </ol>
+        {/* What is sent is what is on the screen: nothing changes until the server answers. */}
+        <fieldset disabled={send.isPending} className="min-w-0">
+          <ol className="divide-y divide-slate-200 dark:divide-slate-800">
+            {rows.map((row, index) => <Point key={row.id} row={row} number={index + 1} value={value(row)} error={invalid === row.id ? send.error : null} onChange={(next) => answer(row, next)} />)}
+          </ol>
+        </fieldset>
       </section>
 
       <aside aria-label={t('checklist.steps.title')} className="space-y-3 xl:sticky xl:top-4">
@@ -261,14 +267,14 @@ export function Runner({ template, badge }: { template: Template; badge: ReactNo
                 {files.map((file) => (
                   <li key={file.id} className="flex items-center justify-between gap-2">
                     <span className="min-w-0 break-words">{file.name} <span className="opacity-80">({Math.max(1, Math.round(file.size / 1024))} KB)</span></span>
-                    <button type="button" className="underline" onClick={() => detach(file.id)}>{t('checklist.remove')}</button>
+                    <button type="button" className="underline disabled:opacity-50" disabled={send.isPending} onClick={() => detach(file.id)}>{t('checklist.remove')}</button>
                   </li>
                 ))}
               </ul>
             )}
             <label className="cursor-pointer rounded-md border border-slate-400 bg-white px-3 py-2 text-sm font-medium focus-within:outline-2 dark:border-slate-600 dark:bg-slate-900">
               {t('checklist.addEvidence')}
-              <input ref={picker} type="file" multiple className="sr-only" disabled={uploading} onChange={(event) => void attach(event.target.files)} />
+              <input ref={picker} type="file" multiple className="sr-only" disabled={uploading || send.isPending} onChange={(event) => void attach(event.target.files)} />
             </label>
             {uploading && <p>{t('checklist.uploading')}</p>}
             <Problem error={uploadError} />
@@ -283,7 +289,7 @@ export function Runner({ template, badge }: { template: Template; badge: ReactNo
         <Problem error={draft.error ?? discard.error} />
         <p className="flex flex-wrap items-center gap-3 px-1 text-sm">
           {saved && <span role="status" className={saved === 'failed' ? 'font-medium text-red-800 dark:text-red-300' : 'opacity-80'}>{saved === 'failed' ? t('checklist.draftFailed') : t('checklist.draftSaved', { time: saved.toLocaleTimeString(i18n.language) })}</span>}
-          {(restored || saved) && <button type="button" className="underline" onClick={() => { if (window.confirm(t('checklist.confirmDiscard'))) discard.mutate(); }}>{t('checklist.discard')}</button>}
+          {(restored || saved) && <button type="button" className="underline disabled:opacity-50" disabled={send.isPending} onClick={() => { if (window.confirm(t('checklist.confirmDiscard'))) discard.mutate(); }}>{t('checklist.discard')}</button>}
         </p>
       </aside>
     </div>
