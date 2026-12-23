@@ -1,4 +1,4 @@
-import { ACTION_PRIMARY, ACTION_SECONDARY, api, Badge, Button, EmptyState, Field, FilterFold, Icon, Notice, Page, Select, Table } from '@platform/ui';
+import { ACTION_PRIMARY, ACTION_SECONDARY, api, Badge, Button, ChoiceTile, EmptyState, Field, FilterFold, Icon, Notice, Page, Pill, Select, Table, WITH_PANEL } from '@platform/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
@@ -65,16 +65,12 @@ export function InventoryPage({ permissions }: { permissions: string[] }) {
           {data.empty.length > 0 && <Notice tone="info">{t('inventory.emptySources', { names: data.empty.map((source) => t(`inventory.sources.${source}`)).join(', ') })}</Notice>}
           <div role="group" aria-label={t('inventory.kind')} className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))]">
             {kinds.map((kind) => (
-              <button
-                key={kind} type="button" aria-pressed={filters.kind === kind} onClick={() => change({ kind })}
-                className={`flex items-center gap-3 rounded-lg border px-4 py-3 text-left ${filters.kind === kind ? 'border-blue-900 bg-blue-900 text-white' : 'border-slate-300 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800'}`}
-              >
-                <Icon name={kind ? KIND_ICONS[kind] : 'modules'} className="h-7 w-7" />
-                <span className="min-w-0"><strong className="block text-xl leading-6">{kind ? data.byKind[kind] : everyKind}</strong> <span className="block text-sm">{t(`inventory.kindNames.${kind || 'all'}`)}</span></span>
-              </button>
+              <ChoiceTile key={kind} icon={kind ? KIND_ICONS[kind] : 'modules'} pressed={filters.kind === kind} onClick={() => change({ kind })}>
+                <strong className="block text-xl leading-6">{kind ? data.byKind[kind] : everyKind}</strong> <span className="block text-sm">{t(`inventory.kindNames.${kind || 'all'}`)}</span>
+              </ChoiceTile>
             ))}
           </div>
-          <div className={open ? 'grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]' : ''}>
+          <div className={open ? WITH_PANEL : ''}>
             <section aria-label={t('inventory.devices')} className="min-w-0 space-y-3 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
               <div className="flex flex-wrap items-end gap-3">
                 <div className="min-w-56 flex-1"><Field type="search" label={t('inventory.search')} placeholder={t('inventory.searchHint')} value={filters.q} onChange={(event) => change({ q: event.target.value, ...(event.target.value ? { issue: '' } : {}) })} /></div>
@@ -82,12 +78,7 @@ export function InventoryPage({ permissions }: { permissions: string[] }) {
               </div>
               <div role="group" aria-label={t('inventory.views.title')} className="flex flex-wrap gap-2">
                 {views.map(([view, label, count]) => (
-                  <button
-                    key={view} type="button" aria-pressed={filters.issue === view} onClick={() => change({ issue: view })}
-                    className={`rounded-full border px-3 py-1.5 text-sm ${filters.issue === view ? 'border-blue-700 bg-blue-100 font-semibold text-blue-900 dark:bg-blue-950 dark:text-blue-100' : 'border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800'}`}
-                  >
-                    {label} ({count})
-                  </button>
+                  <Pill key={view} pressed={filters.issue === view} onClick={() => change({ issue: view })}>{label} ({count})</Pill>
                 ))}
               </div>
               <FilterFold label={t('inventory.moreFilters')} active={[filters.source, filters.missing].filter(Boolean).length}>

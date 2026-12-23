@@ -27,6 +27,9 @@ const PATHS = {
   switch: 'M3 9h18v7H3zM7 12.5h.01M11 12.5h.01M15 12.5h.01M18 12.5h.01',
   register: 'M7 3h10v7H7zM5 14h14l2 7H3zM8 17.5h.01M12 17.5h.01M16 17.5h.01M12 10v4',
   check: 'M5 12l5 5L20 7',
+  cross: 'M6 6l12 12M18 6 6 18',
+  minus: 'M6 12h12',
+  calendar: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',
   signOut: 'M10 4H5v16h5M14 8l4 4-4 4M18 12H9',
 } as const;
 

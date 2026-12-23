@@ -6,7 +6,8 @@ export const setCsrfToken = (token: string) => {
 };
 
 export class ApiError extends Error {
-  constructor(readonly status: number, readonly code: string, readonly fields: string[] = []) {
+  /** `at` is the row or field the server says is wrong, so that a screen can take the person to it. */
+  constructor(readonly status: number, readonly code: string, readonly fields: string[] = [], readonly at: string | null = null) {
     super(code);
   }
 }
@@ -25,8 +26,8 @@ async function send<T>(method: Method, path: string, body?: string | FormData): 
     },
     body,
   });
-  const data = (await response.json().catch(() => ({}))) as { error?: string; issues?: { field: string }[] };
-  if (!response.ok) throw new ApiError(response.status, data.error ?? 'request_failed', data.issues?.map((issue) => issue.field));
+  const data = (await response.json().catch(() => ({}))) as { error?: string; issues?: { field: string }[]; rowId?: string; fieldId?: string };
+  if (!response.ok) throw new ApiError(response.status, data.error ?? 'request_failed', data.issues?.map((issue) => issue.field), data.rowId ?? data.fieldId);
   return data as T;
 }
 

@@ -190,6 +190,28 @@ export interface Compliance {
   }[];
 }
 
+/** One active checklist as it stands today, for whoever asks. */
+export interface TodayItem {
+  id: string;
+  name: string;
+  days: number[];
+  dueTime: string | null;
+  points: number;
+  /** `missed`: its time has passed and nobody sent it. `none`: not due today. */
+  state: DayState;
+  /** The last one sent today, due or not. */
+  sent: { id: string; at: string; responsible: string } | null;
+  /** What the person asking has answered so far, when there is anything. */
+  draft: { answered: number; total: number } | null;
+  /** The next day it is due after today. */
+  next: string | null;
+}
+
+export interface Today {
+  today: string;
+  items: TodayItem[];
+}
+
 export interface UploadedFile {
   id: string;
   name: string;

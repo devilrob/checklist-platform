@@ -1,4 +1,4 @@
-# Daily checklist
+# Checklist
 
 Checklists people fill in, with a report sent by email and a history to prove it was done.
 
@@ -13,6 +13,9 @@ Checklists people fill in, with a report sent by email and a history to prove it
   API app; this module never imports another module. A source that cannot answer is `unverified`
   and the person must write a note.
 - Days and due times follow the company time zone. A template without days has no schedule.
+- Screens (`web/`): `today.tsx` chooses, `run.tsx` fills in, `detail.tsx` is one sent checklist (page and side panel). The shapes
+  come from `packages/ui/src/patterns.tsx`; do not draw your own. How they are arranged and why: `README.md`.
+- `GET today` gives each active checklist's state and the caller's own draft; it never shows another person's draft.
 - `tasks.ts`: catch-up of waiting reports and emails, "not sent" notice (once a day per template),
   retention (default 24 months).
 - `import.ts` brings V7's form and history; V7's inspection entries are left for the inspection module.

@@ -57,7 +57,7 @@ test('operators and viewers see only what their role allows', async ({ page }) =
     await page.getByLabel('New password').fill(chosen);
     await page.getByRole('button', { name: 'Change password' }).click();
     const menu = page.getByRole('navigation', { name: 'Menu' });
-    await expect(menu.getByRole('link', { name: 'Daily checklist' })).toBeVisible();
+    await expect(menu.getByRole('link', { name: 'Checklist' })).toBeVisible();
     await expect(menu.getByRole('link', { name: 'Inventory' })).toHaveCount(account.menu ? 1 : 0);
     await expect(menu.getByRole('link', { name: 'Accounts and roles' })).toHaveCount(0);
     await walk(page, account.allowed, account.refused);
