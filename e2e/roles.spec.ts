@@ -1,0 +1,65 @@
+import { expect, type Page, test } from '@playwright/test';
+
+// Runs after platform.spec.ts, which creates the administrator and the data these accounts look at.
+const admin = { email: 'admin@example.com', password: 'A-long-Test-Pass-9!' };
+const temporary = 'Another-Long-Pass-7!';
+const chosen = 'Third-Long-Pass-5!';
+
+const everyone = ['/', '/checklist', '/checklist/history', '/network', '/inspections', '/inspections/history', '/knowledge', '/help'];
+const operatorOnly = ['/notifications', '/provisioning', '/provisioning/membership', '/inventory', '/inventory/notes', '/inventory/vulnerabilities', '/knowledge/new'];
+const adminOnly = ['/checklist/templates', '/checklist/settings', '/network/settings', '/inspections/closets', '/inspections/fields', '/inspections/settings',
+  '/notifications/settings', '/notifications/templates', '/provisioning/settings', '/provisioning/activity', '/provisioning/health', '/provisioning/new', '/notifications/new', '/printers', '/printers/new', '/knowledge/manage', '/inventory/settings',
+  '/reports/audit', '/configuration/company', '/configuration/mail', '/configuration/accounts', '/configuration/groups', '/configuration/modules', '/configuration/backups', '/configuration/status'];
+
+async function signIn(page: Page, email: string, password: string) {
+  await page.goto('/');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+}
+
+async function walk(page: Page, allowed: string[], refused: string[]) {
+  const title = page.getByRole('heading', { level: 1 });
+  for (const route of allowed) {
+    await page.goto(route);
+    await expect(title, route).toBeVisible();
+    await expect(title, route).not.toHaveText('No access');
+  }
+  for (const route of refused) {
+    await page.goto(route);
+    await expect(title, route).toHaveText('No access');
+  }
+}
+
+test('operators and viewers see only what their role allows', async ({ page }) => {
+  test.setTimeout(150_000);
+  const accounts = [
+    { name: 'Olga Operator', email: 'operator@example.com', role: 'operator', allowed: [...everyone, ...operatorOnly], refused: adminOnly, menu: true },
+    { name: 'Victor Viewer', email: 'viewer@example.com', role: 'viewer', allowed: everyone, refused: [...operatorOnly, ...adminOnly], menu: false },
+  ];
+
+  await signIn(page, admin.email, admin.password);
+  await expect(page.getByRole('navigation', { name: 'Menu' })).toBeVisible();
+  await page.goto('/configuration/accounts');
+  for (const account of accounts) {
+    await page.getByLabel('Name', { exact: true }).last().fill(account.name);
+    await page.getByLabel('Email').last().fill(account.email);
+    await page.getByLabel('Role', { exact: true }).last().selectOption(account.role);
+    await page.getByLabel('Temporary password').last().fill(temporary);
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await expect(page.getByRole('cell', { name: account.email })).toBeVisible();
+  }
+
+  for (const account of accounts) {
+    await page.context().clearCookies();
+    await signIn(page, account.email, temporary);
+    await page.getByLabel('Current password').fill(temporary);
+    await page.getByLabel('New password').fill(chosen);
+    await page.getByRole('button', { name: 'Change password' }).click();
+    const menu = page.getByRole('navigation', { name: 'Menu' });
+    await expect(menu.getByRole('link', { name: 'Daily checklist' })).toBeVisible();
+    await expect(menu.getByRole('link', { name: 'Inventory' })).toHaveCount(account.menu ? 1 : 0);
+    await expect(menu.getByRole('link', { name: 'Accounts and roles' })).toHaveCount(0);
+    await walk(page, account.allowed, account.refused);
+  }
+});
