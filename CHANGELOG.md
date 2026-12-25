@@ -13,7 +13,7 @@ Network status is easier to follow, with the same look as Inventory, Checklist a
 - **Devices.** How each one is, with quick buttons: problems, switches, firewalls, power, not watched.
 - **History.** The last 30 days instead of 7. Pressing a day shows what had problems, from when to when.
 - **Settings.** Saving the connection tries it at once and says how many devices LibreNMS lists, or why it could not connect.
-- **Fixed.** A check older than 45 minutes is no longer shown as how things are now, here or on Home. Days follow the company's time zone. A PDU or UPS that gives no reading is no longer counted as fine.
+- **Fixed.** A check older than 45 minutes is no longer shown as how things are now, on any screen or on Home. Days follow the company's time zone. A PDU or UPS that gives no reading is no longer counted as fine.
 
 The connection, the rules and the checks already made stay as they were; nothing has to be set up again. LibreNMS is still only read.
 
