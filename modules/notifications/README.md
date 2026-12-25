@@ -1,0 +1,37 @@
+# IT notifications
+
+## How the screens are arranged
+
+Written before the change, on 2026-12-25. What was asked: a design and a way of working as clear as Inventory, Checklist, Closet
+inspections and Network status, with the same look in the whole application.
+
+- **Now** is the first tab and answers one question: is there a notice somebody is waiting to hear about? A button for each open
+  notice, each one that has not gone out yet and each one whose email failed. The chosen one is worked on right below: how it is
+  now, what to tell people, and what was said before. Beside it, its public page, its emails and its data.
+- **What asks for a look is said in words**: the email failed and what to do, a maintenance that should have started or ended, an
+  outage nobody has said anything about for a day.
+- **New notice** goes in three steps: what kind, what is happening, who receives it and when. The email is drawn beside it while it
+  is typed. What is missing is named, and sending asks once, saying to whom. What was typed stays when going to another screen.
+- **History** has every notice, with quick buttons and search. One opens on its own page, the same as in Now.
+- **Templates**: a new one starts from the default of its kind, never from a blank page, and is drawn beside with sample data.
+- **Settings**: recipients, public address and how long notices are kept. A wrong address is named.
+
+The buttons, filters, tabs and steps come from `packages/ui`. A module does not draw its own.
+
+## Faults found while reading it
+
+- A scheduled notice could not be stopped: archiving it left its email waiting, and it went out on its day.
+- A scheduled notice, or an update posted seconds after the first notice, could wait up to twenty minutes for the next round.
+- The public page said *not available* when the connection failed for a moment, and when more than thirty people behind one
+  address had it open, because each reading counted against the limit meant for guessing links.
+- A general message whose email had failed, or had not gone out yet, was shown as *Sent*.
+- If the first email failed, sending it again arrived as *Re:* to a message nobody had received.
+- Times were typed in the company's clock and shown in the browser's, also on the public page, without saying which.
+- Line breaks typed in the details of a data loss alert were lost in the email.
+- A variable added in the HTML editor went after the end of the page.
+- Changing the kind of notice, or going to Settings to set the public address, erased what had been typed.
+
+## Not done
+
+- Recipients of a notice cannot be changed after it is sent; *Send again* takes other addresses.
+- The emails and their states are in English, as the templates are.
