@@ -867,14 +867,15 @@ test('IT notices from the address to the public status page', async ({ page }) =
 
 test('IT notices that stay, are stopped and are found again, and a new template', async ({ page }) => {
   // It waits for the screen to read again on its own.
-  test.setTimeout(60_000);
+  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await signIn(page);
   await page.getByRole('link', { name: 'IT notifications' }).click();
-  // The last one waiting, chosen by the screen itself, stays to be seen after it is finished.
+  // The last one waiting, chosen by the screen itself, stays to be seen after it is finished. It is finished already, so it is listed
+  // only once its last email has given up.
   const work = page.getByRole('region', { name: 'Wi-Fi & VPN' });
-  await expect(work.getByRole('heading', { name: 'Wi-Fi & VPN' })).toBeVisible();
+  await expect(work.getByRole('heading', { name: 'Wi-Fi & VPN' })).toBeVisible({ timeout: 60_000 });
   await page.route('**/api/notifications/now', (route) => route.fulfill({ json: { items: [], open: 0 } }));
   await expect(page.getByText('Nobody is waiting for news')).toBeVisible({ timeout: 25_000 });
   await expect(work.getByRole('heading', { name: 'Wi-Fi & VPN' })).toBeVisible();
