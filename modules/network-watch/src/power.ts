@@ -61,7 +61,8 @@ function reading(sensor: Raw, device: Raw, staleMs: number, now: number): Readin
       ? 'unsupported'
       : above(high) || below(low) ? 'critical' : above(highWarn) || below(lowWarn) ? 'warning' : 'ok';
   const direction = above(high) || above(highWarn) ? 'high' : below(low) || below(lowWarn) ? 'low' : undefined;
-  return { value: Number.isFinite(value) ? value : null, state, ...(direction && { direction }), at };
+  const crossed = state === 'critical' ? (above(high) ? high : low) : state === 'warning' ? (above(highWarn) ? highWarn : lowWarn) : null;
+  return { value: Number.isFinite(value) ? value : null, state, ...(direction && { direction }), ...(crossed != null && { limit: crossed }), at };
 }
 
 /** "idf-04pdu-01" and "mdf-bat-07" name their closet; otherwise what LibreNMS says. */

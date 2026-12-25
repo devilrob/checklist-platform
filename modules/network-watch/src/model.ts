@@ -120,6 +120,8 @@ export interface Reading {
   value: number | null;
   state: ReadingState;
   direction?: 'high' | 'low';
+  /** The bound of LibreNMS it went past. */
+  limit?: number;
   at: string | null;
 }
 
@@ -156,12 +158,52 @@ export interface Check {
   power: Power;
 }
 
+/** One thing wrong with a device. Temperatures, and their limits, in degrees Celsius. */
+export interface Issue {
+  what: 'down' | 'stale' | 'availability' | 'battery' | 'temperature' | 'humidity' | 'charge';
+  state: ReadingState;
+  value: number | null;
+  direction?: 'high' | 'low';
+  limit?: number;
+}
+
+/** A device that needs a look. */
+export interface Attention {
+  deviceId: string | null;
+  area: 'network' | 'power';
+  kind: 'switch' | 'firewall' | 'pdu' | 'ups';
+  name: string;
+  ip: string | null;
+  location: string;
+  severity: 'bad' | 'warn';
+  issues: Issue[];
+}
+
+/** A check older than this says nothing about now: they run every 15 minutes. */
+export const OLD_AFTER_MINUTES = 45;
+export const HISTORY_DAYS = 30;
+
+export interface DayProblem extends Attention {
+  /** In how many checks of the day it was seen, the first and the last. */
+  checks: number;
+  from: string;
+  to: string;
+}
+
+/** A day of the company, with the time zone its hours are to be shown in. */
+export interface DayDetail {
+  zone: string;
+  problems: DayProblem[];
+}
+
 export interface DaySummary {
   day: string;
   checks: number;
   attention: number;
   unavailable: number;
   powerProblems: number;
+  /** Checks with some PDU or UPS to look at. */
+  powerChecks: number;
   maxTemperature: number | null;
 }
 
@@ -169,7 +211,10 @@ export interface Overview {
   configured: boolean;
   url: string | null;
   latest: Check | null;
-  days: DaySummary[];
+  /** The last check is too old to say how things are now. */
+  old: boolean;
+  /** `since` is null when it cannot be told; not `known` means at least since then. */
+  attention: (Attention & { since: string | null; known: boolean })[];
 }
 
 export interface Preview {
