@@ -68,13 +68,14 @@ export function NowPage() {
   const navigate = useNavigate();
   const work = useWork();
   const now = useQuery({ queryKey: ['printers', 'now'], queryFn: () => api<Now>('GET', '/api/printers/now'), refetchInterval: 15_000 });
-  const asked = PENDING.find((what) => what === (useSearch({ strict: false }) as { do?: string }).do);
+  const search = useSearch({ strict: false }) as { do?: string };
+  const asked = PENDING.find((what) => what === search.do);
   const { data } = now;
   // Picked once: finishing one list must not jump to the other while its result is being read.
   const [first, setFirst] = useState<Pending | null>(null);
   if (!first && data) { const found = PENDING.find((what) => data[what].total > 0); if (found) setFirst(found); }
   const what = asked ?? first ?? 'printers';
-  const left = data ? data.printers.total + data.person.total : 0;
+  const left = data?.left ?? 0;
   const add = <Link to="/printers/new" className={ACTION_PRIMARY}>{t('printers.new')}</Link>;
   return (
     <Page wide title={t('printers.title')}>

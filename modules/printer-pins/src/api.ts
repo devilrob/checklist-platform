@@ -16,6 +16,7 @@ import {
   markSchema, MASKED_PIN, NOW_LIMIT, type Now, PAGE_SIZE, type Pending, type PrinterUser, regenerateSchema, render, revealSchema, type Selection, selectionSchema, type SendResult,
   type Settings, settingsSchema, type Template, templateSchema, type TrashRow, updateSchema, type UserInput, type UserList,
   type UserUpdate,
+  type ExportRequest, exportSchema,
 } from './pin.js';
 import { departments, printerUsers, sends } from './schema.js';
 import {
@@ -139,8 +140,11 @@ class PeopleController {
         .limit(NOW_LIMIT);
       return { items: await this.shown(rows), total: rows[0]?.total ?? 0 };
     };
-    const [printers, person, [all]] = await Promise.all([waiting('printers'), waiting('person'), this.db.select({ total: count() }).from(printerUsers).where(current(session.orgId))]);
-    return { printers, person, people: all!.total };
+    const [printers, person, [all]] = await Promise.all([
+      waiting('printers'), waiting('person'),
+      this.db.select({ total: count(), left: sql<number>`(count(*) filter (where ${or(pendingFor('printers'), pendingFor('person'))}))::int` }).from(printerUsers).where(current(session.orgId)),
+    ]);
+    return { printers, person, left: all!.left, people: all!.total };
   }
 
   /** Somebody did it in another way. Nothing is sent and no file is made. */
@@ -165,10 +169,9 @@ class PeopleController {
     const about = (event: { target: string; detail: unknown }) => (event.detail as { userIds?: string[] } | null)?.userIds ?? (UUID.test(event.target) ? [event.target] : []);
     let found: SQL | undefined;
     if (text) {
-      const named = await this.db.select({ id: printerUsers.id }).from(printerUsers).where(and(eq(printerUsers.orgId, session.orgId), sql`position(${text} in lower(concat_ws(' ', ${printerUsers.firstName}, ${printerUsers.lastName}, ${printerUsers.email}, ${printerUsers.username}))) > 0`)).limit(500);
-      const ids = named.map((row) => row.id);
-      const inFile = sql`exists (select 1 from jsonb_array_elements_text(case when jsonb_typeof(${auditEvents.detail}->'userIds') = 'array' then ${auditEvents.detail}->'userIds' else '[]'::jsonb end) as person where ${ids.length ? sql`person in ${ids}` : sql`false`})`;
-      found = or(sql`position(${text} in lower(${auditEvents.actor})) > 0`, ids.length ? inArray(auditEvents.target, ids) : undefined, inFile);
+      const named = this.db.select({ id: sql<string>`${printerUsers.id}::text` }).from(printerUsers).where(and(eq(printerUsers.orgId, session.orgId), sql`position(${text} in lower(concat_ws(' ', ${printerUsers.firstName}, ${printerUsers.lastName}, ${printerUsers.email}, ${printerUsers.username}))) > 0`));
+      const inFile = sql`exists (select 1 from jsonb_array_elements_text(case when jsonb_typeof(${auditEvents.detail}->'userIds') = 'array' then ${auditEvents.detail}->'userIds' else '[]'::jsonb end) as person where person in ${named})`;
+      found = or(sql`position(${text} in lower(${auditEvents.actor})) > 0`, inArray(auditEvents.target, named), inFile);
     }
     const where = and(eq(auditEvents.orgId, session.orgId), inArray(auditEvents.action, [...actions]), found);
     const [[all], events] = await Promise.all([
@@ -441,12 +444,12 @@ class PeopleController {
   @Post('export')
   @Permission('printers.manage')
   async export(
-    @Body(new Validate(selectionSchema)) selection: Selection,
+    @Body(new Validate(exportSchema)) wanted: ExportRequest,
     @Session() session: CurrentSession,
     @RequestId() requestId: string,
     @Res() reply: Reply,
   ) {
-    const rows = await this.selected(session.orgId, selection);
+    const rows = await this.selected(session.orgId, 'again' in wanted ? { ids: await this.exportedIn(session.orgId, wanted.again) } : wanted);
     // Inactive people are not loaded into the printers.
     const active = rows.filter((row) => row.status === 'active');
     if (!active.length) throw bad('every_selected_inactive');
@@ -543,6 +546,14 @@ class PeopleController {
   private async find(orgId: string, id: string) {
     const [row] = await this.db.select({ id: printerUsers.id }).from(printerUsers).where(and(eq(printerUsers.id, id), current(orgId)));
     if (!row) throw notFound();
+  }
+
+  /** The people of a file made before, from the record that was kept of it. */
+  private async exportedIn(orgId: string, requestId: string): Promise<string[]> {
+    const [event] = await this.db.select({ detail: auditEvents.detail }).from(auditEvents)
+      .where(and(eq(auditEvents.orgId, orgId), eq(auditEvents.action, 'printer.users.exported'), eq(auditEvents.requestId, requestId)));
+    if (!event) throw bad('nothing_selected');
+    return (event.detail as { userIds: string[] }).userIds;
   }
 
   private async selected(orgId: string, selection: Selection) {
