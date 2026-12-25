@@ -191,6 +191,56 @@ function addDay(day: string, amount = 1) {
   return date.toISOString().slice(0, 10);
 }
 
+describe('what there is to inspect today', () => {
+  it('says how each closet stands, and shows a draft only to whoever wrote it', async () => {
+    await sql('delete from inspections_drafts');
+    await sql('update inspections_closets set active = false');
+    await clear();
+    await settings();
+    const a = await makeCloset('T-A', { priority: 1, floor: '3' });
+    const b = await makeCloset('T-B', { priority: 2 });
+    const off = await makeCloset('T-C', { active: false });
+    const read = async (client: Client) => (await client.call('GET', '/api/inspections/today')).body;
+    const of = async (client: Client, closet: { id: string }) => (await read(client)).closets.find((entry: { id: string }) => entry.id === closet.id);
+    expect(await of(viewer, a)).toMatchObject({ code: 'T-A', floor: '3', due: true, daysSince: null, sent: null, draft: null });
+    expect(await of(viewer, b)).toMatchObject({ due: false });
+    expect(await of(viewer, off)).toBeUndefined();
+    expect(await read(viewer)).toMatchObject({ today: today(), late: false, next: { date: addDay(today()), codes: ['T-B'] } });
+
+    // The one that has waited longest goes first, whatever its code says.
+    await settings({ perDay: 2 });
+    await admin.call('PUT', `/api/inspections/closets/${b.id}`, { code: 'T-B', location: '', floor: '', days: [], priority: 0, active: true });
+    expect(await of(viewer, b)).toMatchObject({ due: true, turn: 0 });
+    expect(await of(viewer, a)).toMatchObject({ due: true, turn: 1 });
+    await admin.call('PUT', `/api/inspections/closets/${b.id}`, { code: 'T-B', location: '', floor: '', days: [], priority: 2, active: true });
+    await settings();
+    expect(await of(viewer, b)).toMatchObject({ due: false, turn: null });
+
+    // Opening it and answering nothing is not a draft; a note is.
+    const save = (changes: object) => operator.call('PUT', `/api/inspections/closets/${b.id}/draft`, { answers: [], notes: '', fileIds: [], ...changes });
+    await save({});
+    expect((await of(operator, b)).draft).toBeNull();
+    await save({ notes: 'Door stuck' });
+    expect((await of(operator, b)).draft).toMatchObject({ answered: 0 });
+    const field = await makeField('Today door');
+    await save({ answers: [pick(field, 'Good')] });
+    expect((await of(operator, b)).draft).toMatchObject({ answered: 1 });
+    expect((await of(admin, b)).draft).toBeNull();
+
+    const id = (await send(operator, a, [])).body.id;
+    expect(await of(viewer, a)).toMatchObject({ due: false, daysSince: 0, sent: { id } });
+    // The list says what was answered without opening it.
+    expect((await viewer.call('GET', '/api/inspections/inspections')).body.items[0].answers).toEqual([expect.objectContaining({ name: 'Shared default', label: 'Good' })]);
+
+    // Late from the minute after the time and its margin.
+    await settings({ dueTime: '00:00' });
+    if (new Date().toISOString().slice(11, 16) !== '00:00') expect((await read(viewer)).late).toBe(true);
+    await settings();
+    await sql('delete from inspections_drafts');
+    await admin.call('PUT', `/api/inspections/fields/${field.id}`, { ...fieldBody('Today door'), active: false });
+  });
+});
+
 describe('readings', () => {
   it('matches a closet to its devices whatever the spelling', () => {
     expect(closetKey('IDF 4')).toBe(closetKey('idf-04'));
@@ -233,7 +283,7 @@ describe('readings', () => {
     const closets = (await viewer.call('GET', '/api/inspections/closets')).body as { id: string; code: string }[];
     const idf04 = closets.find((closet) => closet.code === 'IDF04')!;
     const normal = await send(operator, idf04, [pick(temperature, 'Normal')]);
-    expect((await detail(normal.body.id)).answers[0]).toMatchObject({ name: 'Temperature', label: 'Normal', reading: 71.6, overridden: false });
+    expect((await detail(normal.body.id)).answers[0]).toMatchObject({ name: 'Temperature', label: 'Normal', kind: 'temperature', reading: 71.6, overridden: false });
     expect((await detail(normal.body.id)).environment).toMatchObject({ temperatureF: 71.6, devices: ['idf-04pdu-01', 'idf04-ups'] });
     const hot = await send(operator, idf04, [pick(temperature, 'Hot')], { confirmRepeat: true });
     expect((await detail(hot.body.id)).answers[0]).toMatchObject({ label: 'Hot', overridden: true });

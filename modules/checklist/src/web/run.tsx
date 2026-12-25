@@ -1,4 +1,4 @@
-import { api, ApiError, Button, Icon, type IconName, Notice, StepItem, StepList, type StepState, TextArea, upload, WITH_PANEL } from '@platform/ui';
+import { api, ApiError, Button, FileButton, Icon, type IconName, Notice, StepItem, StepList, type StepState, TextArea, upload, WITH_PANEL } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
@@ -108,7 +108,6 @@ export function Runner({ template, badge }: { template: Template; badge: ReactNo
   const [confirming, setConfirming] = useState(false);
   const [uploadError, setUploadError] = useState<unknown>(null);
   const [uploading, setUploading] = useState(false);
-  const picker = useRef<HTMLInputElement>(null);
 
   // The draft arrives once; from then on what is on the screen is what counts.
   useEffect(() => {
@@ -195,12 +194,11 @@ export function Runner({ template, badge }: { template: Template; badge: ReactNo
     },
   });
 
-  const attach = async (list: FileList | null) => {
-    if (!list?.length) return;
+  const attach = async (list: File[]) => {
     setUploading(true);
     setUploadError(null);
     try {
-      for (const file of Array.from(list)) {
+      for (const file of list) {
         const stored = await upload<UploadedFile>('/api/checklist/files', file);
         touched.current = true;
         setFiles((current) => [...current, stored]);
@@ -209,7 +207,6 @@ export function Runner({ template, badge }: { template: Template; badge: ReactNo
       setUploadError(error);
     } finally {
       setUploading(false);
-      if (picker.current) picker.current.value = '';
     }
   };
   const detach = (id: string) => {
@@ -272,10 +269,7 @@ export function Runner({ template, badge }: { template: Template; badge: ReactNo
                 ))}
               </ul>
             )}
-            <label className="cursor-pointer rounded-md border border-slate-400 bg-white px-3 py-2 text-sm font-medium focus-within:outline-2 dark:border-slate-600 dark:bg-slate-900">
-              {t('checklist.addEvidence')}
-              <input ref={picker} type="file" multiple className="sr-only" disabled={!loaded || uploading || send.isPending} onChange={(event) => void attach(event.target.files)} />
-            </label>
+            <FileButton label={t('checklist.addEvidence')} multiple disabled={!loaded || uploading || send.isPending} onFiles={(list) => void attach(list)} />
             {uploading && <p>{t('checklist.uploading')}</p>}
             <Problem error={uploadError} />
           </StepItem>

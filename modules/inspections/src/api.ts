@@ -14,10 +14,10 @@ import { manifest } from './manifest.js';
 import {
   type Answer, type Closet, type ClosetInput, closetSchema, type Compliance, csvCell, type Range, type Summary, type DayState, type Draft, type DraftInput, draftSchema,
   type Field, type FieldInput, fieldSchema, type InspectionDetail, type InspectionInput, type InspectionList, type InspectionRow, inspectionSchema,
-  MAX_UPLOAD_BYTES_PER_PERSON, MAX_UPLOADS_PER_PERSON, PAGE_SIZE, type PlanDay, refusal, type Settings, settingsSchema, SETTINGS_KEY, type UploadedFile, valueFor,
+  MAX_UPLOAD_BYTES_PER_PERSON, MAX_UPLOADS_PER_PERSON, PAGE_SIZE, type PlanDay, refusal, type Settings, settingsSchema, SETTINGS_KEY, type Today, type UploadedFile, valueFor,
 } from './model.js';
 import { loadPlan } from './plan.js';
-import { addDays, dayOf, daysBetween, daysOfMonth } from './schedule.js';
+import { addDays, dayOf, daysBetween, daysOfMonth, minutesOf } from './schedule.js';
 import { closets, drafts, fields, fieldValues, files, inspections } from './schema.js';
 import { readSettings, zoneOf } from './store.js';
 
@@ -172,6 +172,44 @@ class InspectionsController {
     }));
   }
 
+  /** What there is to inspect today, for the first screen. Nobody sees another person's draft here. */
+  @Get('today')
+  @Permission('inspections.read')
+  async today(@Session() session: CurrentSession): Promise<Today> {
+    const now = new Date();
+    const zone = await zoneOf(this.db, session.orgId);
+    const today = dayOf(now, zone);
+    const settings = await readSettings(this.db, session.orgId);
+    const { days } = await loadPlan(this.db, session.orgId, zone, today, addDays(today, 7), settings.perDay);
+    const due = days[0]?.proposals.map((closet) => closet.id) ?? [];
+    const next = days.slice(1).find((day) => day.proposals.length);
+    const active = await this.db.select().from(closets).where(and(eq(closets.orgId, session.orgId), eq(closets.active, true))).orderBy(asc(sql`lower(${closets.code})`));
+    const last = await this.db.select({ closetId: inspections.closetId, day: sql<string>`max(${inspections.localDate})::text` })
+      .from(inspections).where(eq(inspections.orgId, session.orgId)).groupBy(inspections.closetId);
+    const made = await this.db.select({ id: inspections.id, closetId: inspections.closetId, inspector: inspections.inspector, at: inspections.at })
+      .from(inspections).where(and(eq(inspections.orgId, session.orgId), eq(inspections.localDate, today))).orderBy(desc(inspections.at));
+    const own = await this.db.select().from(drafts).where(and(eq(drafts.orgId, session.orgId), eq(drafts.userId, session.userId)));
+    const points = (await this.loadFields(session.orgId)).filter((field) => field.active);
+    const [hours = 0, minutes = 0] = (settings.dueTime ?? '').split(':').map(Number);
+    return {
+      today,
+      late: settings.dueTime !== null && minutesOf(now, zone) > hours * 60 + minutes + settings.graceMinutes,
+      next: next ? { date: next.date, codes: next.proposals.map((closet) => closet.code) } : null,
+      closets: active.map((closet) => {
+        const seen = last.find((entry) => entry.closetId === closet.id)?.day;
+        const sent = made.find((entry) => entry.closetId === closet.id);
+        const draft = own.find((entry) => entry.closetId === closet.id);
+        return {
+          id: closet.id, code: closet.code, location: closet.location, floor: closet.floor,
+          daysSince: seen ? daysBetween(seen, today) : null, due: due.includes(closet.id), turn: due.includes(closet.id) ? due.indexOf(closet.id) : null,
+          sent: sent ? { id: sent.id, inspector: sent.inspector, at: sent.at.toISOString() } : null,
+          draft: draft && (draft.answers.length || draft.notes.trim() || draft.fileIds.length)
+            ? { answered: points.filter((field) => draft.answers.some((answer) => answer.fieldId === field.id && field.values.some((value) => value.id === answer.valueId))).length, total: points.length } : null,
+        };
+      }),
+    };
+  }
+
   @Get('config')
   @Permission('inspections.read')
   async config(@Session() session: CurrentSession) {
@@ -317,7 +355,7 @@ class InspectionsController {
       const measured = field.reading ? reading[field.reading] : undefined;
       return {
         fieldId: field.id, name: field.name, label: value.label, color: value.color,
-        ...(field.reading && { reading: measured, overridden: measured !== null && measured !== undefined && valueFor(field, measured)?.id !== value.id }),
+        ...(field.reading && { kind: field.reading, reading: measured, overridden: measured !== null && measured !== undefined && valueFor(field, measured)?.id !== value.id }),
       };
     });
     const [account] = await this.db.select({ name: users.displayName }).from(users).where(eq(users.id, session.userId));
@@ -580,6 +618,7 @@ class InspectionsController {
     return {
       id: row.id, at: row.at.toISOString(), localDate: row.localDate, closetCode: row.closetCode, closetLocation: row.closetLocation, inspector: row.inspector,
       reportStatus: row.reportStatus, emailStatus: row.emailStatus, imported: row.imported, photos,
+      answers: row.answers.map(({ name, label, color }) => ({ name, label, color })),
     };
   }
 

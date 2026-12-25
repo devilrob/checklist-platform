@@ -35,6 +35,6 @@ describe('audit action words', () => {
     expect(actionText('notifications.link.revoked', instance.t)).toBe('Avisos de TI: enlace revocado');
     expect(actionText('provisioning.cloud.applied', instance.t)).toBe('Alta de usuarios: cambio en Microsoft 365 aplicado');
     expect(actionText('permission.denied', instance.t)).toBe('Permisos: denegado');
-    expect(actionText('inspections.submitted', instance.t)).toBe('Inspección de armarios: respuestas enviadas');
+    expect(actionText('inspections.submitted', instance.t)).toBe('Inspecciones de closets: respuestas enviadas');
   });
 });
