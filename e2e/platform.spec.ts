@@ -142,10 +142,24 @@ test('a printer PIN from creation to the HP file', async ({ page }) => {
   await panel.getByRole('button', { name: 'Save' }).click();
   await expect(panel.getByText('they need it again')).toBeVisible();
   await expect(page.getByRole('row', { name: /Alex Sample/ })).toContainText('Not in the printers');
+  // Saving drew the form again, and the panel still closes with the keyboard.
   await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
   await page.getByRole('button', { name: 'Without their PIN' }).click();
   await expect(page.getByText('Nobody matches.')).toBeVisible();
   await page.getByRole('button', { name: 'All', exact: true }).click();
+
+  // An email on its way is asked about again until it is known how it went.
+  let asked = 0;
+  await page.route(/api\/printers\/users\/[0-9a-f-]{36}$/, async (route) => {
+    const response = await route.fetch();
+    asked += 1;
+    await route.fulfill({ response, json: { ...await response.json() as object, ...(asked === 1 ? { toldAt: null, mail: 'sending' } : { toldAt: null, mail: 'failed', mailError: '550 no such mailbox' }) } });
+  });
+  await page.getByRole('button', { name: 'Alex Sample' }).click();
+  await expect(panel.getByText('550 no such mailbox')).toBeVisible({ timeout: 15_000 });
+  await page.unrouteAll();
+  await page.keyboard.press('Escape');
 
   // Several at once, the trash and back.
   await page.getByLabel('Select Alex Sample').check();

@@ -8,7 +8,7 @@ import { FileButton, MarkButton, Outcome, SendButton, useWork } from './do.js';
 import { Changed, useEvent } from './history.js';
 
 export type StoredPerson = PrinterUser & { history: HistoryRow[] };
-export const usePerson = (id: string) => useQuery({ queryKey: ['printers', 'user', id], queryFn: () => api<StoredPerson>('GET', `/api/printers/users/${id}`) });
+export const usePerson = (id: string) => useQuery({ queryKey: ['printers', 'user', id], queryFn: () => api<StoredPerson>('GET', `/api/printers/users/${id}`), refetchInterval: (query) => (query.state.data?.mail === 'sending' ? 3_000 : false) });
 
 /** A PIN that was asked for goes away by itself. */
 const SHOWN_FOR = 30_000;

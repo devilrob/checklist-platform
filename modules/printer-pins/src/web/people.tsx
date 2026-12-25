@@ -81,7 +81,7 @@ export function PeoplePage() {
   const typed: Filters = { ...(search.q?.trim() && { q: search.q.trim() }), ...(search.domain && { domain: search.domain }), ...(search.departmentId && { departmentId: search.departmentId }), ...VIEWS[view] };
   const filters = useSettled(typed, 250);
   const query = new URLSearchParams({ ...(filters as Record<string, string>), page: String(page - 1) }).toString();
-  const list = useQuery({ queryKey: ['printers', 'list', query], queryFn: () => api<UserList>('GET', `/api/printers/users?${query}`), placeholderData: keepPreviousData });
+  const list = useQuery({ queryKey: ['printers', 'list', query], queryFn: () => api<UserList>('GET', `/api/printers/users?${query}`), placeholderData: keepPreviousData, refetchInterval: (query) => (query.state.data?.items.some((user) => user.mail === 'sending') ? 5_000 : false) });
   const { data } = list;
   const items = data?.items ?? [];
   const pageIds = items.map((item) => item.id);

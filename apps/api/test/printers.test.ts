@@ -399,6 +399,22 @@ describe('import from V7', () => {
     expect(await pinOf(solo.id)).not.toBe('AB12');
   });
 
+  it('asks for the printers again when V7 changed what is in the file, and for the person only with another PIN', async () => {
+    const id = (await find('newhire')).id as string;
+    const done = async () => { const { loadedAt, toldAt } = (await admin.call('GET', `/api/printers/users/${id}`)).body; return [loadedAt !== null, toldAt !== null]; };
+    const again = async (changes: string) => { v7(`update printer_hp_users set ${changes} where id = 3`); await run(true); return done(); };
+    await admin.download('/api/printers/export', { ids: [id] });
+    await admin.call('POST', '/api/printers/bulk/mark', { selection: { ids: [id] }, what: 'person' });
+    expect(await again("notes = 'First floor'")).toEqual([true, true]);
+    expect(await again("last_name = 'Hired'")).toEqual([false, true]);
+    expect(await again("last_exported_at = '2026-01-02 10:00:00', last_emailed_at = '2026-01-02 10:00:00'")).toEqual([true, true]);
+    // The dates of V7 are the ones already known, so they are about the earlier data.
+    expect(await again("last_name = 'Hire'")).toEqual([false, true]);
+    expect(await again("notes = 'Second floor'")).toEqual([false, true]);
+    expect(await again("pin_code = '54321'")).toEqual([false, false]);
+    expect(await again("last_exported_at = '2026-01-03 10:00:00', last_emailed_at = '2026-01-03 10:00:00'")).toEqual([true, true]);
+  });
+
   it('filters by domain whatever case V7 wrote it in', async () => {
     const hire = await find('newhire');
     await sql("update printer_users set domain = 'Example.ORG' where id = $1", [hire.id]);

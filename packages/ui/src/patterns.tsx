@@ -98,6 +98,12 @@ export const WITH_PANEL = 'grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24
 export function SidePanel({ label, icon, title, subtitle, close, onClose, children }: { label: string; icon?: IconName; title: string; subtitle?: string; close: string; onClose: () => void; children: ReactNode }) {
   const panel = useRef<HTMLElement>(null);
   useEffect(() => { panel.current?.focus({ preventScroll: true }); panel.current?.scrollIntoView({ block: 'nearest' }); }, []);
+  // Saving can take away the field or the button that had the focus, and then the key no longer goes through the panel.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && event.target === document.body) onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
   return (
     <aside
       ref={panel} tabIndex={-1} aria-label={label} onKeyDown={(event) => { if (event.key === 'Escape') onClose(); }}
