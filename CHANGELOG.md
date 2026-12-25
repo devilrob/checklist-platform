@@ -3,6 +3,22 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.26
+
+Printer PINs is easier to follow, with the same look as the other modules.
+
+- **Now.** Who the printers do not know yet, and who does not have their PIN yet, with one button for all of them. After downloading the file for HP it says what to do with it. If it was done in another way, press *It is already done*.
+- **Add person in two steps.** The PIN is made on its own, and a new department can be written right there. Without a mail server the person is created all the same, and stays in *Now* to be told.
+- **People.** Pressing a name opens it beside the list: the PIN, the printers, the person, their data and their history. A PIN on the screen hides after half a minute.
+- **History.** Everything that was done, with search by person or by who did it, and the trash.
+- **Settings.** The email is drawn while you write it, and a word in braces that means nothing is named before it is used.
+- **Home** shows how many people are left to finish.
+- **Fixed in every module.** The side menu keeps the module marked on its inner pages, and Escape closes the panel beside a list also after saving.
+
+PINs, usernames, settings and the columns of the file for HP stay as they were. After a new PIN both steps are asked for again; after a change of name, address or domain, only the printers are.
+
+Careful: after updating, *Now* and Home may show many people. Who was never emailed or never in a file made here counts as left to do. If they already use their PIN, choose them and press *It is already done*: nothing is sent.
+
 ## 8.0.0-rc.25
 
 User provisioning is easier to follow, with the same look as the other modules.
