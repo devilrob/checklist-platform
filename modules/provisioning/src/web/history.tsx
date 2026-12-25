@@ -157,8 +157,8 @@ export function HistoryPage({ me }: { me: Me }) {
   const raw = useSearch({ strict: false }) as Record<string, unknown>;
   const filters = Object.fromEntries(Object.entries(raw).map(([key, value]) => [key, String(value)])) as Filters;
   const go = (search: Filters) => void navigate({ to: '/provisioning/history', search: Object.fromEntries(Object.entries(search).filter(([, value]) => value)) as never, replace: true });
-  const views = (['requests', me.permissions.includes('provisioning.review') && 'changes', me.permissions.includes('provisioning.manage') && 'activity'] as const).filter((entry) => entry !== false);
-  const view = views.find((entry) => entry === filters.view) ?? 'requests';
+  const views = ([me.permissions.includes('provisioning.read') && 'requests', me.permissions.includes('provisioning.review') && 'changes', me.permissions.includes('provisioning.manage') && 'activity'] as const).filter((entry) => entry !== false);
+  const view = views.find((entry) => entry === filters.view) ?? views[0]!;
   const Part = PARTS[view];
   return (
     <Page wide title={t('provisioning.title')}>

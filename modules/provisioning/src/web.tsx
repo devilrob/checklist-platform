@@ -16,7 +16,7 @@ export const pages = [
   { path: '/provisioning', render: (me: Me) => <NowPage me={me} /> },
   { path: '/provisioning/new', needs: 'provisioning.create', render: (me: Me) => <NewPage me={me} /> },
   { path: '/provisioning/membership', needs: 'provisioning.review', render: (me: Me) => <MembershipPage me={me} /> },
-  { path: '/provisioning/history', render: (me: Me) => <HistoryPage me={me} /> },
+  { path: '/provisioning/history', needs: ['provisioning.read', 'provisioning.review'], render: (me: Me) => <HistoryPage me={me} /> },
   { path: '/provisioning/settings', needs: 'provisioning.manage', render: (me: Me) => <SettingsPage me={me} /> },
   { path: '/provisioning/$id', render: (me: Me) => <DetailPage me={me} /> },
 ];

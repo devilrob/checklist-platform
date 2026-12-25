@@ -4,7 +4,7 @@ import { type CurrentSession, DB, JOBS, Permission, RequestId, RequiresModule, S
 import { type Db, secrets as secretRows } from '@platform/db';
 import { cnFromDn, type Directory, DirectoryError, type DirectoryUser, generatePassword, parentDn } from '@platform/directory';
 import { type Jobs, LONG_JOB, MODULE_JOB } from '@platform/jobs';
-import { and, count, desc, eq, gt, inArray, type SQL, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gt, inArray, notInArray, type SQL, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -442,16 +442,22 @@ class ProvisioningController {
   }
 
   /** Each request with what is still to do for it and what asks for a look. */
+  /** Attempts that failed and whose person was asked for again later. */
+  private replaced(orgId: string) {
+    const later = alias(requests, 'later');
+    return this.db.select({ id: requests.id }).from(requests).innerJoin(later, and(
+      eq(later.orgId, requests.orgId), sql`lower(${later.sam}) = lower(${requests.sam})`, gt(later.createdAt, requests.createdAt), eq(later.simulated, false), sql`${later.status} <> 'failed'`,
+    )).where(and(eq(requests.orgId, orgId), eq(requests.status, 'failed')));
+  }
+
   private async withAttention(orgId: string, rows: (typeof requests.$inferSelect)[]): Promise<RequestRow[]> {
     if (!rows.length) return [];
     const ids = rows.map((row) => row.id);
     const live = (await readSettings(this.db, orgId)).mode === 'live';
     const todo = await this.db.select({ id: tasks.requestId, status: tasks.status, updatedAt: tasks.updatedAt }).from(tasks)
       .where(and(eq(tasks.orgId, orgId), inArray(tasks.requestId, ids), inArray(tasks.status, ['waiting', 'applying', 'failed'])));
-    const later = alias(requests, 'later');
-    const replaced = new Set((await this.db.select({ id: requests.id }).from(requests).innerJoin(later, and(
-      eq(later.orgId, requests.orgId), sql`lower(${later.sam}) = lower(${requests.sam})`, gt(later.createdAt, requests.createdAt), eq(later.simulated, false), sql`${later.status} <> 'failed'`,
-    )).where(and(eq(requests.orgId, orgId), inArray(requests.id, ids), eq(requests.status, 'failed')))).map((entry) => entry.id));
+    const again = this.replaced(orgId).as('again');
+    const replaced = new Set((await this.db.select({ id: again.id }).from(again).where(inArray(again.id, ids))).map((entry) => entry.id));
     const kept = new Set((await this.db.select({ key: secretRows.key }).from(secretRows).where(and(eq(secretRows.orgId, orgId), inArray(secretRows.key, ids.map(passwordSecret))))).map((entry) => entry.key));
     return Promise.all(rows.map(async (row) => {
       const mine = todo.filter((task) => task.id === row.id);
@@ -476,7 +482,7 @@ class ProvisioningController {
     const found = await Promise.all([
       pick(eq(requests.status, 'creating')),
       pick(and(real, having(['waiting', 'applying']))),
-      pick(and(real, gt(requests.createdAt, since), inArray(requests.status, ['failed', 'partial']), sql`${requests.settledAt} is null`)),
+      pick(and(real, gt(requests.createdAt, since), inArray(requests.status, ['failed', 'partial']), sql`${requests.settledAt} is null`, notInArray(requests.id, this.replaced(session.orgId)))),
       // By when the group failed, not by when the person was asked for: an old one tried again can fail today.
       pick(and(real, having(['failed'], and(gt(tasks.updatedAt, since), sql`(${requests.settledAt} is null or ${tasks.updatedAt} > ${requests.settledAt})`)))),
       pick(and(real, inArray(requests.status, ['created', 'partial']), sql`${PASSWORD_PREFIX} || ${requests.id}::text in ${kept}`)),

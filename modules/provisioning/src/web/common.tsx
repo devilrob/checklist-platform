@@ -46,7 +46,7 @@ export function useWhen(): (value: string | null) => string {
 export function Tabs({ permissions, current }: { permissions: string[]; current: string }) {
   const { t } = useTranslation();
   const tabs = [
-    { to: '/provisioning', label: t('provisioning.now') },
+    permissions.includes('provisioning.read') && { to: '/provisioning', label: t('provisioning.now') },
     permissions.includes('provisioning.create') && { to: '/provisioning/new', label: t('provisioning.new') },
     permissions.includes('provisioning.review') && { to: '/provisioning/membership', label: t('provisioning.membership') },
     { to: '/provisioning/history', label: t('provisioning.history') },
@@ -79,13 +79,12 @@ export interface Person { sam: string; upn: string; displayName: string; departm
 export function PersonSearch({ path, label, onPick }: { path: string; label: string; onPick: (person: Person) => void }) {
   const { t } = useTranslation();
   const [text, setText] = useState('');
-  const find = useMutation({
-    mutationFn: () => api<{ items: Person[]; truncated: boolean }>('GET', `${path}?q=${encodeURIComponent(text.trim())}`),
-    onSuccess: ({ items }) => { if (items.length === 1) onPick(items[0]!); },
-  });
+  const find = useMutation({ mutationFn: () => api<{ items: Person[]; truncated: boolean }>('GET', `${path}?q=${encodeURIComponent(text.trim())}`) });
+  // Given to this one search: an answer that arrives after the text changed picks nobody.
+  const search = () => find.mutate(undefined, { onSuccess: ({ items }) => { if (items.length === 1) onPick(items[0]!); } });
   return (
     <div className="space-y-3">
-      <form role="search" className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); if (text.trim().length >= 2) find.mutate(); }}>
+      <form role="search" className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); if (text.trim().length >= 2) search(); }}>
         <div className="min-w-0 flex-1 sm:max-w-md"><Field label={label} type="search" placeholder={t('provisioning.personHint')} maxLength={100} value={text} onChange={(event) => { setText(event.target.value); find.reset(); }} /></div>
         <Button type="submit" variant="secondary" busy={find.isPending} disabled={text.trim().length < 2}>{t('provisioning.search')}</Button>
       </form>
