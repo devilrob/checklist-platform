@@ -6,18 +6,19 @@ import { type Jobs, MODULE_JOB } from '@platform/jobs';
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, like, not, or, type SQL, sql } from 'drizzle-orm';
 import { createHash, randomBytes } from 'node:crypto';
 import { z } from 'zod';
+import { attentionOf, type LastEmail } from './attention.js';
 import { DEFAULT_TEMPLATES } from './defaults.js';
 import { statusLink } from './job.js';
 import { manifest } from './manifest.js';
 import {
-  CONTENT_VARIABLES, type EmailRow, FINISHED, INITIAL_STATUS, type IncidentDetail, type IncidentInput, type IncidentList, incidentSchema, type IncidentRow, type IncidentType, isLive,
-  PAGE_SIZE, type PreviewInput, previewSchema, SETTINGS_KEY, type Settings, settingsSchema, SPECS, statusRefusal, type Template, type TemplateInput, templateSchema, TYPES, type UpdateInput, type UpdateRow,
+  CONTENT_VARIABLES, type EmailRow, FINISHED, INITIAL_STATUS, type IncidentDetail, type IncidentInput, type IncidentList, incidentSchema, type IncidentRow, type IncidentType, isLive, MAIL_PROBLEM_DAYS,
+  type NowRow, PAGE_SIZE, type PreviewInput, previewSchema, SETTINGS_KEY, type Settings, settingsSchema, SPECS, statusRefusal, type Template, type TemplateInput, templateSchema, TYPES, type UpdateInput, type UpdateRow,
   updateSchema, variablesOf,
 } from './model.js';
 import { PublicController } from './public.js';
 import { missingFields, render, sanitizeHtml, templateRefusal, toInstant } from './render.js';
 import { emails, incidents, templates, updates } from './schema.js';
-import { organizationName, readSettings, zoneOf } from './store.js';
+import { mailReady, organizationName, readSettings, zoneOf } from './store.js';
 
 export { manifest } from './manifest.js';
 export { migrations } from './migrations.js';
@@ -27,6 +28,8 @@ const isUnique = (error: unknown) => (error as { code?: string })?.code === '235
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const PREFIX: Record<IncidentType, string> = { outage: 'INC', maintenance: 'MNT', general: 'GEN', dlp: 'DLP' };
 const MAX_SCHEDULE_DAYS = 366;
+/** Nobody works through more open notices than this; the screen says how many there are. */
+const NOW_LIMIT = 100;
 
 const toTemplate = (row: typeof templates.$inferSelect): Template => ({ id: row.id, name: row.name, type: row.type, subject: row.subject, html: row.html, isDefault: row.isDefault, version: row.version, updatedAt: row.updatedAt.toISOString() });
 const titleOf = (fields: Record<string, string>) => fields.services || fields.title || fields.email_subject || '';
@@ -169,6 +172,7 @@ class NotificationsController {
       zone: await zoneOf(this.db, session.orgId),
       defaults: { to: settings.to, cc: settings.cc, bcc: settings.bcc },
       publicUrlSet: Boolean(settings.publicBaseUrl),
+      mailReady: await mailReady(this.db, session.orgId),
       variables: Object.fromEntries(TYPES.map((type) => [type, variablesOf(type)])),
       required: CONTENT_VARIABLES,
       specs: SPECS,
@@ -321,7 +325,8 @@ class NotificationsController {
         return { id: input.id, number, replay: false, scheduled };
       });
       await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'notifications.sent', target: input.id, detail: { number: result.number, type: input.type, scheduled }, requestId });
-      if (!scheduled) await this.jobs.send(MODULE_JOB, { moduleId: manifest.id, orgId: session.orgId, data: { emailId }, requestId }).catch(() => undefined);
+      // A scheduled one leaves at its time; if the queue loses it, the round of every quarter hour sends it.
+      await this.jobs.send(MODULE_JOB, { moduleId: manifest.id, orgId: session.orgId, data: { emailId }, requestId }, scheduled ? new Date(dueAt.getTime() + 1000) : undefined).catch(() => undefined);
       return result;
     } catch (error) {
       if (isUnique(error)) {
@@ -456,8 +461,14 @@ class NotificationsController {
     @Session() session: CurrentSession,
     @RequestId() requestId: string,
   ) {
-    const rows = await this.db.update(incidents).set({ archivedAt: new Date(), archivedBy: session.email, archiveReason: body.reason })
-      .where(and(eq(incidents.orgId, session.orgId), inArray(incidents.id, body.ids), isNull(incidents.archivedAt))).returning({ id: incidents.id });
+    const rows = await this.db.transaction(async (tx) => {
+      const archived = await tx.update(incidents).set({ archivedAt: new Date(), archivedBy: session.email, archiveReason: body.reason })
+        .where(and(eq(incidents.orgId, session.orgId), inArray(incidents.id, body.ids), isNull(incidents.archivedAt))).returning({ id: incidents.id });
+      // What was scheduled for later no longer goes out; what is leaving now does.
+      if (archived.length) await tx.update(emails).set({ status: 'cancelled' })
+        .where(and(eq(emails.orgId, session.orgId), inArray(emails.incidentId, archived.map((row) => row.id)), eq(emails.status, 'pending'), eq(emails.scheduled, true), gt(emails.dueAt, new Date(Date.now() + 2000))));
+      return archived;
+    });
     // One entry per notification, so that each one's own history shows who archived it and why.
     for (const row of rows) await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'notifications.archived', target: row.id, detail: { reason: body.reason }, requestId });
     return { archived: rows.length };
@@ -473,6 +484,47 @@ class NotificationsController {
   }
 
   // ---- Lists ----
+
+  /** What each notice needs to say whether it asks for a look: its last email and the last thing said to everyone. */
+  private async withAttention(orgId: string, rows: (typeof incidents.$inferSelect)[]): Promise<NowRow[]> {
+    if (!rows.length) return [];
+    const ids = rows.map((row) => row.id);
+    const latest = await this.db.selectDistinctOn([emails.incidentId], { incidentId: emails.incidentId, status: emails.status, rejected: emails.rejected, attemptedAt: emails.attemptedAt, scheduled: emails.scheduled, dueAt: emails.dueAt }).from(emails)
+      .where(and(inArray(emails.incidentId, ids), eq(emails.orgId, orgId))).orderBy(emails.incidentId, desc(emails.createdAt));
+    const firsts = await this.db.select({ incidentId: emails.incidentId, dueAt: emails.dueAt }).from(emails)
+      .where(and(inArray(emails.incidentId, ids), eq(emails.orgId, orgId), eq(emails.kind, 'initial'), eq(emails.status, 'pending'), eq(emails.scheduled, true)));
+    const news = await this.db.selectDistinctOn([updates.incidentId], { incidentId: updates.incidentId, at: updates.createdAt }).from(updates)
+      .where(and(inArray(updates.incidentId, ids), eq(updates.orgId, orgId), eq(updates.visibility, 'public'))).orderBy(updates.incidentId, desc(updates.createdAt));
+    return rows.map((row) => {
+      const mail = latest.find((entry) => entry.incidentId === row.id);
+      const first = firsts.find((entry) => entry.incidentId === row.id);
+      const lastNews = news.find((entry) => entry.incidentId === row.id)?.at ?? row.createdAt;
+      return {
+        id: row.id, number: row.number, type: row.type, status: row.status, title: titleOf(row.fields), at: row.createdAt.toISOString(), createdByName: row.createdByName,
+        archived: Boolean(row.archivedAt), imported: row.imported, email: mail?.status ?? null, scheduledFor: first?.dueAt.toISOString() ?? null,
+        open: !row.archivedAt && isLive(row.type) && !FINISHED[row.type].includes(row.status),
+        attention: row.archivedAt ? [] : attentionOf({ type: row.type, status: row.status, fields: row.fields, lastNews, waiting: Boolean(first) }, mail satisfies LastEmail | undefined),
+        lastNews: lastNews.toISOString(),
+      };
+    });
+  }
+
+  /** What somebody is waiting on: open notices, those not gone out yet and those whose email failed lately. The ones that ask for a look come first. */
+  @Get('now')
+  @Permission('notifications.read')
+  async now(@Session() session: CurrentSession): Promise<{ items: NowRow[]; open: number }> {
+    const mine = and(eq(incidents.orgId, session.orgId), isNull(incidents.archivedAt));
+    const open = and(not(finishedSql()), or(...TYPES.filter(isLive).map((entry) => eq(incidents.type, entry))))!;
+    const [{ total } = { total: 0 }] = await this.db.select({ total: sql<number>`count(*)::int` }).from(incidents).where(and(mine, open));
+    const waiting = this.db.select({ id: emails.incidentId }).from(emails).where(and(eq(emails.orgId, session.orgId), eq(emails.status, 'pending'), eq(emails.scheduled, true)));
+    const recent = this.db.select({ id: emails.incidentId }).from(emails).where(and(eq(emails.orgId, session.orgId), gt(emails.createdAt, new Date(Date.now() - MAIL_PROBLEM_DAYS * 86_400_000))));
+    const [active, others] = await Promise.all([
+      this.db.select().from(incidents).where(and(mine, open)).orderBy(desc(incidents.createdAt)).limit(NOW_LIMIT),
+      this.db.select().from(incidents).where(and(mine, not(open), or(inArray(incidents.id, waiting), inArray(incidents.id, recent)))).orderBy(desc(incidents.createdAt)).limit(NOW_LIMIT),
+    ]);
+    const items = (await this.withAttention(session.orgId, [...active, ...others])).filter((item) => item.open || item.attention.length > 0 || item.scheduledFor);
+    return { items: items.sort((a, b) => Number(b.attention.length > 0) - Number(a.attention.length > 0) || Number(b.open) - Number(a.open)), open: total };
+  }
 
   @Get('incidents')
   @Permission('notifications.read')
@@ -501,17 +553,7 @@ class NotificationsController {
     const [{ total } = { total: 0 }] = await this.db.select({ total: sql<number>`count(*)::int` }).from(incidents).where(where);
     const rows = await this.db.select().from(incidents).where(where)
       .orderBy(sql`case when ${open} then 0 else 1 end`, desc(incidents.createdAt)).limit(PAGE_SIZE).offset((current - 1) * PAGE_SIZE);
-    const latest = rows.length
-      ? await this.db.selectDistinctOn([emails.incidentId], { incidentId: emails.incidentId, status: emails.status, scheduled: emails.scheduled, dueAt: emails.dueAt }).from(emails)
-        .where(and(inArray(emails.incidentId, rows.map((row) => row.id)), eq(emails.orgId, session.orgId))).orderBy(emails.incidentId, desc(emails.createdAt))
-      : [];
-    const items: IncidentRow[] = rows.map((row) => {
-      const mail = latest.find((entry) => entry.incidentId === row.id);
-      return {
-        id: row.id, number: row.number, type: row.type, status: row.status, title: titleOf(row.fields), at: row.createdAt.toISOString(), createdByName: row.createdByName,
-        archived: Boolean(row.archivedAt), imported: row.imported, email: mail?.status ?? null, scheduledFor: mail?.status === 'pending' && mail.scheduled ? mail.dueAt.toISOString() : null,
-      };
-    });
+    const items: IncidentRow[] = await this.withAttention(session.orgId, rows);
     return { items, total, page: current, pageSize: PAGE_SIZE };
   }
 
@@ -523,12 +565,11 @@ class NotificationsController {
     const settings = await readSettings(this.db, session.orgId);
     const timeline = await this.db.select().from(updates).where(eq(updates.incidentId, id)).orderBy(asc(updates.createdAt));
     const sent = await this.db.select().from(emails).where(eq(emails.incidentId, id)).orderBy(desc(emails.createdAt));
-    const mail = sent[0];
+    const [summary] = await this.withAttention(session.orgId, [row]);
     const history = await this.db.select({ action: auditEvents.action, actor: auditEvents.actor, at: auditEvents.at, detail: auditEvents.detail }).from(auditEvents)
       .where(and(eq(auditEvents.orgId, session.orgId), eq(auditEvents.target, id), like(auditEvents.action, 'notifications.%'))).orderBy(desc(auditEvents.id)).limit(100);
     return {
-      id: row.id, number: row.number, type: row.type, status: row.status, title: titleOf(row.fields), at: row.createdAt.toISOString(), createdByName: row.createdByName,
-      archived: Boolean(row.archivedAt), imported: row.imported, email: mail?.status ?? null, scheduledFor: mail?.status === 'pending' && mail.scheduled ? mail.dueAt.toISOString() : null,
+      ...summary!,
       fields: row.fields, to: row.toList, cc: row.ccList, bcc: row.bccList, templateName: row.templateName,
       updates: timeline.map((entry): UpdateRow => ({ id: entry.id, kind: entry.kind, visibility: entry.visibility, text: entry.text, status: entry.status, author: entry.authorName, at: entry.createdAt.toISOString(), emailId: entry.emailId })),
       emails: sent.map((entry): EmailRow => ({

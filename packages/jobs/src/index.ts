@@ -26,7 +26,8 @@ export interface JobPayloads {
 }
 
 export interface Jobs {
-  send<Name extends keyof JobPayloads>(name: Name, data: JobPayloads[Name]): Promise<void>;
+  /** `after` holds the job until that moment. */
+  send<Name extends keyof JobPayloads>(name: Name, data: JobPayloads[Name], after?: Date): Promise<void>;
   work<Name extends keyof JobPayloads>(name: Name, handler: (data: JobPayloads[Name]) => Promise<void>): Promise<void>;
   /** Runs the job on a cron expression, in the server's time zone. */
   schedule<Name extends keyof JobPayloads>(name: Name, cron: string): Promise<void>;
@@ -48,8 +49,8 @@ export async function startJobs(connectionString: string, onError: (error: Error
   // One waiting and one running at most: a slow run does not pile more behind it.
   await boss.createQueue(FREQUENT_MODULES, { retryLimit: 0, policy: 'stately' });
   return {
-    async send(name, data) {
-      await boss.send(name, data);
+    async send(name, data, after) {
+      await boss.send(name, data, after ? { startAfter: after } : {});
     },
     async work<Name extends keyof JobPayloads>(name: Name, handler: (data: JobPayloads[Name]) => Promise<void>) {
       await boss.work<JobPayloads[Name]>(name, { pollingIntervalSeconds: 1 }, async (jobs) => {

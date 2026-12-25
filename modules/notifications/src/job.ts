@@ -30,29 +30,44 @@ async function build(context: TaskContext, email: typeof emails.$inferSelect) {
     zone: await zoneOf(db, orgId), organization: await organizationName(db, orgId), serviceDeskContact: settings.serviceDeskContact,
     statusLink: isLive(incident.type) ? statusLink(settings.publicBaseUrl, incident.publicToken, Boolean(incident.linkRevokedAt)) : '', timeline, announce: email.kind === 'update' || (email.kind === 'resend' && shown.length > 0),
   });
-  // The first message of a notice opens its thread; everything after answers it.
-  const [first] = await db.select({ messageId: emails.messageId }).from(emails).where(and(eq(emails.incidentId, incident.id), eq(emails.kind, 'initial'))).orderBy(asc(emails.createdAt)).limit(1);
+  // The first message that left (or may have) opens the thread; everything after answers it. One that failed was never received, so nothing answers it.
+  const [first] = await db.select({ messageId: emails.messageId }).from(emails)
+    .where(and(eq(emails.incidentId, incident.id), inArray(emails.status, ['sent', 'sending']), ne(emails.id, email.id), lt(emails.createdAt, email.createdAt))).orderBy(asc(emails.createdAt)).limit(1);
   const earlier = await db.select({ messageId: emails.messageId }).from(emails)
     .where(and(eq(emails.incidentId, incident.id), eq(emails.status, 'sent'), ne(emails.id, email.id))).orderBy(desc(emails.createdAt)).limit(REFERENCES_KEPT);
-  const isFirst = first?.messageId === email.messageId;
   return {
-    subject: isFirst ? rendered.subject : `Re: ${rendered.subject}`, html: rendered.html, text: rendered.text,
-    inReplyTo: isFirst ? undefined : first?.messageId, references: isFirst ? undefined : [...new Set([first?.messageId, ...earlier.map((row) => row.messageId).reverse()].filter(Boolean) as string[])],
+    subject: first ? `Re: ${rendered.subject}` : rendered.subject, html: rendered.html, text: rendered.text,
+    inReplyTo: first?.messageId, references: first && [...new Set([first.messageId, ...earlier.map((row) => row.messageId).reverse()])],
   };
 }
 
-/** Idempotent: an email is claimed before it is sent, and one that may have left is never sent again by itself. */
+/** An update waits a second behind the first notice, so that its own job does not find it early. */
+const SLACK_MS = 2000;
+
+/** Sends an email, then the updates that were waiting behind it. */
 export async function deliver(context: TaskContext, id: string, requestId: string): Promise<void> {
+  const { db, orgId } = context;
+  let next: string | undefined = id;
+  while (next) {
+    const incidentId: string | null | undefined = await deliverOne(context, next, requestId);
+    const [behind]: { id: string }[] = incidentId ? await db.select({ id: emails.id }).from(emails)
+      .where(and(eq(emails.orgId, orgId), eq(emails.incidentId, incidentId), eq(emails.kind, 'update'), eq(emails.status, 'pending'), lte(emails.dueAt, new Date(Date.now() + SLACK_MS)))).orderBy(asc(emails.createdAt)).limit(1) : [];
+    next = behind?.id;
+  }
+}
+
+/** Idempotent: an email is claimed before it is sent, and one that may have left is never sent again by itself. Answers whose email it was, or nothing if it was not its turn. */
+async function deliverOne(context: TaskContext, id: string, requestId: string): Promise<string | null | undefined> {
   const { db, orgId } = context;
   const first = alias(emails, 'first_notice');
   const [claimed] = await db.update(emails).set({ status: 'sending', error: null, attemptedAt: new Date() })
-    .where(and(eq(emails.id, id), eq(emails.orgId, orgId), eq(emails.status, 'pending'), lte(emails.dueAt, new Date()),
+    .where(and(eq(emails.id, id), eq(emails.orgId, orgId), eq(emails.status, 'pending'), lte(emails.dueAt, new Date(Date.now() + SLACK_MS)),
       // An update never overtakes an earlier notice or update: it waits while that one is queued or being sent (a sending that stalled for ten minutes was abandoned).
       or(ne(emails.kind, 'update'), notExists(db.select({ one: sql`1` }).from(first).where(and(
         eq(first.incidentId, emails.incidentId), inArray(first.kind, ['initial', 'update']), lt(first.createdAt, emails.createdAt),
         or(eq(first.status, 'pending'), and(eq(first.status, 'sending'), sql`${first.attemptedAt} > now() - interval '10 minutes'`)),
       )))))).returning();
-  if (!claimed) return;
+  if (!claimed) return undefined;
   const settings = await readSettings(db, orgId);
   try {
     const content = await build(context, claimed);
@@ -65,7 +80,7 @@ export async function deliver(context: TaskContext, id: string, requestId: strin
     if (result === false) {
       await db.update(emails).set({ status: 'not_configured' }).where(eq(emails.id, id));
       await audit(db, { orgId, actor: 'system', action: 'notifications.email.not_configured', target: id, requestId });
-      return;
+      return claimed.incidentId;
     }
     const rejected = typeof result === 'object' ? result.rejected : [];
     const nobody = typeof result === 'object' && result.accepted.length === 0 && rejected.length > 0;
@@ -77,6 +92,7 @@ export async function deliver(context: TaskContext, id: string, requestId: strin
     await db.update(emails).set({ status: 'failed', error: MESSAGE(error) }).where(eq(emails.id, id));
     await audit(db, { orgId, actor: 'system', action: 'notifications.email.failed', target: id, requestId });
   }
+  return claimed.incidentId;
 }
 
 export const job: ModuleJob = {

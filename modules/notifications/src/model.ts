@@ -106,7 +106,7 @@ export const incidentSchema = z.object({
 });
 export type IncidentInput = z.infer<typeof incidentSchema>;
 
-export const previewSchema = incidentSchema.omit({ id: true, sendAt: true }).extend({ status: z.string().max(40).optional(), draft: z.object({ subject: z.string().max(300), html: z.string().max(100_000) }).optional() });
+export const previewSchema = incidentSchema.omit({ id: true, sendAt: true }).extend({ status: z.string().max(40).optional(), draft: z.object({ subject: z.string().max(300), html: z.string().max(200_000) }).optional() });
 export type PreviewInput = z.infer<typeof previewSchema>;
 
 export const updateSchema = z.object({
@@ -136,7 +136,15 @@ export const DEFAULT_SETTINGS: Settings = { to: [], cc: [], bcc: [], replyTo: ''
 export const PAGE_SIZE = 25;
 
 export type EmailKind = 'initial' | 'update' | 'resend' | 'test';
-export type EmailStatus = 'pending' | 'sending' | 'sent' | 'failed' | 'not_configured';
+/** `cancelled`: it was scheduled, and its notice was archived before it left. */
+export type EmailStatus = 'pending' | 'sending' | 'sent' | 'failed' | 'not_configured' | 'cancelled';
+export interface MailState { status: EmailStatus }
+
+/** An open outage without a word for this long asks for an update. */
+export const QUIET_HOURS = 24;
+/** How many days a finished notice whose email failed stays under Now. */
+export const MAIL_PROBLEM_DAYS = 14;
+export type Attention = 'mail_failed' | 'mail_off' | 'mail_stuck' | 'mail_rejected' | 'should_start' | 'should_end' | 'quiet';
 
 export interface EmailRow {
   id: string;
@@ -175,13 +183,20 @@ export interface IncidentRow {
   email: EmailStatus | null;
   scheduledFor: string | null;
 }
+/** A notice somebody is waiting on: open, not gone out yet, or with an email that failed. */
+export interface NowRow extends IncidentRow {
+  open: boolean;
+  attention: Attention[];
+  /** The last thing said to everyone. */
+  lastNews: string;
+}
 export interface IncidentList {
   items: IncidentRow[];
   total: number;
   page: number;
   pageSize: number;
 }
-export interface IncidentDetail extends IncidentRow {
+export interface IncidentDetail extends NowRow {
   fields: Record<string, string>;
   to: string[];
   cc: string[];
@@ -199,6 +214,8 @@ export interface IncidentDetail extends IncidentRow {
 /** What the public page may show: no recipients, no internal notes, no author. */
 export interface PublicIncident {
   organization: string;
+  /** The company's clock, which its times are shown in. */
+  zone: string;
   number: string;
   type: IncidentType;
   status: string;

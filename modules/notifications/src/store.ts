@@ -14,6 +14,9 @@ export async function organizationName(db: Pick<Db, 'select'>, orgId: string): P
   return row?.name ?? '';
 }
 
+/** Whether there is a mail server to send with; without one every notice stays unsent. */
+export const mailReady = async (db: Pick<Db, 'select'>, orgId: string): Promise<boolean> => (await readSetting(db, orgId, 'smtp')) !== null;
+
 export async function readSettings(db: Pick<Db, 'select'>, orgId: string): Promise<Settings> {
   return { ...DEFAULT_SETTINGS, ...(await readSetting<Partial<Settings>>(db, orgId, SETTINGS_KEY)) };
 }
