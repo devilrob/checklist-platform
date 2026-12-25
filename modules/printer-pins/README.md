@@ -9,7 +9,7 @@ A PIN is of use when two things are done: the printers know it, and the person k
 - **Now** (`/printers`). What is left to do, in two tiles: people the printers do not know yet, and people who do not have their
   PIN yet. The chosen tile opens its list right below, everybody ticked, with one main button: download the file for HP, or email the
   PIN. An email that failed says why. "It is already done" takes somebody out when it was done in another way.
-- After the file: load it in HP, then delete it, because it is not encrypted. It can be downloaded again from there.
+- After the file: load it in HP, then delete it, because it is not encrypted. It can be downloaded again from there: the same people, although they are no longer pending.
 - **People** (`/printers/people`). Search, quick views (not in the printers, without their PIN, inactive) and the person beside the list:
   the PIN, the printers and the person as steps, then their data and their history. What is done to several people is above the list.
 - **New person** (`/printers/new`). Who it is, and whether the PIN is emailed. The username is shown before creating.

@@ -53,6 +53,9 @@ export const selectionSchema = z.union([
   z.object({ all: z.literal(true), filters: filtersSchema }),
 ]);
 export type Selection = z.infer<typeof selectionSchema>;
+/** A file is made of a selection, or `again` of the people of an earlier one, named by the request that made it: they may no longer match what they were chosen by. */
+export const exportSchema = z.union([selectionSchema, z.object({ again: z.uuid() })]);
+export type ExportRequest = z.infer<typeof exportSchema>;
 export const markSchema = z.object({ selection: selectionSchema, what: z.enum(PENDING) });
 export const assignSchema = z.object({ selection: selectionSchema, departmentId: z.uuid() });
 export const departmentSchema = z.object({ name: text(120).min(1) });
@@ -95,6 +98,8 @@ export interface Waiting {
 export interface Now {
   printers: Waiting;
   person: Waiting;
+  /** People in either list; somebody in both counts once. */
+  left: number;
   /** Everybody with a PIN, to tell "nothing is left" from "there is nobody yet". */
   people: number;
 }

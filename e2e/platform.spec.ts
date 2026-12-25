@@ -126,7 +126,16 @@ test('a printer PIN from creation to the HP file', async ({ page }) => {
   expect((await saved).suggestedFilename()).toMatch(/^Export_.*[.]zip$/);
   // It says what to do with the file, and stays there although nobody is left in that list.
   await expect(page.getByRole('list', { name: 'What to do with the file' })).toContainText('Delete the file');
+  const repeated = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download it again' }).click();
+  expect((await repeated).suggestedFilename()).toMatch(/^Export_.*[.]zip$/);
   await expect(page.getByText('The printers know everybody.')).toBeVisible();
+  // Each list opens from its button, back and forth.
+  for (const [name, on] of [[/They do not have their PIN yet/, 'person'], [/The printers do not know them yet/, 'printers'], [/They do not have their PIN yet/, 'person'], [/The printers do not know them yet/, 'printers']] as const) {
+    await left.getByRole('button', { name }).click();
+    await expect(page).toHaveURL(new RegExp(`do=${on}`));
+    await expect(left.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
+  }
   await left.getByRole('button', { name: /They do not have their PIN yet/ }).click();
   await expect(page.getByRole('button', { name: 'Email their PIN (1)' })).toBeDisabled();
   await page.getByRole('button', { name: 'It is already done' }).click();
