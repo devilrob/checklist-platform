@@ -84,7 +84,7 @@ function Terms({ kind }: { kind: Term['kind'] }) {
 
 function Templates() {
   const { t } = useTranslation();
-  const templates = useQuery({ queryKey: ['kb', 'templates'], queryFn: () => api<ArticleList>('GET', '/api/knowledge/articles?status=template') });
+  const templates = useQuery({ queryKey: ['kb', 'templates'], queryFn: () => api<ArticleList>('GET', '/api/knowledge/articles?status=template&all=1') });
   const add = <Link to="/knowledge/new" search={{ as: 'template' } as never} className={ACTION_PRIMARY}>{t('kb.newTemplate')}</Link>;
   return (
     <Card title={t('kb.sections.templates')}>

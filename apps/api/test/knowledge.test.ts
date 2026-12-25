@@ -141,6 +141,16 @@ describe('search and filters', () => {
   });
 });
 
+describe('templates', () => {
+  it('are all offered to start an article, and page by page in the library', async () => {
+    await sql(`insert into kb_articles (org_id, title, status, author, updated_by, search_title, search_text)
+      select $1, 'Many ' || n, 'template', 'admin@example.com', 'admin@example.com', 'many ' || n, 'many ' || n from generate_series(1, 25) n`, [orgId]);
+    const read = async (query: string) => { const { items, total } = (await admin.call('GET', `/api/knowledge/articles?status=template&q=many${query}`)).body as { items: unknown[]; total: number }; return [items.length, total]; };
+    expect([await read('&all=1'), await read(''), await read('&page=1')]).toEqual([[25, 25], [20, 25], [5, 25]]);
+    await sql("delete from kb_articles where title like 'Many %'");
+  });
+});
+
 describe('versions and trash', () => {
   it('refuses to save over a newer change and can go back', async () => {
     const id = await create({ title: 'First title' });

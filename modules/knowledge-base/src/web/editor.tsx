@@ -179,7 +179,7 @@ function Form({ id, initial, status, start, version, rights, templateId }: { id:
   const templates = useQuery({
     queryKey: ['kb', 'templates'],
     enabled: !id && start !== 'template',
-    queryFn: () => api<ArticleList>('GET', '/api/knowledge/articles?status=template'),
+    queryFn: () => api<ArticleList>('GET', '/api/knowledge/articles?status=template&all=1'),
   });
   const save = useMutation({
     mutationFn: ({ overwrite }: { overwrite?: boolean }) => {

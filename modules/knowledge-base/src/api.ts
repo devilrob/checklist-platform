@@ -34,6 +34,7 @@ interface ListQuery {
   tag?: string;
   review?: string;
   pending?: string;
+  all?: string;
   sort?: string;
   page?: string;
 }
@@ -132,7 +133,7 @@ class ArticlesController {
       : [desc(articles.updatedAt)];
     const page = Math.max(0, Number.parseInt(query.page ?? '', 10) || 0);
     // Every template is offered at once when an article is started.
-    const size = status === 'template' ? 200 : PAGE_SIZE;
+    const size = status === 'template' && query.all ? 200 : PAGE_SIZE;
     const rows = await this.db
       .select({ article: articles, needsReview: needsReview(day), total: sql<number>`count(*) over ()::int` })
       .from(articles)

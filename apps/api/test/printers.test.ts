@@ -293,6 +293,17 @@ describe('what is left to do', () => {
     expect(await left(id)).toEqual([]);
   });
 
+  it('asks for the printers again when what is in every row changes', async () => {
+    const { id } = await add({ firstName: 'Permission', email: 'permission@example.com' });
+    await mark(id, 'printers');
+    const settings = (await admin.call('GET', '/api/printers/settings')).body as { permissionSet: string };
+    expect((await admin.call('PUT', '/api/printers/settings', settings)).status).toBe(200);
+    expect(await left(id)).toEqual(['person']);
+    await admin.call('PUT', '/api/printers/settings', { ...settings, permissionSet: 'Colour allowed' });
+    expect(await left(id)).toEqual(['printers', 'person']);
+    await admin.call('PUT', '/api/printers/settings', settings);
+  });
+
   it('counts once who is in both lists', async () => {
     const read = async () => (await admin.call('GET', '/api/printers/now')).body as { left: number };
     const before = (await read()).left;
