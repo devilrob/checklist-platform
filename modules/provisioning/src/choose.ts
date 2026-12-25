@@ -32,7 +32,7 @@ export function fits(chosen: Choice[], choice: Choice): boolean {
 
 /**
  * The choices after another person or role was picked: what came with the earlier one leaves, what comes with this one arrives,
- * except what was taken out by hand. What does not fit is left out, and `capped` says so.
+ * except what was taken out by hand, whoever is picked afterwards. What does not fit is left out, and `capped` says so.
  */
 export function follow(chosen: Choice[], declined: string[], wanted: Choice[]): { chosen: Choice[]; capped: boolean } {
   const keys = new Set(wanted.map((entry) => entry.key));

@@ -1166,6 +1166,12 @@ describe('what is not finished', () => {
     await due();
     await applyCloudTasks(context, 'test');
     expect(await row(id)).toMatchObject({ attention: ['cloud_failed'] });
+    // It counts from the day the group failed, however old the person's account is; an old failure is left to History.
+    await sql("update provisioning_requests set created_at = now() - interval '60 days'");
+    expect(await row(id)).toMatchObject({ attention: ['cloud_failed'] });
+    await sql("update provisioning_requests set settled_at = null");
+    await sql("update provisioning_tasks set updated_at = now() - interval '31 days'");
+    expect(await row(id)).toBeUndefined();
   });
 
   it('forgets an attempt that failed once the same person was created, and never asks about a simulation', async () => {

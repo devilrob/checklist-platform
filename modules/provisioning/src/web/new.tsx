@@ -99,7 +99,7 @@ function Creator({ config, me }: { config: Config; me: Me }) {
   const mailboxes = person?.mailboxes ?? alike?.mailboxes;
   // What goes in by itself is already in the list beside: here is only what is left to decide, and what cannot be given.
   const others = {
-    ad: person ? person.groups.filter((group) => !group.copy) : (alike?.groups ?? []).filter((group) => !group.copy || group.decision === 'suggested' || !has(adChoice(group.dn, group.cn))),
+    ad: person ? person.groups.filter((group) => !group.copy || !has(adChoice(group.dn, group.cn))) : (alike?.groups ?? []).filter((group) => !group.copy || group.decision === 'suggested' || !has(adChoice(group.dn, group.cn))),
     cloud: cloudView?.groups.filter((group) => { const item = itemOf(group); return !item || !group.auto || !has(cloudChoice(item)); }) ?? [],
   };
 
@@ -134,16 +134,16 @@ function Creator({ config, me }: { config: Config; me: Me }) {
         <Step number={2} title={t('provisioning.whatToGive')}>
           <div role="group" aria-label={t('provisioning.whatToGive')} className="grid gap-3 lg:grid-cols-3">
             {WAYS.map(([key, icon]) => (
-              <ChoiceTile key={key} icon={icon} pressed={way === key} onClick={() => { if (way !== key) change({ way: key as Way, declined: [] }); }}>
+              <ChoiceTile key={key} icon={icon} pressed={way === key} onClick={() => { if (way !== key) change({ way: key as Way }); }}>
                 <strong className="block">{t(`provisioning.ways.${key}`)}</strong><span className="text-sm">{t(`provisioning.wayHelp.${key}`)}</span>
               </ChoiceTile>
             ))}
           </div>
-          {way === 'copy' && !draft.copy && <PersonSearch path="/api/provisioning/lookup/people" label={t('provisioning.whoToCopy')} onPick={(picked) => change({ copy: picked.sam, declined: [] })} />}
+          {way === 'copy' && !draft.copy && <PersonSearch path="/api/provisioning/lookup/people" label={t('provisioning.whoToCopy')} onPick={(picked) => change({ copy: picked.sam })} />}
           {way === 'copy' && draft.copy && (
             <div className="flex flex-wrap items-center gap-3 rounded-lg bg-slate-100 p-3 dark:bg-slate-800">
               <span className="min-w-0 flex-1 break-words">{person ? t('provisioning.sameAs', { name: person.displayName || person.sam }) : draft.copy}</span>
-              <Button variant="secondary" onClick={() => change({ copy: '', declined: [] })}>{t('provisioning.anotherPerson')}</Button>
+              <Button variant="secondary" onClick={() => change({ copy: '' })}>{t('provisioning.anotherPerson')}</Button>
             </div>
           )}
           {way === 'copy' && draft.copy && <><Problem error={model.error} />{model.isFetching && !person && <p role="status" className="text-sm">{t('provisioning.reading')}</p>}</>}

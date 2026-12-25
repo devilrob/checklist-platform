@@ -4,7 +4,7 @@ import { type CurrentSession, DB, JOBS, Permission, RequestId, RequiresModule, S
 import { type Db, secrets as secretRows } from '@platform/db';
 import { cnFromDn, type Directory, DirectoryError, type DirectoryUser, generatePassword, parentDn } from '@platform/directory';
 import { type Jobs, LONG_JOB, MODULE_JOB } from '@platform/jobs';
-import { and, count, desc, eq, gt, inArray, or, type SQL, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gt, inArray, type SQL, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
@@ -467,8 +467,8 @@ class ProvisioningController {
   @Get('now')
   @Permission('provisioning.read')
   async now(@Session() session: CurrentSession): Promise<RequestsNow> {
-    const recent = gt(requests.createdAt, sql`now() - make_interval(days => ${PROBLEM_DAYS})`);
-    const having = (statuses: ('waiting' | 'applying' | 'failed')[]) => inArray(requests.id, this.db.select({ id: tasks.requestId }).from(tasks).where(and(eq(tasks.orgId, session.orgId), inArray(tasks.status, statuses))));
+    const since = sql`now() - make_interval(days => ${PROBLEM_DAYS})`;
+    const having = (statuses: ('waiting' | 'applying' | 'failed')[], more?: SQL) => inArray(requests.id, this.db.select({ id: tasks.requestId }).from(tasks).where(and(eq(tasks.orgId, session.orgId), inArray(tasks.status, statuses), more)));
     const kept = this.db.select({ key: secretRows.key }).from(secretRows).where(and(eq(secretRows.orgId, session.orgId), sql`${secretRows.key} like ${`${PASSWORD_PREFIX}%`}`));
     const pick = (where: SQL | undefined) => this.db.select().from(requests).where(and(eq(requests.orgId, session.orgId), eq(requests.imported, false), where)).orderBy(desc(requests.createdAt)).limit(NOW_LIMIT + 1);
     const real = eq(requests.simulated, false);
@@ -476,7 +476,9 @@ class ProvisioningController {
     const found = await Promise.all([
       pick(eq(requests.status, 'creating')),
       pick(and(real, having(['waiting', 'applying']))),
-      pick(and(real, recent, or(and(inArray(requests.status, ['failed', 'partial']), sql`${requests.settledAt} is null`), having(['failed'])))),
+      pick(and(real, gt(requests.createdAt, since), inArray(requests.status, ['failed', 'partial']), sql`${requests.settledAt} is null`)),
+      // By when the group failed, not by when the person was asked for: an old one tried again can fail today.
+      pick(and(real, having(['failed'], and(gt(tasks.updatedAt, since), sql`(${requests.settledAt} is null or ${tasks.updatedAt} > ${requests.settledAt})`)))),
       pick(and(real, inArray(requests.status, ['created', 'partial']), sql`${PASSWORD_PREFIX} || ${requests.id}::text in ${kept}`)),
     ]);
     const rows = [...new Map(found.flat().map((row) => [row.id, row])).values()];

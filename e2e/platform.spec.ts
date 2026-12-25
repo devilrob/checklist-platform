@@ -613,6 +613,13 @@ test('a new person gets what another one has, and any of it can be taken out', a
   await page.getByRole('button', { name: 'I choose' }).click();
   await expect(list.getByRole('listitem')).toHaveText([/Vpn/]);
   await expect(page.getByLabel('Department')).toHaveValue('');
+  // Back to the same person: what was taken out by hand stays out, and can be added again from there.
+  await page.getByRole('button', { name: 'The same as another person' }).click();
+  await expect(page.getByText('Not copied (3)')).toBeVisible();
+  await expect(list.getByRole('listitem')).toHaveText([/Vpn/]);
+  await page.getByText('Not copied (3)').click();
+  await page.getByRole('button', { name: 'Add: Printers' }).click();
+  await expect(list.getByRole('listitem')).toHaveCount(2);
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
   await page.getByRole('button', { name: 'Start over' }).click();
