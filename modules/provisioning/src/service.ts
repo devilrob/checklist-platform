@@ -5,7 +5,7 @@ import { fitText, type NormalizedPlan, type PlanInput, type Settings, cloudKey, 
 export type PlanProblem = 'no_username' | 'no_suffix' | 'no_ou';
 
 /**
- * What is typed wins; what is empty comes from the person being copied, and only then from the settings.
+ * What is typed wins, also when it is an empty text; what was left out comes from the person being copied, and only then from the settings.
  * The copy happens here, on the server, so the plan that was reviewed is the plan that is created.
  */
 export function normalize(input: PlanInput, settings: Settings, model: DirectoryUser | null = null): { plan: NormalizedPlan } | { problem: PlanProblem } {
@@ -23,11 +23,11 @@ export function normalize(input: PlanInput, settings: Settings, model: Directory
       givenName: input.firstName,
       surname: input.lastName,
       targetOu,
-      department: input.department || fitText(model?.department ?? '', 120),
-      office: input.office || fitText(model?.office ?? '', 120),
-      title: input.title || fitText(model?.title ?? '', 120),
-      company: input.company || fitText(model?.company ?? '', 120) || settings.company,
-      description: input.description || fitText(model?.description ?? '', 300),
+      department: input.department ?? fitText(model?.department ?? '', 120),
+      office: input.office ?? fitText(model?.office ?? '', 120),
+      title: input.title ?? fitText(model?.title ?? '', 120),
+      company: input.company ?? (fitText(model?.company ?? '', 120) || settings.company),
+      description: input.description ?? fitText(model?.description ?? '', 300),
       proxyAddresses: proxyAddressesFor(sam, model?.proxyAddresses ?? [], [settings.upnSuffix]),
       adGroups: unique(input.adGroups, (entry) => entry),
       cloudItems: unique(input.cloudItems, cloudKey),

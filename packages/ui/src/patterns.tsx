@@ -1,5 +1,5 @@
 /** The shapes every module's screens are made of, so that they look and behave the same. */
-import { type InputHTMLAttributes, type ReactNode, useEffect, useRef } from 'react';
+import { type InputHTMLAttributes, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Button } from './components.js';
 import { Icon, type IconName } from './icons.js';
 
@@ -29,6 +29,27 @@ export function StepItem({ number, state, stateLabel, title, text, children }: {
       </div>
     </li>
   );
+}
+
+/** One numbered part of a form that is filled in from top to bottom. */
+export function Step({ number, title, children }: { number: number; title: string; children: ReactNode }) {
+  return (
+    <section aria-label={title} className="space-y-3 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+      <h2 className="flex items-center gap-3 text-base font-semibold"><span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-700 font-bold text-white">{number}</span>{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+/** The value once the person stops typing for a moment, so that the server is not asked at every key. */
+export function useSettled<T>(value: T, wait = 400): T {
+  const [settled, setSettled] = useState(value);
+  const key = JSON.stringify(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), wait);
+    return () => clearTimeout(timer);
+  }, [key, wait]);
+  return settled;
 }
 
 /** A big button with an icon that chooses what the screen shows. */

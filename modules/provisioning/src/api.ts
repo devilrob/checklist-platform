@@ -1,12 +1,14 @@
 import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode, Inject, Module, NotFoundException, Param, ParseUUIDPipe, Post, Put, Query, ServiceUnavailableException, UnprocessableEntityException } from '@nestjs/common';
 import { audit, type SecretStore, writeSetting } from '@platform/core';
 import { type CurrentSession, DB, JOBS, Permission, RequestId, RequiresModule, SECRETS, Session, Validate } from '@platform/core/nest';
-import type { Db } from '@platform/db';
+import { type Db, secrets as secretRows } from '@platform/db';
 import { cnFromDn, type Directory, DirectoryError, type DirectoryUser, generatePassword, parentDn } from '@platform/directory';
 import { type Jobs, LONG_JOB, MODULE_JOB } from '@platform/jobs';
-import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gt, inArray, or, type SQL, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { attentionOf } from './attention.js';
 import { recommendCloud, SAMPLE_SIZE, viewOf } from './cloud-read.js';
 import { type Cloud, connections } from './directory.js';
 import { mailboxesOf, recommendMailboxes, type Person } from './mailbox.js';
@@ -17,11 +19,12 @@ import { HealthController } from './health-api.js';
 import { MembershipController } from './membership-api.js';
 import {
   type CreateInput, createSchema, type CloudView, type LookedUpUser, type MailboxStatus, type MailboxView, type NormalizedPlan, PAGE_SIZE, type PlanInput, planSchema, planVersionOf, type Recommendations, type RequestDetail, type RequestList, type RequestRow, SETTINGS_KEY, type Settings, settingsSchema,
-  type TaskRow, isExchangeKind, type AllowedGroup, type PrivilegedListInput, privilegedListSchema } from './model.js';
+  PROBLEM_DAYS, type RequestsNow, type TaskRow, isExchangeKind, type AllowedGroup, type PrivilegedListInput, privilegedListSchema } from './model.js';
 import { recommend, scopeChoices } from './recommend.js';
+import { contains } from './search.js';
 import { requests, tasks } from './schema.js';
 import { inspect, normalize, judge, operatorAllowed } from './service.js';
-import { CREDENTIAL_SECRET, GRAPH_SECRET, operatorSecret, passwordSecret, PRIVILEGED_KEY, readPrivileged, readSettings } from './store.js';
+import { CREDENTIAL_SECRET, GRAPH_SECRET, operatorSecret, PASSWORD_PREFIX, passwordSecret, PRIVILEGED_KEY, readPrivileged, readSettings, zoneOf } from './store.js';
 
 export { manifest } from './manifest.js';
 export { migrations } from './migrations.js';
@@ -33,10 +36,12 @@ const secretSchema = z.object({ value: z.string().min(1).max(500) });
 /** The version a person reviews also names the mode, so a plan reviewed as a simulation cannot become a real account. */
 const versionOf = (plan: NormalizedPlan, mode: Settings['mode']) => `${planVersionOf(plan)}-${mode === 'live' ? 'l' : 's'}`;
 
-const toRow = (row: typeof requests.$inferSelect, open: number): RequestRow => ({
-  id: row.id, status: row.status, sam: row.sam, upn: row.upn, displayName: row.displayName, simulated: row.simulated, actor: row.actor, at: row.createdAt.toISOString(), imported: row.imported, open,
+const toRow = (row: typeof requests.$inferSelect, open: number, attention: RequestRow['attention']): RequestRow => ({
+  id: row.id, status: row.status, sam: row.sam, upn: row.upn, displayName: row.displayName, simulated: row.simulated, actor: row.actor, at: row.createdAt.toISOString(), imported: row.imported, open, attention,
 });
-const toTask = (row: typeof tasks.$inferSelect): TaskRow => ({ id: row.id, name: row.name, kind: row.kind, right: row.permission || null, status: row.status, attempts: row.attempts, error: row.error, updatedAt: row.updatedAt.toISOString() });
+const toTask = (row: typeof tasks.$inferSelect): TaskRow => ({ id: row.id, name: row.name, kind: row.kind, right: row.permission || null, status: row.status, attempts: row.attempts, error: row.error, updatedAt: row.updatedAt.toISOString(), nextAt: row.status === 'waiting' ? row.nextAt.toISOString() : null });
+/** The most the first screen lists. */
+const NOW_LIMIT = 100;
 
 /** Whether a new account may be given what only Exchange can give. */
 const assignable = (settings: Settings): boolean => settings.exchangeWrites && exchangeConfigured(settings);
@@ -136,7 +141,7 @@ class ProvisioningController {
     const settings = await readSettings(this.db, session.orgId);
     const reading = settings.server !== '' || settings.baseDn !== '';
     return {
-      mode: settings.mode, reading, upnSuffix: settings.upnSuffix, defaultOu: settings.defaultOu, company: settings.company,
+      mode: settings.mode, zone: await zoneOf(this.db, session.orgId), reading, upnSuffix: settings.upnSuffix, defaultOu: settings.defaultOu, company: settings.company,
       cloud: Boolean(settings.graphTenantId && settings.graphClientId && (await this.secrets.get(session.orgId, GRAPH_SECRET))),
       ready: Boolean(settings.upnSuffix && settings.defaultOu),
     };
@@ -203,6 +208,15 @@ class ProvisioningController {
   }
 
   // ---- Looking things up ----
+
+  /** People whose name, username or address contains the text, to pick the one to copy. */
+  @Get('lookup/people')
+  @Permission('provisioning.create')
+  async lookupPeople(@Query('q') q: string | undefined, @Session() session: CurrentSession) {
+    const query = (q ?? '').trim();
+    if (query.length < 2 || query.length > 100) throw new BadRequestException({ error: 'query_too_short' });
+    return this.asking(async () => (await this.directory(session.orgId)).searchUsers(query));
+  }
 
   @Get('lookup/user')
   @Permission('provisioning.create')
@@ -421,30 +435,80 @@ class ProvisioningController {
     return { id, status: 'creating' as const };
   }
 
+  /** Whether a password that was made for the person is still waiting to be shown. */
+  private async passwordWaiting(orgId: string, row: { id: string; status: string }): Promise<boolean> {
+    if (row.status !== 'created' && row.status !== 'partial') return false;
+    return Boolean((await this.secrets.get(orgId, passwordSecret(row.id)))?.startsWith('g:'));
+  }
+
+  /** Each request with what is still to do for it and what asks for a look. */
+  private async withAttention(orgId: string, rows: (typeof requests.$inferSelect)[]): Promise<RequestRow[]> {
+    if (!rows.length) return [];
+    const ids = rows.map((row) => row.id);
+    const live = (await readSettings(this.db, orgId)).mode === 'live';
+    const todo = await this.db.select({ id: tasks.requestId, status: tasks.status, updatedAt: tasks.updatedAt }).from(tasks)
+      .where(and(eq(tasks.orgId, orgId), inArray(tasks.requestId, ids), inArray(tasks.status, ['waiting', 'applying', 'failed'])));
+    const later = alias(requests, 'later');
+    const replaced = new Set((await this.db.select({ id: requests.id }).from(requests).innerJoin(later, and(
+      eq(later.orgId, requests.orgId), sql`lower(${later.sam}) = lower(${requests.sam})`, gt(later.createdAt, requests.createdAt), eq(later.simulated, false), sql`${later.status} <> 'failed'`,
+    )).where(and(eq(requests.orgId, orgId), inArray(requests.id, ids), eq(requests.status, 'failed')))).map((entry) => entry.id));
+    const kept = new Set((await this.db.select({ key: secretRows.key }).from(secretRows).where(and(eq(secretRows.orgId, orgId), inArray(secretRows.key, ids.map(passwordSecret))))).map((entry) => entry.key));
+    return Promise.all(rows.map(async (row) => {
+      const mine = todo.filter((task) => task.id === row.id);
+      const waiting = mine.filter((task) => task.status !== 'failed').length;
+      // What failed after somebody said it was taken care of is new.
+      const failed = mine.filter((task) => task.status === 'failed' && (!row.settledAt || task.updatedAt > row.settledAt)).length;
+      const password = kept.has(passwordSecret(row.id)) && await this.passwordWaiting(orgId, row);
+      return toRow(row, waiting, attentionOf({ status: row.status, simulated: row.simulated, imported: row.imported, settled: row.settledAt !== null, replaced: replaced.has(row.id), waiting, failed, password }, live));
+    }));
+  }
+
+  /** New people whose account is not finished, and what went wrong lately. What asks for a look comes first. */
+  @Get('now')
+  @Permission('provisioning.read')
+  async now(@Session() session: CurrentSession): Promise<RequestsNow> {
+    const recent = gt(requests.createdAt, sql`now() - make_interval(days => ${PROBLEM_DAYS})`);
+    const having = (statuses: ('waiting' | 'applying' | 'failed')[]) => inArray(requests.id, this.db.select({ id: tasks.requestId }).from(tasks).where(and(eq(tasks.orgId, session.orgId), inArray(tasks.status, statuses))));
+    const kept = this.db.select({ key: secretRows.key }).from(secretRows).where(and(eq(secretRows.orgId, session.orgId), sql`${secretRows.key} like ${`${PASSWORD_PREFIX}%`}`));
+    const pick = (where: SQL | undefined) => this.db.select().from(requests).where(and(eq(requests.orgId, session.orgId), eq(requests.imported, false), where)).orderBy(desc(requests.createdAt)).limit(NOW_LIMIT + 1);
+    const real = eq(requests.simulated, false);
+    // Asked apart, so that many of one kind never push out another.
+    const found = await Promise.all([
+      pick(eq(requests.status, 'creating')),
+      pick(and(real, having(['waiting', 'applying']))),
+      pick(and(real, recent, or(and(inArray(requests.status, ['failed', 'partial']), sql`${requests.settledAt} is null`), having(['failed'])))),
+      pick(and(real, inArray(requests.status, ['created', 'partial']), sql`${PASSWORD_PREFIX} || ${requests.id}::text in ${kept}`)),
+    ]);
+    const rows = [...new Map(found.flat().map((row) => [row.id, row])).values()];
+    const items = (await this.withAttention(session.orgId, rows)).filter((item) => item.status === 'creating' || item.open > 0 || item.attention.length > 0);
+    items.sort((a, b) => Number(b.attention.length > 0) - Number(a.attention.length > 0) || b.at.localeCompare(a.at));
+    return { items: items.slice(0, NOW_LIMIT), more: items.length > NOW_LIMIT || found.some((part) => part.length > NOW_LIMIT) };
+  }
+
   @Get('requests')
   @Permission('provisioning.read')
-  async list(@Query('page') pageText: string | undefined, @Query('status') status: string | undefined, @Session() session: CurrentSession): Promise<RequestList> {
+  async list(@Query('page') pageText: string | undefined, @Query('q') q: string | undefined, @Query('state') state: string | undefined, @Session() session: CurrentSession): Promise<RequestList> {
     const page = Math.max(1, Math.floor(Number(pageText)) || 1);
-    const where = and(eq(requests.orgId, session.orgId), status ? eq(requests.status, status as never) : undefined);
+    const states: Record<string, SQL | undefined> = {
+      done: and(eq(requests.simulated, false), inArray(requests.status, ['created', 'partial'])), failed: eq(requests.status, 'failed'), simulated: eq(requests.simulated, true),
+    };
+    const where = and(eq(requests.orgId, session.orgId), states[state ?? ''], contains(q, requests.displayName, requests.sam, requests.upn, requests.actor));
     const [{ total }] = await this.db.select({ total: count() }).from(requests).where(where) as [{ total: number }];
     const rows = await this.db.select().from(requests).where(where).orderBy(desc(requests.createdAt)).limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE);
-    const open = rows.length
-      ? await this.db.select({ id: tasks.requestId, n: count() }).from(tasks).where(and(eq(tasks.orgId, session.orgId), inArray(tasks.status, ['waiting', 'applying']), sql`${tasks.requestId} in ${rows.map((row) => row.id)}`)).groupBy(tasks.requestId)
-      : [];
-    const waiting = new Map(open.map((entry) => [entry.id, Number(entry.n)]));
-    return { items: rows.map((row) => toRow(row, waiting.get(row.id) ?? 0)), total: Number(total), page, pageSize: PAGE_SIZE };
+    return { items: await this.withAttention(session.orgId, rows), total: Number(total), page, pageSize: PAGE_SIZE };
   }
 
   @Get('requests/:id')
   @Permission('provisioning.read')
-  async detail(@Param('id', ParseUUIDPipe) id: string, @Session() session: CurrentSession): Promise<RequestDetail & { passwordAvailable: boolean }> {
+  async detail(@Param('id', ParseUUIDPipe) id: string, @Session() session: CurrentSession): Promise<RequestDetail> {
     const [row] = await this.db.select().from(requests).where(and(eq(requests.id, id), eq(requests.orgId, session.orgId)));
     if (!row) throw notFound();
     const list = await this.db.select().from(tasks).where(eq(tasks.requestId, id)).orderBy(tasks.name);
-    const stored = await this.secrets.get(session.orgId, passwordSecret(id));
+    const [summary] = await this.withAttention(session.orgId, [row]);
     return {
-      ...toRow(row, list.filter((task) => task.status === 'waiting' || task.status === 'applying').length), dn: row.dn, mode: row.simulated ? 'simulated' : 'live', templateSam: row.templateSam, plan: row.plan, groups: row.groups,
-      message: row.message === 'started' || row.message === 'account_created' ? null : row.message, tasks: list.map(toTask), passwordAvailable: Boolean(stored?.startsWith('g:')) && (row.status === 'created' || row.status === 'partial'),
+      ...summary!, dn: row.dn, mode: row.simulated ? 'simulated' : 'live', templateSam: row.templateSam, plan: row.plan, groups: row.groups,
+      message: row.message === 'started' || row.message === 'account_created' ? null : row.message, tasks: list.map(toTask), passwordAvailable: await this.passwordWaiting(session.orgId, row),
+      settledBy: row.settledBy, settledAt: row.settledAt?.toISOString() ?? null,
     };
   }
 
@@ -467,6 +531,20 @@ class ProvisioningController {
     });
     if (!stored) throw new ConflictException({ error: 'password_not_available' });
     return { password: stored.slice(2) };
+  }
+
+  /** Somebody took care of what went wrong, in the directory or otherwise: it no longer asks for a look. Nothing else changes. */
+  @Post('requests/:id/settle')
+  @HttpCode(200)
+  @Permission('provisioning.create')
+  async settle(@Param('id', ParseUUIDPipe) id: string, @Session() session: CurrentSession, @RequestId() requestId: string) {
+    const [row] = await this.db.select().from(requests).where(and(eq(requests.id, id), eq(requests.orgId, session.orgId)));
+    if (!row) throw notFound();
+    const [item] = await this.withAttention(session.orgId, [row]);
+    if (!item!.attention.some((what) => what === 'failed' || what === 'groups_missing' || what === 'cloud_failed')) throw new ConflictException({ error: 'nothing_to_settle' });
+    await this.db.update(requests).set({ settledAt: new Date(), settledBy: session.email }).where(eq(requests.id, id));
+    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'provisioning.request.settled', target: id, detail: { sam: row.sam }, requestId });
+    return { ok: true };
   }
 
   /** Puts a group that failed back in the queue for another round of attempts. */

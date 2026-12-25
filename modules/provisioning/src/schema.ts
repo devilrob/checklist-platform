@@ -28,6 +28,9 @@ export const requests = pgTable('provisioning_requests', {
   groups: jsonb('groups').$type<GroupOutcome>().notNull(),
   message: text('message'),
   imported: boolean('imported').notNull().default(false),
+  /** When somebody said that what went wrong is taken care of, and who. */
+  settledAt: at('settled_at'),
+  settledBy: text('settled_by'),
   createdAt: at('created_at').notNull().defaultNow(),
   updatedAt: at('updated_at').notNull().defaultNow(),
 }, (table) => [

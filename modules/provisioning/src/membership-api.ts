@@ -14,6 +14,7 @@ import { type ChangeInput, changeSchema, type ChangeRow, PAGE_SIZE, type ReviewA
 import { changes, reviews } from './schema.js';
 import { limited, reauthenticate } from './reauth.js';
 import { judge, operatorAllowed, textOf } from './service.js';
+import { contains } from './search.js';
 import { readPrivileged, readSettings } from './store.js';
 
 /** A read this recent is shown as it is, with the time it was read. */
@@ -252,9 +253,9 @@ class MembershipController {
 
   @Get('changes')
   @Permission('provisioning.review')
-  async history(@Query('page') pageText: string | undefined, @Session() session: CurrentSession) {
+  async history(@Query('page') pageText: string | undefined, @Query('q') q: string | undefined, @Session() session: CurrentSession) {
     const page = Math.max(1, Math.floor(Number(pageText)) || 1);
-    const where = eq(changes.orgId, session.orgId);
+    const where = and(eq(changes.orgId, session.orgId), contains(q, changes.identity, changes.resourceName, changes.actor));
     const [{ total }] = await this.db.select({ total: count() }).from(changes).where(where) as [{ total: number }];
     const rows = await this.db.select().from(changes).where(where).orderBy(desc(changes.createdAt)).limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE);
     return { items: rows.map(toChange), total: Number(total), page, pageSize: PAGE_SIZE };

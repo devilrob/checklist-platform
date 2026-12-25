@@ -5,7 +5,7 @@ import { applyCloudTasks, closeStuck, exchangeDue, startWaiting } from './job.js
 import { exchangeConfigured, readCache, wantsSync } from './mailbox-sync.js';
 import { manifest } from './manifest.js';
 import { changes, requests, reviews } from './schema.js';
-import { readSettings } from './store.js';
+import { PASSWORD_PREFIX, readSettings } from './store.js';
 
 /** Every quarter hour: finish cloud groups that had to wait, and report creations that never finished. */
 export const frequent: ScheduledTask = {
@@ -29,7 +29,7 @@ export const daily: ScheduledTask = {
   moduleId: manifest.id,
   async run(context) {
     const { db, orgId } = context;
-    await db.delete(secretRows).where(and(eq(secretRows.orgId, orgId), like(secretRows.key, 'provisioning.password.%'), lt(secretRows.updatedAt, sql`now() - interval '24 hours'`)));
+    await db.delete(secretRows).where(and(eq(secretRows.orgId, orgId), like(secretRows.key, `${PASSWORD_PREFIX}%`), lt(secretRows.updatedAt, sql`now() - interval '24 hours'`)));
     const settings = await readSettings(db, orgId);
     const cutoff = new Date();
     cutoff.setMonth(cutoff.getMonth() - settings.retentionMonths);
