@@ -687,7 +687,7 @@ test('vulnerabilities follow a finding from a report to an owner and show covera
 
 test('IT notices from the address to the public status page', async ({ page }) => {
   // It waits for an email to fail.
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await signIn(page);
@@ -745,9 +745,9 @@ test('IT notices from the address to the public status page', async ({ page }) =
   await work.getByLabel('Note').fill('Switch 4 was unplugged');
   await work.getByRole('button', { name: 'Save the note' }).click();
   await expect(work.getByRole('listitem').filter({ hasText: 'Switch 4 was unplugged' })).toContainText('Only IT');
-  // Why nobody received it, and what to do.
+  // Why nobody received it, and what to do. The buttons are read again every fifteen seconds.
   await expect(work.getByText('Nobody received it. See why under Emails')).toBeVisible({ timeout: 40_000 });
-  await expect(page.getByRole('group', { name: 'Choose a notice' }).getByRole('button', { name: /Wi-Fi & VPN.*Identified.*The email failed/ })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Choose a notice' }).getByRole('button', { name: /Wi-Fi & VPN.*Identified.*The email failed/ })).toBeVisible({ timeout: 20_000 });
 
   // Anyone with the link reads it without signing in; the internal remark never shows.
   const stranger = await page.context().browser()!.newContext();
