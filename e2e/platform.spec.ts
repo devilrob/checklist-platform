@@ -686,41 +686,68 @@ test('vulnerabilities follow a finding from a report to an owner and show covera
 });
 
 test('IT notices from the address to the public status page', async ({ page }) => {
+  // It waits for an email to fail.
+  test.setTimeout(60_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await signIn(page);
   await page.getByRole('link', { name: 'IT notifications' }).click();
-  await expect(page.getByText('No notices have been sent.')).toBeVisible();
+  await expect(page.getByText('Nobody is waiting for news')).toBeVisible();
 
   await page.getByRole('link', { name: 'New notice' }).first().click();
+  await expect(page.getByRole('list', { name: 'What comes next' })).toBeVisible();
+  await page.getByRole('button', { name: /^Outage/ }).click();
   await page.getByLabel('Services affected').fill('Wi-Fi & VPN');
+  await page.getByLabel('To *').fill('team@example.com, nobody');
+  await expect(page.getByText('Not an email address: nobody')).toBeVisible();
+  await page.getByLabel('To *').fill('team@example.com');
+  await expect(page.getByText('Still to fill in: Description.')).toBeVisible();
   await page.getByLabel('Description *').fill('The wireless network is down.');
-  await page.getByLabel('To', { exact: true }).fill('team@example.com');
-  // The missing public address is said first, with a link to where it is set, and sending waits for it.
+  // What is missing is said before, with a link to where it is set, and sending waits for it.
+  await expect(page.getByText('There is no mail server yet')).toBeVisible();
   await expect(page.getByText('Set the public address under Settings first').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Send notice' })).toBeDisabled();
 
-  await page.getByRole('link', { name: 'Open Settings' }).click();
+  await page.getByRole('link', { name: 'Set it' }).last().click();
   await page.getByLabel('Public address of this application').fill('https://status.example.com');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Saved.')).toBeVisible();
+  // A mail server that answers nobody: the email will fail, and that must be seen.
+  await page.getByRole('link', { name: 'Mail', exact: true }).click();
+  await page.getByLabel('Server').fill('127.0.0.1');
+  await page.getByLabel('Port').fill('9');
+  await page.getByLabel(/^From|^Sender/).fill('it@example.com');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText(/Saved/).first()).toBeVisible();
 
+  // What was typed is still there after going away, and trying another kind erases nothing.
+  await page.getByRole('link', { name: 'IT notifications' }).click();
   await page.getByRole('link', { name: 'New notice' }).first().click();
-  await page.getByLabel('Services affected').fill('Wi-Fi & VPN');
-  await page.getByLabel('Description *').fill('The wireless network is down.');
-  await page.getByLabel('To', { exact: true }).fill('team@example.com');
-  await page.getByRole('button', { name: 'Preview' }).click();
+  await page.getByRole('button', { name: /^General message/ }).click();
+  await page.getByRole('button', { name: /^Outage/ }).click();
+  await expect(page.getByLabel('Description *')).toHaveValue('The wireless network is down.');
+  // The email is drawn beside it without asking.
   await expect(page.frameLocator('iframe').getByText('Wi-Fi & VPN').first()).toBeVisible();
   await page.getByRole('button', { name: 'Send notice' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: /Outage/ })).toBeVisible();
-  await expect(page.getByText(/Email waiting|No mail settings|Email failed|Email sent/).first()).toBeVisible();
+  await expect(page.getByRole('dialog')).toContainText('Send it now to team@example.com?');
+  await page.getByRole('dialog').getByRole('button', { name: 'Send notice' }).click();
 
-  const link = await page.getByRole('link', { name: /\/status\/[0-9a-f]{48}/ }).textContent();
+  // It lands on Now with the notice open, ready to be followed.
+  const work = page.getByRole('region', { name: 'Wi-Fi & VPN' });
+  await expect(work.getByRole('heading', { name: 'Wi-Fi & VPN' })).toBeVisible();
+  const link = await work.getByRole('link', { name: /\/status\/[0-9a-f]{48}/ }).textContent();
   const path = new URL(link!).pathname;
-  await page.getByLabel('Update', { exact: true }).fill('We found the cause.');
-  await page.getByLabel('Status', { exact: true }).selectOption('identified');
-  await page.getByRole('button', { name: 'Post update' }).click();
-  await expect(page.getByText('We found the cause.')).toBeVisible();
+  await work.getByRole('button', { name: 'Identified' }).click();
+  await work.getByLabel('What do you want to say?').fill('We found the cause.');
+  await work.getByRole('button', { name: 'Publish and email' }).click();
+  await expect(work.getByRole('listitem').filter({ hasText: 'We found the cause.' })).toContainText('Identified');
+  await work.getByRole('button', { name: 'Only IT' }).click();
+  await work.getByLabel('Note').fill('Switch 4 was unplugged');
+  await work.getByRole('button', { name: 'Save the note' }).click();
+  await expect(work.getByRole('listitem').filter({ hasText: 'Switch 4 was unplugged' })).toContainText('Only IT');
+  // Why nobody received it, and what to do.
+  await expect(work.getByText('Nobody received it. See why under Emails')).toBeVisible({ timeout: 40_000 });
+  await expect(page.getByRole('group', { name: 'Choose a notice' }).getByRole('button', { name: /Wi-Fi & VPN.*Identified.*The email failed/ })).toBeVisible();
 
   // Anyone with the link reads it without signing in; the internal remark never shows.
   const stranger = await page.context().browser()!.newContext();
@@ -729,13 +756,84 @@ test('IT notices from the address to the public status page', async ({ page }) =
   await expect(anon.getByRole('heading', { name: 'Wi-Fi & VPN' })).toBeVisible();
   await expect(anon.getByText('We found the cause.')).toBeVisible();
   await expect(anon.getByText('Identified').first()).toBeVisible();
+  await expect(anon.getByText('Switch 4 was unplugged')).toHaveCount(0);
+  // A connection that fails does not mean that the notice is gone.
+  await anon.route('**/api/notifications/public/*', (route) => route.abort());
+  await anon.reload();
+  await expect(anon.getByText('It could not be read. It tries again')).toBeVisible({ timeout: 15_000 });
+  await anon.unrouteAll();
 
-  await page.getByRole('button', { name: 'Revoke the link' }).click();
-  await page.getByRole('button', { name: 'Revoke the link' }).last().click();
-  await expect(page.getByText('The link was revoked')).toBeVisible();
+  await work.getByRole('button', { name: 'Revoke the link' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Revoke the link' }).click();
+  await expect(work.getByText('The link was revoked')).toBeVisible();
   await anon.reload();
   await expect(anon.getByText('This page is not available.')).toBeVisible();
   await stranger.close();
+
+  // Finished: it is only opened again on purpose.
+  await work.getByRole('button', { name: 'Everyone' }).click();
+  await work.getByRole('button', { name: 'Resolved' }).click();
+  await work.getByLabel('What do you want to say?').fill('It works again.');
+  await work.getByRole('button', { name: 'Publish and email' }).click();
+  await expect(work.getByText('This notice is finished.')).toBeVisible();
+  await expect(work.getByRole('button', { name: 'Closed' })).toBeVisible();
+  await work.getByRole('button', { name: 'Open it again' }).click();
+  await expect(work.getByRole('button', { name: 'Investigating' })).toHaveAttribute('aria-pressed', 'true');
+
+  expect(errors).toEqual([]);
+});
+
+test('IT notices that stay, are stopped and are found again, and a new template', async ({ page }) => {
+  // It waits for the screen to read again on its own.
+  test.setTimeout(60_000);
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await signIn(page);
+  await page.getByRole('link', { name: 'IT notifications' }).click();
+  // The last one waiting, chosen by the screen itself, stays to be seen after it is finished.
+  const work = page.getByRole('region', { name: 'Wi-Fi & VPN' });
+  await expect(work.getByRole('heading', { name: 'Wi-Fi & VPN' })).toBeVisible();
+  await page.route('**/api/notifications/now', (route) => route.fulfill({ json: { items: [], open: 0 } }));
+  await expect(page.getByText('Nobody is waiting for news')).toBeVisible({ timeout: 25_000 });
+  await expect(work.getByRole('heading', { name: 'Wi-Fi & VPN' })).toBeVisible();
+  await page.unroute('**/api/notifications/now');
+
+  // A scheduled one can be stopped.
+  await page.getByRole('link', { name: 'New notice' }).first().click();
+  await page.getByRole('button', { name: /^General message/ }).click();
+  await page.getByLabel('Title *').fill('New printers');
+  await page.getByLabel('Message *').fill('On Monday.');
+  await page.getByLabel('To *').fill('team@example.com');
+  await page.getByRole('button', { name: 'Later', exact: true }).click();
+  await page.getByLabel('Day and time').fill(`${new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10)}T09:00`);
+  await page.getByRole('button', { name: 'Schedule notice' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Schedule notice' }).click();
+  const later = page.getByRole('region', { name: 'New printers' });
+  await expect(later.getByText('It goes out on its own on')).toBeVisible();
+  await later.getByRole('button', { name: 'Do not send it' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Do not send it' }).click();
+  await expect(later.getByText('Archived: Stopped before it was sent')).toBeVisible();
+  await expect(later.getByText('Not sent', { exact: true }).first()).toBeVisible();
+
+  // The history opens one beside the list.
+  await page.getByRole('link', { name: 'History', exact: true }).click();
+  await expect(page.getByText('2 notices')).toBeVisible();
+  await page.getByRole('button', { name: 'Archived', exact: true }).click();
+  await expect(page.getByText('1 notice', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'New printers' }).click();
+  await expect(page.getByRole('complementary', { name: 'Notice: New printers' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('complementary')).toHaveCount(0);
+
+  // A new template starts from the default of its kind and is drawn with sample data.
+  await page.getByRole('link', { name: 'Templates', exact: true }).click();
+  await page.getByRole('region', { name: 'General message' }).getByRole('button', { name: 'New template' }).click();
+  await expect(page.frameLocator('iframe').getByText('New printers next week').first()).toBeVisible();
+  await page.getByRole('button', { name: 'HTML' }).click();
+  await expect(page.getByLabel('Body (HTML)')).toHaveValue(/\{\{body\}\}/);
+  await page.getByLabel('Name').fill('Short message');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'General message' }).getByText('Short message')).toBeVisible();
   expect(errors).toEqual([]);
 });
 

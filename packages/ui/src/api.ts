@@ -26,8 +26,8 @@ async function send<T>(method: Method, path: string, body?: string | FormData): 
     },
     body,
   });
-  const data = (await response.json().catch(() => ({}))) as { error?: string; issues?: { field: string }[]; rowId?: string; fieldId?: string; existingId?: string };
-  if (!response.ok) throw new ApiError(response.status, data.error ?? 'request_failed', data.issues?.map((issue) => issue.field), data.rowId ?? data.fieldId ?? data.existingId);
+  const data = (await response.json().catch(() => ({}))) as { error?: string; issues?: { field: string }[]; rowId?: string; fieldId?: string; existingId?: string; field?: string };
+  if (!response.ok) throw new ApiError(response.status, data.error ?? 'request_failed', data.issues?.map((issue) => issue.field), data.rowId ?? data.fieldId ?? data.existingId ?? data.field);
   return data as T;
 }
 

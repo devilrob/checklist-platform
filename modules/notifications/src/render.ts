@@ -123,7 +123,8 @@ function valuesOf(input: RenderInput): Record<string, string> {
   const html: Record<string, string> = {};
   for (const spec of SPECS[input.type]) {
     const raw = input.fields[spec.key] ?? '';
-    html[spec.key] = spec.kind === 'html' ? sanitizeHtml(raw) : spec.kind === 'when' ? escapeHtml(formatWhen(raw, input.zone)) : multiline(raw);
+    // Details typed as plain text keep their line breaks, as every other text does.
+    html[spec.key] = spec.kind === 'html' && /<\/?[a-z][^>]*>/i.test(raw) ? sanitizeHtml(raw) : spec.kind === 'when' ? escapeHtml(formatWhen(raw, input.zone)) : multiline(raw);
   }
   const start = input.fields.starts_at ? formatWhen(input.fields.starts_at, input.zone) : '';
   const end = input.fields.ends_at ? formatWhen(input.fields.ends_at, input.zone) : '';

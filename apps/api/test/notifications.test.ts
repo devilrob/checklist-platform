@@ -771,3 +771,124 @@ describe('review round eleven', () => {
     expect((await admin.call('DELETE', `/api/notifications/templates/${copy.id}`)).body.error).toBe('default_template');
   });
 });
+
+describe('what somebody is waiting on', () => {
+  const now = async () => (await operator.call('GET', '/api/notifications/now')).body as { open: number; items: { id: string; open: boolean; attention: string[]; scheduledFor: string | null }[] };
+  const ahead = (days: number) => `${new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)}T09:00`;
+
+  it('lists what is open, not gone out or failed, and says what asks for a look', async () => {
+    await clear();
+    expect((await viewer.call('GET', '/api/notifications/now')).status).toBe(403);
+    const good = (await send(admin, 'general', { title: 'Fine', body: 'b' })).body.id;
+    await run(good);
+    const open = (await send(admin, 'outage', outage())).body.id;
+    await run(open);
+    const later = (await send(admin, 'general', { title: 'Later', body: 'b' }, { sendAt: ahead(5) })).body.id;
+    mail = 'throw';
+    const failed = (await send(admin, 'general', { title: 'Failed', body: 'b' })).body.id;
+    await run(failed);
+    mail = 'ok';
+    const first = await now();
+    expect(first.open).toBe(1);
+    // The one that asks for a look comes first; a message that went out well is not here.
+    expect(first.items[0]).toMatchObject({ id: failed, attention: ['mail_failed'], open: false });
+    expect(first.items.map((item) => item.id).sort()).toEqual([failed, open, later].sort());
+    expect(first.items.find((item) => item.id === later)!.scheduledFor).not.toBeNull();
+    expect(first.items.find((item) => item.id === open)!.attention).toEqual([]);
+
+    // A day without a word about an outage; saying something to IT only does not count.
+    await sql("update notifications_updates set created_at = now() - interval '30 hours' where incident_id = $1", [open]);
+    await admin.call('POST', `/api/notifications/incidents/${open}/updates`, { text: 'note', visibility: 'internal' });
+    expect((await detail(open)).attention).toEqual(['quiet']);
+    await admin.call('POST', `/api/notifications/incidents/${open}/updates`, { text: 'Still on it', visibility: 'public', email: false });
+    expect((await detail(open)).attention).toEqual([]);
+
+    // Sending it again to who can receive it ends the problem.
+    expect((await admin.call('POST', `/api/notifications/incidents/${failed}/resend`, {})).status).toBe(201);
+    await run(failed);
+    expect((await now()).items.map((item) => item.id)).not.toContain(failed);
+    // Nobody received the first one, so this is not an answer to it.
+    expect(sent.at(-1)!.subject).not.toMatch(/^Re:/);
+    expect(sent.at(-1)!.inReplyTo).toBeUndefined();
+  });
+
+  it('does not let messages that went out well push out what did not', async () => {
+    await clear();
+    const later = (await send(admin, 'general', { title: 'Later', body: 'b' }, { sendAt: ahead(5) })).body.id;
+    mail = 'throw';
+    const failed = (await send(admin, 'general', { title: 'Failed', body: 'b' })).body.id;
+    await run(failed);
+    mail = 'ok';
+    const good = (await send(admin, 'general', { title: 'Good', body: 'b' })).body.id;
+    await run(good);
+    await sql("update notifications_incidents set created_at = now() - interval '1 day' where id in ($1, $2)", [later, failed]);
+    const columns = async (table: string) => (await sql<{ column_name: string }>('select column_name from information_schema.columns where table_name = $1', [table])).map((row) => row.column_name);
+    const copy = async (table: string, change: Record<string, string>) => {
+      const names = await columns(table);
+      return `insert into ${table} (${names.join(', ')}) select ${names.map((name) => change[name] ?? `t.${name}`).join(', ')} from ${table} t, generate_series(1, 120) n`;
+    };
+    const twin = "md5(n::text)::uuid";
+    await sql(`${await copy('notifications_incidents', { id: twin, number: "'GEN-X-' || n", request_hash: 'md5(n::text)' })} where t.id = $1`, [good]);
+    await sql(`${await copy('notifications_emails', { id: 'gen_random_uuid()', incident_id: twin, message_id: "'<' || n || '@example.com>'" })} where t.incident_id = $1`, [good]);
+    expect((await now()).items.map((item) => item.id).sort()).toEqual([later, failed].sort());
+  });
+
+  it('asks about a maintenance that should have started or ended, unless it is known to be late', async () => {
+    await clear();
+    const { id } = (await send(admin, 'maintenance', { services: 'VPN', description: 'x', starts_at: '2026-01-10T09:00', ends_at: '2200-01-10T11:00' })).body;
+    const post = (status: string) => admin.call('POST', `/api/notifications/incidents/${id}/updates`, { text: status, visibility: 'public', status });
+    expect((await detail(id)).attention).toEqual(['should_start']);
+    await post('in_progress');
+    expect((await detail(id)).attention).toEqual([]);
+    await sql(`update notifications_incidents set fields = jsonb_set(fields, '{ends_at}', '"2026-01-10T16:00:00.000Z"') where id = $1`, [id]);
+    expect((await detail(id)).attention).toEqual(['should_end']);
+    await post('delayed');
+    expect((await detail(id)).attention).toEqual([]);
+  });
+
+  it('stops a scheduled notice when it is archived, and what follows it', async () => {
+    await clear();
+    const { id } = (await send(admin, 'outage', outage(), { sendAt: ahead(5) })).body;
+    await admin.call('POST', `/api/notifications/incidents/${id}/updates`, { text: 'More', visibility: 'public' });
+    await admin.call('POST', '/api/notifications/incidents/archive', { ids: [id], reason: 'Not needed' });
+    await sql("update notifications_emails set due_at = now() - interval '1 minute' where incident_id = $1", [id]);
+    await frequent.run(context);
+    await run(id);
+    expect(sent).toHaveLength(0);
+    expect((await detail(id)).emails.map((entry: { status: string }) => entry.status)).toEqual(['cancelled', 'cancelled']);
+    // One that is leaving right now still leaves: people expect it.
+    const other = (await send(admin, 'general', { title: 'Now', body: 'b' })).body.id;
+    await admin.call('POST', '/api/notifications/incidents/archive', { ids: [other], reason: 'Done' });
+    await run(other);
+    expect(sent).toHaveLength(1);
+  });
+
+  it('sends the update right behind the first notice, without waiting for the next round', async () => {
+    await clear();
+    const { id } = (await send(admin, 'outage', outage())).body;
+    await admin.call('POST', `/api/notifications/incidents/${id}/updates`, { text: 'Quick fix', visibility: 'public', status: 'resolved' });
+    const [first] = await sql<{ id: string }>("select id from notifications_emails where incident_id = $1 and kind = 'initial'", [id]);
+    await deliver(context, first!.id, 'test');
+    expect(sent.map((message) => message.subject.startsWith('Re:'))).toEqual([false, true]);
+  });
+
+  it('keeps the line breaks of plain details', async () => {
+    await clear();
+    const fields = { sender_email: 'person@example.com', email_subject: 'Payroll' };
+    const { id } = (await send(admin, 'dlp', { ...fields, details: 'One\nTwo < three' })).body;
+    await run(id);
+    expect(sent[0]!.html).toContain('One<br>Two &lt; three');
+  });
+});
+
+describe('the public page of a busy office', () => {
+  it('lets many people behind one address read a good link', async () => {
+    await clear();
+    const { id } = (await send(admin, 'outage', outage())).body;
+    const link = (await detail(id)).link as string;
+    const statuses = new Set<number>();
+    for (let index = 0; index < 80; index += 1) statuses.add((await publicOf(link)).status);
+    expect([...statuses]).toEqual([200]);
+    expect((await publicOf(link)).body.zone).toBe(ZONE);
+  });
+});

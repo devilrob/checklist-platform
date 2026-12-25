@@ -1,23 +1,24 @@
-import { api, Button, Card, Confirm, Field, Notice, Page, Select, TextArea } from '@platform/ui';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { api, Badge, Button, Confirm, Field, Icon, Notice, Page, Pill, TextArea } from '@platform/ui';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { hasHead, joinDocument, splitDocument } from '../document.js';
-import { type IncidentType, type Template, TYPES, variablesOf } from '../model.js';
-import { Frame, Problem, Tabs } from './common.js';
-import { VisualEditor } from './visual.js';
+import { type IncidentType, SPECS, type Template, TYPES, variablesOf } from '../model.js';
+import { Frame, KIND_ICON, Problem, Tabs } from './common.js';
+import { useSettled } from './compose.js';
+import { VariableButtons, VisualEditor } from './visual.js';
 
-const blank = (type: IncidentType = 'outage') => ({ name: '', type, subject: '', html: '' });
-
-function Editor({ initial, onDone }: { initial: Template | null; onDone: () => void }) {
+/** `initial` is the template being changed; without one, a new template starts from `start`, the default of its kind. */
+function Editor({ type, initial, start, onDone }: { type: IncidentType; initial: Template | null; start: Template | undefined; onDone: () => void }) {
   const { t } = useTranslation();
   const queries = useQueryClient();
-  const [form, setForm] = useState(initial ? { name: initial.name, type: initial.type, subject: initial.subject, html: initial.html } : blank());
-  const [shown, setShown] = useState('');
+  const from = initial ?? start;
+  const [form, setForm] = useState({ name: initial?.name ?? '', type, subject: from?.subject ?? '', html: from?.html ?? '' });
   // The visual editor works on what is inside <body>; the page around it is kept as it was.
   const [mode, setMode] = useState<'visual' | 'html'>('visual');
-  const [parts, setParts] = useState(() => splitDocument(initial?.html ?? ''));
+  const [parts, setParts] = useState(() => splitDocument(form.html));
   const [visualKey, setVisualKey] = useState(0);
+  const code = useRef<HTMLDivElement>(null);
   const switchTo = (next: 'visual' | 'html') => {
     if (next === 'visual') { setParts(splitDocument(form.html)); setVisualKey((key) => key + 1); }
     setMode(next);
@@ -26,53 +27,59 @@ function Editor({ initial, onDone }: { initial: Template | null; onDone: () => v
     mutationFn: () => (initial ? api('PUT', `/api/notifications/templates/${initial.id}`, form) : api('POST', '/api/notifications/templates', form)),
     onSuccess: () => { void queries.invalidateQueries({ queryKey: ['notifications', 'templates'] }); onDone(); },
   });
-  const preview = useMutation({
-    mutationFn: () => api<{ html: string }>('POST', '/api/notifications/incidents/preview', { type: form.type, fields: {}, templateId: initial?.id, draft: { subject: form.subject, html: form.html } }),
-    onSuccess: (result) => setShown(result.html),
+  const samples = Object.fromEntries(SPECS[type].map((spec) => [spec.key, t(`notifications.example.${spec.key}`)]));
+  const draft = useSettled({ type, fields: samples, draft: { subject: form.subject, html: form.html } });
+  const preview = useQuery({
+    queryKey: ['notifications', 'preview', JSON.stringify(draft)], placeholderData: keepPreviousData,
+    queryFn: () => api<{ subject: string; html: string }>('POST', '/api/notifications/incidents/preview', draft),
   });
-  const insert = (name: string) => setForm((current) => ({ ...current, html: `${current.html}{{${name}}}` }));
+  // Where the cursor is, not after the end of the page.
+  const insert = (token: string) => {
+    const area = code.current?.querySelector('textarea');
+    const [at, to] = area ? [area.selectionStart, area.selectionEnd] : [form.html.length, form.html.length];
+    setForm((current) => ({ ...current, html: current.html.slice(0, at) + token + current.html.slice(to) }));
+    requestAnimationFrame(() => { area?.focus(); area?.setSelectionRange(at + token.length, at + token.length); });
+  };
   return (
-    <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
-      <Field label={t('notifications.templateName')} required maxLength={120} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
-      <Select label={t('notifications.kind')} disabled={Boolean(initial)} value={form.type} onChange={(event) => setForm({ ...form, type: event.target.value as IncidentType })}>
-        {TYPES.map((type) => <option key={type} value={type}>{t(`notifications.types.${type}`)}</option>)}
-      </Select>
-      <Field label={t('notifications.subjectLine')} required value={form.subject} onChange={(event) => setForm({ ...form, subject: event.target.value })} />
-      <div className="flex gap-2" role="group" aria-label={t('notifications.editorMode')}>
-        <Button variant={mode === 'visual' ? 'primary' : 'secondary'} onClick={() => switchTo('visual')}>{t('notifications.visual')}</Button>
-        <Button variant={mode === 'html' ? 'primary' : 'secondary'} onClick={() => switchTo('html')}>HTML</Button>
-      </div>
-      {mode === 'visual' ? (
-        <>
-          {hasHead(form.html) && <Notice tone="info">{t('notifications.pageKept')}</Notice>}
-          <VisualEditor key={visualKey} html={parts.inside} variables={variablesOf(form.type)} onChange={(inside) => setForm((current) => ({ ...current, html: joinDocument(parts, inside) }))} />
-        </>
-      ) : (
-        <>
-          <TextArea label={t('notifications.body')} rows={12} required className="font-mono" value={form.html} onChange={(event) => setForm({ ...form, html: event.target.value })} />
-          <div>
-            <p className="text-sm font-medium">{t('notifications.variables')}</p>
-            <p className="flex flex-wrap gap-2 pt-1">
-              {variablesOf(form.type).map((name) => <Button key={name} variant="secondary" onClick={() => insert(name)}>{`{{${name}}}`}</Button>)}
-            </p>
+    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,34rem)]">
+      <form className="min-w-0 space-y-4 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
+        <h2 className="flex items-center gap-3 text-base font-semibold"><Icon name={KIND_ICON[type]} className="h-6 w-6" />{initial ? initial.name : t('notifications.newOf', { kind: t(`notifications.types.${type}`) })}</h2>
+        <Field label={t('notifications.templateName')} required maxLength={120} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
+        <Field label={t('notifications.subjectLine')} required maxLength={300} value={form.subject} onChange={(event) => setForm({ ...form, subject: event.target.value })} />
+        <div className="flex gap-2" role="group" aria-label={t('notifications.editorMode')}>
+          <Pill pressed={mode === 'visual'} onClick={() => switchTo('visual')}>{t('notifications.visual')}</Pill>
+          <Pill pressed={mode === 'html'} onClick={() => switchTo('html')}>HTML</Pill>
+        </div>
+        {mode === 'visual' ? (
+          <>
+            {hasHead(form.html) && <Notice tone="info">{t('notifications.pageKept')}</Notice>}
+            <VisualEditor key={visualKey} html={parts.inside} variables={variablesOf(type)} onChange={(inside) => setForm((current) => ({ ...current, html: joinDocument(parts, inside) }))} />
+          </>
+        ) : (
+          <div ref={code} className="space-y-3">
+            <TextArea label={t('notifications.body')} rows={18} required className="w-full rounded-md border border-slate-300 bg-white p-3 font-mono text-xs dark:border-slate-700 dark:bg-slate-950" value={form.html} onChange={(event) => setForm({ ...form, html: event.target.value })} />
+            <VariableButtons variables={variablesOf(type)} onInsert={insert} />
           </div>
-        </>
-      )}
-      <Problem error={save.error} />
-      <div className="flex gap-2">
-        <Button type="submit" disabled={save.isPending}>{t('notifications.save')}</Button>
-        {initial && <Button variant="secondary" onClick={() => preview.mutate()}>{t('notifications.preview')}</Button>}
-        <Button variant="secondary" onClick={onDone}>{t('notifications.cancel')}</Button>
-      </div>
-      {shown && <Frame html={shown} title={t('notifications.preview')} />}
-    </form>
+        )}
+        <Problem error={save.error} />
+        <div className="flex gap-2">
+          <Button type="submit" busy={save.isPending}>{t('notifications.save')}</Button>
+          <Button variant="secondary" onClick={onDone}>{t('notifications.cancel')}</Button>
+        </div>
+      </form>
+      <section aria-label={t('notifications.preview')} className="min-w-0 space-y-3 rounded-lg border border-slate-200 bg-white p-4 xl:sticky xl:top-4 dark:border-slate-800 dark:bg-slate-900">
+        <h2 className="text-base font-semibold">{t('notifications.previewSample')}</h2>
+        <Problem error={preview.error} />
+        {preview.data && <><p className="text-sm break-words"><span className="opacity-80">{t('notifications.subjectLine')}:</span> <strong>{preview.data.subject}</strong></p><Frame html={preview.data.html} title={t('notifications.preview')} /></>}
+      </section>
+    </div>
   );
 }
 
 export function TemplatesPage({ permissions }: { permissions: string[] }) {
   const { t } = useTranslation();
   const queries = useQueryClient();
-  const [editing, setEditing] = useState<Template | 'new' | null>(null);
+  const [editing, setEditing] = useState<{ type: IncidentType; initial: Template | null } | null>(null);
   const list = useQuery({ queryKey: ['notifications', 'templates'], queryFn: () => api<Template[]>('GET', '/api/notifications/templates') });
   const refresh = () => void queries.invalidateQueries({ queryKey: ['notifications', 'templates'] });
   // The plain starting templates are created here, on purpose, never by merely reading the list.
@@ -83,28 +90,35 @@ export function TemplatesPage({ permissions }: { permissions: string[] }) {
   }, [incomplete]);
   const act = useMutation({ mutationFn: (request: { method: 'POST' | 'DELETE'; path: string }) => api(request.method, `/api/notifications/templates/${request.path}`), onSuccess: refresh });
   return (
-    <Page title={t('notifications.title')}>
+    <Page wide title={t('notifications.title')}>
       <Tabs permissions={permissions} current="/notifications/templates" />
-      <Notice tone="info">{t('notifications.templatesHelp')}</Notice>
-      <Problem error={list.error ?? act.error} />
-      {editing ? <Editor key={editing === 'new' ? 'new' : editing.id} initial={editing === 'new' ? null : editing} onDone={() => setEditing(null)} /> : (
+      <Problem error={list.error ?? seed.error ?? act.error} />
+      {editing ? <Editor type={editing.type} initial={editing.initial} start={list.data?.find((entry) => entry.type === editing.type && entry.isDefault)} onDone={() => setEditing(null)} /> : (
         <>
-          <Button onClick={() => setEditing('new')}>{t('notifications.newTemplate')}</Button>
-          {TYPES.map((type) => (
-            <Card key={type} title={t(`notifications.types.${type}`)}>
-              <ul className="space-y-2">
-                {list.data?.filter((entry) => entry.type === type).map((entry) => (
-                  <li key={entry.id} className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium">{entry.name}</span>{entry.isDefault && <span className="text-sm opacity-70">{t('notifications.isDefault')}</span>}
-                    <Button variant="secondary" onClick={() => setEditing(entry)}>{t('notifications.edit')}</Button>
-                    <Button variant="secondary" onClick={() => act.mutate({ method: 'POST', path: `${entry.id}/duplicate` })}>{t('notifications.duplicate')}</Button>
-                    {!entry.isDefault && <Button variant="secondary" onClick={() => act.mutate({ method: 'POST', path: `${entry.id}/default` })}>{t('notifications.makeDefault')}</Button>}
-                    {!entry.isDefault && <Confirm trigger={t('notifications.remove')} title={t('notifications.confirmRemove', { name: entry.name })} confirm={t('notifications.remove')} cancel={t('notifications.cancel')} onConfirm={() => act.mutate({ method: 'DELETE', path: entry.id })} />}
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          ))}
+          <p className="text-sm opacity-80">{t('notifications.templatesHelp')}</p>
+          <div className="grid items-start gap-4 lg:grid-cols-2">
+            {TYPES.map((type) => (
+              <section key={type} aria-label={t(`notifications.types.${type}`)} className="space-y-3 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                <div className="flex flex-wrap items-center gap-3">
+                  <Icon name={KIND_ICON[type]} className="h-7 w-7" />
+                  <h2 className="flex-1 text-base font-semibold">{t(`notifications.types.${type}`)}</h2>
+                  <Button variant="secondary" disabled={!list.data || incomplete} onClick={() => setEditing({ type, initial: null })}>{t('notifications.newTemplate')}</Button>
+                </div>
+                <ul className="divide-y divide-slate-200 dark:divide-slate-800">
+                  {list.data?.filter((entry) => entry.type === type).map((entry) => (
+                    <li key={entry.id} className="space-y-2 py-3">
+                      <p className="flex flex-wrap items-center gap-2"><strong className="break-words">{entry.name}</strong>{entry.isDefault && <Badge tone="ok">{t('notifications.isDefault')}</Badge>}</p>
+                      <div className="flex flex-wrap gap-2">
+                        <Button variant="secondary" onClick={() => setEditing({ type, initial: entry })}>{t('notifications.edit')}</Button>
+                        {!entry.isDefault && <Button variant="secondary" busy={act.isPending} onClick={() => act.mutate({ method: 'POST', path: `${entry.id}/default` })}>{t('notifications.makeDefault')}</Button>}
+                        {!entry.isDefault && <Confirm trigger={t('notifications.remove')} title={t('notifications.confirmRemove', { name: entry.name })} confirm={t('notifications.remove')} cancel={t('notifications.cancel')} onConfirm={() => act.mutate({ method: 'DELETE', path: entry.id })} />}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
         </>
       )}
     </Page>
