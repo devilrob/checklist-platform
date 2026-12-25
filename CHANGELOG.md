@@ -3,6 +3,22 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.23
+
+Network status is easier to follow, with the same look as Inventory, Checklist and Closet inspections.
+
+- **Now.** One list of what needs a look, switches and power together, the worst first: what is wrong in words, where, and since when. If nothing is wrong, it says so.
+- **A device beside the list.** What is wrong, what to do, its readings with the limit they went past, and its page in LibreNMS. An administrator can stop watching a switch or firewall there.
+- **Closets.** The temperature, humidity and battery of each closet, the worst first.
+- **Devices.** How each one is, with quick buttons: problems, switches, firewalls, power, not watched.
+- **History.** The last 30 days instead of 7. Pressing a day shows what had problems, from when to when.
+- **Settings.** Saving the connection tries it at once and says how many devices LibreNMS lists, or why it could not connect.
+- **Fixed.** A check older than 45 minutes is no longer shown as how things are now, on any screen or on Home. Days follow the company's time zone. A PDU or UPS that gives no reading is no longer counted as fine.
+
+The connection, the rules and the checks already made stay as they were; nothing has to be set up again. LibreNMS is still only read.
+
+Careful: Home may say *Old check* after updating until the first check runs, within 15 minutes. If it stays, look at the background worker in *System status*.
+
 ## 8.0.0-rc.22
 
 Closet inspections are easier to follow, with the same look as Inventory and Checklist.

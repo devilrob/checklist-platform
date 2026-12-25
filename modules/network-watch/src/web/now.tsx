@@ -18,8 +18,8 @@ function Board({ data, latest, permissions }: { data: Overview; latest: NonNulla
   const rows = data.attention.filter((item) => area === 'all' || item.area === area);
   const wrong = (of: Area) => data.attention.filter((item) => item.area === of).length;
   const fine = {
-    network: network.status === 'unavailable' ? t('network.standing.unverified') : t('network.fine', { ok: network.assessed - wrong('network'), total: network.assessed }),
-    power: power.status === 'unavailable' ? t('network.standing.unverified') : power.status === 'empty' ? t('network.noPower') : t('network.fine', { ok: power.devices.filter((device) => device.status === 'ok').length, total: power.devices.length }),
+    network: data.old || network.status === 'unavailable' ? t('network.standing.unverified') : t('network.fine', { ok: network.assessed - wrong('network'), total: network.assessed }),
+    power: data.old || power.status === 'unavailable' ? t('network.standing.unverified') : power.status === 'empty' ? t('network.noPower') : t('network.fine', { ok: power.devices.filter((device) => device.status === 'ok').length, total: power.devices.length }),
   };
   const verified = !data.old && (area === 'power' || network.status !== 'unavailable') && (area === 'network' || (power.status !== 'unavailable' && power.status !== 'empty'));
   // A device without a sensor is not a problem to look at, but nothing says that it is well.

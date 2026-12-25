@@ -63,7 +63,20 @@ export function ReadingText({ what, reading }: { what: 'temperature' | 'humidity
   );
 }
 
-export const useOverview = () => useQuery({ queryKey: ['network', 'overview'], queryFn: () => api<Overview>('GET', '/api/network/overview'), refetchInterval: 60_000 });
+const aged = (reading?: Reading) => reading && (reading.state !== 'unsupported' && reading.state !== 'unread' ? { ...reading, state: 'stale' as const } : reading);
+
+/** The readings of a check too old to believe are old too: no screen may show them as how things are now. */
+function believable(overview: Overview): Overview {
+  if (!overview.old || !overview.latest) return overview;
+  const { latest } = overview;
+  const devices = latest.power.devices.map((device): PowerDevice => ({
+    ...device, status: device.status === 'unsupported' ? device.status : 'unverified', batteryDead: false,
+    ...(device.temperature && { temperature: aged(device.temperature)! }), ...(device.humidity && { humidity: aged(device.humidity)! }), ...(device.charge && { charge: aged(device.charge)! }),
+  }));
+  return { ...overview, latest: { ...latest, power: { ...latest.power, devices } } };
+}
+
+export const useOverview = () => useQuery({ queryKey: ['network', 'overview'], queryFn: () => api<Overview>('GET', '/api/network/overview'), refetchInterval: 60_000, select: believable });
 export const useDevices = () => useQuery({ queryKey: ['network', 'devices'], queryFn: () => api<{ at: string | null; devices: Device[] }>('GET', '/api/network/devices') });
 
 /** A device with everything known about it: the list of LibreNMS, its power readings and what is wrong. */
