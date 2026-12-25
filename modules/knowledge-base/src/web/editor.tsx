@@ -308,12 +308,15 @@ export function EditorPage({ rights }: { rights: Rights }) {
     queryFn: () => api<Article>('GET', `/api/knowledge/articles/${source}`),
   });
   const making = as === 'template';
+  // Said before anything is typed, not when it is saved.
+  const refused = !!id && article.data?.status === 'published' && !rights.publish;
   return (
     <Page wide title={t(id ? 'kb.edit' : making ? 'kb.newTemplate' : 'kb.new')}>
       <Tabs rights={rights} current={id ? '' : '/knowledge/new'} />
       <Problem error={article.error} />
       {!source && <Form key={as} id={null} initial={empty} status={null} start={making ? 'template' : rights.publish ? 'published' : 'ready'} version={1} rights={rights} />}
-      {id && article.data && <Form key={id} id={id} initial={toDraft(article.data)} status={article.data.status} start={startOf(article.data)} version={article.data.version} rights={rights} />}
+      {refused && <Notice tone="error">{t('kb.errors.forbidden')}</Notice>}
+      {id && article.data && !refused && <Form key={id} id={id} initial={toDraft(article.data)} status={article.data.status} start={startOf(article.data)} version={article.data.version} rights={rights} />}
       {!id && template && article.data && <Form key={template} id={null} initial={{ ...toDraft(article.data), title: '' }} status={null} start={rights.publish ? 'published' : 'ready'} version={1} rights={rights} templateId={template} />}
     </Page>
   );

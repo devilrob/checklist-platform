@@ -69,6 +69,15 @@ test('operators and viewers see only what their role allows', async ({ page }) =
     // The excerpt keeps what was typed: a ">" inside a line is text, not a quote mark.
     await page.goto('/knowledge');
     await expect(page.getByText('<b>Stuck</b> queue.', { exact: false })).toBeVisible();
+    // Who writes but does not publish is told so before typing over a published article.
+    if (account.role === 'operator') {
+      await page.getByRole('link', { name: 'Restart a printer' }).click();
+      await expect(page.getByRole('heading', { level: 1, name: 'Restart a printer' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Edit' })).toHaveCount(0);
+      await page.goto(`${page.url()}/edit`);
+      await expect(page.getByText('Your role does not allow this.')).toBeVisible();
+      await expect(page.getByLabel('Title')).toHaveCount(0);
+    }
   }
 });
 
