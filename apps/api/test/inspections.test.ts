@@ -207,6 +207,15 @@ describe('what there is to inspect today', () => {
     expect(await of(viewer, off)).toBeUndefined();
     expect(await read(viewer)).toMatchObject({ today: today(), late: false, next: { date: addDay(today()), codes: ['T-B'] } });
 
+    // The one that has waited longest goes first, whatever its code says.
+    await settings({ perDay: 2 });
+    await admin.call('PUT', `/api/inspections/closets/${b.id}`, { code: 'T-B', location: '', floor: '', days: [], priority: 0, active: true });
+    expect(await of(viewer, b)).toMatchObject({ due: true, turn: 0 });
+    expect(await of(viewer, a)).toMatchObject({ due: true, turn: 1 });
+    await admin.call('PUT', `/api/inspections/closets/${b.id}`, { code: 'T-B', location: '', floor: '', days: [], priority: 2, active: true });
+    await settings();
+    expect(await of(viewer, b)).toMatchObject({ due: false, turn: null });
+
     // Opening it and answering nothing is not a draft; a note is.
     const save = (changes: object) => operator.call('PUT', `/api/inspections/closets/${b.id}/draft`, { answers: [], notes: '', fileIds: [], ...changes });
     await save({});
@@ -274,7 +283,7 @@ describe('readings', () => {
     const closets = (await viewer.call('GET', '/api/inspections/closets')).body as { id: string; code: string }[];
     const idf04 = closets.find((closet) => closet.code === 'IDF04')!;
     const normal = await send(operator, idf04, [pick(temperature, 'Normal')]);
-    expect((await detail(normal.body.id)).answers[0]).toMatchObject({ name: 'Temperature', label: 'Normal', reading: 71.6, overridden: false });
+    expect((await detail(normal.body.id)).answers[0]).toMatchObject({ name: 'Temperature', label: 'Normal', kind: 'temperature', reading: 71.6, overridden: false });
     expect((await detail(normal.body.id)).environment).toMatchObject({ temperatureF: 71.6, devices: ['idf-04pdu-01', 'idf04-ups'] });
     const hot = await send(operator, idf04, [pick(temperature, 'Hot')], { confirmRepeat: true });
     expect((await detail(hot.body.id)).answers[0]).toMatchObject({ label: 'Hot', overridden: true });

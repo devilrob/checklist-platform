@@ -63,6 +63,8 @@ export interface Answer {
   color: string;
   /** What was measured when it was sent, if the field follows a reading. */
   reading?: number | null;
+  /** What kind of reading it was then: the point may follow another one today. Missing in older inspections. */
+  kind?: ReadingKind;
   /** True when the person chose something other than what the reading stands for. */
   overridden?: boolean;
 }
@@ -188,6 +190,8 @@ export interface TodayCloset {
   daysSince: number | null;
   /** The rotation asks for it today and it is not done yet. */
   due: boolean;
+  /** Its place in today's rotation, from 0; null when it is not due. */
+  turn: number | null;
   /** The last inspection made today, by anyone. */
   sent: { id: string; inspector: string; at: string } | null;
   /** The caller's own draft, when it holds something. */

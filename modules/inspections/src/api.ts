@@ -201,7 +201,7 @@ class InspectionsController {
         const draft = own.find((entry) => entry.closetId === closet.id);
         return {
           id: closet.id, code: closet.code, location: closet.location, floor: closet.floor,
-          daysSince: seen ? daysBetween(seen, today) : null, due: due.includes(closet.id),
+          daysSince: seen ? daysBetween(seen, today) : null, due: due.includes(closet.id), turn: due.includes(closet.id) ? due.indexOf(closet.id) : null,
           sent: sent ? { id: sent.id, inspector: sent.inspector, at: sent.at.toISOString() } : null,
           draft: draft && (draft.answers.length || draft.notes.trim() || draft.fileIds.length)
             ? { answered: points.filter((field) => draft.answers.some((answer) => answer.fieldId === field.id && field.values.some((value) => value.id === answer.valueId))).length, total: points.length } : null,
@@ -355,7 +355,7 @@ class InspectionsController {
       const measured = field.reading ? reading[field.reading] : undefined;
       return {
         fieldId: field.id, name: field.name, label: value.label, color: value.color,
-        ...(field.reading && { reading: measured, overridden: measured !== null && measured !== undefined && valueFor(field, measured)?.id !== value.id }),
+        ...(field.reading && { kind: field.reading, reading: measured, overridden: measured !== null && measured !== undefined && valueFor(field, measured)?.id !== value.id }),
       };
     });
     const [account] = await this.db.select({ name: users.displayName }).from(users).where(eq(users.id, session.userId));

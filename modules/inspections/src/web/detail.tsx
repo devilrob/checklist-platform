@@ -2,7 +2,7 @@ import { api, Button, Card, Notice, Page, SidePanel } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import type { Answer, Field, InspectionDetail } from '../model.js';
+import type { Answer, InspectionDetail } from '../model.js';
 import { Badge, Chip, Problem, READING_KEY, readingText, Tabs, type Unit, when } from './common.js';
 
 const useDetail = (id: string) => useQuery({
@@ -17,18 +17,14 @@ function Detail({ id, data, permissions }: { id: string; data: InspectionDetail;
   const { t, i18n } = useTranslation();
   const queries = useQueryClient();
   const config = useQuery({ queryKey: ['inspections', 'config'], queryFn: () => api<{ unit: Unit }>('GET', '/api/inspections/config') });
-  const fields = useQuery({ queryKey: ['inspections', 'fields'], queryFn: () => api<Field[]>('GET', '/api/inspections/fields') });
   const again = useMutation({
     mutationFn: (confirmed: boolean) => api('POST', `/api/inspections/inspections/${id}/deliver`, confirmed ? { again: true } : {}),
     onSettled: () => queries.invalidateQueries({ queryKey: ['inspections'] }),
   });
   const canRun = permissions.includes('inspections.run');
   const unit = config.data?.unit ?? 'F';
-  /** The answer keeps the number; what kind of reading it was is in the point it answered, if that still exists. */
-  const shown = (answer: Answer) => {
-    const kind = fields.data?.find((field) => field.id === answer.fieldId)?.reading;
-    return kind ? readingText(kind, answer.reading!, unit) : String(answer.reading);
-  };
+  /** Older inspections did not keep what kind of reading it was; the number is shown as it is, not guessed from today's point. */
+  const shown = (answer: Answer) => (answer.kind ? readingText(answer.kind, answer.reading!, unit) : String(answer.reading));
   return (
     <>
       <p className="text-sm opacity-80">

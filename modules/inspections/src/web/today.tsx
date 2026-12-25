@@ -56,7 +56,8 @@ function Board({ data, fields, config, canManage }: { data: Today; fields: Field
   const asked = (useSearch({ strict: false }) as { c?: string }).c;
   const standing = (closet: TodayCloset) => standingOf(closet, data.late);
   // The rotation's closets, those with a draft and those already done; any other is in the list below.
-  const work = data.closets.filter((closet) => closet.due || closet.sent || closet.draft).sort((a, b) => ORDER.indexOf(standing(a)) - ORDER.indexOf(standing(b)));
+  const work = data.closets.filter((closet) => closet.due || closet.sent || closet.draft)
+    .sort((a, b) => ORDER.indexOf(standing(a)) - ORDER.indexOf(standing(b)) || (a.turn ?? Infinity) - (b.turn ?? Infinity) || 0);
   // Picked once: what changes behind must not take away the closet being inspected.
   const [first] = useState(() => (work.find((closet) => standing(closet) !== 'sent') ?? (data.closets.length === 1 ? data.closets[0] : undefined))?.id ?? '');
   const id = data.closets.some((closet) => closet.id === asked) ? asked! : first;

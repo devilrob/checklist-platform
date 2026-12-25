@@ -363,6 +363,21 @@ test('closet inspections from setup to report', async ({ page }) => {
   await page.goto('/inspections');
   await page.getByLabel('Inspect another closet').selectOption({ label: 'MDF-1 · Never inspected' });
   await cleanliness.getByRole('button', { name: 'Clean' }).click();
+  // Before that, an administrator adds a point that must be answered: the send says which one, and brings it.
+  const office = await page.context().newPage();
+  await office.goto('/inspections/fields?open=new');
+  await office.getByLabel('Point', { exact: true }).fill('Door');
+  await office.getByLabel('Answer', { exact: true }).fill('Locked');
+  await office.getByLabel('Must be answered on every inspection').check();
+  await office.getByRole('button', { name: 'Save' }).click();
+  await expect(office.getByRole('row', { name: /Door.*Locked/ })).toBeVisible();
+  await office.close();
+  const door = page.getByRole('group', { name: 'Door' });
+  await expect(door).toHaveCount(0);
+  await page.getByRole('button', { name: 'Send inspection' }).click();
+  await expect(page.getByText('Answer this point: it must be answered.')).toBeVisible();
+  await expect(door.getByRole('button', { name: 'Locked' })).toBeFocused();
+  await door.getByRole('button', { name: 'Locked' }).click();
   await page.route('**/api/inspections/inspections', (route) => route.fulfill({ status: 409, json: { error: 'already_inspected_today', existingId: '00000000-0000-4000-8000-000000000009' } }), { times: 1 });
   await page.getByRole('button', { name: 'Send inspection' }).click();
   await expect(page.getByText('This closet was already inspected today.')).toBeVisible();

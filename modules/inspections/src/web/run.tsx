@@ -124,7 +124,11 @@ export function Runner({ closet, fields, unit, maxPhotos, again, badge }: { clos
       void queries.invalidateQueries({ queryKey: ['inspections'] });
       void navigate({ to: '/inspections/history/$id', params: { id } });
     },
-    onError: () => putOff.current?.(),
+    onError: () => {
+      putOff.current?.();
+      // The points may have changed since this was opened: a refusal can be about one that is not here yet.
+      void queries.invalidateQueries({ queryKey: ['inspections', 'fields'] });
+    },
   });
   const discard = useMutation({
     mutationFn: () => {
@@ -144,7 +148,8 @@ export function Runner({ closet, fields, unit, maxPhotos, again, badge }: { clos
   const refused = send.error instanceof ApiError ? send.error : null;
   // Someone else inspected it while this was being filled in: the person decides.
   const repeated = refused?.code === 'already_inspected_today';
-  const invalid = refused && !repeated ? refused.at : null;
+  // The message goes beside its point; until that point is on the screen it is shown with the send button.
+  const invalid = refused && !repeated && active.some((field) => field.id === refused.at) ? refused.at : null;
 
   const change = (act: () => void) => {
     touched.current = true;
