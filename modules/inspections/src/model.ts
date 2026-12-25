@@ -152,7 +152,8 @@ export interface InspectionRow {
   closetCode: string;
   closetLocation: string;
   inspector: string;
-  /** Answers whose value has a color that is not green, kept as the labels of problems found. */
+  /** What was answered, to be seen without opening it. */
+  answers: Pick<Answer, 'name' | 'label' | 'color'>[];
   reportStatus: ReportStatus;
   emailStatus: EmailStatus;
   imported: boolean;
@@ -176,6 +177,29 @@ export interface InspectionDetail extends InspectionRow {
   reportError: string | null;
   emailError: string | null;
   emailedAt: string | null;
+}
+
+export interface TodayCloset {
+  id: string;
+  code: string;
+  location: string;
+  floor: string;
+  /** Days since its last inspection; null when it never had one. */
+  daysSince: number | null;
+  /** The rotation asks for it today and it is not done yet. */
+  due: boolean;
+  /** The last inspection made today, by anyone. */
+  sent: { id: string; inspector: string; at: string } | null;
+  /** The caller's own draft, when it holds something. */
+  draft: { answered: number; total: number } | null;
+}
+export interface Today {
+  today: string;
+  /** The time by which today's inspection was expected has passed. */
+  late: boolean;
+  /** The next day the rotation asks for something, looking a week ahead. */
+  next: { date: string; codes: string[] } | null;
+  closets: TodayCloset[];
 }
 
 export interface PlanDay {

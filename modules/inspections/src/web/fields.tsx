@@ -1,85 +1,116 @@
-import { api, Button, Card, Field as Input, Notice, Page, Select, Table } from '@platform/ui';
+import { api, Badge, Button, Card, EmptyState, Field as Input, Page, Select, Table, WITH_PANEL } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useNavigate, useSearch } from '@tanstack/react-router';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Field, FieldInput, ReadingKind } from '../model.js';
-import { Problem, Tabs } from './common.js';
+import { Chip, Problem, Tabs } from './common.js';
 
 type Draft = Omit<FieldInput, 'values'> & { values: (FieldInput['values'][number] & { key: string })[] };
 
-const blankValue = () => ({ key: crypto.randomUUID(), label: '', color: '#00B050', min: null, max: null, active: true });
-const EMPTY: Draft = { name: '', reading: null, required: false, active: true, values: [blankValue()] };
+/** Good first, then bad, then in between: two answers that start with the same colour say nothing. */
+const COLORS = ['#00B050', '#C00000', '#FFC000'];
+const blankValue = (used: string[] = []) => ({ key: crypto.randomUUID(), label: '', color: COLORS.find((color) => !used.includes(color)) ?? '#808080', min: null, max: null, active: true });
+const blank = (): Draft => ({ name: '', reading: null, required: false, active: true, values: [blankValue()] });
+const toDraft = (field: Field): Draft => ({ name: field.name, reading: field.reading, required: field.required, active: field.active, values: field.values.map((entry) => ({ ...entry, key: entry.id })) });
 const number = (text: string) => (text.trim() === '' ? null : Number(text));
 
-function Editor({ initial, id, onDone }: { initial: Draft; id: string | null; onDone: () => void }) {
+function Editor({ initial, id, onClose }: { initial: Draft; id: string | null; onClose: () => void }) {
   const { t } = useTranslation();
   const queries = useQueryClient();
   const [form, setForm] = useState(initial);
+  const [changed, setChanged] = useState(false);
   const save = useMutation({
     mutationFn: () => {
       const body = { ...form, values: form.values.map((entry) => ({ id: entry.id, label: entry.label, color: entry.color, min: entry.min, max: entry.max, active: entry.active })) };
       return id ? api('PUT', `/api/inspections/fields/${id}`, body) : api('POST', '/api/inspections/fields', body);
     },
-    onSuccess: () => {
-      void queries.invalidateQueries({ queryKey: ['inspections'] });
-      onDone();
+    onSuccess: async () => {
+      await queries.invalidateQueries({ queryKey: ['inspections'] });
+      onClose();
     },
   });
-  const change = (index: number, changes: Partial<Draft['values'][number]>) => setForm((current) => ({ ...current, values: current.values.map((entry, at) => (at === index ? { ...entry, ...changes } : entry)) }));
-  const move = (index: number, by: number) => setForm((current) => {
-    const values = [...current.values];
+  const change = (changes: Partial<Draft>) => {
+    setChanged(true);
+    setForm((current) => ({ ...current, ...changes }));
+  };
+  const setValue = (index: number, changes: Partial<Draft['values'][number]>) => change({ values: form.values.map((entry, at) => (at === index ? { ...entry, ...changes } : entry)) });
+  const move = (index: number, by: number) => {
+    const values = [...form.values];
     const [entry] = values.splice(index, 1);
     values.splice(index + by, 0, entry!);
-    return { ...current, values };
-  });
+    change({ values });
+  };
+  // A new answer is written at once, without leaving the keyboard.
+  const list = useRef<HTMLOListElement>(null);
+  const [added, setAdded] = useState<{ at: number } | null>(null);
+  useEffect(() => { if (added) list.current?.children[added.at]?.querySelector('input')?.focus(); }, [added]);
+  const add = (index: number) => {
+    change({ values: [...form.values.slice(0, index), blankValue(form.values.map((entry) => entry.color.toUpperCase())), ...form.values.slice(index)] });
+    setAdded({ at: index });
+  };
+  const small = 'rounded-md border border-slate-300 px-2.5 py-1.5 text-sm hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:hover:bg-slate-800';
   return (
-    <Card title={id ? t('inspections.editField') : t('inspections.newField')}>
-      <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
-        <Input label={t('inspections.fieldName')} value={form.name} maxLength={80} required onChange={(event) => setForm({ ...form, name: event.target.value })} />
-        <Select label={t('inspections.followsReading')} value={form.reading ?? ''} onChange={(event) => setForm({ ...form, reading: (event.target.value || null) as ReadingKind | null })}>
-          <option value="">{t('inspections.noReadingLink')}</option>
-          <option value="temperature">{t('inspections.temperature')} (°F)</option>
-          <option value="humidity">{t('inspections.humidity')} (%)</option>
-          <option value="charge">{t('inspections.charge')} (%)</option>
-        </Select>
-        {form.reading && <p className="text-sm opacity-80">{t('inspections.rangeHint')}</p>}
-        <fieldset className="space-y-2">
-          <legend className="text-sm font-medium">{t('inspections.values')}</legend>
-          {form.values.map((entry, index) => (
-            <div key={entry.key} className="grid items-end gap-2 sm:grid-cols-[1fr_5rem_6rem_6rem_auto_auto_auto]">
-              <Input label={t('inspections.valueLabel')} value={entry.label} maxLength={80} required onChange={(event) => change(index, { label: event.target.value })} />
-              <label className="block text-sm"><span className="font-medium">{t('inspections.color')}</span>
-                <input type="color" value={entry.color || '#808080'} aria-label={t('inspections.color')} className="mt-1 block h-9 w-full" onChange={(event) => change(index, { color: event.target.value })} />
-              </label>
-              {form.reading ? (
-                <>
-                  <Input label={t('inspections.from')} type="number" step="any" value={entry.min ?? ''} onChange={(event) => change(index, { min: number(event.target.value) })} />
-                  <Input label={t('inspections.until')} type="number" step="any" value={entry.max ?? ''} onChange={(event) => change(index, { max: number(event.target.value) })} />
-                </>
-              ) : <><span /><span /></>}
-              <label className="flex items-center gap-1 pb-2 text-sm"><input type="checkbox" checked={entry.active} onChange={(event) => change(index, { active: event.target.checked })} />{t('inspections.active')}</label>
-              <div className="flex gap-1">
-                <Button variant="secondary" disabled={index === 0} aria-label={t('inspections.moveUp')} onClick={() => move(index, -1)}>↑</Button>
-                <Button variant="secondary" disabled={index === form.values.length - 1} aria-label={t('inspections.moveDown')} onClick={() => move(index, 1)}>↓</Button>
-              </div>
-              <Button variant="secondary" disabled={form.values.length === 1} onClick={() => setForm({ ...form, values: form.values.filter((_, at) => at !== index) })}>{t('inspections.remove')}</Button>
-            </div>
-          ))}
-          <Button variant="secondary" onClick={() => setForm({ ...form, values: [...form.values, blankValue()] })}>{t('inspections.addValue')}</Button>
-        </fieldset>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.required} onChange={(event) => setForm({ ...form, required: event.target.checked })} />{t('inspections.requiredField')}</label>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.active} onChange={(event) => setForm({ ...form, active: event.target.checked })} />{t('inspections.active')}</label>
-        <Problem error={save.error} />
-        <div className="flex gap-2">
-          <Button type="submit" disabled={save.isPending}>{t('inspections.save')}</Button>
-          <Button variant="secondary" onClick={onDone}>{t('inspections.cancel')}</Button>
+    <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
+      <Button variant="secondary" onClick={() => { if (!changed || window.confirm(t('inspections.leave'))) onClose(); }}>{t('inspections.backToPoints')}</Button>
+      <div className={WITH_PANEL}>
+        <section aria-label={t('inspections.values')} className="min-w-0 rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+          <header className="border-b border-slate-200 p-4 dark:border-slate-800">
+            <h2 className="text-base font-semibold">{t('inspections.values')}</h2>
+            <p className="text-sm opacity-80">{t(form.reading ? 'inspections.rangeHint' : 'inspections.valuesHelp')}</p>
+          </header>
+          <ol ref={list} className="divide-y divide-slate-200 dark:divide-slate-800">
+            {form.values.map((entry, index) => {
+              const name = entry.label || String(index + 1);
+              return (
+                <li key={entry.key} className="space-y-2 p-4">
+                  <div className={`grid items-end gap-3 ${form.reading ? 'md:grid-cols-[minmax(0,1fr)_4rem_7rem_7rem]' : 'grid-cols-[minmax(0,1fr)_4rem]'}`}>
+                    <Input
+                      label={t('inspections.valueLabel')} placeholder={t('inspections.valueHint')} value={entry.label} maxLength={80} required onChange={(event) => setValue(index, { label: event.target.value })}
+                      onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); if (entry.label.trim() && form.values.length < 40) add(index + 1); } }}
+                    />
+                    <label className="block text-sm"><span className="font-medium">{t('inspections.color')}</span>
+                      <input type="color" value={entry.color || '#808080'} className="mt-1 block h-9 w-full" onChange={(event) => setValue(index, { color: event.target.value })} />
+                    </label>
+                    {form.reading && (
+                      <>
+                        <Input label={t('inspections.from')} type="number" step="any" value={entry.min ?? ''} onChange={(event) => setValue(index, { min: number(event.target.value) })} />
+                        <Input label={t('inspections.until')} type="number" step="any" value={entry.max ?? ''} onChange={(event) => setValue(index, { max: number(event.target.value) })} />
+                      </>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="mr-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={entry.active} onChange={(event) => setValue(index, { active: event.target.checked })} />{t('inspections.valueActive')}</label>
+                    <button type="button" className={small} aria-label={t('inspections.moveUp', { name })} disabled={index === 0} onClick={() => move(index, -1)}>↑</button>
+                    <button type="button" className={small} aria-label={t('inspections.moveDown', { name })} disabled={index === form.values.length - 1} onClick={() => move(index, 1)}>↓</button>
+                    <button type="button" className={small} aria-label={`${t('inspections.remove')}: ${name}`} disabled={form.values.length === 1} onClick={() => change({ values: form.values.filter((_, at) => at !== index) })}>{t('inspections.remove')}</button>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+          <div className="border-t border-slate-200 p-4 dark:border-slate-800"><Button variant="secondary" disabled={form.values.length >= 40} onClick={() => add(form.values.length)}>{t('inspections.addValue')}</Button></div>
+        </section>
+        <div className="xl:sticky xl:top-4">
+          <Card>
+            <Input label={t('inspections.fieldName')} placeholder={t('inspections.fieldHint')} value={form.name} maxLength={80} required onChange={(event) => change({ name: event.target.value })} />
+            <Select label={t('inspections.followsReading')} value={form.reading ?? ''} onChange={(event) => change({ reading: (event.target.value || null) as ReadingKind | null })}>
+              <option value="">{t('inspections.noReadingLink')}</option>
+              <option value="temperature">{t('inspections.temperature')} (°F)</option>
+              <option value="humidity">{t('inspections.humidity')} (%)</option>
+              <option value="charge">{t('inspections.charge')} (%)</option>
+            </Select>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.required} onChange={(event) => change({ required: event.target.checked })} />{t('inspections.requiredField')}</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.active} onChange={(event) => change({ active: event.target.checked })} />{t('inspections.fieldActive')}</label>
+            <Problem error={save.error} />
+            <Button type="submit" busy={save.isPending}>{t('inspections.save')}</Button>
+            <p className="text-xs opacity-80">{t('inspections.pastKept')}</p>
+          </Card>
         </div>
-      </form>
-    </Card>
+      </div>
+    </form>
   );
 }
-
-const toDraft = (field: Field): Draft => ({ ...field, values: field.values.map((entry) => ({ ...entry, key: entry.id })) });
 
 /** A generic first set, so that a new company does not start from nothing; each can be edited after. */
 const STARTER = [
@@ -90,9 +121,11 @@ const STARTER = [
 
 export function FieldsPage({ permissions }: { permissions: string[] }) {
   const { t } = useTranslation();
-  const fields = useQuery({ queryKey: ['inspections', 'fields'], queryFn: () => api<Field[]>('GET', '/api/inspections/fields') });
-  const [editing, setEditing] = useState<{ id: string | null; value: Draft } | null>(null);
+  const navigate = useNavigate();
   const queries = useQueryClient();
+  const open = (useSearch({ strict: false }) as { open?: string }).open ?? '';
+  const fields = useQuery({ queryKey: ['inspections', 'fields'], queryFn: () => api<Field[]>('GET', '/api/inspections/fields') });
+  const show = (id: string) => void navigate({ to: '/inspections/fields', search: (id ? { open: id } : {}) as never });
   const starter = useMutation({
     mutationFn: async () => {
       for (const entry of STARTER) {
@@ -104,26 +137,34 @@ export function FieldsPage({ permissions }: { permissions: string[] }) {
     },
     onSettled: () => queries.invalidateQueries({ queryKey: ['inspections'] }),
   });
+  const list = fields.data ?? [];
+  const current = list.find((field) => field.id === open);
+  const editing = Boolean(fields.data) && (open === 'new' || Boolean(current));
   return (
-    <Page title={t('inspections.title')}>
+    <Page wide title={t('inspections.title')} actions={!editing && list.length > 0 && <Button onClick={() => show('new')}>{t('inspections.newField')}</Button>}>
       <Tabs permissions={permissions} current="/inspections/fields" />
-      <Problem error={fields.error} />
-      {fields.data?.length === 0 && !editing && permissions.includes('inspections.manage') && <Button variant="secondary" disabled={starter.isPending} onClick={() => starter.mutate()}>{t('inspections.addStarter')}</Button>}
-      <Problem error={starter.error} />
-      {fields.data?.length === 0 && !editing && <Notice tone="info">{t('inspections.noFieldsYet')}</Notice>}
-      {editing ? <Editor key={editing.id ?? 'new'} initial={editing.value} id={editing.id} onDone={() => setEditing(null)} /> : <div><Button onClick={() => setEditing({ id: null, value: { ...EMPTY, values: [blankValue()] } })}>{t('inspections.newField')}</Button></div>}
-      {fields.data && fields.data.length > 0 && (
-        <Table headings={[t('inspections.fieldName'), t('inspections.values'), t('inspections.followsReading'), t('inspections.state'), '']}>
-          {fields.data.map((field) => (
-            <tr key={field.id}>
-              <td>{field.name}{field.required && <span className="opacity-70"> · {t('inspections.required')}</span>}</td>
-              <td>{field.values.filter((entry) => entry.active).map((entry) => entry.label).join(', ')}</td>
-              <td>{field.reading ? t(`inspections.${field.reading}`) : '—'}</td>
-              <td>{field.active ? t('inspections.active') : t('inspections.inactive')}</td>
-              <td><Button variant="secondary" onClick={() => setEditing({ id: field.id, value: toDraft(field) })}>{t('inspections.edit')}</Button></td>
-            </tr>
-          ))}
-        </Table>
+      <Problem error={fields.error ?? starter.error} />
+      {editing && <Editor key={open} initial={current ? toDraft(current) : blank()} id={current?.id ?? null} onClose={() => show('')} />}
+      {fields.data && !editing && list.length === 0 && (
+        <EmptyState
+          text={t('inspections.noFieldsYet')}
+          action={<span className="flex flex-wrap justify-center gap-3"><Button busy={starter.isPending} onClick={() => starter.mutate()}>{t('inspections.addStarter')}</Button><Button variant="secondary" onClick={() => show('new')}>{t('inspections.newField')}</Button></span>}
+          note={t('inspections.starterNote')}
+        />
+      )}
+      {!editing && list.length > 0 && (
+        <section aria-label={t('inspections.fields')} className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+          <Table headings={[t('inspections.fieldName'), t('inspections.values'), t('inspections.followsReading'), t('inspections.state')]}>
+            {list.map((field) => (
+              <tr key={field.id}>
+                <td><button type="button" className="text-left font-semibold text-blue-700 underline dark:text-blue-300" onClick={() => show(field.id)}>{field.name}</button>{field.required && <span className="block text-xs opacity-80">{t('inspections.required')}</span>}</td>
+                <td><span className="flex flex-wrap gap-x-4 gap-y-1">{field.values.filter((entry) => entry.active).map((entry) => <Chip key={entry.id} label={entry.label} color={entry.color} />)}</span></td>
+                <td>{field.reading ? t(`inspections.${field.reading}`) : '—'}</td>
+                <td><Badge tone={field.active ? 'ok' : 'neutral'}>{t(field.active ? 'inspections.on' : 'inspections.off')}</Badge></td>
+              </tr>
+            ))}
+          </Table>
+        </section>
       )}
     </Page>
   );

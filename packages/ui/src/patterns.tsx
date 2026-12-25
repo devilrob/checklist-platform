@@ -1,5 +1,5 @@
 /** The shapes every module's screens are made of, so that they look and behave the same. */
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type InputHTMLAttributes, type ReactNode, useEffect, useRef } from 'react';
 import { Button } from './components.js';
 import { Icon, type IconName } from './icons.js';
 
@@ -53,6 +53,20 @@ export function Pill({ pressed, onClick, children }: { pressed: boolean; onClick
     >
       {children}
     </button>
+  );
+}
+
+/** Adds files. The browser's own control says "No file chosen" even when there are some. */
+export function FileButton({ label, onFiles, ...props }: { label: string; onFiles: (files: File[]) => void } & Pick<InputHTMLAttributes<HTMLInputElement>, 'accept' | 'capture' | 'disabled' | 'multiple'>) {
+  return (
+    <label className={`rounded-md border border-slate-400 bg-white px-3 py-2 text-sm font-medium focus-within:outline-2 dark:border-slate-600 dark:bg-slate-900 ${props.disabled ? 'opacity-50' : 'cursor-pointer'}`}>
+      {label}
+      <input
+        {...props} type="file" className="sr-only"
+        // Emptied at once, so that the same file can be chosen again.
+        onChange={(event) => { const files = Array.from(event.target.files ?? []); event.target.value = ''; if (files.length) onFiles(files); }}
+      />
+    </label>
   );
 }
 

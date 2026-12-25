@@ -10,6 +10,10 @@ sent by email and a compliance view.
   never imports another module. Only current readings count. No reading means "unknown" and the
   person chooses; a choice that differs from the reading is recorded as `overridden`. Readings are
   stored in °F; the unit setting only changes what is shown.
+- Screens (`web/`): `today.tsx` chooses, `run.tsx` fills in, `detail.tsx` is one inspection (page and side panel). The shapes come from
+  `packages/ui/src/patterns.tsx`; do not draw your own. How they are arranged and why: `README.md`. A *field* of the code is a
+  *point* on the screen, and its *values* are the *answers*.
+- `GET today` gives each active closet's state and the caller's own draft; it never shows another person's draft.
 - The server decides what a send means: required fields, valid values, photo ownership and the
   inspector (session user) are checked there, never trusted from the browser.
 - A send is idempotent: the browser picks the id, the server keeps a hash of the request. Same id and

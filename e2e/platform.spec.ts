@@ -279,35 +279,66 @@ test('closet inspections from setup to report', async ({ page }) => {
   await page.getByRole('link', { name: 'Closet inspections', exact: true }).click();
   await expect(page.getByText('There is no closet to inspect yet.')).toBeVisible();
 
-  await page.getByRole('link', { name: 'Closets', exact: true }).click();
-  await page.getByRole('button', { name: 'New closet' }).click();
-  await page.getByLabel('Code', { exact: true }).fill('IDF-9');
+  // Closets are added one after another without reopening the form.
+  await page.getByRole('link', { name: 'Add a closet' }).click();
+  await page.getByRole('button', { name: 'Add a closet' }).click();
+  const code = page.getByLabel('Code', { exact: true });
+  await code.fill('IDF-9');
   await page.getByLabel('Location').fill('Third floor');
+  await page.getByLabel('Floor', { exact: true }).fill('3');
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('cell', { name: 'IDF-9' })).toBeVisible();
+  await expect(page.getByText('IDF-9 was added.')).toBeVisible();
+  await expect(code).toBeFocused();
+  await code.fill('MDF-1');
+  await page.getByLabel('Priority').fill('200');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('MDF-1 was added.')).toBeVisible();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.getByRole('row', { name: /IDF-9.*Third floor.*Any day/ })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Inspection fields', exact: true }).click();
-  await page.getByRole('button', { name: 'New field' }).click();
-  await page.getByLabel('Field', { exact: true }).fill('Cleanliness');
-  await page.getByLabel('Value', { exact: true }).fill('Clean');
-  await page.getByRole('button', { name: 'Add a value' }).click();
-  await page.getByLabel('Value', { exact: true }).nth(1).fill('Dirty');
+  await page.getByRole('link', { name: 'Points', exact: true }).click();
+  await page.getByRole('button', { name: 'New point' }).click();
+  await page.getByLabel('Point', { exact: true }).fill('Cleanliness');
+  const answer = page.getByLabel('Answer', { exact: true });
+  await answer.fill('Clean');
+  await answer.press('Enter');
+  await expect(answer.nth(1)).toBeFocused();
+  await page.keyboard.type('Dirty');
+  // It does not start with the colour of the first.
+  await expect(page.getByLabel('Colour').nth(1)).toHaveValue('#c00000');
   await page.getByLabel('Must be answered on every inspection').check();
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('cell', { name: 'Clean, Dirty' })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Cleanliness.*Clean.*Dirty/ })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Inspect', exact: true }).click();
-  await expect(page.getByText('This is the closet that has waited longest.')).toBeVisible();
+  // The one the rotation asks for is already open.
+  await page.getByRole('link', { name: 'Today', exact: true }).click();
+  const tile = (name: string) => page.getByRole('group', { name: 'Choose a closet' }).getByRole('button', { name });
+  await expect(tile('IDF-9')).toHaveAttribute('aria-pressed', 'true');
+  await expect(tile('IDF-9')).toContainText('To do');
   await expect(page.getByText('No reading available')).toBeVisible();
   await page.getByRole('button', { name: 'Send inspection' }).click();
-  await expect(page.getByText('Answer every required field.')).toBeVisible();
-  await page.getByRole('group', { name: 'Cleanliness' }).getByRole('button', { name: 'Dirty' }).click();
-  await page.getByLabel('Notes').fill('Boxes in the way');
+  await expect(page.getByText('Answer this point: it must be answered.')).toBeVisible();
+  const cleanliness = page.getByRole('group', { name: 'Cleanliness' });
+  await expect(cleanliness.getByRole('button', { name: 'Clean' })).toBeFocused();
+  await cleanliness.getByRole('button', { name: 'Dirty' }).click();
   await page.getByLabel('Add a photo').setInputFiles({ name: 'closet.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') });
   await expect(page.getByText('closet.png')).toBeVisible();
-  await expect(page.getByText(/Draft saved/)).toBeVisible();
+  await page.getByLabel('Notes').fill('Boxes in the way');
 
+  // Going to another closet at once loses nothing, and neither does a reload.
+  await page.getByLabel('Inspect another closet').selectOption({ label: 'MDF-1 · Never inspected' });
+  await expect(page.getByRole('heading', { name: /^MDF-1/ })).toBeVisible();
+  await expect(tile('MDF-1')).toContainText('Not due today');
+  await tile('IDF-9').click();
+  await expect(page.getByLabel('Notes')).toHaveValue('Boxes in the way');
+  await expect(tile('IDF-9')).toContainText('1 of 1 answered');
+  // Nothing can be answered before the draft arrives: it would be saved over it.
+  let draftNow = () => {};
+  const waiting = new Promise<void>((resolve) => { draftNow = resolve; });
+  await page.route('**/api/inspections/closets/*/draft', async (route) => { await waiting; await route.continue(); }, { times: 1 });
   await page.reload();
+  await expect(cleanliness.getByRole('button', { name: 'Clean' })).toBeDisabled();
+  draftNow();
   await expect(page.getByText('Your earlier draft was restored.')).toBeVisible();
   await expect(page.getByText('closet.png')).toBeVisible();
   await page.getByRole('button', { name: 'Send inspection' }).click();
@@ -318,16 +349,55 @@ test('closet inspections from setup to report', async ({ page }) => {
   const pdf = await page.request.get(await page.getByRole('link', { name: 'PDF report' }).evaluate((link: HTMLAnchorElement) => link.href));
   expect((await pdf.body()).subarray(0, 5).toString()).toBe('%PDF-');
 
-  // A second inspection of the same closet today asks first.
-  await page.getByRole('link', { name: 'Closet inspections', exact: true }).click();
-  await page.getByRole('group', { name: 'Cleanliness' }).getByRole('button', { name: 'Clean' }).click();
+  // Done is said before offering another one of the same closet, and then it is not asked again.
+  await page.getByRole('link', { name: "Back to today's closets" }).click();
+  await expect(page.getByText('Everything asked for today was inspected.')).toBeVisible();
+  await tile('IDF-9').click();
+  await expect(page.getByText(/^Admin inspected it today at/)).toBeVisible();
+  await page.getByRole('button', { name: 'Inspect it again' }).click();
+  await cleanliness.getByRole('button', { name: 'Clean' }).click();
   await page.getByRole('button', { name: 'Send inspection' }).click();
-  await expect(page.getByText('This closet was already inspected today.').first()).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /IDF-9/ })).toBeVisible();
 
+  // Somebody else inspects a closet while it is being filled in: it is said, with that inspection at hand.
+  await page.goto('/inspections');
+  await page.getByLabel('Inspect another closet').selectOption({ label: 'MDF-1 · Never inspected' });
+  await cleanliness.getByRole('button', { name: 'Clean' }).click();
+  await page.route('**/api/inspections/inspections', (route) => route.fulfill({ status: 409, json: { error: 'already_inspected_today', existingId: '00000000-0000-4000-8000-000000000009' } }), { times: 1 });
+  await page.getByRole('button', { name: 'Send inspection' }).click();
+  await expect(page.getByText('This closet was already inspected today.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'See that inspection' })).toHaveAttribute('href', /000000000009$/);
+  await page.getByRole('button', { name: 'Record another inspection anyway' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: /MDF-1/ })).toBeVisible();
+
+  // One of the history opens where the person is looking, on a wide screen and on a phone.
   await page.getByRole('link', { name: 'History', exact: true }).click();
-  await expect(page.getByRole('cell', { name: /IDF-9/ })).toBeVisible();
-  await page.getByRole('link', { name: 'Overdue', exact: true }).click();
-  await expect(page.getByText('Last 30 days').first()).toBeVisible();
+  await expect(page.getByText('3 inspections')).toBeVisible();
+  await page.getByRole('group', { name: 'Date shortcuts' }).getByRole('button', { name: 'Today' }).click();
+  await expect(page.getByText('3 inspections')).toBeVisible();
+  const opener = page.getByRole('row', { name: /IDF-9.*Dirty/ }).getByRole('button');
+  const panel = page.getByRole('complementary', { name: /^Inspection: IDF-9/ });
+  for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size);
+    await opener.click();
+    await expect(panel.getByRole('heading', { name: /IDF-9/ })).toBeInViewport();
+    await expect(panel.getByText('Boxes in the way')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(opener).toBeFocused();
+  }
+  for (const route of ['/inspections', '/inspections/compliance', '/inspections/closets', '/inspections/closets?open=new', '/inspections/fields', '/inspections/fields?open=new', '/inspections/settings']) {
+    await page.goto(route);
+    await expect(page.getByRole('heading', { level: 1, name: 'Closet inspections' })).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    expect([route, await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)]).toEqual([route, 0]);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/inspections/compliance');
+  await expect(page.getByText('What comes next')).toBeVisible();
+  await page.getByRole('main').getByRole('listitem').getByRole('link').click();
+  await expect(page.getByText('3 inspections')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
