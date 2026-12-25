@@ -212,6 +212,11 @@ describe('activity, preview and file import', () => {
     expect((await read('?q=zoe&kind=pin')).total).toBe(1);
     expect((await read('?kind=email')).items.every((row) => row.action === 'printer.pin.emailed')).toBe(true);
     expect((await read('?q=nobody-like-this')).total).toBe(0);
+    // However many people share a name, nobody's history is left out.
+    await sql(`with people as (insert into printer_users (org_id, first_name, last_name, email, department_id, domain, username, pin_hash, status, created_by, updated_by, deleted_at)
+        select org_id, 'Many', 'Namesake', 'namesake' || n || '@example.com', department_id, domain, 'namesake' || n, 'namesake' || n, 'active', 'test', 'test', now() from printer_users, generate_series(1, 600) n where id = $1 returning org_id, id)
+      insert into audit_events (org_id, actor, action, target, request_id) select org_id, 'test', 'printer.pin.revealed', id, 'test' from people`, [id]);
+    expect((await read('?q=namesake')).total).toBe(600);
     expect((await read('?q=admin@example.com&page=999')).items).toEqual([]);
   });
 
@@ -286,6 +291,31 @@ describe('what is left to do', () => {
     expect((await admin.call('GET', '/api/printers/users?q=left&pending=printers')).body.total).toBe(1);
     await save({ status: 'inactive', lastName: 'Renamed' });
     expect(await left(id)).toEqual([]);
+  });
+
+  it('counts once who is in both lists', async () => {
+    const read = async () => (await admin.call('GET', '/api/printers/now')).body as { left: number };
+    const before = (await read()).left;
+    const { id } = await add({ firstName: 'Both', email: 'both@example.com' });
+    expect((await read()).left).toBe(before + 1);
+    await mark(id, 'printers');
+    expect((await read()).left).toBe(before + 1);
+    await mark(id, 'person');
+    expect((await read()).left).toBe(before);
+  });
+
+  it('makes the same file again when its people no longer match what they were chosen by', async () => {
+    const { id } = await add({ firstName: 'Repeat', email: 'repeat@example.com' });
+    const wanted = { all: true, filters: { q: 'repeat@', pending: 'printers' } };
+    const first = await exported(wanted);
+    expect((await admin.call('POST', '/api/printers/export', wanted)).body.error).toBe('nothing_selected');
+    // Somebody new who matches is not part of it.
+    await add({ firstName: 'Later', email: 'later.repeat@example.com' });
+    const again = await exported({ again: first.headers['x-request-id'] });
+    expect(again.csv).toBe(first.csv);
+    // And the second file can be asked for again too.
+    expect((await exported({ again: again.headers['x-request-id'] })).csv).toContain('repeat@example.com');
+    expect((await admin.call('POST', '/api/printers/export', { again: id })).body.error).toBe('nothing_selected');
   });
 
   it('says why an email failed until the person has the PIN', async () => {

@@ -3,13 +3,13 @@ import { api, Button, Card, Confirm, download, Notice, StepItem, StepList } from
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Pending, PreviewRow, Selection, SendResult } from '../pin.js';
+import type { ExportRequest, Pending, PreviewRow, Selection, SendResult } from '../pin.js';
 import { Problem, Sending } from './common.js';
 
 export function useWork() {
   const queries = useQueryClient();
   const again = () => void queries.invalidateQueries({ queryKey: ['printers'] });
-  const file = useMutation({ mutationFn: (selection: Selection) => download('/api/printers/export', selection), onSuccess: again });
+  const file = useMutation({ mutationFn: (selection: ExportRequest) => download('/api/printers/export', selection), onSuccess: again });
   const send = useMutation({ mutationFn: (selection: Selection) => api<SendResult>('POST', '/api/printers/bulk/send', selection), onSuccess: again });
   const mark = useMutation({ mutationFn: (body: { selection: Selection; what: Pending }) => api<{ marked: number }>('POST', '/api/printers/bulk/mark', body), onSuccess: again });
   return { file, send, mark };
@@ -44,7 +44,7 @@ export function Outcome({ work }: { work: Work }) {
         <section aria-label={t('printers.afterFile')} className="space-y-2">
           <StepList label={t('printers.afterFile')}>
             <StepItem number={1} state="done" stateLabel={t('printers.states.done')} title={t('printers.fileMade')} text={`${t('printers.fileMadeText')}${skipped > 0 ? ` ${t('printers.skippedInactive', { count: skipped })}` : ''}`}>
-              <Button variant="secondary" busy={file.isPending} onClick={() => file.mutate(file.variables)}>{t('printers.downloadAgain')}</Button>
+              <Button variant="secondary" busy={file.isPending} onClick={() => file.mutate({ again: file.data.get('x-request-id') ?? '' })}>{t('printers.downloadAgain')}</Button>
             </StepItem>
             <StepItem number={2} state="now" stateLabel={t('printers.states.now')} title={t('printers.loadFile')} text={t('printers.loadFileText')} />
             <StepItem number={3} state="later" stateLabel={t('printers.states.later')} title={t('printers.deleteFile')} text={t('printers.deleteFileText')} />
