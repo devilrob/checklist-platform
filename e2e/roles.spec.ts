@@ -6,9 +6,9 @@ const temporary = 'Another-Long-Pass-7!';
 const chosen = 'Third-Long-Pass-5!';
 
 const everyone = ['/', '/checklist', '/checklist/history', '/network', '/network/closets', '/network/devices', '/network/history', '/inspections', '/inspections/history', '/knowledge', '/help'];
-const operatorOnly = ['/notifications', '/notifications/history', '/provisioning', '/provisioning/membership', '/inventory', '/inventory/notes', '/inventory/vulnerabilities', '/inventory/reports', '/inventory/sources', '/knowledge/new', '/knowledge/manage'];
+const operatorOnly = ['/notifications', '/notifications/history', '/provisioning', '/provisioning/history', '/provisioning/membership', '/inventory', '/inventory/notes', '/inventory/vulnerabilities', '/inventory/reports', '/inventory/sources', '/knowledge/new', '/knowledge/manage'];
 const adminOnly = ['/checklist/templates', '/checklist/settings', '/network/settings', '/inspections/closets', '/inspections/fields', '/inspections/settings',
-  '/notifications/settings', '/notifications/templates', '/provisioning/settings', '/provisioning/activity', '/provisioning/health', '/provisioning/new', '/notifications/new', '/printers', '/printers/new', '/inventory/settings',
+  '/notifications/settings', '/notifications/templates', '/provisioning/settings', '/provisioning/new', '/notifications/new', '/printers', '/printers/new', '/inventory/settings',
   '/reports/audit', '/configuration/company', '/configuration/mail', '/configuration/accounts', '/configuration/groups', '/configuration/modules', '/configuration/backups', '/configuration/status'];
 
 async function signIn(page: Page, email: string, password: string) {
@@ -70,4 +70,19 @@ test('operators and viewers see only what their role allows', async ({ page }) =
     await page.goto('/knowledge');
     await expect(page.getByText('<b>Stuck</b> queue.', { exact: false })).toBeVisible();
   }
+});
+
+test('who may only look at groups still reaches the history of their changes', async ({ page }) => {
+  await page.route('**/api/auth/me', async (route) => {
+    const response = await route.fetch();
+    const body = await response.json() as { permissions?: string[] };
+    await route.fulfill({ response, json: { ...body, ...(body.permissions && { permissions: ['provisioning.review'] }) } });
+  });
+  await signIn(page, admin.email, admin.password);
+  await expect(page.getByRole('navigation', { name: 'Menu' })).toBeVisible();
+  await page.goto('/provisioning/history');
+  await expect(page.getByRole('region', { name: 'Group changes' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Now', exact: true })).toHaveCount(0);
+  await page.goto('/provisioning');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('No access');
 });

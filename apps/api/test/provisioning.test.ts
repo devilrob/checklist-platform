@@ -1,7 +1,8 @@
 import { type Connections, realConnections, useConnections } from '@modules/provisioning/directory';
 import { v7Import } from '@modules/provisioning/import';
 import { applyCloudTasks, applyExchangeTasks, closeStuck, createAccount, startWaiting } from '@modules/provisioning/job';
-import { recommend, reconcile, scopeChoices } from '@modules/provisioning/recommend';
+import { adChoice, type Choice, follow, fromPerson, fromRole, mailboxChoice, nameOf, pathOf, toggle } from '@modules/provisioning/choose';
+import { recommend, scopeChoices } from '@modules/provisioning/recommend';
 import { classifyCloud, itemOf, recommendCloud, viewOf } from '@modules/provisioning/cloud-read';
 import { isHolder, mailboxesOf, mergeRead, recommendMailboxes } from '@modules/provisioning/mailbox';
 import { statusOf, syncMailboxes, wantsSync } from '@modules/provisioning/mailbox-sync';
@@ -120,7 +121,7 @@ const settings = (changes: object = {}) => admin.call('PUT', '/api/provisioning/
   powershellPath: '', retentionMonths: 60, graphTenantId: '', graphClientId: '', exchangeAppId: '', exchangeOrganization: '', exchangeThumbprint: '', exchangeWrites: false, adMembershipWrites: false, cloudMembershipWrites: false, ...changes,
 });
 const planOf = (changes: object = {}) => ({
-  mode: 'manual', firstName: 'José', lastName: 'Muñoz', sam: '', admin: false, targetOu: '', department: 'Sales', office: 'HQ', title: 'Rep', company: '', description: '', adGroups: [SALES], cloudItems: [], ...changes,
+  mode: 'manual', firstName: 'José', lastName: 'Muñoz', sam: '', admin: false, targetOu: '', department: 'Sales', office: 'HQ', title: 'Rep', company: undefined, description: undefined, adGroups: [SALES], cloudItems: [], ...changes,
 });
 const preview = async (changes: object = {}) => (await admin.call('POST', '/api/provisioning/plan', planOf(changes))).body;
 async function make(changes: object = {}, extra: object = {}, client: Client = admin) {
@@ -205,7 +206,7 @@ describe('the plan', () => {
 
 describe('copying from a person', () => {
   const MODEL_OU = 'OU=Sales,OU=Staff,DC=example,DC=test';
-  const copy = (changes: object = {}) => ({ mode: 'template', templateSam: 'modelo', department: '', office: '', title: '', company: '', description: '', adGroups: [SALES], ...changes });
+  const copy = (changes: object = {}) => ({ mode: 'template', templateSam: 'modelo', department: undefined, office: undefined, title: undefined, company: undefined, description: undefined, adGroups: [SALES], ...changes });
 
   it('offers the container and the description of the person, and builds the plan from them on the server', async () => {
     await settings();
@@ -215,7 +216,7 @@ describe('copying from a person', () => {
     });
     const found = (await admin.call('GET', '/api/provisioning/lookup/user?identity=modelo')).body as { ou: string; description: string };
     expect(found).toMatchObject({ ou: MODEL_OU, description: 'Sales lead' });
-    // Nothing was typed: everything empty comes from the person, and the container is theirs, not the default.
+    // Nothing was said: everything left out comes from the person, and the container is theirs, not the default.
     const shown = await preview(copy());
     expect(shown.plan).toMatchObject({
       targetOu: MODEL_OU, department: 'Ventas', office: 'Madrid', title: 'Lead', company: 'Model Co', description: 'Sales lead',
@@ -223,6 +224,8 @@ describe('copying from a person', () => {
     });
     // What is typed wins.
     expect((await preview(copy({ targetOu: OU, description: 'Mine' }))).plan).toMatchObject({ targetOu: OU, description: 'Mine', department: 'Ventas' });
+    // Emptied on purpose stays empty: it does not come back from the person.
+    expect((await preview(copy({ title: '', description: '', company: '' }))).plan).toMatchObject({ title: '', description: '', company: '', office: 'Madrid' });
     // Another mode, or nobody to copy: the default container and the configured domain.
     expect((await preview({ templateSam: 'modelo', department: '' })).plan).toMatchObject({ targetOu: OU, proxyAddresses: ['SMTP:josemunoz@example.test'] });
     // The version changes with the container and the addresses, so a different copy is a different plan.
@@ -698,21 +701,47 @@ describe('groups people in the same role have', () => {
     expect(recommend([...mixed.slice(0, 2)], { department: 'ops', office: '', title: '' }).groups.map((group) => group.decision)).toEqual(['suggested', 'suggested']);
   });
 
-  it('lets the groups of a role leave with it, and never touches what the person chose', () => {
-    const none = new Set<string>();
-    const first = reconcile([], none, none, [SALES, FINANCE]);
-    expect(first.groups).toEqual([SALES, FINANCE]);
-    // The role changes: Finance no longer applies, Support does. A group the person added by hand stays.
-    const hand = 'CN=Mine,OU=Groups,DC=example,DC=test';
-    const second = reconcile([...first.groups, hand], first.automatic, none, [SALES, 'CN=Tickets,OU=Groups,DC=example,DC=test']);
-    expect(second.groups).toEqual([SALES, hand, 'CN=Tickets,OU=Groups,DC=example,DC=test']);
-    // No role (the department was cleared): everything that came with it goes.
-    expect(reconcile(second.groups, second.automatic, none, []).groups).toEqual([hand]);
-    // A group the person had already chosen is not taken for an automatic one, so it stays when the role stops asking for it.
-    const chosen = reconcile([FINANCE], none, none, [FINANCE]);
-    expect(reconcile(chosen.groups, chosen.automatic, none, []).groups).toEqual([FINANCE]);
-    // A group the person removed is not put back.
-    expect(reconcile([], none, new Set([SALES.toLowerCase()]), [SALES]).groups).toEqual([]);
+  it('lets what came with a role leave with it, and never touches what the person decided', () => {
+    const role = (...names: string[]) => names.map((name) => adChoice(`CN=${name},DC=example,DC=test`, name));
+    const names = (list: Choice[]) => list.map((entry) => entry.name);
+    const first = follow([], [], role('Sales', 'Printers'));
+    expect(first).toMatchObject({ capped: false, chosen: [{ name: 'Sales', auto: true }, { name: 'Printers', auto: true }] });
+    // Added by hand: it stays whatever the role is. Taken out by hand: the role does not put it back.
+    let state = toggle(first.chosen, [], role('Vpn')[0]!);
+    state = toggle(state.chosen, state.declined, role('PRINTERS')[0]!);
+    expect(names(state.chosen)).toEqual(['Sales', 'Vpn']);
+    const other = follow(state.chosen, state.declined, role('Finance', 'Printers'));
+    expect(names(other.chosen)).toEqual(['Vpn', 'Finance']);
+    // The same role again changes nothing, and with no role only the person's own remain.
+    expect(follow(other.chosen, state.declined, role('Finance', 'Printers')).chosen).toEqual(other.chosen);
+    expect(names(follow(other.chosen, state.declined, []).chosen)).toEqual(['Vpn']);
+    // Added again by hand after taking it out.
+    expect(toggle(state.chosen, state.declined, role('Printers')[0]!).declined).toEqual([]);
+  });
+
+  it('never chooses more than a plan holds, and says that something did not fit', () => {
+    const many = Array.from({ length: 205 }, (_, index) => adChoice(`CN=G${index},DC=example,DC=test`, `G${index}`));
+    const boxes = Array.from({ length: 101 }, (_, index) => mailboxChoice({ smtp: `m${index}@example.com`, name: `M${index}` }, 'SendAs'));
+    const result = follow([], [], [...many, ...boxes]);
+    expect(result.capped).toBe(true);
+    expect([result.chosen.filter((entry) => entry.dn).length, result.chosen.filter((entry) => entry.item).length]).toEqual([200, 100]);
+    expect(toggle(result.chosen, [], adChoice('CN=More,DC=example,DC=test', 'More')).chosen).toHaveLength(300);
+  });
+
+  it('brings from a person or a role only what may be given without asking', () => {
+    const view = { status: 'ok' as const, groups: [viewOf(g(GUID, 'Team')), viewOf(g(GUID2, 'Vpn access', { type: 'CloudSecurityGroup' }))] };
+    const mailboxes = { status: 'ok' as const, syncedAt: null, unread: 0, assignable: true, items: [{ name: 'Sales box', smtp: 'sales@example.com', rights: ['FullAccess' as const, 'SendAs' as const], auto: ['FullAccess' as const], coverage: 1 }] };
+    const person = { sam: 'x', upn: '', displayName: '', department: '', office: '', title: '', company: '', description: '', ou: '', cloud: view, mailboxes, groups: [{ dn: SALES, cn: 'Sales', copy: true, why: null }, { dn: 'CN=Domain Admins,DC=example,DC=test', cn: 'Domain Admins', copy: false, why: 'privileged' }] };
+    expect(fromPerson(person).map((entry) => entry.name)).toEqual(['Sales', 'Team', 'Sales box']);
+    expect(fromPerson({ ...person, mailboxes: { ...mailboxes, assignable: false }, cloud: { ...view, status: 'unavailable' } }).map((entry) => entry.name)).toEqual(['Sales']);
+    const group = (name: string, decision: 'required' | 'suggested', copy = true) => ({ dn: `CN=${name},DC=example,DC=test`, cn: name, coverage: 1, decision, sample: [], copy, why: copy ? null : 'privileged' as const });
+    expect(fromRole({ scope: 'exact', matched: 3, truncated: false, people: [], cloud: view, mailboxes, groups: [group('Sales', 'required'), group('Vpn', 'suggested'), group('Power', 'required', false)] }).map((entry) => entry.name)).toEqual(['Sales', 'Team', 'Sales box']);
+  });
+
+  it('shows full names of the directory as a person would read them', () => {
+    expect(nameOf('CN=Muñoz\\, José,OU=Staff,DC=example,DC=test')).toBe('Muñoz, José');
+    expect(pathOf('OU=Sales\\, EMEA,OU=Staff,DC=example,DC=test')).toBe('Staff › Sales, EMEA');
+    expect(pathOf('DC=example,DC=test')).toBe('DC=example,DC=test');
   });
 
   it('narrows the choices by what was chosen so far', () => {
@@ -936,10 +965,10 @@ describe('cloud groups', () => {
     await run(id);
     await applyCloudTasks(context, 'test');
     expect(cloudCalls).toHaveLength(0);
-    cloudAnswer = { result: 'wait', reason: 'The account is not in Microsoft 365 yet.' };
+    cloudAnswer = { result: 'wait', reason: 'not_in_cloud' };
     await due();
     await applyCloudTasks(context, 'test');
-    expect(await tasksOf(id)).toMatchObject([{ status: 'waiting', attempts: 1, error: 'The account is not in Microsoft 365 yet.' }, { status: 'waiting', attempts: 1 }]);
+    expect(await tasksOf(id)).toMatchObject([{ status: 'waiting', attempts: 1, error: 'not_in_cloud' }, { status: 'waiting', attempts: 1 }]);
     await applyCloudTasks(context, 'test');
     expect(cloudCalls).toHaveLength(2);
     cloudAnswer = { result: 'added' };
@@ -960,7 +989,7 @@ describe('cloud groups', () => {
     await due();
     await applyCloudTasks(context, 'test');
     expect(cloudCalls).toHaveLength(0);
-    expect(await tasksOf(id)).toMatchObject([{ status: 'waiting', attempts: 1, error: 'Waiting for the Microsoft 365 license.' }]);
+    expect(await tasksOf(id)).toMatchObject([{ status: 'waiting', attempts: 1, error: 'waiting_license' }]);
     licensesOf.set(upn, 1);
     await due();
     await applyCloudTasks(context, 'test');
@@ -1002,7 +1031,7 @@ describe('cloud groups', () => {
     cloudOff = true;
     await due();
     await applyCloudTasks(context, 'test');
-    expect((await tasksOf(id))[0]).toMatchObject({ status: 'waiting', attempts: 1, error: expect.stringContaining('not connected') as string });
+    expect((await tasksOf(id))[0]).toMatchObject({ status: 'waiting', attempts: 1, error: 'graph_off' });
     await sql('update provisioning_tasks set attempts = 11, next_at = now() - interval \'1 minute\' where request_id = $1', [id]);
     await applyCloudTasks(context, 'test');
     expect((await tasksOf(id))[0]).toMatchObject({ status: 'failed', attempts: 12 });
@@ -1090,8 +1119,100 @@ describe('lists', () => {
     const list = (await admin.call('GET', '/api/provisioning/requests?page=1')).body as { items: { sam: string }[]; total: number; pageSize: number };
     expect(list.total).toBeGreaterThan(5);
     expect(list.items.length).toBeLessThanOrEqual(list.pageSize);
-    expect((await admin.call('GET', '/api/provisioning/requests?status=failed')).body.items.every((item: { status: string }) => item.status === 'failed')).toBe(true);
+    expect((await admin.call('GET', '/api/provisioning/requests?state=failed')).body.items.every((item: { status: string }) => item.status === 'failed')).toBe(true);
     expect((await admin.call('GET', `/api/provisioning/requests/${crypto.randomUUID()}`)).status).toBe(404);
+  });
+});
+
+describe('what is not finished', () => {
+  const now = async (client = admin) => (await client.call('GET', '/api/provisioning/now')).body as { items: { id: string; status: string; open: number; attention: string[] }[]; more: boolean };
+  const row = async (id: string) => (await now()).items.find((item) => item.id === id);
+  const due = () => sql("update provisioning_tasks set next_at = now() - interval '1 minute'");
+  const cloudItems = [{ graphId: GUID, name: 'All staff', kind: 'security' }];
+
+  it('lists a new person until everything is done, and says what asks for a look', async () => {
+    await sql('delete from provisioning_requests');
+    await sql("delete from secrets where key like 'provisioning.password.%'");
+    await settings({ mode: 'live' });
+    expect((await viewer.call('GET', '/api/provisioning/now')).status).toBe(403);
+    expect((await now(operator)).items).toEqual([]);
+    const id = (await make({ firstName: 'Now', lastName: 'One', cloudItems })).body.id as string;
+    expect(await row(id)).toMatchObject({ status: 'creating', open: 1, attention: [] });
+    await run(id);
+    // The password that was made has not been given to anybody.
+    expect(await row(id)).toMatchObject({ status: 'created', open: 1, attention: ['password'] });
+    await admin.call('POST', `/api/provisioning/requests/${id}/password`);
+    expect(await row(id)).toMatchObject({ attention: [] });
+    // Back to the simulation: what was waiting does not move, and that is said.
+    await settings();
+    expect(await row(id)).toMatchObject({ attention: ['cloud_paused'] });
+    await settings({ mode: 'live' });
+    cloudAnswer = { result: 'refused', reason: 'Insufficient privileges' };
+    await due();
+    await applyCloudTasks(context, 'test');
+    // The account exists, but it is not finished: the lists say so too.
+    expect(await row(id)).toMatchObject({ status: 'created', open: 0, attention: ['cloud_failed'] });
+    const listed = (await admin.call('GET', '/api/provisioning/requests?q=now%20one')).body as { items: { id: string; attention: string[] }[] };
+    expect(listed.items).toMatchObject([{ id, attention: ['cloud_failed'] }]);
+    // Somebody took care of it by hand.
+    expect((await operator.call('POST', `/api/provisioning/requests/${id}/settle`)).status).toBe(403);
+    expect((await admin.call('POST', `/api/provisioning/requests/${id}/settle`)).status).toBe(200);
+    expect((await admin.call('POST', `/api/provisioning/requests/${id}/settle`)).status).toBe(409);
+    expect(await row(id)).toBeUndefined();
+    expect(await detail(id)).toMatchObject({ settledBy: 'admin@example.com', attention: [] });
+    // Tried again and failed again: that is new.
+    const [task] = (await detail(id)).tasks as { id: string }[];
+    await admin.call('POST', `/api/provisioning/tasks/${task!.id}/retry`);
+    await due();
+    await applyCloudTasks(context, 'test');
+    expect(await row(id)).toMatchObject({ attention: ['cloud_failed'] });
+    // It counts from the day the group failed, however old the person's account is; an old failure is left to History.
+    await sql("update provisioning_requests set created_at = now() - interval '60 days'");
+    expect(await row(id)).toMatchObject({ attention: ['cloud_failed'] });
+    await sql("update provisioning_requests set settled_at = null");
+    await sql("update provisioning_tasks set updated_at = now() - interval '31 days'");
+    expect(await row(id)).toBeUndefined();
+  });
+
+  it('forgets an attempt that failed once the same person was created, and never asks about a simulation', async () => {
+    await settings({ mode: 'live' });
+    fake.failWith = { method: 'createUser', error: new DirectoryError('Access denied', 'refused') };
+    const first = (await make({ firstName: 'Twice', lastName: 'Tried' })).body.id as string;
+    await run(first);
+    expect(await row(first)).toMatchObject({ attention: ['failed'] });
+    fake.failWith = null;
+    const second = (await make({ firstName: 'Twice', lastName: 'Tried' }, { password: 'Typed-By-Hand-1' })).body.id as string;
+    await run(second);
+    expect(await row(first)).toBeUndefined();
+    // Typed by the person, so there is no password to give: nothing is left to do.
+    expect(await row(second)).toBeUndefined();
+    await settings();
+    const pretended = (await make({ firstName: 'Only', lastName: 'Pretended', cloudItems })).body.id as string;
+    await run(pretended);
+    expect(await row(pretended)).toBeUndefined();
+    const states = async (state: string) => ((await admin.call('GET', `/api/provisioning/requests?state=${state}`)).body.items as { id: string }[]).map((item) => item.id);
+    expect(await states('simulated')).toEqual([pretended]);
+    expect(await states('failed')).toEqual([first]);
+    expect(await states('done')).toContain(second);
+  });
+
+  it('keeps an old failure in sight behind many that were solved', async () => {
+    await settings({ mode: 'live' });
+    fake.failWith = { method: 'createUser', error: new DirectoryError('Access denied', 'refused') };
+    const old = (await make({ firstName: 'Still', lastName: 'Missing' })).body.id as string;
+    await run(old);
+    await sql("update provisioning_requests set created_at = now() - interval '5 days' where id = $1", [old]);
+    // More than fit in the list, all of them of somebody who was created afterwards.
+    await sql(`insert into provisioning_requests select (jsonb_populate_record(r, jsonb_build_object('id', gen_random_uuid(), 'created_at', r.created_at - n * interval '1 minute'))).*
+      from provisioning_requests r, generate_series(1, 120) n where r.sam = 'twicetried' and r.status = 'failed'`);
+    expect(await row(old)).toMatchObject({ attention: ['failed'] });
+    expect((await now()).more).toBe(false);
+  });
+
+  it('finds the person to copy by name, only for who may create', async () => {
+    expect((await operator.call('GET', '/api/provisioning/lookup/people?q=temp')).status).toBe(403);
+    expect((await admin.call('GET', '/api/provisioning/lookup/people?q=t')).status).toBe(400);
+    expect(((await admin.call('GET', '/api/provisioning/lookup/people?q=temp')).body.items as { sam: string }[]).map((person) => person.sam)).toContain('template');
   });
 });
 

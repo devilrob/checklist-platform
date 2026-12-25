@@ -35,6 +35,12 @@ for the create flow, and Membership Review (reading and changing existing member
 - Activity and Health (`health-api.ts`, admin only) read what the application holds. `GET health` contacts nothing;
   trying connections is a POST, and the Exchange check (`health.ts`) is a long job that only reads.
 
+- What asks for a look is decided in one place, `attention.ts`, for Now, History and Home. `requests/:id/settle` only records that a
+  person took care of it; a cloud group that fails afterwards asks again.
+- What is chosen for a new person is decided in `choose.ts` (pure): what came with a person or a role leaves with it, what was added
+  or taken out by hand is never touched. The draft (`web/draft.ts`) lives in memory and never holds a password.
+- In a plan a value left out comes from the person copied; an empty text is empty on purpose.
+
 ## Membership review
 
 - `membership.ts` is the one place that decides what may be removed: only a direct, ordinary, security group

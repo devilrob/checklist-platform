@@ -3,7 +3,7 @@ import { help as inspectionsHelp, manifest as inspections, pages as inspectionsP
 import { help as inventoryHelp, manifest as inventory, pages as inventoryPages, texts as inventoryTexts, widgets as inventoryWidgets } from '@modules/inventory/web';
 import { help as knowledgeBaseHelp, manifest as knowledgeBase, pages as knowledgeBasePages, texts as knowledgeBaseTexts } from '@modules/knowledge-base/web';
 import { help as networkWatchHelp, manifest as networkWatch, pages as networkWatchPages, steps as networkWatchSteps, texts as networkWatchTexts, widgets as networkWatchWidgets } from '@modules/network-watch/web';
-import { help as provisioningHelp, manifest as provisioning, pages as provisioningPages, texts as provisioningTexts } from '@modules/provisioning/web';
+import { help as provisioningHelp, manifest as provisioning, pages as provisioningPages, texts as provisioningTexts, widgets as provisioningWidgets } from '@modules/provisioning/web';
 import { help as notificationsHelp, manifest as notifications, pages as notificationsPages, texts as notificationsTexts, widgets as notificationsWidgets } from '@modules/notifications/web';
 import { help as printerPinsHelp, manifest as printerPins, pages as printerPinsPages, texts as printerPinsTexts } from '@modules/printer-pins/web';
 import type { HelpBook, Me, ModuleManifest } from '@platform/contracts';
@@ -14,8 +14,8 @@ export interface WebModule {
   /** How this module works, in both languages; the Help module collects it. */
   help: HelpBook;
   texts: { en: object; es: object };
-  /** `needs` is the permission the page asks for when it is more than the module's own; without it, the module's menu permission. */
-  pages: { path: string; needs?: string; render: (me: Me) => ReactNode }[];
+  /** `needs` is the permission the page asks for when it is not the module's own; without it, the module's menu permission. Any of several is enough. */
+  pages: { path: string; needs?: string | string[]; render: (me: Me) => ReactNode }[];
   /** Figures this module adds to the home page, shown to people who hold the permission. */
   widgets?: { permission: string; render: () => ReactNode }[];
   /** First steps of this module, shown on the home page to people who hold the permission until each is done. */
@@ -72,6 +72,7 @@ export const webModules: WebModule[] = [
     help: provisioningHelp,
     texts: provisioningTexts,
     pages: provisioningPages,
+    widgets: provisioningWidgets,
   },
   {
     manifest: inventory,

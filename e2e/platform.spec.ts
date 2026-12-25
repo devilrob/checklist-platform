@@ -513,36 +513,118 @@ test('user provisioning says it is a simulation and asks for the connection befo
   await signIn(page);
   await page.getByRole('link', { name: 'User provisioning' }).click();
   await expect(page.getByText('Simulation: nothing is created in Active Directory')).toBeVisible();
-  await expect(page.getByText('No users have been created yet.')).toBeVisible();
+  await expect(page.getByText('there is nothing to do')).toBeVisible();
 
   await page.getByRole('link', { name: 'New user' }).first().click();
-  await expect(page.getByText('Before creating users, an administrator must set')).toBeVisible();
-  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await expect(page.getByText('Before creating users, the sign-in address suffix')).toBeVisible();
+  await page.getByLabel('First name *').fill('José');
+  await page.getByRole('link', { name: 'Open Settings' }).click();
   await page.getByLabel('Sign-in address suffix').fill('example.com');
-  await page.getByLabel('Default organizational unit (DN)').fill('OU=Staff,DC=example,DC=com');
+  await page.getByLabel('Default organizational unit (DN)').fill('OU=Sales,OU=Staff,DC=example,DC=com');
+  await expect(page.getByText('Staff › Sales')).toBeVisible();
+  // Another section and back: what was typed is still there. Real changes are asked for twice.
+  const sections = page.getByRole('navigation', { name: 'Settings' });
+  await sections.getByRole('button', { name: 'Privileged groups' }).click();
+  await sections.getByRole('button', { name: 'What may be changed' }).click();
+  await page.getByLabel('Mode').selectOption('live');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  await page.getByLabel('Mode').selectOption('simulated');
+  await sections.getByRole('button', { name: 'Active Directory' }).click();
+  await expect(page.getByLabel('Sign-in address suffix')).toHaveValue('example.com');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Saved.')).toBeVisible();
+  await sections.getByRole('button', { name: 'How it is' }).click();
+  await page.getByRole('button', { name: 'Try the connections now' }).click();
+  await expect(page.getByText('not set up').first()).toBeVisible();
 
   await page.getByRole('link', { name: 'New user' }).first().click();
-  await expect(page.getByText('Before creating users, an administrator must set')).toBeHidden();
-  await page.getByLabel('First name *').fill('José');
+  await expect(page.getByText('Before creating users, the sign-in address suffix')).toBeHidden();
+  await expect(page.getByLabel('First name *')).toHaveValue('José');
+  await expect(page.getByText('Still to fill in: Last name, What should they have?.')).toBeVisible();
   await page.getByLabel('Last name *').fill('Muñoz');
-  await page.getByRole('button', { name: 'Review' }).click();
+  await page.getByRole('button', { name: 'I choose' }).click();
+  await page.getByRole('button', { name: 'See what will be created' }).click();
   // No domain controller is set, so the directory cannot be read: the screen says so instead of guessing.
   await expect(page.getByText('Active Directory did not answer').first()).toBeVisible();
 
   await page.getByRole('link', { name: 'Group membership' }).click();
-  await expect(page.getByText('No changes have been made.')).toBeVisible();
-  await page.getByLabel('Username or address').fill('ana');
-  await page.getByRole('button', { name: 'Look up' }).click();
+  await page.getByLabel('Find a person').fill('ana');
+  await page.getByRole('button', { name: 'Search' }).click();
   await expect(page.getByText('Active Directory did not answer').first()).toBeVisible();
 
-  await page.getByRole('link', { name: 'Activity' }).click();
+  await page.getByRole('link', { name: 'History' }).click();
+  await expect(page.getByText('No users have been created yet.')).toBeVisible();
+  await page.getByRole('button', { name: 'Group changes' }).click();
+  await expect(page.getByText('No changes have been made.')).toBeVisible();
+  await page.getByRole('button', { name: 'All the activity' }).click();
   await expect(page.getByRole('heading', { name: 'Last 30 days' })).toBeVisible();
-  await page.getByRole('link', { name: 'Health' }).click();
-  await expect(page.getByRole('heading', { name: 'What may be changed' })).toBeVisible();
-  await page.getByRole('button', { name: 'Try the connections now' }).click();
-  await expect(page.getByText('not set up').first()).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('a new person gets what another one has, and any of it can be taken out', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  // A directory is never contacted from a test: what it would answer is written here.
+  const dn = (name: string) => `CN=${name},OU=Groups,DC=example,DC=com`;
+  const person = (sam: string, displayName: string) => ({ sam, displayName, upn: `${sam}@example.com`, department: 'Sales', title: 'Rep', enabled: true });
+  await page.route('**/api/provisioning/lookup/people?*', (route) => route.fulfill({ json: { items: [person('ana', 'Ana Gil'), person('anabel', 'Anabel Ruiz')], truncated: false } }));
+  await page.route('**/api/provisioning/lookup/user?*', (route) => route.fulfill({ json: {
+    ...person('ana', 'Ana Gil'), office: 'HQ', company: 'Example Co', description: 'Second floor', ou: 'OU=Sales,DC=example,DC=com',
+    groups: [{ dn: dn('Sales'), cn: 'Sales', copy: true, why: null }, { dn: dn('Printers'), cn: 'Printers', copy: true, why: null }, { dn: dn('Domain Admins'), cn: 'Domain Admins', copy: false, why: 'privileged' }],
+    cloud: { status: 'off', groups: [] }, mailboxes: { status: 'off', syncedAt: null, unread: 0, assignable: false, items: [] },
+  } }));
+  await page.route('**/api/provisioning/lookup/groups?*', (route) => route.fulfill({ json: [{ dn: dn('Vpn'), cn: 'Vpn', copy: true, allowed: false }, { dn: dn('Domain Admins'), cn: 'Domain Admins', copy: false, allowed: false }] }));
+  const sent: { description?: string; department?: string; adGroups: string[] }[] = [];
+  await page.route('**/api/provisioning/plan', async (route) => {
+    const body = route.request().postDataJSON() as (typeof sent)[number];
+    sent.push(body);
+    await route.fulfill({ json: { plan: { sam: 'josemunoz', upn: 'josemunoz@example.com', displayName: 'José Muñoz', givenName: 'José', surname: 'Muñoz', targetOu: 'OU=Sales,DC=example,DC=com', department: 'Sales', office: 'HQ', title: 'Rep', company: 'Example Co', description: body.description ?? 'Second floor', adGroups: body.adGroups, cloudItems: [] }, version: 'x', privileged: [], unverified: [], taken: false, simulated: true } });
+  });
+  await signIn(page);
+  await page.goto('/provisioning/new');
+  await page.getByLabel('First name *').fill('José');
+  await page.getByLabel('Last name *').fill('Muñoz');
+  await page.getByRole('button', { name: 'The same as another person' }).click();
+  await page.getByLabel('The person to copy').fill('ana');
+  await page.getByRole('button', { name: 'Search' }).click();
+  await page.getByRole('button', { name: 'Ana Gil' }).click();
+  const list = page.getByRole('region', { name: 'What they will have' });
+  await expect(list.getByRole('listitem')).toHaveCount(2);
+  await expect(page.getByLabel('Department')).toHaveValue('Sales');
+  await page.getByText('Not copied (1)').click();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Domain Admins' })).toContainText('privileged');
+  await list.getByRole('button', { name: 'Remove: Printers' }).click();
+  await page.getByLabel('Add another group').fill('vp');
+  await page.getByRole('button', { name: 'Search' }).click();
+  await page.getByRole('button', { name: 'Add: Vpn' }).click();
+  // A value that is emptied stays empty: it does not come back from the person.
+  await page.getByText('More details (optional)').click();
+  await expect(page.getByLabel('Description')).toHaveValue('Second floor');
+  await page.getByLabel('Description').fill('');
+  await page.getByRole('button', { name: 'See what will be created' }).click();
+  await expect(page.getByRole('button', { name: 'Run the simulation' })).toBeEnabled();
+  expect(sent.at(-1)).toMatchObject({ description: '', adGroups: [dn('Sales'), dn('Vpn')] });
+  expect(sent.at(-1)).not.toHaveProperty('department');
+  // Any change asks for another look before creating.
+  await list.getByRole('button', { name: 'Remove: Sales' }).click();
+  await expect(page.getByRole('button', { name: 'Run the simulation' })).toBeHidden();
+  // Nobody is copied any more: what came with them leaves, what was added by hand stays.
+  await page.getByRole('button', { name: 'I choose' }).click();
+  await expect(list.getByRole('listitem')).toHaveText([/Vpn/]);
+  await expect(page.getByLabel('Department')).toHaveValue('');
+  // Back to the same person: what was taken out by hand stays out, and can be added again from there.
+  await page.getByRole('button', { name: 'The same as another person' }).click();
+  await expect(page.getByText('Not copied (3)')).toBeVisible();
+  await expect(list.getByRole('listitem')).toHaveText([/Vpn/]);
+  await page.getByText('Not copied (3)').click();
+  await page.getByRole('button', { name: 'Add: Printers' }).click();
+  await expect(list.getByRole('listitem')).toHaveCount(2);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+  await page.getByRole('button', { name: 'Start over' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Start over' }).click();
+  await expect(page.getByLabel('First name *')).toHaveValue('');
   expect(errors).toEqual([]);
 });
 
@@ -785,14 +867,15 @@ test('IT notices from the address to the public status page', async ({ page }) =
 
 test('IT notices that stay, are stopped and are found again, and a new template', async ({ page }) => {
   // It waits for the screen to read again on its own.
-  test.setTimeout(60_000);
+  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await signIn(page);
   await page.getByRole('link', { name: 'IT notifications' }).click();
-  // The last one waiting, chosen by the screen itself, stays to be seen after it is finished.
+  // The last one waiting, chosen by the screen itself, stays to be seen after it is finished. It is finished already, so it is listed
+  // only once its last email has given up.
   const work = page.getByRole('region', { name: 'Wi-Fi & VPN' });
-  await expect(work.getByRole('heading', { name: 'Wi-Fi & VPN' })).toBeVisible();
+  await expect(work.getByRole('heading', { name: 'Wi-Fi & VPN' })).toBeVisible({ timeout: 60_000 });
   await page.route('**/api/notifications/now', (route) => route.fulfill({ json: { items: [], open: 0 } }));
   await expect(page.getByText('Nobody is waiting for news')).toBeVisible({ timeout: 25_000 });
   await expect(work.getByRole('heading', { name: 'Wi-Fi & VPN' })).toBeVisible();

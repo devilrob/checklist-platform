@@ -4,7 +4,7 @@ import { and, eq, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 import { connections } from './directory.js';
 import { syncMailboxes } from './mailbox-sync.js';
 import { manifest } from './manifest.js';
-import { type CloudKind, EXCHANGE_KINDS, GRAPH_KINDS, type NormalizedPlan } from './model.js';
+import { type CloudKind, EXCHANGE_KINDS, GRAPH_KINDS, type NormalizedPlan, type TaskCode } from './model.js';
 import { requests, tasks } from './schema.js';
 import { failureCode, textOf } from './service.js';
 import { probeExchange } from './health.js';
@@ -39,7 +39,7 @@ export async function createAccount(context: TaskContext, requestId: string, id:
       const outcome = status === 'simulated' ? 'dry_run' : status === 'failed' ? 'account_not_created' : missed ? 'assignment_failed' : 'assigned';
       await audit(db, { orgId, actor: claimed.actor, action: 'provisioning.privileged.assigned', detail: { id, sam: plan.sam, groups: plan.privileged, outcome }, requestId });
     }
-    if (status === 'failed') await db.update(tasks).set({ status: 'cancelled', error: 'The account was not created.', updatedAt: new Date() }).where(and(eq(tasks.requestId, id), eq(tasks.status, 'waiting')));
+    if (status === 'failed') await db.update(tasks).set({ status: 'cancelled', error: 'not_created' satisfies TaskCode, updatedAt: new Date() }).where(and(eq(tasks.requestId, id), eq(tasks.status, 'waiting')));
     await audit(db, { orgId, actor: claimed.actor, action: `provisioning.request.${status}`, detail: { id, sam: plan.sam, simulated: claimed.simulated }, requestId });
   };
   try {
@@ -144,8 +144,8 @@ export async function applyCloudTasks(context: TaskContext, requestId: string): 
     if (attempts === null) continue;
     let outcome: GraphOutcome;
     try {
-      if (cloud && settings.waitForLicense && !(await hasLicense(entry.upn))) outcome = { result: 'wait', reason: 'Waiting for the Microsoft 365 license.' };
-      else outcome = cloud ? await cloud.addMember(entry.upn, entry.task.graphId) : { result: 'wait', reason: 'Microsoft 365 is not connected yet: set it under Settings.' };
+      if (cloud && settings.waitForLicense && !(await hasLicense(entry.upn))) outcome = { result: 'wait', reason: 'waiting_license' satisfies TaskCode };
+      else outcome = cloud ? await cloud.addMember(entry.upn, entry.task.graphId) : { result: 'wait', reason: 'graph_off' satisfies TaskCode };
     } catch (error) {
       outcome = { result: 'wait', reason: textOf(error) };
     }
@@ -172,9 +172,9 @@ export async function applyExchangeTasks(context: TaskContext, requestId: string
     }
     if (!claimed.length) continue;
     let outcomes = new Map<string, GraphOutcome>();
-    let failure = 'Exchange gave no answer for this one.';
+    let failure: string = 'exchange_silent' satisfies TaskCode;
     try {
-      if (!exchange) failure = 'Exchange writes are not switched on: see Settings.';
+      if (!exchange) failure = 'exchange_off' satisfies TaskCode;
       else outcomes = await exchange.apply(claimed[0]!.upn, claimed.map(({ task }) => (task.kind === 'mailbox'
         ? { id: task.id, kind: 'mailbox' as const, target: task.graphId, right: task.permission || undefined }
         : { id: task.id, kind: 'distribution' as const, target: task.graphId })));

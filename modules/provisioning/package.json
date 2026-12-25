@@ -56,6 +56,10 @@
       "types": "./dist/service.d.ts",
       "default": "./dist/service.js"
     },
+    "./choose": {
+      "types": "./dist/choose.d.ts",
+      "default": "./dist/choose.js"
+    },
     "./recommend": {
       "types": "./dist/recommend.d.ts",
       "default": "./dist/recommend.js"

@@ -95,11 +95,12 @@ export const planSchema = z.object({
   sam: z.string().trim().max(20).regex(USERNAME, 'invalid_username').or(z.literal('')).default(''),
   admin: z.boolean().default(false),
   targetOu: optionalDn.default(''),
-  department: text(120).default(''),
-  office: text(120).default(''),
-  title: text(120).default(''),
-  company: text(120).default(''),
-  description: text(300).default(''),
+  /** Left out: taken from the person being copied, or from the settings. An empty text is empty on purpose and stays so. */
+  department: text(120).optional(),
+  office: text(120).optional(),
+  title: text(120).optional(),
+  company: text(120).optional(),
+  description: text(300).optional(),
   adGroups: z.array(dn).max(MAX_AD_GROUPS),
   cloudItems: z.array(cloudItemSchema).max(MAX_CLOUD_ITEMS),
 });
@@ -167,6 +168,15 @@ export function planVersionOf(plan: NormalizedPlan): string {
 /** Outcomes the application words itself: stored as codes so each screen can show them in its own language. */
 export const MESSAGE_CODES = ['groups_missing', 'mode_changed', 'record_failed', 'groups_unfinished', 'never_started', 'outcome_unknown', 'ad_insufficient_rights', 'ad_already_exists', 'ad_password_policy', 'ad_ou_missing', 'ad_unreachable', 'ad_timeout', 'operator_missing'] as const;
 
+/** Why a cloud group waits or was given up on, when it is the application that knows. What a provider says stays in its own words. */
+export const TASK_CODES = ['not_created', 'not_in_cloud', 'waiting_license', 'graph_off', 'exchange_off', 'exchange_silent'] as const;
+export type TaskCode = (typeof TASK_CODES)[number];
+
+/** What asks for a look, the most urgent first. */
+export type Attention = 'failed' | 'groups_missing' | 'cloud_failed' | 'cloud_paused' | 'password';
+/** Something that went wrong longer ago than this is history, not something to do. */
+export const PROBLEM_DAYS = 30;
+
 export type RequestStatus = 'creating' | 'created' | 'partial' | 'failed' | 'simulated';
 export type TaskStatus = 'waiting' | 'applying' | 'applied' | 'failed' | 'cancelled' | 'simulated';
 
@@ -187,6 +197,7 @@ export interface RequestRow {
   imported: boolean;
   /** Tasks still to do for this user. */
   open: number;
+  attention: Attention[];
 }
 export interface RequestList {
   items: RequestRow[];
@@ -203,6 +214,8 @@ export interface TaskRow {
   attempts: number;
   error: string | null;
   updatedAt: string;
+  /** When it is tried again, while it waits. */
+  nextAt: string | null;
 }
 export interface RequestDetail extends RequestRow {
   dn: string;
@@ -212,7 +225,14 @@ export interface RequestDetail extends RequestRow {
   groups: GroupOutcome;
   message: string | null;
   tasks: TaskRow[];
+  /** Made for the person and not shown yet. */
+  passwordAvailable: boolean;
+  settledBy: string | null;
+  settledAt: string | null;
 }
+/** The requests that are not finished or ask for a look; `more` when there are others that do not fit. */
+export interface RequestsNow { items: RequestRow[]; more: boolean }
+export const REQUEST_STATES = ['done', 'failed', 'simulated'] as const;
 export const PAGE_SIZE = 25;
 
 /** What the creation screen needs to know before it shows the plan. */

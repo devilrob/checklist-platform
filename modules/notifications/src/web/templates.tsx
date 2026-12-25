@@ -1,11 +1,10 @@
-import { api, Badge, Button, Confirm, Field, Icon, Notice, Page, Pill, TextArea } from '@platform/ui';
+import { api, Badge, Button, Confirm, Field, Icon, Notice, Page, Pill, TextArea, useSettled } from '@platform/ui';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { hasHead, joinDocument, splitDocument } from '../document.js';
 import { type IncidentType, SPECS, type Template, TYPES, variablesOf } from '../model.js';
 import { Frame, KIND_ICON, Problem, Tabs } from './common.js';
-import { useSettled } from './compose.js';
 import { VariableButtons, VisualEditor } from './visual.js';
 
 /** `initial` is the template being changed; without one, a new template starts from `start`, the default of its kind. */

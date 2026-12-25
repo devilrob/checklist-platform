@@ -1,7 +1,7 @@
-import { api, Button, ChoiceTile, Confirm, Field, Notice, Page, Pill, Select, StepItem, StepList, TextArea, useToast } from '@platform/ui';
+import { api, Button, ChoiceTile, Confirm, Field, Notice, Page, Pill, Select, Step, StepItem, StepList, TextArea, useSettled, useToast } from '@platform/ui';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { type ReactNode, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type FieldSpec, isLive, type Template, TYPES } from '../model.js';
 import { addresses, badAddresses, BadAddresses, type Config, Frame, KIND_ICON, Missing, Problem, Tabs, useConfig } from './common.js';
@@ -9,24 +9,6 @@ import { type Draft, draftOf, dropDraft, keepDraft } from './draft.js';
 
 interface Preview { subject: string; html: string }
 type Me = { id: string; permissions: string[] };
-
-/** The value once it has been still for a moment, so that each letter typed does not ask the server. */
-export function useSettled<T>(value: T, wait = 400): T {
-  const [settled, setSettled] = useState(value);
-  const key = JSON.stringify(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(value), wait);
-    return () => clearTimeout(timer);
-  }, [key]);
-  return settled;
-}
-
-const Step = ({ number, title, children }: { number: number; title: string; children: ReactNode }) => (
-  <section aria-label={title} className="space-y-3 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-    <h2 className="flex items-center gap-3 text-base font-semibold"><span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-700 font-bold text-white">{number}</span>{title}</h2>
-    {children}
-  </section>
-);
 
 function Composer({ config, me }: { config: Config; me: Me }) {
   const { t } = useTranslation();
