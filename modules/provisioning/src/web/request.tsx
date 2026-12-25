@@ -60,6 +60,8 @@ function AdGroups({ row }: { row: RequestDetail }) {
     if (row.groups.errors.some((entry) => entry.group === dn)) return ['failed', t('provisioning.notAdded')];
     if (row.groups.applied.includes(dn)) return ['applied', t('provisioning.taskStatuses.applied')];
     if (row.simulated) return ['simulated', t('provisioning.taskStatuses.simulated')];
+    // V7 kept which groups were asked for, not how each one went.
+    if (row.imported) return ['none', '—'];
     return row.status === 'creating' ? ['waiting', t('provisioning.taskStatuses.waiting')] : ['none', t('provisioning.notAdded')];
   };
   return (
