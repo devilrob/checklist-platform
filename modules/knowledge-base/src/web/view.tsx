@@ -51,6 +51,7 @@ function History({ id }: { id: string }) {
   const [open, setOpen] = useState<number | null>(null);
   const versions = useQuery({ queryKey: ['kb', 'versions', id], queryFn: () => api<VersionRow[]>('GET', `/api/knowledge/articles/${id}/versions`) });
   const old = useQuery({ queryKey: ['kb', 'version', id, open], enabled: open !== null, queryFn: () => api<OldVersion>('GET', `/api/knowledge/articles/${id}/versions/${open}`) });
+  const text = old.data;
   const restore = useMutation({
     mutationFn: (version: number) => api('POST', `/api/knowledge/articles/${id}/versions/${version}/restore`),
     onSuccess: () => setOpen(null),
@@ -67,9 +68,9 @@ function History({ id }: { id: string }) {
               <span className="min-w-0 break-words">{t('kb.version', { version: row.version })} · {row.title} · {row.savedBy} · {moment(row.savedAt)}</span>
               <Button variant="secondary" aria-expanded={open === row.version} onClick={() => setOpen(open === row.version ? null : row.version)}>{t(open === row.version ? 'kb.close' : 'kb.read')}</Button>
             </div>
-            {open === row.version && old.data?.version === row.version && (
+            {open === row.version && text?.version === row.version && (
               <div className="space-y-3 rounded-md border border-slate-300 p-3 dark:border-slate-700">
-                {TEXTS.map((field) => old.data[field] && <div key={field}><h3 className="font-semibold">{t(`kb.${field}`)}</h3><Rendered>{old.data[field]}</Rendered></div>)}
+                {TEXTS.map((field) => text[field] && <div key={field}><h3 className="font-semibold">{t(`kb.${field}`)}</h3><Rendered>{text[field]}</Rendered></div>)}
                 <Confirm trigger={t('kb.restore')} title={t('kb.confirmRestore')} confirm={t('kb.restore')} cancel={t('kb.cancel')} busy={restore.isPending} onConfirm={() => restore.mutate(row.version)} />
               </div>
             )}
@@ -152,6 +153,7 @@ export function ViewPage({ rights }: { rights: Rights }) {
         </div>
       )}
     >
+      <div className="print:hidden"><Tabs rights={rights} current="" /></div>
       <p className="text-sm print:hidden">{back}</p>
       <div className="flex flex-wrap items-center gap-2"><State article={value} /></div>
       <Problem error={remove.error ?? act.error} />

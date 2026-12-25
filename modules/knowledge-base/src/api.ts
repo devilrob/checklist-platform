@@ -77,9 +77,12 @@ function snippet(article: { problem: string; solution: string; notes: string }, 
     .join('\n')
     // Quote and list marks only where they are marks: at the start of a line. Elsewhere they are text.
     .replace(/^[ \t]*(?:>+|[-+] )/gm, ' ')
+    // The line under the headings of a table.
+    .replace(/^[ \t]*\|?[ \t:|-]*-{3}[ \t:|-]*$/gm, ' ')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/[#*_`|~]+/g, ' ')
+    .replace(/[*`~]+/g, '')
+    .replace(/[#_|]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
   const searchable = normalize(plain);
@@ -270,7 +273,7 @@ class ArticlesController {
       if (current.version !== version) throw new ConflictException({ error: 'edit_conflict', updatedBy: current.updatedBy, version: current.version });
       // The number goes up so that an editor open elsewhere does not undo this; the text did not change, so no earlier version is kept.
       await tx.update(articles).set({ ...CLAIMED, status, readyAt: to === 'ready' ? current.readyAt ?? new Date() : null, version: current.version + 1 }).where(eq(articles.id, id));
-      return to === 'published' ? 'kb.article.published' : current.status === 'published' ? 'kb.article.unpublished' : to === 'ready' ? 'kb.article.ready' : 'kb.article.kept_draft';
+      return to === 'published' ? 'kb.article.published' : current.status === 'published' ? 'kb.article.unpublished' : to === 'ready' ? 'kb.article.ready' : 'kb.article.kept_as_draft';
     });
     await this.record(session, requestId, action, id);
     return { ok: true };

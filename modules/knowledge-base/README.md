@@ -8,7 +8,7 @@ An article is written once, checked by somebody, and found again by whoever has 
 
 - **Library** (`/knowledge`), for everybody. One search box first, then the categories as buttons with how many articles each has. The rest
   of the filters are folded. Every result says what it is about in one line.
-- **An article** (`/knowledge/$id`). The text on the left. On the right, what can be done and what is known: whether readers see it, files, when it was
+- **An article** (`/knowledge/$id`). The text on the left. On the right, what can be done and what is known: whether readers see it, its labels, when it was
   last reviewed. For who writes, what is left to do is written in words, with the button that does it.
 - **Pending** (`/knowledge/pending`), for who writes. Tiles: ready to be published and drafts; for who publishes, also due for review and what readers
   said did not help. The chosen tile opens its list right below.
@@ -19,7 +19,10 @@ An article is written once, checked by somebody, and found again by whoever has 
 ## How it is kept
 
 - `ready_at` on an article: its writer finished it and asks for it to be published. Publishing, or keeping it as a draft, empties it.
-- `voted_at` on an opinion: only the ones given after the last change of the article count as a complaint. The earlier ones have no date and never do.
+- `voted_at` on an opinion: only the ones given after the last change of the article count as a complaint. "It is still right" empties the date of
+  the ones that said no: they stay counted, but no longer ask for anything. The ones from before this existed have no date either.
+- Publishing or taking away raises `version` without keeping an earlier one, because the text is the same. An editor open elsewhere then finds a conflict
+  instead of undoing it.
 
 ## Faults found while reading it
 
@@ -33,7 +36,10 @@ An article is written once, checked by somebody, and found again by whoever has 
 - Without a secure address the browser cannot copy a link, and nothing happened.
 - The library of files showed the first 100 without saying that there were more.
 - Days and hours followed the browser's clock, not the company's.
-- Who may publish through a permission group did not get the review emails.
+- Who may publish through a permission group did not get the review emails, and these were always in English.
+- A template chosen after writing replaced the text without asking, and only the first 20 templates were offered.
+- An article could be saved while a file was still uploading, and stayed without it.
+- The line of a result showed the marks of a table, and most errors of files and lists had no words.
 
 ## Not done
 

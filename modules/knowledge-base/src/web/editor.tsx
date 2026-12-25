@@ -57,12 +57,6 @@ function MarkdownField({ label, value, rows, onChange, add }: { label: string; v
   return (
     <fieldset className="space-y-2">
       <legend className="sr-only">{label}</legend>
-      <div className="flex flex-wrap items-center gap-1 text-sm">
-        {tools.map(([name, before, after]) => (
-          <Button key={name} variant="secondary" aria-label={`${t(`kb.${name}`)} (${label})`} onClick={() => insert(before, after)}>{t(`kb.${name}`)}</Button>
-        ))}
-        <FileButton label={t('kb.image')} multiple onFiles={place} />
-      </div>
       <TextArea
         ref={area}
         label={label}
@@ -74,6 +68,12 @@ function MarkdownField({ label, value, rows, onChange, add }: { label: string; v
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => { if (event.dataTransfer.files.length) { event.preventDefault(); place(event.dataTransfer.files); } }}
       />
+      <div className="flex flex-wrap items-center gap-1 text-sm">
+        {tools.map(([name, before, after]) => (
+          <Button key={name} variant="secondary" aria-label={`${t(`kb.${name}`)} (${label})`} onClick={() => insert(before, after)}>{t(`kb.${name}`)}</Button>
+        ))}
+        <FileButton label={t('kb.image')} multiple onFiles={place} />
+      </div>
     </fieldset>
   );
 }
@@ -113,18 +113,18 @@ function Attachments({ files, onChange, add }: { files: Draft['files']; onChange
         {search === null && <Button variant="secondary" onClick={() => setSearch('')}>{t('kb.existing')}</Button>}
       </div>
       {search !== null && (
-          <div className="space-y-2">
-            <Field label={t('kb.existing')} type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
-            <ul className="text-sm">
-              {library.data?.items.filter((file) => !files.some((item) => item.fileId === file.id)).slice(0, 10).map((file) => (
-                <li key={file.id} className="flex items-center justify-between gap-2 py-1">
-                  <span>{file.name}</span>
-                  <Button variant="secondary" onClick={() => attach(file.id, file.name)}>{t('kb.attach')}</Button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+        <div className="space-y-2">
+          <Field label={t('kb.existing')} type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
+          <ul className="text-sm">
+            {library.data?.items.filter((file) => !files.some((item) => item.fileId === file.id)).slice(0, 10).map((file) => (
+              <li key={file.id} className="flex items-center justify-between gap-2 py-1">
+                <span>{file.name}</span>
+                <Button variant="secondary" onClick={() => attach(file.id, file.name)}>{t('kb.attach')}</Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }
