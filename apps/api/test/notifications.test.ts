@@ -812,6 +812,27 @@ describe('what somebody is waiting on', () => {
     expect(sent.at(-1)!.inReplyTo).toBeUndefined();
   });
 
+  it('does not let messages that went out well push out what did not', async () => {
+    await clear();
+    const later = (await send(admin, 'general', { title: 'Later', body: 'b' }, { sendAt: ahead(5) })).body.id;
+    mail = 'throw';
+    const failed = (await send(admin, 'general', { title: 'Failed', body: 'b' })).body.id;
+    await run(failed);
+    mail = 'ok';
+    const good = (await send(admin, 'general', { title: 'Good', body: 'b' })).body.id;
+    await run(good);
+    await sql("update notifications_incidents set created_at = now() - interval '1 day' where id in ($1, $2)", [later, failed]);
+    const columns = async (table: string) => (await sql<{ column_name: string }>('select column_name from information_schema.columns where table_name = $1', [table])).map((row) => row.column_name);
+    const copy = async (table: string, change: Record<string, string>) => {
+      const names = await columns(table);
+      return `insert into ${table} (${names.join(', ')}) select ${names.map((name) => change[name] ?? `t.${name}`).join(', ')} from ${table} t, generate_series(1, 120) n`;
+    };
+    const twin = "md5(n::text)::uuid";
+    await sql(`${await copy('notifications_incidents', { id: twin, number: "'GEN-X-' || n", request_hash: 'md5(n::text)' })} where t.id = $1`, [good]);
+    await sql(`${await copy('notifications_emails', { id: 'gen_random_uuid()', incident_id: twin, message_id: "'<' || n || '@example.com>'" })} where t.incident_id = $1`, [good]);
+    expect((await now()).items.map((item) => item.id).sort()).toEqual([later, failed].sort());
+  });
+
   it('asks about a maintenance that should have started or ended, unless it is known to be late', async () => {
     await clear();
     const { id } = (await send(admin, 'maintenance', { services: 'VPN', description: 'x', starts_at: '2026-01-10T09:00', ends_at: '2200-01-10T11:00' })).body;

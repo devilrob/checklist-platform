@@ -517,12 +517,15 @@ class NotificationsController {
     const open = and(not(finishedSql()), or(...TYPES.filter(isLive).map((entry) => eq(incidents.type, entry))))!;
     const [{ total } = { total: 0 }] = await this.db.select({ total: sql<number>`count(*)::int` }).from(incidents).where(and(mine, open));
     const waiting = this.db.select({ id: emails.incidentId }).from(emails).where(and(eq(emails.orgId, session.orgId), eq(emails.status, 'pending'), eq(emails.scheduled, true)));
-    const recent = this.db.select({ id: emails.incidentId }).from(emails).where(and(eq(emails.orgId, session.orgId), gt(emails.createdAt, new Date(Date.now() - MAIL_PROBLEM_DAYS * 86_400_000))));
-    const [active, others] = await Promise.all([
-      this.db.select().from(incidents).where(and(mine, open)).orderBy(desc(incidents.createdAt)).limit(NOW_LIMIT),
-      this.db.select().from(incidents).where(and(mine, not(open), or(inArray(incidents.id, waiting), inArray(incidents.id, recent)))).orderBy(desc(incidents.createdAt)).limit(NOW_LIMIT),
-    ]);
-    const items = (await this.withAttention(session.orgId, [...active, ...others])).filter((item) => item.open || item.attention.length > 0 || item.scheduledFor);
+    // Only the last email of each notice counts. What went out well is left out here, before the limit, so that it cannot crowd out what did not.
+    const last = this.db.selectDistinctOn([emails.incidentId], { id: emails.incidentId, status: emails.status, rejected: emails.rejected }).from(emails)
+      .where(and(eq(emails.orgId, session.orgId), gt(emails.createdAt, new Date(Date.now() - MAIL_PROBLEM_DAYS * 86_400_000)))).orderBy(emails.incidentId, desc(emails.createdAt)).as('last');
+    const troubled = this.db.select({ id: last.id }).from(last)
+      .where(or(inArray(last.status, ['failed', 'not_configured', 'sending']), and(eq(last.status, 'sent'), sql`cardinality(${last.rejected}) > 0`)));
+    const pick = (where: SQL | undefined) => this.db.select().from(incidents).where(and(mine, where)).orderBy(desc(incidents.createdAt)).limit(NOW_LIMIT);
+    const found = await Promise.all([pick(open), pick(and(not(open), inArray(incidents.id, waiting))), pick(and(not(open), inArray(incidents.id, troubled)))]);
+    const rows = [...new Map(found.flat().map((row) => [row.id, row])).values()];
+    const items = (await this.withAttention(session.orgId, rows)).filter((item) => item.open || item.attention.length > 0 || item.scheduledFor);
     return { items: items.sort((a, b) => Number(b.attention.length > 0) - Number(a.attention.length > 0) || Number(b.open) - Number(a.open)), open: total };
   }
 
