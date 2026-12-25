@@ -3,6 +3,19 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.22
+
+Closet inspections are easier to follow, with the same look as Inventory and Checklist.
+
+- **Today.** The first screen shows the closets that are due, with how each one stands, and opens the first. Any other closet is in one list that says how long it has waited. If somebody inspected it today, it says who before offering another one.
+- **Inspecting.** The points are on the left, with what the PDU and UPS read above them; three steps on the right: answer, photos, send. *Use the readings* fills in the points that a reading answers.
+- **History beside the list.** Pressing a date opens that inspection next to the list (over the whole screen on a phone), and each row says what was answered.
+- **Calendar** (before, *Overdue*). The month, the closets that have waited longest and the ones that come next.
+- **Closets and Points** (*Points* was *Inspection fields*). Closets are added one after another without reopening the form.
+- **Fixed.** Changing closet no longer loses the last answers, a draft no longer comes back after sending, and temperatures follow the chosen unit.
+
+Closets, points, history and settings stay as they were; nothing has to be set up again. Inspections sent before this version show the reading of each point without its unit, because what kind of reading it was had not been kept.
+
 ## 8.0.0-rc.21
 
 *Daily checklist* is now called *Checklist*, because it can be daily, on some days or only when needed, and it is easier to follow.
