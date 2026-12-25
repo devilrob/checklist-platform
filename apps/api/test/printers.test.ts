@@ -1,4 +1,5 @@
 import { v7Import } from '@modules/printer-pins/import';
+import { checkTemplate, render, SAMPLE } from '@modules/printer-pins/pin';
 import { createLogger, SecretStore } from '@platform/core';
 import { connect, organizations } from '@platform/db';
 import { extractZip } from '@platform/ops';
@@ -191,19 +192,27 @@ describe('emailing PINs', () => {
     expect((await admin.call('GET', `/api/printers/users/${id}`)).body.lastEmailedAt).not.toBeNull();
   });
 
-  it('previews with an invented person', async () => {
-    const preview = (await admin.call('POST', '/api/printers/template/preview', { subject: '{{full_name}}', body: '{{pin_code}} {{unknown}}' })).body;
-    expect(preview).toEqual({ subject: 'Alex Example', body: '•••• ' });
+  it('draws a template with an invented person and says what is wrong with it', () => {
+    expect(render({ subject: '{{full_name}}', body: '{{pin_code}} {{unknown}}' }, SAMPLE)).toEqual({ subject: 'Alex Example', body: '•••• ' });
+    expect(checkTemplate({ subject: '{{full_name}}', body: '{{ pin }} {{unknown}} {{unknown}}' })).toEqual({ unknown: ['unknown'], withoutPin: false });
+    // A PIN in the subject only is not enough, and it would be seen in every list of messages.
+    expect(checkTemplate({ subject: '{{pin}}', body: 'Hello' })).toEqual({ unknown: [], withoutPin: true });
   });
 });
 
 describe('activity, preview and file import', () => {
-  it('lists the emails and exports of everyone, newest first', async () => {
+  it('lists everything that was done, newest first, and finds it by person', async () => {
     const { id } = await add({ firstName: 'Zoe', email: 'zoe.activity@example.com' });
+    await pinOf(id);
     await admin.download('/api/printers/export', { ids: [id] });
-    const rows = (await admin.call('GET', '/api/printers/activity')).body as { kind: string; people: string[]; count: number }[];
-    expect(rows[0]).toMatchObject({ kind: 'export', count: 1, people: ['Zoe Example'] });
-    expect(rows.some((row) => row.kind === 'email')).toBe(true);
+    const read = async (query = '') => (await admin.call('GET', `/api/printers/activity${query}`)).body as { total: number; items: { action: string; people: string[]; count: number; detail: object }[] };
+    expect((await read()).items[0]).toMatchObject({ action: 'printer.users.exported', count: 1, people: ['Zoe Example'], detail: { skippedInactive: 0 } });
+    expect(JSON.stringify(await read())).not.toContain('userIds');
+    expect((await read('?q=zoe')).items.map((row) => row.action)).toEqual(['printer.users.exported', 'printer.pin.revealed', 'printer.user.created']);
+    expect((await read('?q=zoe&kind=pin')).total).toBe(1);
+    expect((await read('?kind=email')).items.every((row) => row.action === 'printer.pin.emailed')).toBe(true);
+    expect((await read('?q=nobody-like-this')).total).toBe(0);
+    expect((await read('?q=admin@example.com&page=999')).items).toEqual([]);
   });
 
   it('previews the chosen people with their own data and the PIN hidden', async () => {
@@ -249,6 +258,68 @@ describe('activity, preview and file import', () => {
     expect((await admin.upload('/api/printers/import', 'people.json', Buffer.from('{oops'))).body.error).toBe('invalid_json');
     expect((await admin.upload('/api/printers/import', 'empty.csv', Buffer.from('name,pin\n'))).body.error).toBe('no_rows');
     expect((await admin.upload('/api/printers/import', 'bad.zip', Buffer.from('not a zip'))).body.error).toBe('invalid_zip');
+  });
+});
+
+describe('what is left to do', () => {
+  const now = async () => (await admin.call('GET', '/api/printers/now')).body as { printers: { items: { id: string }[]; total: number }; person: { items: { id: string; mail: string | null; mailError: string }[]; total: number }; people: number };
+  const left = async (id: string) => { const { printers, person } = await now(); return [printers.items.some((user) => user.id === id) && 'printers', person.items.some((user) => user.id === id) && 'person'].filter(Boolean); };
+  const mark = (id: string, what: string) => admin.call('POST', '/api/printers/bulk/mark', { selection: { ids: [id] }, what });
+
+  it('asks for the printers and the person until each is done, and again when it changes', async () => {
+    const { id } = await add({ firstName: 'Left', email: 'left@example.com' });
+    expect(await left(id)).toEqual(['printers', 'person']);
+    await admin.download('/api/printers/export', { ids: [id] });
+    expect(await left(id)).toEqual(['person']);
+    expect((await mark(id, 'person')).body).toEqual({ marked: 1 });
+    expect((await mark(id, 'person')).body).toEqual({ marked: 0 });
+    expect(await left(id)).toEqual([]);
+    // Notes are not in the file; the name is.
+    const save = async (changes: object) => admin.call('PUT', `/api/printers/users/${id}`, { ...person({ firstName: 'Left', email: 'left@example.com' }), send: undefined, version: (await admin.call('GET', `/api/printers/users/${id}`)).body.version, ...changes });
+    expect((await save({ notes: 'Second floor' })).status).toBe(200);
+    expect(await left(id)).toEqual([]);
+    expect((await save({ lastName: 'Renamed' })).status).toBe(200);
+    expect(await left(id)).toEqual(['printers']);
+    await mark(id, 'printers');
+    await admin.call('POST', `/api/printers/users/${id}/pin/regenerate`, { send: false });
+    expect(await left(id)).toEqual(['printers', 'person']);
+    expect((await admin.call('GET', '/api/printers/users?q=left&pending=printers')).body.total).toBe(1);
+    await save({ status: 'inactive', lastName: 'Renamed' });
+    expect(await left(id)).toEqual([]);
+  });
+
+  it('says why an email failed until the person has the PIN', async () => {
+    const { id } = await add({ firstName: 'Bounce', email: 'bounce@example.com' });
+    const queued = (await admin.call('POST', '/api/printers/bulk/send', { ids: [id] })).body as { batchId: string };
+    const row = async () => (await now()).person.items.find((user) => user.id === id);
+    expect(await row()).toMatchObject({ mail: 'sending' });
+    // The service stopped in the middle of it.
+    await sql("update printer_sends set status = 'sending', started_at = now() - interval '11 minutes' where batch_id = $1", [queued.batchId]);
+    expect(await row()).toMatchObject({ mail: 'failed', mailError: 'interrupted' });
+    await sql("update printer_sends set status = 'failed', error = '550 no such mailbox' where batch_id = $1", [queued.batchId]);
+    expect(await row()).toMatchObject({ mail: 'failed', mailError: '550 no such mailbox' });
+    // It was about the earlier PIN.
+    await admin.call('POST', `/api/printers/users/${id}/pin/regenerate`, { send: false });
+    expect(await row()).toMatchObject({ mail: null, mailError: '' });
+  });
+
+  it('creates without an email when there is no mail server, and the person stays to be told', async () => {
+    const [kept] = await sql<{ value: object }>("select value from settings where key = 'smtp'");
+    await sql("delete from settings where key = 'smtp'");
+    expect((await admin.call('GET', '/api/printers/config')).body).toMatchObject({ mail: false });
+    const made = (await admin.call('POST', '/api/printers/users', person({ firstName: 'Quiet', email: 'quiet@example.com', send: true }))).body;
+    expect(made.email).toBeNull();
+    expect(await left(made.id)).toEqual(['printers', 'person']);
+    expect(kept).toBeDefined();
+  });
+
+  it('asks nothing for people of a file who already use their PIN', async () => {
+    const csv = (name: string, pin: string) => Buffer.from(`name,emailaddress,pin,networkname,department\n${name} File,${name}@example.com,${pin},example.com\\${name},Accounting\n`);
+    await admin.upload('/api/printers/import?known=1', 'a.csv', csv('knows', '90871'));
+    await admin.upload('/api/printers/import', 'b.csv', csv('learns', '90872'));
+    const id = async (q: string) => (await admin.call('GET', `/api/printers/users?q=${q}`)).body.items[0].id as string;
+    expect(await left(await id('knows'))).toEqual([]);
+    expect(await left(await id('learns'))).toEqual(['printers', 'person']);
   });
 });
 

@@ -1,12 +1,18 @@
 /** Database work shared by the API, the email job and the V7 import. */
 import { readSetting, type SecretStore } from '@platform/core';
-import type { Db } from '@platform/db';
+import { type Db, organizations } from '@platform/db';
 import { and, eq, isNull } from 'drizzle-orm';
 import { createHmac, randomBytes, randomInt } from 'node:crypto';
 import { DEFAULT_SETTINGS, DEFAULT_TEMPLATE, type Person, type Settings, type Template } from './pin.js';
 import { departments, printerUsers } from './schema.js';
 
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+
+/** The company's clock: the days on the screens are its days. */
+export async function zoneOf(db: Pick<Db, 'select'>, orgId: string): Promise<string> {
+  const [row] = await db.select({ zone: organizations.timezone }).from(organizations).where(eq(organizations.id, orgId));
+  return row?.zone ?? 'UTC';
+}
 
 export const SETTINGS_KEY = 'printer-pins.settings';
 export const TEMPLATE_KEY = 'printer-pins.template';

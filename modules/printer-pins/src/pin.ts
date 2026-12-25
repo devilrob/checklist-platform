@@ -5,6 +5,11 @@ export const STATUSES = ['active', 'inactive'] as const;
 export type UserStatus = (typeof STATUSES)[number];
 export type SendStatus = 'queued' | 'sending' | 'sent' | 'failed' | 'skipped';
 export const PAGE_SIZE = 25;
+/** How many people one list of Now shows; the rest are counted. */
+export const NOW_LIMIT = 2000;
+/** What is left to do for a person: the printers do not know the PIN, or the person does not. */
+export const PENDING = ['printers', 'person'] as const;
+export type Pending = (typeof PENDING)[number];
 export const MASKED_PIN = '••••';
 /** The name HP expects inside the ZIP. */
 export const CSV_NAME = 'PinUserImportExportSettings.csv';
@@ -39,6 +44,7 @@ export const filtersSchema = z.object({
   domain: text(253).optional(),
   status: z.enum(STATUSES).optional(),
   departmentId: z.uuid().optional(),
+  pending: z.enum(PENDING).optional(),
 });
 export type Filters = z.infer<typeof filtersSchema>;
 /** Chosen people, or everyone the filters match. */
@@ -47,6 +53,7 @@ export const selectionSchema = z.union([
   z.object({ all: z.literal(true), filters: filtersSchema }),
 ]);
 export type Selection = z.infer<typeof selectionSchema>;
+export const markSchema = z.object({ selection: selectionSchema, what: z.enum(PENDING) });
 export const assignSchema = z.object({ selection: selectionSchema, departmentId: z.uuid() });
 export const departmentSchema = z.object({ name: text(120).min(1) });
 
@@ -75,6 +82,27 @@ export interface PrinterUser extends UserInput {
   updatedBy: string;
   lastEmailedAt: string | null;
   lastExportedAt: string | null;
+  loadedAt: string | null;
+  toldAt: string | null;
+  /** The last email, while it is on its way or when it failed. */
+  mail: 'sending' | 'failed' | null;
+  mailError: string;
+}
+export interface Waiting {
+  items: PrinterUser[];
+  total: number;
+}
+export interface Now {
+  printers: Waiting;
+  person: Waiting;
+  /** Everybody with a PIN, to tell "nothing is left" from "there is nobody yet". */
+  people: number;
+}
+export interface Config {
+  zone: string;
+  /** Whether the company's mail server is set up. */
+  mail: boolean;
+  defaultDomain: string;
 }
 export interface UserList {
   items: PrinterUser[];
@@ -106,12 +134,27 @@ export interface Batch {
   skipped: number;
   problems: { userId: string; name: string; error: string }[];
 }
+export const ACTIVITY = {
+  people: ['printer.user.created', 'printer.user.updated', 'printer.user.marked', 'printer.user.department_assigned', 'printer.user.deleted', 'printer.user.recovered', 'printer.user.purged', 'printer.users.imported', 'printer.imported'],
+  pin: ['printer.pin.revealed', 'printer.pin.regenerated'],
+  email: ['printer.pin.emailed'],
+  file: ['printer.users.exported'],
+  settings: ['printer.department.created', 'printer.department.renamed', 'printer.department.deleted', 'printer.settings.saved', 'printer.template.draft_saved', 'printer.template.published'],
+} as const;
+export type ActivityKind = keyof typeof ACTIVITY;
 export interface ActivityRow {
+  id: string;
   at: string;
   actor: string;
-  kind: 'email' | 'export';
+  action: string;
+  /** How many people it was about, and the first of them that are still here. */
   count: number;
   people: string[];
+  detail: Record<string, unknown>;
+}
+export interface ActivityList {
+  items: ActivityRow[];
+  total: number;
 }
 export interface PreviewRow {
   id: string;
@@ -150,13 +193,29 @@ export interface Person {
 }
 
 /** The placeholders V7 templates use. */
-export function render(template: Template, person: Person): Template {
+function valuesOf(person: Person): Record<string, string> {
   const full = `${person.firstName} ${person.lastName}`.trim();
-  const values: Record<string, string> = {
+  return {
     first_name: person.firstName, last_name: person.lastName, full_name: full, name: full, email: person.email,
     emailaddress: person.email, department: person.department, domain: person.domain, username: person.username,
     pin_code: person.pin, pin: person.pin, networkname: `${person.domain}\\${person.username}`,
   };
-  const fill = (value: string) => value.replace(/{{\s*([a-zA-Z0-9_]+)\s*}}/g, (_match, key: string) => (Object.hasOwn(values, key) ? values[key]! : ''));
+}
+
+const PLACEHOLDER = /{{\s*([a-zA-Z0-9_]+)\s*}}/g;
+
+export function render(template: Template, person: Person): Template {
+  const values = valuesOf(person);
+  const fill = (value: string) => value.replace(PLACEHOLDER, (_match, key: string) => (Object.hasOwn(values, key) ? values[key]! : ''));
   return { subject: fill(template.subject).replace(/[\r\n]+/g, ' '), body: fill(template.body) };
+}
+
+/** Somebody invented, to draw a template without reading a record or a PIN. */
+export const SAMPLE: Person = { firstName: 'Alex', lastName: 'Example', email: 'alex@example.com', department: 'Accounting', domain: 'example.com', username: 'alexexample', pin: MASKED_PIN };
+
+/** What is wrong with a template: words between {{ }} that mean nothing, which would be emailed as nothing, and a message without the PIN. */
+export function checkTemplate(template: Template): { unknown: string[]; withoutPin: boolean } {
+  const used = [...`${template.subject} ${template.body}`.matchAll(PLACEHOLDER)].map((match) => match[1]!);
+  const known = valuesOf(SAMPLE);
+  return { unknown: [...new Set(used.filter((name) => !Object.hasOwn(known, name)))], withoutPin: ![...template.body.matchAll(PLACEHOLDER)].some((match) => match[1] === 'pin' || match[1] === 'pin_code') };
 }

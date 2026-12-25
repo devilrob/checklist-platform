@@ -109,6 +109,8 @@ export const v7Import: ModuleImport = {
         const before = byV7.get(user.id);
         const id = before?.id ?? randomUUID();
         const createdAt = when(user.created_at) ?? new Date();
+        // What was marked here as done stays, unless V7 has another PIN now.
+        const samePin = before?.pinHash === hash(user.pin_code);
         const values = {
           firstName: user.first_name,
           lastName: user.last_name,
@@ -125,6 +127,8 @@ export const v7Import: ModuleImport = {
           updatedAt: when(user.updated_at) ?? createdAt,
           lastEmailedAt: when(user.last_emailed_at),
           lastExportedAt: when(user.last_exported_at),
+          toldAt: when(user.last_emailed_at) ?? (samePin ? before!.toldAt : null),
+          loadedAt: when(user.last_exported_at) ?? (samePin ? before!.loadedAt : null),
           v7Id: user.id,
           importedVersion: before?.version ?? 1,
           deletedAt: null,

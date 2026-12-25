@@ -1,17 +1,20 @@
-import { ActivityPage, ImportPage } from './web/activity.js';
-import { ListPage } from './web/list.js';
-import { PersonPage } from './web/person.js';
-import { SetupPage } from './web/setup.js';
+import { HistoryPage } from './web/history.js';
+import { NewPage } from './web/new.js';
+import { NowPage } from './web/now.js';
+import { PeoplePage } from './web/people.js';
+import { SettingsPage } from './web/settings.js';
+import { Widget } from './web/widget.js';
 
 export { manifest } from './manifest.js';
 export { help } from './help.js';
 export { texts } from './web/texts.js';
 
 export const pages = [
-  { path: '/printers', render: () => <ListPage /> },
-  { path: '/printers/new', render: () => <PersonPage /> },
-  { path: '/printers/activity', render: () => <ActivityPage /> },
-  { path: '/printers/import', render: () => <ImportPage /> },
-  { path: '/printers/setup', render: () => <SetupPage /> },
-  { path: '/printers/$id', render: () => <PersonPage /> },
+  { path: '/printers', render: () => <NowPage /> },
+  { path: '/printers/new', render: () => <NewPage /> },
+  { path: '/printers/people', render: () => <PeoplePage /> },
+  { path: '/printers/history', render: () => <HistoryPage /> },
+  { path: '/printers/settings', render: () => <SettingsPage /> },
 ];
+
+export const widgets = [{ permission: 'printers.manage', render: () => <Widget /> }];

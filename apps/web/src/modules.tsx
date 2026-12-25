@@ -5,7 +5,7 @@ import { help as knowledgeBaseHelp, manifest as knowledgeBase, pages as knowledg
 import { help as networkWatchHelp, manifest as networkWatch, pages as networkWatchPages, steps as networkWatchSteps, texts as networkWatchTexts, widgets as networkWatchWidgets } from '@modules/network-watch/web';
 import { help as provisioningHelp, manifest as provisioning, pages as provisioningPages, texts as provisioningTexts, widgets as provisioningWidgets } from '@modules/provisioning/web';
 import { help as notificationsHelp, manifest as notifications, pages as notificationsPages, texts as notificationsTexts, widgets as notificationsWidgets } from '@modules/notifications/web';
-import { help as printerPinsHelp, manifest as printerPins, pages as printerPinsPages, texts as printerPinsTexts } from '@modules/printer-pins/web';
+import { help as printerPinsHelp, manifest as printerPins, pages as printerPinsPages, texts as printerPinsTexts, widgets as printerPinsWidgets } from '@modules/printer-pins/web';
 import type { HelpBook, Me, ModuleManifest } from '@platform/contracts';
 import type { ReactNode } from 'react';
 
@@ -35,6 +35,7 @@ export const webModules: WebModule[] = [
     help: printerPinsHelp,
     texts: printerPinsTexts,
     pages: printerPinsPages,
+    widgets: printerPinsWidgets,
   },
   {
     manifest: networkWatch,
