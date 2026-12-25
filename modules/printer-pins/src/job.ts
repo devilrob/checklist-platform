@@ -25,7 +25,7 @@ async function sendOne(context: TaskContext, send: typeof sends.$inferSelect, re
 
   // Read now: a PIN replaced or a person deactivated since the request counts.
   const [user] = await db.select().from(printerUsers).where(and(eq(printerUsers.id, send.userId), eq(printerUsers.orgId, orgId)));
-  if (!user || user.deletedAt || user.status !== 'active') return finish('skipped', 'Removed or deactivated before sending');
+  if (!user || user.deletedAt || user.status !== 'active') return finish('skipped', 'left_out');
   try {
     const message = render(await readTemplate(db, orgId), await loadPerson(db, secrets, user));
     const delivered = await context.sendMail({ to: user.email, subject: message.subject, text: message.body });
@@ -33,8 +33,9 @@ async function sendOne(context: TaskContext, send: typeof sends.$inferSelect, re
   } catch (error) {
     return finish('failed', safeError(error));
   }
+  // Before the send is closed: a new PIN is refused while it is open, so this is never written over one.
+  await db.update(printerUsers).set({ lastEmailedAt: new Date(), toldAt: new Date() }).where(eq(printerUsers.id, user.id));
   await finish('sent');
-  await db.update(printerUsers).set({ lastEmailedAt: new Date() }).where(eq(printerUsers.id, user.id));
   await audit(db, { orgId, actor: send.requestedBy, action: 'printer.pin.emailed', target: user.id, requestId });
 }
 

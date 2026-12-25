@@ -34,6 +34,9 @@ export const printerUsers = pgTable('printer_users', {
   updatedAt: at('updated_at').notNull().defaultNow(),
   lastEmailedAt: at('last_emailed_at'),
   lastExportedAt: at('last_exported_at'),
+  /** When the printers and the person got what is current, in whatever way; empty when it is still to be done. */
+  loadedAt: at('loaded_at'),
+  toldAt: at('told_at'),
   version: integer('version').notNull().default(1),
   /** Set by the V7 import; a record changed here afterwards is never overwritten by a repeated import. */
   v7Id: integer('v7_id'),

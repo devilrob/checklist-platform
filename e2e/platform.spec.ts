@@ -79,36 +79,113 @@ test('a printer PIN from creation to the HP file', async ({ page }) => {
   page.on('pageerror', (error) => errors.push(error.message));
   await signIn(page);
   await page.getByRole('link', { name: 'Printer PINs' }).click();
+  await expect(page.getByText('Nobody has a PIN yet.')).toBeVisible();
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
-  await page.getByLabel('Add: Department').fill('Accounting');
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await page.getByLabel('Default domain').fill('example.com');
+  const sections = page.getByRole('navigation', { name: 'Settings' });
+  await sections.getByRole('button', { name: 'Printers and PIN' }).click();
+  await page.getByLabel('Usual domain').fill('example.com');
+  // Another section and back: what was typed is still there. The email is drawn while it is written.
+  await sections.getByRole('button', { name: 'The email' }).click();
+  await page.getByLabel('Message').fill('Hello {{first_name}}, {{pincode}}');
+  await expect(page.getByText('Hello Alex,')).toBeVisible();
+  await expect(page.getByText('would be emailed as nothing: {{pincode}}')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Use this text' })).toBeDisabled();
+  await sections.getByRole('button', { name: 'Printers and PIN' }).click();
+  await expect(page.getByLabel('Usual domain')).toHaveValue('example.com');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Saved.')).toBeVisible();
 
-  await page.getByRole('link', { name: 'People', exact: true }).click();
-  await page.getByRole('link', { name: 'Add person' }).first().click();
-  await expect(page.getByLabel('Domain')).toHaveValue('example.com');
+  // The first department is made with the first person. Without a mail server nothing can be emailed, and that is said.
+  await page.getByRole('link', { name: 'Add person' }).click();
   await page.getByLabel('First name').fill('Alex');
   await page.getByLabel('Last name').fill('Example');
   await page.getByLabel('Email', { exact: true }).fill('alex@example.com');
-  await page.getByLabel('Department').selectOption({ label: 'Accounting' });
-  await page.getByLabel('Email the PIN now').uncheck();
+  await page.getByLabel('New department').fill('Accounting');
+  await expect(page.getByText('example.com\\alexexample')).toBeVisible();
+  await expect(page.getByText('The mail server is not set up')).toBeVisible();
+  await expect(page.getByLabel('Email the PIN now')).toBeDisabled();
   await page.getByRole('button', { name: 'Create' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Alex Example' })).toBeVisible();
-  await expect(page.getByTestId('pin')).toHaveText('••••');
-  await page.getByRole('button', { name: 'Show PIN' }).click();
-  await expect(page.getByTestId('pin')).toHaveText(/^[0-9]{4}$/);
-  await expect(page.getByText('printer.pin.revealed')).toBeVisible();
+  const panel = page.getByRole('complementary');
+  await expect(panel.getByRole('heading', { name: 'Alex Example' })).toBeVisible();
+  await expect(panel.getByTestId('pin')).toHaveText('••••');
+  await panel.getByRole('button', { name: 'Show PIN' }).click();
+  await expect(panel.getByTestId('pin')).toHaveText(/^[0-9]{4}$/);
+  await panel.getByText('History', { exact: true }).click();
+  await expect(panel.getByText('PIN seen')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
 
-  await page.getByRole('link', { name: 'Printer PINs' }).click();
-  await page.getByLabel('Select Alex Example').check();
+  // Now says who is left. One button for all of them.
+  await page.getByRole('link', { name: 'Now', exact: true }).click();
+  const left = page.getByRole('group', { name: 'What is left to do' });
+  await expect(left.getByRole('button', { name: /The printers do not know them yet.*1 person/ })).toHaveAttribute('aria-pressed', 'true');
   const saved = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export for HP' }).click();
+  await page.getByRole('button', { name: 'Download the file for HP (1)' }).click();
   // The file is not encrypted, so the screen asks first.
-  await page.getByRole('dialog').getByRole('button', { name: 'Export for HP' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Download the file for HP' }).click();
   expect((await saved).suggestedFilename()).toMatch(/^Export_.*[.]zip$/);
-  await expect(page.getByText('File downloaded.')).toBeVisible();
+  // It says what to do with the file, and stays there although nobody is left in that list.
+  await expect(page.getByRole('list', { name: 'What to do with the file' })).toContainText('Delete the file');
+  const repeated = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download it again' }).click();
+  expect((await repeated).suggestedFilename()).toMatch(/^Export_.*[.]zip$/);
+  await expect(page.getByText('The printers know everybody.')).toBeVisible();
+  // Each list opens from its button, back and forth.
+  for (const [name, on] of [[/They do not have their PIN yet/, 'person'], [/The printers do not know them yet/, 'printers'], [/They do not have their PIN yet/, 'person'], [/The printers do not know them yet/, 'printers']] as const) {
+    await left.getByRole('button', { name }).click();
+    await expect(page).toHaveURL(new RegExp(`do=${on}`));
+    await expect(left.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
+  }
+  await left.getByRole('button', { name: /They do not have their PIN yet/ }).click();
+  await expect(page.getByRole('button', { name: 'Email their PIN (1)' })).toBeDisabled();
+  await page.getByRole('button', { name: 'It is already done' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'It is already done' }).click();
+  await expect(page.getByText('there is nothing to do.')).toBeVisible();
+
+  // A new name: the printers need it again, the person does not.
+  await page.getByRole('link', { name: 'People', exact: true }).click();
+  await expect(page.getByRole('row', { name: /Alex Example/ })).toContainText('Ready');
+  await page.getByRole('button', { name: 'Alex Example' }).click();
+  await panel.getByText('Their data').click();
+  await panel.getByLabel('Last name').fill('Sample');
+  await panel.getByRole('button', { name: 'Save' }).click();
+  await expect(panel.getByText('they need it again')).toBeVisible();
+  await expect(page.getByRole('row', { name: /Alex Sample/ })).toContainText('Not in the printers');
+  // Saving drew the form again, and the panel still closes with the keyboard.
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await page.getByRole('button', { name: 'Without their PIN' }).click();
+  await expect(page.getByText('Nobody matches.')).toBeVisible();
+  await page.getByRole('button', { name: 'All', exact: true }).click();
+
+  // An email on its way is asked about again until it is known how it went.
+  let asked = 0;
+  await page.route(/api\/printers\/users\/[0-9a-f-]{36}$/, async (route) => {
+    const response = await route.fetch();
+    asked += 1;
+    await route.fulfill({ response, json: { ...await response.json() as object, ...(asked === 1 ? { toldAt: null, mail: 'sending' } : { toldAt: null, mail: 'failed', mailError: '550 no such mailbox' }) } });
+  });
+  await page.getByRole('button', { name: 'Alex Sample' }).click();
+  await expect(panel.getByText('550 no such mailbox')).toBeVisible({ timeout: 15_000 });
+  await page.unrouteAll();
+  await page.keyboard.press('Escape');
+
+  // Several at once, the trash and back.
+  await page.getByLabel('Select Alex Sample').check();
+  await page.getByRole('region', { name: '1 selected' }).getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByText('Nobody has a PIN yet.')).toBeVisible();
+  await page.getByRole('link', { name: 'History', exact: true }).click();
+  await expect(page.getByRole('row', { name: /Moved to the trash/ })).toContainText('Alex Sample');
+  await page.getByRole('button', { name: 'Trash' }).click();
+  await page.getByRole('button', { name: 'Recover: Alex Sample' }).click();
+  await expect(page.getByText('The trash is empty.')).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of ['', '/new', '/people', '/history', '/settings?section=email']) {
+    await page.goto(`/printers${path}`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Printer PINs' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+  }
   expect(errors).toEqual([]);
 });
 

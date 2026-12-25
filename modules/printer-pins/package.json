@@ -20,6 +20,10 @@
       "types": "./dist/job.d.ts",
       "default": "./dist/job.js"
     },
+    "./pin": {
+      "types": "./dist/pin.d.ts",
+      "default": "./dist/pin.js"
+    },
     "./import": {
       "types": "./dist/import.d.ts",
       "default": "./dist/import.js"

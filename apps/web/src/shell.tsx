@@ -92,7 +92,7 @@ export function Shell({ me }: { me: Me }) {
                       to={item.path}
                       className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
                       activeProps={{ className: 'bg-slate-100 font-semibold dark:bg-slate-800' }}
-                      activeOptions={{ exact: true }}
+                      activeOptions={{ exact: item.path === '/', includeSearch: false }}
                     >
                       <Icon name={ENTRY_ICONS[item.path] ?? group} />
                       {t(item.labelKey)}

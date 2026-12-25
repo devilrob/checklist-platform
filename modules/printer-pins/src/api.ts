@@ -1,25 +1,26 @@
 import {
-  BadRequestException, Body, ConflictException, Controller, Delete, Get, Header, Inject, Module, NotFoundException, Param,
+  BadRequestException, Body, ConflictException, Controller, Delete, Get, Header, HttpCode, Inject, Module, NotFoundException, Param,
   ParseUUIDPipe, PayloadTooLargeException, Post, Put, Query, Req, Res,
 } from '@nestjs/common';
 import { audit, readSetting, type SecretStore, writeSetting } from '@platform/core';
 import { type CurrentSession, DB, JOBS, Permission, RequestId, RequiresModule, SECRETS, Session, Validate } from '@platform/core/nest';
 import { auditEvents, type Db } from '@platform/db';
 import { type Jobs, MODULE_JOB } from '@platform/jobs';
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or, type SQL, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, or, type SQL, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { hpCsv, hpRow, risky, zip, zipName } from './export.js';
 import { LegacyFileError, MAX_IMPORT_BYTES, parseUpload, recordOf } from './legacy-file.js';
 import { manifest } from './manifest.js';
 import {
-  type ActivityRow, assignSchema, baseUsername, type Batch, type ImportResult, type PreviewRow, createSchema, type Department, departmentSchema, type Filters, filtersSchema, type HistoryRow,
-  MASKED_PIN, PAGE_SIZE, type PrinterUser, regenerateSchema, render, revealSchema, type Selection, selectionSchema, type SendResult,
+  ACTIVITY, type ActivityKind, type ActivityList, assignSchema, baseUsername, type Batch, type Config, type ImportResult, type PreviewRow, createSchema, type Department, departmentSchema, type Filters, filtersSchema, type HistoryRow,
+  markSchema, MASKED_PIN, NOW_LIMIT, type Now, PAGE_SIZE, type Pending, type PrinterUser, regenerateSchema, render, revealSchema, type Selection, selectionSchema, type SendResult,
   type Settings, settingsSchema, type Template, templateSchema, type TrashRow, updateSchema, type UserInput, type UserList,
   type UserUpdate,
+  type ExportRequest, exportSchema,
 } from './pin.js';
 import { departments, printerUsers, sends } from './schema.js';
 import {
-  DRAFT_KEY, departmentId, loadPerson, newPin, pinHasher, pinName, readPin, readSettings, readTemplate, SETTINGS_KEY, TEMPLATE_KEY, type Tx,
+  DRAFT_KEY, departmentId, loadPerson, newPin, pinHasher, pinName, readPin, readSettings, readTemplate, SETTINGS_KEY, TEMPLATE_KEY, type Tx, zoneOf,
 } from './store.js';
 
 export { manifest } from './manifest.js';
@@ -57,6 +58,9 @@ function explain(error: unknown): never {
 
 const current = (orgId: string) => and(eq(printerUsers.orgId, orgId), isNull(printerUsers.deletedAt))!;
 
+/** Inactive people get neither the file nor an email, so nothing is left to do for them. */
+const pendingFor = (what: Pending) => and(eq(printerUsers.status, 'active'), isNull(what === 'printers' ? printerUsers.loadedAt : printerUsers.toldAt));
+
 /** Imported records keep V7's spelling, and domain names do not depend on case. */
 const sameDomain = (domain: string) => sql`lower(${printerUsers.domain}) = ${domain.toLowerCase()}`;
 
@@ -67,12 +71,16 @@ function matching(orgId: string, filters: Filters): SQL {
     filters.domain ? sameDomain(filters.domain) : undefined,
     filters.status ? eq(printerUsers.status, filters.status) : undefined,
     filters.departmentId ? eq(printerUsers.departmentId, filters.departmentId) : undefined,
+    filters.pending ? pendingFor(filters.pending) : undefined,
     // The PIN is never searched: it is not readable from the table.
     search
       ? sql`position(${search} in lower(concat_ws(' ', ${printerUsers.firstName}, ${printerUsers.lastName}, ${printerUsers.email}, ${printerUsers.username}, ${departments.name}))) > 0`
       : undefined,
   )!;
 }
+
+/** The service stopped in the middle of it. The same limits as `expireStale`, for a screen that only reads. */
+const isStale = (send: typeof sends.$inferSelect) => (send.status === 'sending' ? Date.now() - (send.startedAt?.getTime() ?? 0) > 10 * 60_000 : Date.now() - send.createdAt.getTime() > 24 * 3_600_000);
 
 const byName = [asc(sql`lower(${printerUsers.lastName})`), asc(sql`lower(${printerUsers.firstName})`), asc(printerUsers.username)];
 
@@ -107,30 +115,86 @@ class PeopleController {
     return {
       total: rows[0]?.total ?? 0,
       domains: domains.map((row) => row.domain),
-      items: rows.map((row) => this.shown(row.user, row.department)),
+      items: await this.shown(rows),
     };
   }
 
-  /** What went out and what was exported, newest first, for everyone (a person's own history is on their page). */
+  @Get('config')
+  @Permission('printers.manage')
+  async config(@Session() session: CurrentSession): Promise<Config> {
+    const [zone, smtp, settings] = await Promise.all([zoneOf(this.db, session.orgId), this.hasMail(session.orgId), readSettings(this.db, session.orgId)]);
+    return { zone, mail: smtp, defaultDomain: settings.defaultDomain };
+  }
+
+  /** Who the printers do not know yet, and who does not have their PIN yet. */
+  @Get('now')
+  @Permission('printers.manage')
+  async now(@Session() session: CurrentSession): Promise<Now> {
+    const waiting = async (what: Pending) => {
+      const rows = await this.db
+        .select({ user: printerUsers, department: departments.name, total: sql<number>`count(*) over ()::int` })
+        .from(printerUsers)
+        .innerJoin(departments, eq(departments.id, printerUsers.departmentId))
+        .where(and(current(session.orgId), pendingFor(what)))
+        .orderBy(...byName)
+        .limit(NOW_LIMIT);
+      return { items: await this.shown(rows), total: rows[0]?.total ?? 0 };
+    };
+    const [printers, person, [all]] = await Promise.all([
+      waiting('printers'), waiting('person'),
+      this.db.select({ total: count(), left: sql<number>`(count(*) filter (where ${or(pendingFor('printers'), pendingFor('person'))}))::int` }).from(printerUsers).where(current(session.orgId)),
+    ]);
+    return { printers, person, left: all!.left, people: all!.total };
+  }
+
+  /** Somebody did it in another way. Nothing is sent and no file is made. */
+  @Post('bulk/mark')
+  @HttpCode(200)
+  @Permission('printers.manage')
+  async mark(@Body(new Validate(markSchema)) input: { selection: Selection; what: Pending }, @Session() session: CurrentSession, @RequestId() requestId: string) {
+    const ids = (await this.selected(session.orgId, input.selection)).map((row) => row.id);
+    const done = await this.db.update(printerUsers).set(input.what === 'printers' ? { loadedAt: new Date() } : { toldAt: new Date() })
+      .where(and(inArray(printerUsers.id, ids), pendingFor(input.what))).returning({ id: printerUsers.id });
+    for (const { id } of done) await this.record(session, requestId, 'printer.user.marked', id, { what: input.what });
+    return { marked: done.length };
+  }
+
+  /** Everything that was done, newest first. `q` is a person's name, or who did it. */
   @Get('activity')
   @Permission('printers.manage')
-  async activity(@Session() session: CurrentSession): Promise<ActivityRow[]> {
-    const events = await this.db
-      .select({ id: auditEvents.id, at: auditEvents.at, actor: auditEvents.actor, action: auditEvents.action, target: auditEvents.target, detail: auditEvents.detail })
-      .from(auditEvents)
-      .where(and(eq(auditEvents.orgId, session.orgId), inArray(auditEvents.action, ['printer.pin.emailed', 'printer.users.exported'])))
-      .orderBy(desc(auditEvents.id))
-      .limit(100);
-    const ids = [...new Set(events.flatMap((event) => (event.action === 'printer.pin.emailed' ? [event.target] : ((event.detail as { userIds?: string[] })?.userIds ?? []))))].filter((id) => UUID.test(id));
-    const people = ids.length
-      ? await this.db.select({ id: printerUsers.id, firstName: printerUsers.firstName, lastName: printerUsers.lastName }).from(printerUsers).where(and(eq(printerUsers.orgId, session.orgId), inArray(printerUsers.id, ids)))
+  async activity(@Query('q') q: string | undefined, @Query('kind') kind: string | undefined, @Query('page') pageText: string | undefined, @Session() session: CurrentSession): Promise<ActivityList> {
+    const page = Math.max(1, Number.parseInt(pageText ?? '', 10) || 1);
+    const actions = Object.hasOwn(ACTIVITY, kind ?? '') ? ACTIVITY[kind as ActivityKind] : Object.values(ACTIVITY).flat();
+    const text = q?.trim().toLowerCase().slice(0, 100);
+    const about = (event: { target: string; detail: unknown }) => (event.detail as { userIds?: string[] } | null)?.userIds ?? (UUID.test(event.target) ? [event.target] : []);
+    let found: SQL | undefined;
+    if (text) {
+      const named = this.db.select({ id: sql<string>`${printerUsers.id}::text` }).from(printerUsers).where(and(eq(printerUsers.orgId, session.orgId), sql`position(${text} in lower(concat_ws(' ', ${printerUsers.firstName}, ${printerUsers.lastName}, ${printerUsers.email}, ${printerUsers.username}))) > 0`));
+      const inFile = sql`exists (select 1 from jsonb_array_elements_text(case when jsonb_typeof(${auditEvents.detail}->'userIds') = 'array' then ${auditEvents.detail}->'userIds' else '[]'::jsonb end) as person where person in ${named})`;
+      found = or(sql`position(${text} in lower(${auditEvents.actor})) > 0`, inArray(auditEvents.target, named), inFile);
+    }
+    const where = and(eq(auditEvents.orgId, session.orgId), inArray(auditEvents.action, [...actions]), found);
+    const [[all], events] = await Promise.all([
+      this.db.select({ total: count() }).from(auditEvents).where(where),
+      this.db.select({ id: auditEvents.id, at: auditEvents.at, actor: auditEvents.actor, action: auditEvents.action, target: auditEvents.target, detail: auditEvents.detail })
+        .from(auditEvents).where(where).orderBy(desc(auditEvents.id)).limit(PAGE_SIZE).offset((page - 1) * PAGE_SIZE),
+    ]);
+    const shown = [...new Set(events.flatMap((event) => about(event).slice(0, 3)))];
+    const people = shown.length
+      ? await this.db.select({ id: printerUsers.id, firstName: printerUsers.firstName, lastName: printerUsers.lastName }).from(printerUsers).where(and(eq(printerUsers.orgId, session.orgId), inArray(printerUsers.id, shown)))
       : [];
     const names = new Map(people.map((person) => [person.id, `${person.firstName} ${person.lastName}`.trim()]));
-    return events.map((event) => {
-      const exported = event.action === 'printer.users.exported';
-      const targets = exported ? ((event.detail as { userIds?: string[] })?.userIds ?? []) : [event.target];
-      return { at: event.at.toISOString(), actor: event.actor, kind: exported ? 'export' : 'email', count: targets.length, people: targets.slice(0, 3).map((id) => names.get(id) ?? '') .filter(Boolean) };
-    });
+    return {
+      total: all!.total,
+      items: events.map((event) => {
+        const ids = about(event);
+        const detail = Object.fromEntries(Object.entries((event.detail ?? {}) as Record<string, unknown>).filter(([key]) => key !== 'userIds'));
+        return {
+          id: String(event.id), at: event.at.toISOString(), actor: event.actor, action: event.action, count: ids.length, people: ids.slice(0, 3).flatMap((id) => names.get(id) ?? []),
+          detail: event.action.startsWith('printer.department.') ? { ...detail, name: event.target } : detail,
+        };
+      }),
+    };
   }
 
   /** The emails the chosen people would get, as they would read them, with the PIN hidden. */
@@ -154,6 +218,8 @@ class PeopleController {
     @Req() request: UploadRequest,
     @Query('domain') domain: string | undefined,
     @Query('department') department: string | undefined,
+    /** The people of the file already use their PIN: nothing is left to do for them. */
+    @Query('known') known: string | undefined,
     @Session() session: CurrentSession,
     @RequestId() requestId: string,
   ): Promise<ImportResult> {
@@ -180,7 +246,7 @@ class PeopleController {
           const [saved] = await tx.insert(printerUsers).values({
             orgId: session.orgId, departmentId: await departmentId(tx, session.orgId, record.department), firstName: record.firstName,
             lastName: record.lastName, email: record.email, domain: record.domain, username: record.username, status: record.status,
-            notes: record.notes, pinHash: hash(record.pin), createdBy: session.email, updatedBy: session.email,
+            notes: record.notes, ...(known === '1' && { loadedAt: new Date(), toldAt: new Date() }), pinHash: hash(record.pin), createdBy: session.email, updatedBy: session.email,
           }).returning({ id: printerUsers.id });
           await this.secrets.set(session.orgId, pinName(saved!.id), record.pin, tx);
         });
@@ -211,7 +277,8 @@ class PeopleController {
       .where(and(eq(auditEvents.orgId, session.orgId), eq(auditEvents.target, id)))
       .orderBy(desc(auditEvents.id))
       .limit(100);
-    return { ...this.shown(row.user, row.department), history: history.map((event) => ({ ...event, at: event.at.toISOString() })) };
+    const [shown] = await this.shown([row]);
+    return { ...shown!, history: history.map((event) => ({ ...event, at: event.at.toISOString() })) };
   }
 
   @Post('users')
@@ -234,7 +301,8 @@ class PeopleController {
       })
       .catch(explain);
     await this.record(session, requestId, 'printer.user.created', created.id, { username: created.username, domain: values.domain });
-    const email = send ? await this.queue(session, [created.id], requestId) : null;
+    // Without a mail server it stays to be told, and the screens say why.
+    const email = send && (await this.hasMail(session.orgId)) ? await this.queue(session, [created.id], requestId) : null;
     return { ...created, email };
   }
 
@@ -255,9 +323,11 @@ class PeopleController {
         if (!before) throw notFound();
         if (before.version !== input.version) throw new ConflictException({ error: 'edit_conflict' });
         const fields = (Object.keys(values) as (keyof typeof values)[]).filter((key) => before[key] !== values[key]);
+        // These are in the file, so the printers need it again.
+        const inFile = fields.some((key) => key === 'firstName' || key === 'lastName' || key === 'email' || key === 'domain');
         // The username stays: it is what the printers know.
         await tx.update(printerUsers)
-          .set({ ...values, version: before.version + 1, updatedBy: session.email, updatedAt: new Date() })
+          .set({ ...values, ...(inFile && { loadedAt: null }), version: before.version + 1, updatedBy: session.email, updatedAt: new Date() })
           .where(eq(printerUsers.id, id));
         return Object.fromEntries(fields.map((key) => [key, { from: before[key], to: values[key] }]));
       })
@@ -300,13 +370,15 @@ class PeopleController {
         if (onItsWay) throw new ConflictException({ error: 'send_in_progress' });
         const { pin, pinHash } = await newPin(tx, session.orgId, hash, settings.pinLength);
         await tx.update(printerUsers)
-          .set({ pinHash, lastEmailedAt: null, lastExportedAt: null, version: row.version + 1, updatedBy: session.email, updatedAt: new Date() })
+          .set({ pinHash, lastEmailedAt: null, lastExportedAt: null, loadedAt: null, toldAt: null, version: row.version + 1, updatedBy: session.email, updatedAt: new Date() })
           .where(eq(printerUsers.id, id));
         await this.secrets.set(session.orgId, pinName(id), pin, tx);
+        // An email that failed was about the earlier PIN.
+        await tx.update(sends).set({ status: 'skipped', error: 'left_out' }).where(and(eq(sends.userId, id), eq(sends.status, 'failed')));
       })
       .catch(explain);
     await this.record(session, requestId, 'printer.pin.regenerated', id);
-    return { email: input.send ? await this.queue(session, [id], requestId) : null };
+    return { email: input.send && (await this.hasMail(session.orgId)) ? await this.queue(session, [id], requestId) : null };
   }
 
   @Delete('users/:id')
@@ -342,7 +414,7 @@ class PeopleController {
   @Post('bulk/send')
   @Permission('printers.manage')
   async send(@Body(new Validate(selectionSchema)) selection: Selection, @Session() session: CurrentSession, @RequestId() requestId: string) {
-    if (!(await readSetting(this.db, session.orgId, 'smtp'))) throw bad('mail_not_configured');
+    if (!(await this.hasMail(session.orgId))) throw bad('mail_not_configured');
     const rows = await this.selected(session.orgId, selection);
     return this.queue(session, rows.map((row) => row.id), requestId);
   }
@@ -372,12 +444,12 @@ class PeopleController {
   @Post('export')
   @Permission('printers.manage')
   async export(
-    @Body(new Validate(selectionSchema)) selection: Selection,
+    @Body(new Validate(exportSchema)) wanted: ExportRequest,
     @Session() session: CurrentSession,
     @RequestId() requestId: string,
     @Res() reply: Reply,
   ) {
-    const rows = await this.selected(session.orgId, selection);
+    const rows = await this.selected(session.orgId, 'again' in wanted ? { ids: await this.exportedIn(session.orgId, wanted.again) } : wanted);
     // Inactive people are not loaded into the printers.
     const active = rows.filter((row) => row.status === 'active');
     if (!active.length) throw bad('every_selected_inactive');
@@ -389,6 +461,9 @@ class PeopleController {
     const content = await zip(hpCsv(lines));
     const ids = active.map((row) => row.id);
     await this.db.update(printerUsers).set({ lastExportedAt: new Date() }).where(inArray(printerUsers.id, ids));
+    // Somebody who changed while the file was being made is not in it as they are now.
+    await this.db.update(printerUsers).set({ loadedAt: new Date() })
+      .where(or(...active.map((row) => and(eq(printerUsers.id, row.id), eq(printerUsers.version, row.version)))));
     await this.record(session, requestId, 'printer.users.exported', 'export', { userIds: ids, skippedInactive: rows.length - active.length });
     reply
       .header('content-type', 'application/zip')
@@ -442,18 +517,43 @@ class PeopleController {
     return { ok: true };
   }
 
-  private shown(user: typeof printerUsers.$inferSelect, department: string): PrinterUser {
-    return {
-      id: user.id, firstName: user.firstName, lastName: user.lastName, email: user.email, departmentId: user.departmentId, department,
-      domain: user.domain, username: user.username, status: user.status, notes: user.notes, version: user.version,
-      createdAt: user.createdAt.toISOString(), updatedAt: user.updatedAt.toISOString(), updatedBy: user.updatedBy,
-      lastEmailedAt: user.lastEmailedAt?.toISOString() ?? null, lastExportedAt: user.lastExportedAt?.toISOString() ?? null,
-    };
+  private async hasMail(orgId: string): Promise<boolean> {
+    return Boolean(await readSetting(this.db, orgId, 'smtp'));
+  }
+
+  private async shown(rows: { user: typeof printerUsers.$inferSelect; department: string }[]): Promise<PrinterUser[]> {
+    const last = rows.length
+      ? await this.db.selectDistinctOn([sends.userId]).from(sends).where(inArray(sends.userId, rows.map((row) => row.user.id))).orderBy(sends.userId, desc(sends.createdAt))
+      : [];
+    const mails = new Map(last.map((send) => [send.userId, send]));
+    return rows.map(({ user, department }) => {
+      const send = mails.get(user.id);
+      const open = send?.status === 'queued' || send?.status === 'sending';
+      const stopped = open && isStale(send!);
+      // A failure matters until the person has the PIN, in whatever way.
+      const failed = (stopped || send?.status === 'failed') && (!user.toldAt || send!.createdAt > user.toldAt);
+      return {
+        id: user.id, firstName: user.firstName, lastName: user.lastName, email: user.email, departmentId: user.departmentId, department,
+        domain: user.domain, username: user.username, status: user.status, notes: user.notes, version: user.version,
+        createdAt: user.createdAt.toISOString(), updatedAt: user.updatedAt.toISOString(), updatedBy: user.updatedBy,
+        lastEmailedAt: user.lastEmailedAt?.toISOString() ?? null, lastExportedAt: user.lastExportedAt?.toISOString() ?? null,
+        loadedAt: user.loadedAt?.toISOString() ?? null, toldAt: user.toldAt?.toISOString() ?? null,
+        mail: failed ? 'failed' : open && !stopped ? 'sending' : null, mailError: failed ? (stopped ? 'interrupted' : send!.error) : '',
+      };
+    });
   }
 
   private async find(orgId: string, id: string) {
     const [row] = await this.db.select({ id: printerUsers.id }).from(printerUsers).where(and(eq(printerUsers.id, id), current(orgId)));
     if (!row) throw notFound();
+  }
+
+  /** The people of a file made before, from the record that was kept of it. */
+  private async exportedIn(orgId: string, requestId: string): Promise<string[]> {
+    const [event] = await this.db.select({ detail: auditEvents.detail }).from(auditEvents)
+      .where(and(eq(auditEvents.orgId, orgId), eq(auditEvents.action, 'printer.users.exported'), eq(auditEvents.requestId, requestId)));
+    if (!event) throw bad('nothing_selected');
+    return (event.detail as { userIds: string[] }).userIds;
   }
 
   private async selected(orgId: string, selection: Selection) {
@@ -496,7 +596,7 @@ class PeopleController {
   private async expireStale(orgId: string) {
     await this.db
       .update(sends)
-      .set({ status: 'failed', error: 'Interrupted: check whether it arrived before sending again' })
+      .set({ status: 'failed', error: 'interrupted' })
       .where(and(
         eq(sends.orgId, orgId),
         or(
@@ -618,16 +718,6 @@ class SetupController {
     await writeSetting(this.db, session.orgId, DRAFT_KEY, input);
     await this.record(session, requestId, 'printer.template.published', 'template');
     return { ok: true };
-  }
-
-  /** With an invented person, so no record or PIN is read. */
-  @Post('template/preview')
-  @Permission('printers.manage')
-  preview(@Body(new Validate(templateSchema)) input: Template): Template {
-    return render(input, {
-      firstName: 'Alex', lastName: 'Example', email: 'alex@example.com', department: 'Accounting',
-      domain: 'example.com', username: 'alexexample', pin: MASKED_PIN,
-    });
   }
 
   private record(session: CurrentSession, requestId: string, action: string, target: string, detail?: Record<string, unknown>) {

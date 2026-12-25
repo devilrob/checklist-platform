@@ -61,6 +61,9 @@ const when = (value: string | null | undefined): Date | null => {
 };
 const repeated = (values: string[]) => values.filter((value, index) => values.indexOf(value) !== index);
 
+/** Whether something is still done after a refresh: V7 did it since the last time, or nothing it depends on changed. */
+const stillDone = (inV7: Date | null, known: Date | null, same: boolean, done: Date | null) => (inV7 && (!known || inV7 > known) ? inV7 : same ? done : null);
+
 export const v7Import: ModuleImport = {
   moduleId: manifest.id,
   async run({ db, orgId, secrets, folder, apply, requestId }): Promise<ImportReport> {
@@ -109,22 +112,31 @@ export const v7Import: ModuleImport = {
         const before = byV7.get(user.id);
         const id = before?.id ?? randomUUID();
         const createdAt = when(user.created_at) ?? new Date();
-        const values = {
+        const inFile = {
           firstName: user.first_name,
           lastName: user.last_name,
           email: user.email.trim().toLowerCase(),
-          departmentId: await departmentId(tx, orgId, user.department.trim() || 'Imported'),
           domain: user.domain,
           username: user.username,
           pinHash: hash(user.pin_code),
+        };
+        // The person needs the PIN; the printers, everything that is in the file.
+        const samePin = !before || before.pinHash === inFile.pinHash;
+        const sameFile = !before || (Object.keys(inFile) as (keyof typeof inFile)[]).every((key) => before[key] === inFile[key]);
+        const [told, loaded] = [when(user.last_emailed_at), when(user.last_exported_at)];
+        const values = {
+          ...inFile,
+          departmentId: await departmentId(tx, orgId, user.department.trim() || 'Imported'),
           status: user.status === 'active' ? 'active' as const : 'inactive' as const,
           notes: user.notes ?? '',
           createdBy: user.created_by ?? 'V7',
           updatedBy: user.updated_by ?? user.created_by ?? 'V7',
           createdAt,
           updatedAt: when(user.updated_at) ?? createdAt,
-          lastEmailedAt: when(user.last_emailed_at),
-          lastExportedAt: when(user.last_exported_at),
+          lastEmailedAt: told,
+          lastExportedAt: loaded,
+          toldAt: stillDone(told, before?.lastEmailedAt ?? null, samePin, before?.toldAt ?? null),
+          loadedAt: stillDone(loaded, before?.lastExportedAt ?? null, sameFile, before?.loadedAt ?? null),
           v7Id: user.id,
           importedVersion: before?.version ?? 1,
           deletedAt: null,
