@@ -71,6 +71,13 @@
       "when": 1797689654081,
       "tag": "0009_sessions_origin",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798238019774,
+      "tag": "0010_freezing_tenebrous",
+      "breakpoints": true
     }
   ]
 }

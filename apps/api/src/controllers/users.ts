@@ -6,10 +6,11 @@ import { type CurrentSession, DB, Permission, RequestId, Session, Validate } fro
 import { type Db, users } from '@platform/db';
 import { and, asc, eq, ne, sql } from 'drizzle-orm';
 import type { z } from 'zod';
+import { directoryConfig } from '../directory-sign-in.js';
 import { setRoleGroup } from '../groups.js';
 import { revokeSessions } from '../sessions.js';
 
-const columns = { id: users.id, email: users.email, displayName: users.displayName, role: users.role, active: users.active, lastLoginAt: users.lastLoginAt };
+const columns = { id: users.id, email: users.email, displayName: users.displayName, role: users.role, active: users.active, directory: users.directory, lastLoginAt: users.lastLoginAt };
 
 @Controller('api/users')
 export class UsersController {
@@ -51,11 +52,14 @@ export class UsersController {
     @RequestId() requestId: string,
   ) {
     const { password, ...changes } = input;
+    const [target] = await this.db.select({ email: users.email, directory: users.directory }).from(users).where(and(eq(users.id, id), eq(users.orgId, session.orgId)));
     if (password) {
-      const [target] = await this.db.select({ email: users.email, directory: users.directory }).from(users).where(and(eq(users.id, id), eq(users.orgId, session.orgId)));
       requireStrongPassword(password, target?.email ?? '');
-      if (target?.directory) throw new BadRequestException({ error: 'directory_password' });
+      if (changes.directory ?? target?.directory) throw new BadRequestException({ error: 'directory_password' });
     }
+    // Back to a password of its own: without one nobody could sign in with this account.
+    if (changes.directory === false && target?.directory && !password) throw new BadRequestException({ error: 'password_needed' });
+    if (changes.directory && !(await directoryConfig(this.db, session.orgId)).enabled) throw new ConflictException({ error: 'directory_off' });
     const passwordHash = password ? await hashPassword(password) : undefined;
     await this.db.transaction(async (tx) => {
       // Serialized, so two administrators cannot remove each other at once.
@@ -72,13 +76,16 @@ export class UsersController {
           .limit(1);
         if (others.length === 0) throw new ConflictException({ error: 'last_administrator' });
       }
+      // One administrator must be able to get in when the directory does not answer.
+      const [local] = await tx.select({ id: users.id }).from(users).where(and(eq(users.orgId, session.orgId), eq(users.role, 'admin'), eq(users.active, true), eq(users.directory, false), ne(users.id, id))).limit(1);
+      if (!user.directory && user.role === 'admin' && user.active && changes.directory && !local) throw new ConflictException({ error: 'last_local_administrator' });
 
       await tx
         .update(users)
-        .set({ ...changes, ...(passwordHash ? { passwordHash, mustChangePassword: id !== session.userId } : {}) })
+        .set({ ...changes, ...(changes.directory && { mustChangePassword: false }), ...(passwordHash ? { passwordHash, mustChangePassword: id !== session.userId } : {}) })
         .where(eq(users.id, id));
       if (changes.role) await setRoleGroup(tx, session.orgId, id, changes.role);
-      if (passwordHash || changes.active === false || changes.role) {
+      if (passwordHash || changes.active === false || changes.role || (changes.directory !== undefined && changes.directory !== user.directory)) {
         await revokeSessions(tx, id, id === session.userId ? session.tokenHash : undefined);
       }
       await audit(tx, { orgId: session.orgId, actor: session.email, action: 'user.updated', target: user.email, detail: { fields: Object.keys(input) }, requestId });

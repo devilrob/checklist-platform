@@ -2,7 +2,7 @@ import { BadRequestException, Body, ConflictException, Controller, Delete, Get, 
 import { createGroupSchema, memberSchema, updateGroupSchema } from '@platform/contracts';
 import { audit } from '@platform/core';
 import { type CurrentSession, DB, Permission, RequestId, Session, Validate } from '@platform/core/nest';
-import { type Db, groupMembers, groupPermissions, groups, users } from '@platform/db';
+import { type Db, directoryLinks, groupMembers, groupPermissions, groups, users } from '@platform/db';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { otherHolders, permissionCatalog } from '../groups.js';
@@ -28,8 +28,9 @@ export class GroupsController {
     const rows = await this.db.select().from(groups).where(eq(groups.orgId, session.orgId)).orderBy(asc(groups.name));
     const granted = await this.db.select({ groupId: groupPermissions.groupId, permission: groupPermissions.permission }).from(groupPermissions).innerJoin(groups, eq(groups.id, groupPermissions.groupId)).where(eq(groups.orgId, session.orgId));
     const members = await this.db.select({ groupId: groupMembers.groupId, count: sql<number>`count(*)::int` }).from(groupMembers).innerJoin(groups, eq(groups.id, groupMembers.groupId)).where(eq(groups.orgId, session.orgId)).groupBy(groupMembers.groupId);
+    const links = await this.db.select({ groupId: directoryLinks.groupId, dn: directoryLinks.dn }).from(directoryLinks).where(eq(directoryLinks.orgId, session.orgId));
     return rows.map((group) => ({
-      id: group.id, name: group.name, system: group.system, role: group.role, directoryGroup: group.directoryGroup,
+      id: group.id, name: group.name, system: group.system, role: group.role, directoryGroups: links.filter((link) => link.groupId === group.id).map((link) => link.dn),
       permissions: granted.filter((row) => row.groupId === group.id).map((row) => row.permission).sort(),
       members: members.find((row) => row.groupId === group.id)?.count ?? 0,
     }));
@@ -39,7 +40,7 @@ export class GroupsController {
   @Permission('groups.manage')
   async create(@Body(new Validate(createGroupSchema)) input: z.infer<typeof createGroupSchema>, @Session() session: CurrentSession, @RequestId() requestId: string) {
     this.known(input.permissions);
-    const [created] = await this.db.insert(groups).values({ orgId: session.orgId, name: input.name, directoryGroup: input.directoryGroup || null }).onConflictDoNothing().returning({ id: groups.id });
+    const [created] = await this.db.insert(groups).values({ orgId: session.orgId, name: input.name }).onConflictDoNothing().returning({ id: groups.id });
     if (!created) throw new ConflictException({ error: 'name_in_use' });
     await this.grant(this.db, created.id, input.permissions);
     await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'group.created', target: input.name, detail: { permissions: input.permissions.length }, requestId });
@@ -58,7 +59,6 @@ export class GroupsController {
         if (clash) throw new ConflictException({ error: 'name_in_use' });
         await tx.update(groups).set({ name: input.name }).where(eq(groups.id, id));
       }
-      if (input.directoryGroup !== undefined) await tx.update(groups).set({ directoryGroup: input.directoryGroup || null }).where(eq(groups.id, id));
       if (input.permissions) {
         await tx.delete(groupPermissions).where(eq(groupPermissions.groupId, id));
         await this.grant(tx, id, input.permissions);

@@ -6,7 +6,7 @@ import { createRootRoute, createRoute, createRouter, type AnyRoute, RouterProvid
 import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { IdleGuard } from './idle.js';
-import { useBrandingHead } from './pages/branding.js';
+import { Logo, useBranding, useBrandingHead } from './pages/branding.js';
 import { hasLanguageChoice } from './i18n.js';
 import { webModules } from './modules.js';
 import { BackupsPage } from './pages/backups.js';
@@ -50,7 +50,7 @@ function buildRouter(me: Me) {
     core('/configuration/mail', MailPage),
     core('/configuration/accounts', AccountsPage),
     core('/configuration/groups', GroupsPage),
-    page('/configuration/security', () => <SecurityPage canManage={me.permissions.includes('settings.manage')} />),
+    page('/configuration/security', () => <SecurityPage permissions={me.permissions} />),
     core('/configuration/modules', ModulesPage),
     core('/configuration/backups', BackupsPage),
     core('/configuration/status', () => <StatusPage canClean={me.permissions.includes('system.update')} />),
@@ -83,12 +83,14 @@ export function App() {
       return account;
     },
   });
-  const locale = me.data?.organization.locale;
+  const branding = useBranding().data;
+  // The company's language holds before signing in too, and on the page a notice links to.
+  const locale = me.data?.organization.locale ?? branding?.locale;
   useEffect(() => {
     if (locale && !hasLanguageChoice && !localStorage.getItem('language')) void i18n.changeLanguage(locale);
   }, [locale, i18n]);
 
-  if (status) return <NoticeStatusPage token={status[1]!} />;
+  if (status) return <NoticeStatusPage token={status[1]!} logo={<Logo branding={branding} className="h-16" />} />;
   if (setup.data?.needsSetup) return <SetupPage />;
   if (me.error instanceof ApiError && me.error.status === 401) return <LoginPage />;
   if (setup.isError || me.isError) return <Notice tone="error">{t('app.unreachable')}</Notice>;

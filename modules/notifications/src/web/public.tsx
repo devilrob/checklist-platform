@@ -1,11 +1,12 @@
 import { api, ApiError, Icon, Notice } from '@platform/ui';
 import { useQuery } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type PublicIncident, SPECS } from '../model.js';
 import { Badge, KIND_ICON, when } from './common.js';
 
 /** The page anyone with the link reads, with no sign-in. It refreshes itself while the notice is open. */
-export function StatusPage({ token }: { token: string }) {
+export function StatusPage({ token, logo }: { token: string; logo?: ReactNode }) {
   const { t, i18n } = useTranslation();
   const page = useQuery({
     queryKey: ['status', token], queryFn: () => api<PublicIncident>('GET', `/api/notifications/public/${token}`), refetchInterval: 30_000,
@@ -23,7 +24,7 @@ export function StatusPage({ token }: { token: string }) {
       {page.isError && !gone && <Notice tone="error">{t(data ? 'notifications.publicOld' : 'notifications.publicFailed', { at: new Date(page.dataUpdatedAt).toLocaleTimeString(i18n.language, { hour: 'numeric', minute: '2-digit' }) })}</Notice>}
       {data && (
         <>
-          <p className="text-sm opacity-80">{data.organization}</p>
+          <div className="flex flex-col items-center gap-2 pt-4 text-center">{logo}<p className="font-semibold">{data.organization}</p></div>
           <header className="flex items-start gap-3 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-slate-200 dark:bg-slate-800"><Icon name={KIND_ICON[data.type]} className="h-7 w-7" /></span>
             <div className="min-w-0 space-y-1">

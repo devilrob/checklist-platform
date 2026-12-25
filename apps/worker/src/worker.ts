@@ -1,8 +1,9 @@
 import type { MailTestResult, StoredSmtp } from '@platform/contracts';
 import { announceAlerts, audit, MAIL_OUTCOME_KEY, type MailOutcome, type Config, evaluateAlerts, isModuleEnabled, type Logger, readSetting, runDueBackup, runRetention, type ScheduledTask, SecretStore, writeSetting } from '@platform/core';
-import { connect, heartbeats, organizations } from '@platform/db';
+import { connect, heartbeats, organizationImages, organizations } from '@platform/db';
 import { ALERTS, DAILY_BACKUP, DAILY_MODULES, FREQUENT_MODULES, type JobPayloads, LONG_JOB, MAIL_TEST, MODULE_JOB, RETENTION, startJobs } from '@platform/jobs';
-import { sendMail } from '@platform/mailer';
+import { type CompanyLogo, sendMail, withLogo } from '@platform/mailer';
+import { and, eq } from 'drizzle-orm';
 import { backup, pruneBackups } from '@platform/ops';
 import { copyFile, mkdir, statfs } from 'node:fs/promises';
 import { basename, join } from 'node:path';
@@ -15,6 +16,12 @@ export async function startWorker(config: Config, logger: Logger): Promise<{ sto
   const secrets = new SecretStore(database.db, config.APP_MASTER_KEY, config.APP_MASTER_KEY_PREVIOUS);
   const jobs = await startJobs(config.DATABASE_URL, (error) => logger.error({ err: error }, 'job queue error'));
 
+  const logoOf = async (orgId: string): Promise<CompanyLogo | null> => {
+    const [row] = await database.db.select({ name: organizations.name, content: organizationImages.content, type: organizationImages.type })
+      .from(organizationImages).innerJoin(organizations, eq(organizations.id, organizationImages.orgId)).where(and(eq(organizationImages.orgId, orgId), eq(organizationImages.kind, 'logo')));
+    return row ?? null;
+  };
+
   const send = async (orgId: string, message: Parameters<typeof sendMail>[2]) => {
     const smtp = await readSetting<StoredSmtp>(database.db, orgId, 'smtp');
     if (!smtp) return false;
@@ -23,7 +30,7 @@ export async function startWorker(config: Config, logger: Logger): Promise<{ sto
     // What happened is kept, so a mail that keeps failing is seen without anyone reading the logs.
     const outcome = async (ok: boolean, error: unknown) => writeSetting(database.db, orgId, MAIL_OUTCOME_KEY, { ok, at: new Date().toISOString(), error: ok ? null : error instanceof Error ? error.message : 'Unknown error' } satisfies MailOutcome).catch(() => undefined);
     try {
-      const result = await sendMail(smtp, password, message);
+      const result = await sendMail(smtp, password, withLogo(message, await logoOf(orgId)));
       await outcome(true, null);
       return result;
     } catch (error) {

@@ -1,9 +1,12 @@
-import { api, Button, Card, Field, Notice, Page, Select } from '@platform/ui';
+import { api, Button, Card, Field, Page, SectionNav } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNotice, onSubmit } from '../forms.js';
+import { DirectorySection } from './directory.js';
+import { Centered } from './gate.js';
 
 interface State { enabled: boolean; required: boolean }
 
@@ -74,63 +77,24 @@ function PolicyCard() {
   );
 }
 
-interface Directory { enabled: boolean; controller: string; port: number | null; security: 'ldaps' | 'starttls' | 'none'; baseDn: string; bindUser: string; caCertificate: string | null; bindPasswordSet: boolean }
+const SECTIONS = ['mine', 'everyone', 'directory'] as const;
 
-/** Sign-in with the company directory: where it is, how the connection is protected, and the account that looks people up. */
-function DirectoryCard() {
+export function SecurityPage({ permissions }: { permissions: string[] }) {
   const { t } = useTranslation();
-  const queries = useQueryClient();
-  const settings = useQuery({ queryKey: ['directory-login'], queryFn: () => api<Directory>('GET', '/api/directory-login') });
-  const save = useMutation({
-    mutationFn: (values: Record<string, string>) => api('PUT', '/api/directory-login', {
-      enabled: values.enabled === 'yes', controller: values.controller, port: values.port ? Number(values.port) : null, security: values.security,
-      baseDn: values.baseDn, bindUser: values.bindUser, caCertificate: values.caCertificate || null, ...(values.bindPassword && { bindPassword: values.bindPassword }),
-    }),
-    onSuccess: () => void queries.invalidateQueries({ queryKey: ['directory-login'] }),
-  });
-  const test = useMutation({ mutationFn: () => api<{ ok: boolean; reason?: string }>('POST', '/api/directory-login/test') });
-  const current = settings.data;
-  if (!current) return null;
-  return (
-    <Card title={t('directory.title')}>
-      <p className="text-sm">{t('directory.help')}</p>
-      <ErrorNotice error={save.error ?? test.error} />
-      {current.security === 'none' && <Notice tone="error">{t('directory.plainWarning')}</Notice>}
-      {test.data && <Notice tone={test.data.ok ? 'success' : 'error'}>{test.data.ok ? t('directory.testOk') : t(`directory.reason.${test.data.reason}`)}</Notice>}
-      <form className="space-y-3" onSubmit={onSubmit((values) => save.mutate(values))}>
-        <Select label={t('directory.enabled')} name="enabled" defaultValue={current.enabled ? 'yes' : 'no'}>
-          <option value="no">{t('common.no')}</option>
-          <option value="yes">{t('common.yes')}</option>
-        </Select>
-        <Field label={t('directory.controller')} name="controller" defaultValue={current.controller} />
-        <Field label={t('directory.port')} name="port" type="number" min={1} max={65535} defaultValue={current.port ?? ''} />
-        <Select label={t('directory.security')} name="security" defaultValue={current.security}>
-          <option value="ldaps">LDAPS</option>
-          <option value="starttls">StartTLS</option>
-          <option value="none">{t('directory.plain')}</option>
-        </Select>
-        <Field label={t('directory.baseDn')} name="baseDn" defaultValue={current.baseDn} />
-        <Field label={t('directory.bindUser')} name="bindUser" defaultValue={current.bindUser} />
-        <Field label={t('directory.bindPassword')} hint={current.bindPasswordSet ? t('directory.kept') : undefined} name="bindPassword" type="password" autoComplete="new-password" />
-        <Field label={t('directory.certificate')} name="caCertificate" defaultValue={current.caCertificate ?? ''} />
-        <div className="flex gap-2">
-          <Button type="submit" busy={save.isPending}>{t('directory.save')}</Button>
-          <Button type="button" variant="secondary" busy={test.isPending} onClick={() => test.mutate()}>{t('directory.test')}</Button>
-        </div>
-      </form>
-    </Card>
-  );
-}
-
-export function SecurityPage({ canManage }: { canManage: boolean }) {
-  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const asked = (useSearch({ strict: false }) as { section?: string }).section;
+  const canManage = permissions.includes('settings.manage');
+  const section = canManage ? SECTIONS.find((key) => key === asked) ?? 'mine' : 'mine';
   return (
     <Page title={t('nav.security')}>
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <TwoFactorCard />
-        {canManage && <PolicyCard />}
+      <div className="flex flex-col gap-4 md:flex-row md:gap-6">
+        {canManage && <SectionNav label={t('nav.security')} sections={SECTIONS.map((key) => ({ key, label: t(`security.${key}`) }))} current={section} onChange={(key) => void navigate({ to: '/configuration/security', search: { section: key } as never })} />}
+        <div className="min-w-0 flex-1">
+          {section === 'mine' && <TwoFactorCard />}
+          {section === 'everyone' && <PolicyCard />}
+          {section === 'directory' && <DirectorySection canGroups={permissions.includes('groups.manage')} />}
+        </div>
       </div>
-      {canManage && <DirectoryCard />}
     </Page>
   );
 }
@@ -139,9 +103,9 @@ export function SecurityPage({ canManage }: { canManage: boolean }) {
 export function EnrollPage() {
   const { t } = useTranslation();
   return (
-    <main className="mx-auto max-w-md space-y-4 p-4">
-      <Notice tone="info">{t('twoFactor.mustEnroll')}</Notice>
+    <Centered title={t('twoFactor.title')}>
+      <p className="text-sm">{t('twoFactor.mustEnroll')}</p>
       <TwoFactorCard />
-    </main>
+    </Centered>
   );
 }

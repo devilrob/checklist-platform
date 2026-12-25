@@ -1060,3 +1060,58 @@ test('fits a phone, shows the icons and follows the chosen language', async ({ p
   await expect(page.getByRole('heading', { level: 1, name: 'Cuentas y roles' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
+
+test('the company looks like itself: pictures that are never stretched, and sign-in with the directory set up in order', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/configuration/company');
+  /** A wide picture, like most logos. */
+  const wide = async (color: string) => Buffer.from(await page.evaluate((fill) => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 1200, height: 300 });
+    const pen = canvas.getContext('2d')!;
+    pen.fillStyle = fill; pen.fillRect(0, 60, 300, 180); pen.font = '200px sans-serif'; pen.fillText('EXAMPLE', 340, 220);
+    return canvas.toDataURL('image/png').split(',')[1]!;
+  }, color), 'base64');
+  const choose = async (title: string, color: string) => {
+    const part = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: title }) });
+    await part.locator('input[type=file]').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: await wide(color) });
+    await expect(part.getByRole('img', { name: title })).toBeVisible();
+    return part.getByRole('img', { name: title }).evaluate((image: HTMLImageElement) => [image.naturalWidth, image.naturalHeight]);
+  };
+  expect(await choose('Logo for light backgrounds', '#0f172a')).toEqual([800, 200]);
+  // The tab icon is drawn inside a square before there is one of its own.
+  await expect(page.locator('link[rel=icon]')).toHaveAttribute('href', /^data:image\/png/);
+  expect(await choose('Logo for dark backgrounds', '#ffffff')).toEqual([800, 200]);
+  expect(await choose('Square icon', '#1d4ed8')).toEqual([256, 256]);
+
+  await page.goto('/configuration/security?section=directory');
+  await expect(page.getByRole('button', { name: 'Turn on' })).toBeDisabled();
+  await page.getByLabel('Domain controller').fill('127.0.0.1');
+  await page.getByLabel('Where to look for people (base DN)').fill('DC=example,DC=com');
+  await page.getByLabel('Lookup account', { exact: true }).fill('lookup@example.com');
+  await page.getByLabel('Lookup account password').fill('Not-A-Real-One-1');
+  await page.getByText('Port and certificate').click();
+  await page.getByLabel('Port', { exact: true }).fill('1');
+  await page.getByRole('button', { name: 'Save and test' }).click();
+  // Saved, and said in words what is wrong and where to look.
+  await expect(page.getByText('Saved, but it does not work yet. The controller could not be reached.')).toBeVisible();
+  await expect(page.getByText('Nobody can get in yet: add at least one group.')).toBeVisible();
+  await page.getByLabel('Find a group by its name').fill('CN=Helpdesk,OU=Groups,DC=example,DC=com');
+  await page.getByRole('button', { name: 'Find' }).click();
+  // The least it can give, until somebody chooses more.
+  await expect(page.getByRole('combobox', { name: 'What they may do' }).locator('option:checked')).toHaveText('Viewers');
+  await page.getByRole('button', { name: 'Turn on' }).click();
+  await expect(page.getByRole('button', { name: 'Turn off' })).toBeVisible();
+
+  await page.getByText('Admin', { exact: true }).last().click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByLabel('Username or email')).toBeVisible();
+  await expect(page.getByText('Use the same username and password as on your computer.')).toBeVisible();
+  // A local account still gets in by its email; the directory is left off for the tests that follow.
+  await page.getByLabel('Username or email').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  // Back where they were.
+  await page.getByRole('button', { name: 'Turn off' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Turn off' }).click();
+  await expect(page.getByRole('button', { name: 'Turn on' })).toBeVisible();
+});

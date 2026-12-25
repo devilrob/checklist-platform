@@ -17,25 +17,28 @@ afterAll(() => platform?.stop());
 describe('what shows before anyone signs in', () => {
   it('has no name until the company exists, then its name, version and whether there is a logo', async () => {
     const before = (await platform.client().call('GET', '/api/branding')).body;
-    expect(before).toMatchObject({ name: '', hasLogo: false, directory: false });
+    expect(before).toMatchObject({ name: '', images: { logo: 0, logoDark: 0, icon: 0 }, directory: false });
     expect(before.version).toMatch(/^\d+\.\d+\.\d+/);
     await admin.call('POST', '/api/setup', { organizationName: 'Example Co', displayName: 'Admin', email: 'admin@example.com', password: PASSWORD, code: await platform.setupCode() });
-    expect((await platform.client().call('GET', '/api/branding')).body).toMatchObject({ name: 'Example Co', hasLogo: false });
-    expect((await platform.client().call('GET', '/api/branding/logo')).status).toBe(404);
+    expect((await platform.client().call('GET', '/api/branding')).body).toMatchObject({ name: 'Example Co', images: { logo: 0 } });
+    expect((await platform.client().call('GET', '/api/branding/images/logo')).status).toBe(404);
   });
 });
 
 describe('the company logo', () => {
   it('accepts a real image only, small, from someone who manages settings, and serves it to everyone', async () => {
     await admin.signIn('admin@example.com');
-    expect((await admin.upload('/api/branding/logo', 'logo.png', Buffer.from('<svg onload=alert(1)></svg>'), 'PUT')).body.error).toBe('logo_type');
-    expect((await admin.upload('/api/branding/logo', 'logo.png', Buffer.from('not an image at all, renamed'), 'PUT')).status).toBe(400);
-    expect((await admin.upload('/api/branding/logo', 'big.png', Buffer.concat([PNG, Buffer.alloc(600 * 1024)]), 'PUT')).status).toBe(413);
-    expect((await admin.upload('/api/branding/logo', 'logo.png', PNG, 'PUT')).status).toBe(200);
+    expect((await admin.upload('/api/branding/images/logo', 'logo.png', Buffer.from('<svg onload=alert(1)></svg>'), 'PUT')).body.error).toBe('logo_type');
+    expect((await admin.upload('/api/branding/images/logo', 'logo.png', Buffer.from('not an image at all, renamed'), 'PUT')).status).toBe(400);
+    expect((await admin.upload('/api/branding/images/logo', 'big.png', Buffer.concat([PNG, Buffer.alloc(600 * 1024)]), 'PUT')).status).toBe(413);
+    expect((await admin.upload('/api/branding/images/logo', 'logo.png', PNG, 'PUT')).status).toBe(200);
     const shown = (await platform.client().call('GET', '/api/branding')).body;
-    expect(shown.hasLogo).toBe(true);
-    expect(shown.logoVersion).toBeGreaterThan(0);
-    const logo = await platform.client().download('/api/branding/logo');
+    expect(shown.images).toMatchObject({ logoDark: 0, icon: 0 });
+    // Each one has its own place.
+    expect((await admin.upload('/api/branding/images/logoDark', 'dark.png', PNG, 'PUT')).status).toBe(200);
+    expect((await admin.upload('/api/branding/images/banner', 'x.png', PNG, 'PUT')).status).toBe(400);
+    expect(shown.images.logo).toBeGreaterThan(0);
+    const logo = await platform.client().download('/api/branding/images/logo');
     expect([logo.status, logo.headers['content-type']]).toEqual([200, 'image/png']);
     expect(logo.content.equals(PNG)).toBe(true);
     expect(logo.headers['content-security-policy']).toContain("default-src 'none'");
@@ -47,11 +50,11 @@ describe('the company logo', () => {
     await viewer.signIn('viewer@example.com');
     await viewer.call('POST', '/api/auth/password', { currentPassword: PASSWORD, newPassword: `${PASSWORD}-2` });
     await viewer.signIn('viewer@example.com', `${PASSWORD}-2`);
-    expect((await viewer.upload('/api/branding/logo', 'logo.png', PNG, 'PUT')).status).toBe(403);
-    expect((await viewer.call('DELETE', '/api/branding/logo')).status).toBe(403);
-    expect((await admin.call('DELETE', '/api/branding/logo')).status).toBe(200);
-    expect((await platform.client().call('GET', '/api/branding')).body.hasLogo).toBe(false);
-    expect((await platform.client().call('GET', '/api/branding/logo')).status).toBe(404);
+    expect((await viewer.upload('/api/branding/images/logo', 'logo.png', PNG, 'PUT')).status).toBe(403);
+    expect((await viewer.call('DELETE', '/api/branding/images/logo')).status).toBe(403);
+    expect((await admin.call('DELETE', '/api/branding/images/logo')).status).toBe(200);
+    expect((await platform.client().call('GET', '/api/branding')).body.images).toMatchObject({ logo: 0 });
+    expect((await platform.client().call('GET', '/api/branding/images/logo')).status).toBe(404);
     expect((await admin.call('GET', '/api/auth/me')).body.idleMinutes).toBe(60);
   });
 

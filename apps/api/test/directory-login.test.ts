@@ -1,29 +1,37 @@
 import { stepAt, totpCode } from '@platform/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DirectoryLoginError, type DirectoryLogin, type DirectoryLoginConfig, type DirectoryLoginFailure, escapeFilter, failureOf } from '../dist/directory-login.js';
+import { DirectoryLoginError, type DirectoryLogin, type DirectoryLoginConfig, type DirectoryLoginFailure, domainOf, escapeFilter, failureOf, LdapDirectoryLogin } from '../dist/directory-login.js';
 import { PASSWORD, startPlatform } from './harness.js';
+import { startLdap } from './ldap-server.js';
 
 const OPS = 'CN=Ops,OU=Groups,DC=example,DC=com';
 const STAFF = 'CN=Staff,OU=Groups,DC=example,DC=com';
 
-interface Person { password: string; name: string; groups: string[]; failure?: DirectoryLoginFailure }
+interface Person { password: string; name: string; groups: string[]; username?: string; failure?: DirectoryLoginFailure }
 
 /** A directory that lives in memory: nothing here talks to a real server. */
 class FakeLogin implements DirectoryLogin {
   people = new Map<string, Person>();
   asked: { config: DirectoryLoginConfig; secret: string; username: string }[] = [];
   down = false;
+  private find(typed: string) {
+    return [...this.people].find(([email, person]) => email === typed || person.username === typed);
+  }
   async authenticate(config: DirectoryLoginConfig, secret: string, username: string, password: string, groupDns: string[]) {
     this.asked.push({ config, secret, username });
     if (this.down) throw new DirectoryLoginError('unreachable');
-    const person = this.people.get(username.toLowerCase());
-    if (!person || person.password !== password) throw new DirectoryLoginError('invalid_credentials');
+    const [email, person] = this.find(username) ?? [];
+    if (!email || !person || person.password !== password) throw new DirectoryLoginError('invalid_credentials');
     if (person.failure) throw new DirectoryLoginError(person.failure);
-    return { displayName: person.name, email: username.toLowerCase(), matched: groupDns.filter((dn) => person.groups.includes(dn)) };
+    return { displayName: person.name, email, matched: groupDns.filter((dn) => person.groups.includes(dn)) };
   }
-  async test(_config: DirectoryLoginConfig, secret: string) {
-    if (secret !== 'service-secret') throw new DirectoryLoginError('invalid_credentials');
-    return { baseDn: 'DC=example,DC=com' };
+  async test(_config: DirectoryLoginConfig, secret: string, username: string, groupDns: string[]) {
+    if (secret !== 'service-secret') throw new DirectoryLoginError('service_account');
+    const [email, person] = this.find(username) ?? [];
+    return { baseDn: 'DC=example,DC=com', person: email && person ? { displayName: person.name, email, matched: groupDns.filter((dn) => person.groups.includes(dn)) } : null };
+  }
+  async searchGroups(_config: DirectoryLoginConfig, _secret: string, wanted: string) {
+    return [OPS, STAFF].filter((dn) => dn.toLowerCase().includes(wanted.toLowerCase())).map((dn) => ({ dn, name: dn, description: '' }));
   }
 }
 
@@ -34,12 +42,15 @@ let opsGroup = '';
 
 const settings = (overrides: object = {}) => ({ enabled: true, controller: 'dc1.example.com', port: null, security: 'ldaps', baseDn: 'DC=example,DC=com', bindUser: 'svc@example.com', bindPassword: 'service-secret', caCertificate: null, ...overrides });
 
+/** Which directory group gives which group here. */
+const link = (...links: [string, string][]) => admin.call('PUT', '/api/directory-login/groups', { links: links.map(([dn, groupId]) => ({ dn, groupId })) });
+
 beforeAll(async () => {
   platform = await startPlatform({ directoryLogin: fake });
   admin = platform.client();
   await admin.call('POST', '/api/setup', { organizationName: 'Example Co', displayName: 'Admin', email: 'admin@example.com', password: PASSWORD, code: await platform.setupCode() });
   await admin.signIn('admin@example.com');
-  fake.people.set('ana@example.com', { password: 'Directory-Pass-1!', name: 'Ana Lopez', groups: [OPS, STAFF] });
+  fake.people.set('ana@example.com', { password: 'Directory-Pass-1!', name: 'Ana Lopez', groups: [OPS, STAFF], username: 'alopez' });
   fake.people.set('bob@example.com', { password: 'Directory-Pass-2!', name: 'Bob Roe', groups: [] });
   fake.people.set('locked@example.com', { password: 'Directory-Pass-3!', name: 'Locked', groups: [OPS], failure: 'account_locked' });
 });
@@ -69,21 +80,37 @@ describe('sign-in through the directory', () => {
     expect((await admin.call('PUT', '/api/directory-login', { ...settings(), caCertificate: '-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----' })).body.error).toBe('invalid_certificate');
     expect((await admin.call('PUT', '/api/directory-login', { ...settings(), caCertificate: `${CA}\nextra words` })).body.error).toBe('invalid_certificate');
     expect((await admin.call('PUT', '/api/directory-login', { ...settings(), caCertificate: CA })).status).toBe(200);
+    // Pasted where lines are lost, it is still the same certificate and is kept with its lines.
+    expect((await admin.call('PUT', '/api/directory-login', { ...settings(), caCertificate: CA.replace(/\n/g, '') })).body.caCertificate).toBe(CA);
     const saved = await admin.call('PUT', '/api/directory-login', settings());
     expect(saved.status).toBe(200);
     const read = await admin.call('GET', '/api/directory-login');
     expect(read.body).toMatchObject({ enabled: true, controller: 'dc1.example.com', bindPasswordSet: true });
     expect(JSON.stringify(read.body)).not.toContain('service-secret');
-    expect((await admin.call('POST', '/api/directory-login/test')).body).toEqual({ ok: true, baseDn: 'DC=example,DC=com' });
+    expect((await admin.call('POST', '/api/directory-login/test', {})).body).toEqual({ ok: true, baseDn: 'DC=example,DC=com', links: 0, person: null });
     expect((await platform.client().call('GET', '/api/setup')).body.directory).toBe(true);
+  });
+
+  it('tells a person with the right password that no group may come in yet, and keeps the reason', async () => {
+    expect((await platform.client().signIn('alopez', 'Directory-Pass-1!')).body.error).toBe('directory_no_groups');
+    expect((await platform.client().signIn('alopez', 'wrong')).body.error).toBe('invalid_credentials');
+    const audit = await admin.call('GET', '/api/audit?action=auth.directory');
+    expect(JSON.stringify(audit.body)).toContain('no_groups');
   });
 
   it('refuses a directory account that is in no linked group, then lets it in once one is linked', async () => {
     expect((await platform.client().signIn('ana@example.com', 'Directory-Pass-1!')).status).toBe(401);
-    const created = await admin.call('POST', '/api/groups', { name: 'Operations', permissions: ['audit.read'], directoryGroup: OPS });
+    const created = await admin.call('POST', '/api/groups', { name: 'Operations', permissions: ['audit.read'] });
     opsGroup = created.body.id;
+    await link([OPS, opsGroup]);
+    expect((await admin.call('GET', '/api/groups')).body.find((group: { id: string }) => group.id === opsGroup).directoryGroups).toEqual([OPS]);
+    expect((await admin.call('PUT', '/api/directory-login/groups', { links: [{ dn: OPS, groupId: '00000000-0000-4000-8000-000000000000' }] })).status).toBe(400);
+    expect((await admin.call('POST', '/api/directory-login/groups/search', { text: 'staff' })).body).toMatchObject({ ok: true, groups: [{ dn: STAFF }] });
     const ana = platform.client();
+    // By the username of their computer, or by their email: it is the same account.
+    expect((await ana.signIn('alopez', 'Directory-Pass-1!')).status).toBe(200);
     expect((await ana.signIn('ana@example.com', 'Directory-Pass-1!')).status).toBe(200);
+    expect((await admin.call('GET', '/api/users')).body.filter((user: { email: string }) => user.email.startsWith('ana'))).toMatchObject([{ email: 'ana@example.com', directory: true }]);
     const me = (await ana.call('GET', '/api/auth/me')).body;
     expect(me).toMatchObject({ email: 'ana@example.com', displayName: 'Ana Lopez', permissions: ['audit.read'] });
     expect((await ana.call('GET', '/api/users')).status).toBe(403);
@@ -93,7 +120,8 @@ describe('sign-in through the directory', () => {
   });
 
   it('follows the directory at each sign-in: a group linked later, and one the person left', async () => {
-    const staff = await admin.call('POST', '/api/groups', { name: 'Staff', permissions: ['groups.manage'], directoryGroup: STAFF });
+    const staff = await admin.call('POST', '/api/groups', { name: 'Staff', permissions: ['groups.manage'] });
+    await link([OPS, opsGroup], [STAFF, staff.body.id]);
     const ana = platform.client();
     await ana.signIn('ana@example.com', 'Directory-Pass-1!');
     expect((await ana.call('GET', '/api/auth/me')).body.permissions.sort()).toEqual(['audit.read', 'groups.manage']);
@@ -117,6 +145,8 @@ describe('sign-in through the directory', () => {
     fake.people.set('admin@example.com', { password: 'Directory-Pass-9!', name: 'Imposter', groups: [OPS] });
     expect((await platform.client().signIn('admin@example.com', 'Directory-Pass-9!')).status).toBe(401);
     expect((await platform.client().signIn('admin@example.com')).status).toBe(200);
+    expect((await admin.call('POST', '/api/directory-login/test', { username: 'admin@example.com' })).body.person).toMatchObject({ local: true, groups: ['Operations'] });
+    expect((await admin.call('POST', '/api/directory-login/test', { username: 'nobody' })).body).toMatchObject({ ok: true, person: null });
     const ana = platform.client();
     await ana.signIn('ana@example.com', 'Directory-Pass-1!');
     expect((await ana.call('POST', '/api/auth/password', { currentPassword: 'Directory-Pass-1!', newPassword: 'Another-Fine-Pass-7!' })).body.error).toBe('directory_password');
@@ -131,6 +161,71 @@ describe('sign-in through the directory', () => {
     const anaId = users.find((user) => user.email === 'ana@example.com')!.id;
     expect((await admin.call('PATCH', `/api/users/${anaId}`, { password: 'Another-Fine-Pass-7!' })).body.error).toBe('directory_password');
     expect(opsGroup).not.toBe('');
+  });
+});
+
+describe('moving an account between its own password and the directory', () => {
+  it('works both ways, and always leaves an administrator who does not need the directory', async () => {
+    await admin.call('POST', '/api/users', { email: 'eva@example.com', displayName: 'Eva', role: 'viewer', password: PASSWORD });
+    fake.people.set('eva@example.com', { password: 'Directory-Pass-5!', name: 'Eva Roe', groups: [OPS], username: 'eroe' });
+    // The right directory password says what is in the way.
+    expect((await platform.client().signIn('eroe', 'Directory-Pass-5!')).body.error).toBe('directory_local_account');
+    const users = (await admin.call('GET', '/api/users')).body as { id: string; email: string }[];
+    const idOf = (email: string) => users.find((user) => user.email === email)!.id;
+    expect((await admin.call('PATCH', `/api/users/${idOf('admin@example.com')}`, { directory: true })).body.error).toBe('last_local_administrator');
+    expect((await admin.call('PATCH', `/api/users/${idOf('eva@example.com')}`, { directory: true })).status).toBe(200);
+    expect((await platform.client().signIn('eva@example.com', PASSWORD)).status).toBe(401);
+    expect((await platform.client().signIn('eroe', 'Directory-Pass-5!')).status).toBe(200);
+    expect((await admin.call('PATCH', `/api/users/${idOf('eva@example.com')}`, { directory: false })).body.error).toBe('password_needed');
+    expect((await admin.call('PATCH', `/api/users/${idOf('eva@example.com')}`, { directory: false, password: PASSWORD })).status).toBe(200);
+    expect((await platform.client().signIn('eva@example.com', PASSWORD)).status).toBe(200);
+  });
+});
+
+describe('the real client against a server', () => {
+  const SERVICE = 'CN=Lookup,OU=Services,DC=example,DC=com';
+  const ANA = 'CN=Lopez\\, Ana,OU=People,DC=example,DC=com';
+  const people = [
+    { dn: ANA, attributes: { displayName: 'Ana Lopez', mail: 'Ana@example.com', userPrincipalName: 'alopez@corp.example.com', sAMAccountName: 'alopez' } },
+    { dn: 'CN=Twin A,DC=example,DC=com', attributes: { mail: 'twin@example.com', userPrincipalName: 'a@example.com', sAMAccountName: 'a' } },
+    { dn: 'CN=Twin B,DC=example,DC=com', attributes: { mail: 'twin@example.com', userPrincipalName: 'b@example.com', sAMAccountName: 'b' } },
+  ];
+  let server: Awaited<ReturnType<typeof startLdap>>;
+  const login = new LdapDirectoryLogin();
+  const config = (overrides: Partial<DirectoryLoginConfig> = {}): DirectoryLoginConfig => ({ enabled: true, controller: '127.0.0.1', port: server.port, security: 'none', certificateName: '', baseDn: 'DC=example,DC=com', bindUser: SERVICE, caCertificate: null, ...overrides });
+  beforeAll(async () => {
+    server = await startLdap({ [SERVICE]: 'secret', [ANA]: 'Pass-1' }, ({ base, scope, filter }) => {
+      if (filter.includes('objectCategory=group')) return [{ dn: OPS, attributes: { cn: 'Ops', description: 'Operations team' } }];
+      if (scope === 0) return base === ANA && filter.includes(':nested=') && filter.includes(OPS) ? [people[0]!] : [];
+      const wanted = [...filter.matchAll(/\((userPrincipalName|mail|sAMAccountName)=([^)]+)\)/g)];
+      return people.filter((person) => wanted.some(([, key, value]) => person.attributes[key as 'mail'].toLowerCase() === value!.toLowerCase()));
+    });
+  });
+  afterAll(() => server.stop());
+
+  it('finds a person by username, short domain, sign-in name or email, and checks the password of that person', async () => {
+    for (const typed of ['alopez', 'example\\alopez', 'alopez@corp.example.com', 'ana@example.com']) {
+      expect(await login.authenticate(config(), 'secret', typed, 'Pass-1', [OPS, STAFF])).toEqual({ displayName: 'Ana Lopez', email: 'ana@example.com', matched: [OPS] });
+      expect(server.binds.at(-1)).toBe(ANA);
+    }
+    await expect(login.authenticate(config(), 'secret', 'alopez', 'wrong', [OPS])).rejects.toMatchObject({ code: 'invalid_credentials' });
+    await expect(login.authenticate(config(), 'secret', 'alopez', '', [OPS])).rejects.toMatchObject({ code: 'invalid_credentials' });
+    await expect(login.authenticate(config(), 'secret', 'nobody', 'Pass-1', [OPS])).rejects.toMatchObject({ code: 'invalid_credentials' });
+    // One address of two people is nobody's.
+    await expect(login.authenticate(config(), 'secret', 'twin@example.com', 'Pass-1', [OPS])).rejects.toMatchObject({ code: 'invalid_credentials' });
+  });
+
+  it('says whose fault it is: the lookup account, the certificate or the network', async () => {
+    await expect(login.authenticate(config(), 'other', 'alopez', 'Pass-1', [OPS])).rejects.toMatchObject({ code: 'service_account' });
+    await expect(login.test(config({ port: 1 }), 'secret', '', [])).rejects.toMatchObject({ code: 'unreachable' });
+    expect(failureOf(Object.assign(new Error('unable to verify the first certificate'), { code: 'UNABLE_TO_VERIFY_LEAF_SIGNATURE' }))).toBe('certificate');
+    expect(failureOf(Object.assign(new Error('altnames'), { code: 'ERR_TLS_CERT_ALTNAME_INVALID' }))).toBe('certificate');
+  });
+
+  it('tries a person without their password, and finds groups by name', async () => {
+    expect(await login.test(config(), 'secret', 'alopez', [OPS])).toEqual({ baseDn: 'DC=example,DC=com', person: { displayName: 'Ana Lopez', email: 'ana@example.com', matched: [OPS] } });
+    expect(await login.searchGroups(config(), 'secret', 'op')).toEqual([{ dn: OPS, name: 'Ops', description: 'Operations team' }]);
+    expect(domainOf('OU=People,DC=example, DC=com')).toBe('example.com');
   });
 });
 

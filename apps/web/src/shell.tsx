@@ -5,7 +5,8 @@ import { Link, Outlet, useRouterState } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { webModules } from './modules.js';
-import { Logo, useBranding } from './pages/branding.js';
+import { Mark, useBranding } from './pages/branding.js';
+import { switchLanguage, switchTheme } from './preferences.js';
 import { topicOf } from './pages/help.js';
 
 const GROUPS: NavGroup[] = ['home', 'operations', 'communications', 'users', 'assets', 'knowledge', 'reports', 'configuration'];
@@ -41,7 +42,7 @@ export const coreNav: NavItem[] = [
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]!.toUpperCase()).join('') || '?';
 
 export function Shell({ me }: { me: Me }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const queries = useQueryClient();
   const path = useRouterState({ select: (state) => state.location.pathname });
   const [open, setOpen] = useState(false);
@@ -57,15 +58,6 @@ export function Shell({ me }: { me: Me }) {
     await api('POST', '/api/auth/logout').catch(() => {});
     await queries.resetQueries();
   };
-  const switchLanguage = () => {
-    const next = i18n.language === 'es' ? 'en' : 'es';
-    localStorage.setItem('language', next);
-    void i18n.changeLanguage(next);
-  };
-  const switchTheme = () => {
-    const dark = document.documentElement.classList.toggle('dark');
-    localStorage.setItem('theme', dark ? 'dark' : 'light');
-  };
 
   return (
     <div className="min-h-screen print:block md:grid md:grid-cols-[15rem_1fr]">
@@ -73,7 +65,7 @@ export function Shell({ me }: { me: Me }) {
       <header className="print:hidden border-b border-slate-200 bg-white p-3 md:border-r md:border-b-0 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center justify-between gap-2">
           <span className="flex min-w-0 items-center gap-2">
-            <Logo branding={branding} className="h-8 w-auto" />
+            <Mark branding={branding} />
             <strong className="truncate">{me.organization.name}</strong>
           </span>
           <Button variant="secondary" className="md:hidden" aria-expanded={open} aria-controls="menu" onClick={() => setOpen(!open)}>{t('nav.menu')}</Button>

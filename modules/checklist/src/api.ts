@@ -168,6 +168,19 @@ class ChecklistController {
     return toTemplate(saved, rows);
   }
 
+  /**
+   * Takes the list away, with what people had half filled in. The checklists already sent stay in the history, with their name,
+   * answers and reports, because they are the proof that the work was done.
+   */
+  @Delete('templates/:id')
+  @Permission('checklist.manage')
+  async removeTemplate(@Param('id', ParseUUIDPipe) id: string, @Session() session: CurrentSession, @RequestId() requestId: string) {
+    const [removed] = await this.db.delete(templates).where(and(eq(templates.id, id), eq(templates.orgId, session.orgId))).returning({ name: templates.name });
+    if (!removed) throw notFound();
+    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'checklist.template.deleted', target: id, detail: { name: removed.name }, requestId });
+    return { ok: true };
+  }
+
   // ---- Drafts ----
 
   /** What a source reads right now, so the person sees what a send would record. Reading may take a new check, so it is a POST. */

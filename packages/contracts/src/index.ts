@@ -52,7 +52,8 @@ export const setupSchema = z.object({
   password,
 });
 
-export const loginSchema = z.object({ email, password: z.string().min(1).max(200), code: z.string().trim().max(10).optional() });
+/** `email` may also be a directory username (`name` or `COMPANY\\name`): only the directory can tell. */
+export const loginSchema = z.object({ email: z.string().trim().toLowerCase().min(1).max(254), password: z.string().min(1).max(200), code: z.string().trim().max(10).optional() });
 export const twoFactorSchema = z.object({ password: z.string().min(1).max(200), code: z.string().trim().max(10).optional() });
 export const codeSchema = z.object({ code: z.string().trim().min(6).max(10) });
 export const directoryLoginSchema = z.object({
@@ -60,12 +61,17 @@ export const directoryLoginSchema = z.object({
   controller: z.string().trim().max(253),
   port: z.number().int().min(1).max(65535).nullable(),
   security: z.enum(['ldaps', 'starttls', 'none']),
+  /** The name in the controller's certificate, when it is not the one typed above. */
+  certificateName: z.string().trim().max(253).default(''),
   baseDn: z.string().trim().max(500),
   bindUser: z.string().trim().max(254),
   /** Left out to keep the stored one. */
   bindPassword: z.string().max(200).optional(),
   caCertificate: z.string().max(20000).nullable(),
 }).refine((value) => !value.enabled || (value.controller !== '' && value.baseDn !== '' && value.bindUser !== ''), { message: 'incomplete' });
+export const directoryLinksSchema = z.object({ links: z.array(z.object({ dn: z.string().trim().min(3).max(500), groupId: z.string().uuid() })).max(50) });
+export const directoryTestSchema = z.object({ username: z.string().trim().toLowerCase().max(254).optional() });
+export const directorySearchSchema = z.object({ text: z.string().trim().min(2).max(100) });
 export const backupScheduleSchema = z.object({
   enabled: z.boolean(),
   hour: z.number().int().min(0).max(23),
@@ -84,12 +90,11 @@ export const securitySchema = z.object({ requireTwoFactor: z.boolean(), idleMinu
 export const changePasswordSchema = z.object({ currentPassword: z.string().min(1).max(200), newPassword: password });
 export const createUserSchema = z.object({ email, displayName: name, role: z.enum(ROLES), password });
 const groupName = z.string().trim().min(2).max(60);
-const directoryGroup = z.string().trim().max(500).nullable();
-export const createGroupSchema = z.object({ name: groupName, permissions: z.array(z.string().min(3).max(80)).max(300), directoryGroup: directoryGroup.optional() });
-export const updateGroupSchema = z.object({ name: groupName, permissions: z.array(z.string().min(3).max(80)).max(300), directoryGroup }).partial().refine((value) => Object.keys(value).length > 0, 'Nothing to change');
+export const createGroupSchema = z.object({ name: groupName, permissions: z.array(z.string().min(3).max(80)).max(300) });
+export const updateGroupSchema = z.object({ name: groupName, permissions: z.array(z.string().min(3).max(80)).max(300) }).partial().refine((value) => Object.keys(value).length > 0, 'Nothing to change');
 export const memberSchema = z.object({ userId: z.string().uuid() });
 export const updateUserSchema = z
-  .object({ displayName: name, role: z.enum(ROLES), active: z.boolean(), password })
+  .object({ displayName: name, role: z.enum(ROLES), active: z.boolean(), password, /** Whether the password is the one of the company directory. */ directory: z.boolean() })
   .partial()
   .refine((value) => Object.keys(value).length > 0, 'Nothing to change');
 
@@ -151,6 +156,8 @@ export interface UserRow {
   displayName: string;
   role: Role;
   active: boolean;
+  /** Signs in with the password of the company directory. */
+  directory: boolean;
   lastLoginAt: string | null;
 }
 

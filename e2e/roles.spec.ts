@@ -42,11 +42,14 @@ test('operators and viewers see only what their role allows', async ({ page }) =
   await expect(page.getByRole('navigation', { name: 'Menu' })).toBeVisible();
   await page.goto('/configuration/accounts');
   for (const account of accounts) {
-    await page.getByLabel('Name', { exact: true }).last().fill(account.name);
-    await page.getByLabel('Email').last().fill(account.email);
-    await page.getByLabel('Role', { exact: true }).last().selectOption(account.role);
-    await page.getByLabel('Temporary password').last().fill(temporary);
-    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await page.getByRole('button', { name: 'New account' }).click();
+    const panel = page.getByRole('complementary', { name: 'New account' });
+    await panel.getByLabel('Name', { exact: true }).fill(account.name);
+    await panel.getByLabel('Email').fill(account.email);
+    await panel.getByRole('button', { name: account.role === 'operator' ? 'Operator' : 'Viewer' }).click();
+    await panel.getByLabel('Temporary password').fill(temporary);
+    await panel.getByRole('button', { name: 'Create the account' }).click();
+    await expect(panel).toHaveCount(0);
     await expect(page.getByRole('cell', { name: account.email })).toBeVisible();
   }
 

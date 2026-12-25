@@ -14,7 +14,8 @@ for when it is needed, so *Daily* was wrong), make the work easier to follow, an
   what is shown after sending.
 - **Calendar** shows the checklists side by side; a day that was sent leads to it.
 - **Templates** is a list; one opens with its points on the left and its name and days on the right. Days are chosen as every
-  day, Monday to Friday, chosen days, or only when needed. Minutes and link of a point are folded.
+  day, Monday to Friday, chosen days, or only when needed. Minutes and link of a point are folded. One can be deleted: its
+  drafts go with it, and what was sent stays in the history with its report.
 - **Archive and delete** is in Settings, away from daily work.
 
 The steps, the buttons with an icon, the round filters and the side panel come from `packages/ui` (`patterns.tsx`) and are the

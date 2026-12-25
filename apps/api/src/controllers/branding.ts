@@ -1,13 +1,14 @@
-import { BadRequestException, Controller, Delete, Get, HttpCode, Inject, PayloadTooLargeException, Put, Req, Res } from '@nestjs/common';
+import { BadRequestException, Controller, Delete, Get, HttpCode, Inject, Param, ParseEnumPipe, PayloadTooLargeException, Put, Req, Res } from '@nestjs/common';
 import { audit } from '@platform/core';
 import { type CurrentSession, DB, Permission, Public, RequestId, Session } from '@platform/core/nest';
-import { type Db, organizations } from '@platform/db';
-import { asc, eq } from 'drizzle-orm';
+import { type Db, type ImageKind, organizationImages, organizations } from '@platform/db';
+import { and, asc, eq } from 'drizzle-orm';
 import type { FastifyReply } from 'fastify';
 import { directoryOrganizations } from '../directory-sign-in.js';
 import { version } from '../version.js';
 
-const MAX_LOGO_BYTES = 512 * 1024;
+const MAX_IMAGE_BYTES = 512 * 1024;
+const KIND = new ParseEnumPipe({ logo: 'logo', logoDark: 'logoDark', icon: 'icon' });
 
 interface UploadRequest {
   file(): Promise<{ toBuffer(): Promise<Buffer> } | undefined>;
@@ -21,61 +22,66 @@ export function imageType(content: Buffer): 'image/png' | 'image/jpeg' | 'image/
   return null;
 }
 
-/** The name and logo shown before anyone signs in, and the version shown in the footer. */
+/** The name and pictures shown before anyone signs in, and the version shown in the footer. */
 @Controller('api/branding')
 export class BrandingController {
   constructor(@Inject(DB) private readonly db: Db) {}
 
   /** The installation's company: with several, the oldest one. */
   private first() {
-    return this.db.select().from(organizations).orderBy(asc(organizations.createdAt)).limit(1).then(([row]) => row);
+    return this.db.select({ id: organizations.id, name: organizations.name, locale: organizations.locale }).from(organizations).orderBy(asc(organizations.createdAt)).limit(1).then(([row]) => row);
   }
 
   @Get()
   @Public()
   async branding() {
     const org = await this.first();
+    const pictures = org ? await this.db.select({ kind: organizationImages.kind, at: organizationImages.updatedAt }).from(organizationImages).where(eq(organizationImages.orgId, org.id)) : [];
+    // When each one was set, which its address carries so that a new one is seen at once; 0 when there is none.
+    const since = (kind: ImageKind) => pictures.find((picture) => picture.kind === kind)?.at.getTime() ?? 0;
     return {
       name: org?.name ?? '',
-      hasLogo: Boolean(org?.logoType),
-      logoVersion: org?.logoUpdatedAt?.getTime() ?? 0,
+      locale: org?.locale ?? 'en',
+      images: { logo: since('logo'), logoDark: since('logoDark'), icon: since('icon') },
       directory: (await directoryOrganizations(this.db)).length > 0,
       version,
     };
   }
 
-  @Get('logo')
+  @Get('images/:kind')
   @Public()
-  async logo(@Res({ passthrough: true }) reply: FastifyReply) {
+  async image(@Param('kind', KIND) kind: ImageKind, @Res({ passthrough: true }) reply: FastifyReply) {
     const org = await this.first();
-    if (!org?.logo || !org.logoType) {
+    const [picture] = org ? await this.db.select().from(organizationImages).where(and(eq(organizationImages.orgId, org.id), eq(organizationImages.kind, kind))) : [];
+    if (!picture) {
       void reply.status(404);
       return { error: 'not_found' };
     }
-    void reply.header('content-type', org.logoType).header('cache-control', 'public, max-age=3600').header('content-security-policy', "default-src 'none'; sandbox");
-    return reply.send(org.logo);
+    void reply.header('content-type', picture.type).header('cache-control', 'public, max-age=3600').header('content-security-policy', "default-src 'none'; sandbox");
+    return reply.send(picture.content);
   }
 
-  @Put('logo')
+  @Put('images/:kind')
   @Permission('settings.manage')
-  async setLogo(@Req() request: UploadRequest, @Session() session: CurrentSession, @RequestId() requestId: string) {
+  async setImage(@Param('kind', KIND) kind: ImageKind, @Req() request: UploadRequest, @Session() session: CurrentSession, @RequestId() requestId: string) {
     const part = await request.file();
     if (!part) throw new BadRequestException({ error: 'file_required' });
     const content = await part.toBuffer();
-    if (content.length > MAX_LOGO_BYTES) throw new PayloadTooLargeException({ error: 'file_too_large' });
+    if (content.length > MAX_IMAGE_BYTES) throw new PayloadTooLargeException({ error: 'file_too_large' });
     const type = imageType(content);
     if (!type) throw new BadRequestException({ error: 'logo_type' });
-    await this.db.update(organizations).set({ logo: content, logoType: type, logoUpdatedAt: new Date() }).where(eq(organizations.id, session.orgId));
-    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'settings.logo.saved', detail: { bytes: content.length, type }, requestId });
+    const values = { content, type, updatedAt: new Date() };
+    await this.db.insert(organizationImages).values({ orgId: session.orgId, kind, ...values }).onConflictDoUpdate({ target: [organizationImages.orgId, organizationImages.kind], set: values });
+    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'settings.logo.saved', target: kind, detail: { bytes: content.length, type }, requestId });
     return { ok: true };
   }
 
-  @Delete('logo')
+  @Delete('images/:kind')
   @HttpCode(200)
   @Permission('settings.manage')
-  async removeLogo(@Session() session: CurrentSession, @RequestId() requestId: string) {
-    await this.db.update(organizations).set({ logo: null, logoType: null, logoUpdatedAt: new Date() }).where(eq(organizations.id, session.orgId));
-    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'settings.logo.removed', requestId });
+  async removeImage(@Param('kind', KIND) kind: ImageKind, @Session() session: CurrentSession, @RequestId() requestId: string) {
+    await this.db.delete(organizationImages).where(and(eq(organizationImages.orgId, session.orgId), eq(organizationImages.kind, kind)));
+    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'settings.logo.removed', target: kind, requestId });
     return { ok: true };
   }
 }
