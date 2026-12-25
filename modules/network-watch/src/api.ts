@@ -9,7 +9,7 @@ import { CONNECTION_KEY, listDevices, readRules, readTarget, RULES_KEY, runCheck
 import { LibreNmsError } from './librenms.js';
 import { manifest } from './manifest.js';
 import {
-  type Check, type Connection, type ConnectionInput, connectionSchema, type DayProblem, type DaySummary, type Device, HISTORY_DAYS, OLD_AFTER_MINUTES, type Overview,
+  type Check, type Connection, type ConnectionInput, connectionSchema, type DayDetail, type DaySummary, type Device, HISTORY_DAYS, OLD_AFTER_MINUTES, type Overview,
   type Preview, type Rules, rulesSchema,
 } from './model.js';
 import { checks, inventory } from './schema.js';
@@ -60,12 +60,12 @@ class NetworkController {
   /** What had problems that day, and from when to when. */
   @Get('history/:day')
   @Permission('network.read')
-  async day(@Param('day') day: string, @Session() session: CurrentSession): Promise<DayProblem[]> {
+  async day(@Param('day') day: string, @Session() session: CurrentSession): Promise<DayDetail> {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new BadRequestException({ error: 'invalid_input' });
     const zone = await this.zone(session.orgId);
     const rows = await this.db.select().from(checks)
       .where(and(eq(checks.orgId, session.orgId), sql`to_char(${checks.at} at time zone ${zone}, 'YYYY-MM-DD') = ${day}`)).orderBy(asc(checks.at));
-    return problemsOf(rows.map((row) => ({ at: row.at.toISOString(), network: row.network, power: row.power })));
+    return { zone, problems: problemsOf(rows.map((row) => ({ at: row.at.toISOString(), network: row.network, power: row.power }))) };
   }
 
   @Get('devices')

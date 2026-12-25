@@ -265,8 +265,8 @@ describe('what needs a look', () => {
     await sql("update network_checks set at = $1::timestamptz + (at - (select max(at) from network_checks))", [`${day.day}T03:30:00Z`]);
     expect((await viewer.call('GET', '/api/network/history')).body).toMatchObject([{ day: before, checks: 4, attention: 2, unavailable: 1, powerChecks: 0 }]);
     const problems = (await viewer.call('GET', `/api/network/history/${before}`)).body;
-    expect(problems).toMatchObject([{ deviceId: '1', checks: 2, to: `${day.day}T03:30:00.000Z`, issues: [{ what: 'down' }] }]);
-    expect((await viewer.call('GET', `/api/network/history/${day.day}`)).body).toEqual([]);
+    expect(problems).toMatchObject({ zone: 'America/New_York', problems: [{ deviceId: '1', checks: 2, to: `${day.day}T03:30:00.000Z`, issues: [{ what: 'down' }] }] });
+    expect((await viewer.call('GET', `/api/network/history/${day.day}`)).body.problems).toEqual([]);
     expect((await viewer.call('GET', '/api/network/history/yesterday')).status).toBe(400);
     await sql('update organizations set timezone = $1', [timezone]);
   });

@@ -61,7 +61,7 @@ export function ClosetsPage({ permissions }: { permissions: string[] }) {
             <span className="text-sm opacity-80">{t('network.lastCheck', { at: when(latest.at, i18n.language) })}</span>
           </div>
           <div className={current ? WITH_PANEL : ''}>
-            {shown.length === 0 && (overview.data?.old ? <Notice tone="info">{t('network.nothingKnown')}</Notice> : <Notice tone="success">{t('network.closetsFine')}</Notice>)}
+            {shown.length === 0 && (overview.data?.old || all.some((closet) => closet.status !== 'ok') ? <Notice tone="info">{t('network.nothingKnown')}</Notice> : <Notice tone="success">{t('network.closetsFine')}</Notice>)}
             {shown.length > 0 && (
               <div role="group" aria-label={t('network.closets')} className="grid min-w-0 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(17rem,1fr))]">
                 {shown.map((closet) => (

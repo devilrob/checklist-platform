@@ -1,23 +1,23 @@
 import { api, EmptyState, Icon, Notice, Page, SidePanel, Table, WITH_PANEL } from '@platform/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import type { DayProblem, DaySummary } from '../model.js';
+import type { DayDetail, DaySummary } from '../model.js';
 import { Badge, dayName, fahrenheit, KIND_ICON, Problem, Tabs, useIssueText } from './common.js';
 import { useOpen } from './device.js';
 
 function DayPanel({ day, summary, onClose }: { day: string; summary?: DaySummary; onClose: () => void }) {
   const { t, i18n } = useTranslation();
   const text = useIssueText();
-  const list = useQuery({ queryKey: ['network', 'history', day], queryFn: () => api<DayProblem[]>('GET', `/api/network/history/${day}`) });
-  const time = (at: string) => new Date(at).toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' });
+  const detail = useQuery({ queryKey: ['network', 'history', day], queryFn: () => api<DayDetail>('GET', `/api/network/history/${day}`) });
+  const time = (at: string) => new Date(at).toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit', timeZone: detail.data?.zone });
   const title = dayName(day, i18n.language);
   return (
     <SidePanel label={title} icon="calendar" title={title} {...(summary && { subtitle: t('network.checksMade', { count: summary.checks }) })} close={t('network.close')} onClose={onClose}>
-      <Problem error={list.error} />
+      <Problem error={detail.error} />
       {summary && summary.unavailable > 0 && <Notice tone="info">{t('network.checksFailed', { count: summary.unavailable })}</Notice>}
-      {list.data?.length === 0 && <p className="text-sm">{t('network.dayFine')}</p>}
+      {detail.data?.problems.length === 0 && <p className="text-sm">{t('network.dayFine')}</p>}
       <ul className="space-y-3">
-        {list.data?.map((item) => (
+        {detail.data?.problems.map((item) => (
           <li key={`${item.area}:${item.deviceId ?? item.name}`} className="flex gap-3 rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-800">
             <Icon name={KIND_ICON[item.kind]} className="h-6 w-6 shrink-0" />
             <div className="min-w-0 space-y-1">
@@ -37,7 +37,7 @@ export function HistoryPage({ permissions }: { permissions: string[] }) {
   const { open, show } = useOpen('/network/history');
   const days = useQuery({ queryKey: ['network', 'history'], queryFn: () => api<DaySummary[]>('GET', '/api/network/history') });
   const problems = (count: number, day: DaySummary) => <Badge state="warn" label={t('network.ofChecks', { count, total: day.checks })} />;
-  const fine = <Badge state="ok" label={t('network.standing.ok')} />;
+  const fine = <Badge state="ok" label={t('network.noProblems')} />;
   return (
     <Page wide title={t('network.title')}>
       <Tabs permissions={permissions} current="/network/history" />

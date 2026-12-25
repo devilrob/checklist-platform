@@ -197,6 +197,29 @@ test('network status from LibreNMS', async ({ page }) => {
   await page.getByRole('row').nth(1).getByRole('button').click();
   await expect(page.getByRole('complementary').filter({ hasText: 'core-2' })).toContainText('Does not answer');
 
+  // The hours are the company's, like the day, wherever the browser is.
+  await page.route('**/api/network/history/*', async (route) => {
+    const response = await route.fetch();
+    const day = await response.json() as { problems: object[] };
+    await route.fulfill({ response, json: { zone: 'Pacific/Kiritimati', problems: [{ ...day.problems[0], from: '2026-01-05T11:30:00.000Z', to: '2026-01-05T11:30:00.000Z' }] } });
+  });
+  await page.reload();
+  await expect(page.getByRole('complementary').getByText(/0?1:30 AM/)).toBeVisible();
+
+  // One device with a good reading does not vouch for another that gives none.
+  await page.route('**/api/network/overview', async (route) => {
+    const response = await route.fetch();
+    const data = await response.json() as { latest: { network: object; power: { devices: object[] } } };
+    const [pdu] = data.latest.power.devices;
+    const devices = [{ ...pdu, status: 'ok' }, { ...pdu, deviceId: '99', status: 'unsupported' }];
+    await route.fulfill({ response, json: { ...data, attention: [], latest: { ...data.latest, power: { ...data.latest.power, status: 'ok', devices } } } });
+  });
+  await page.goto('/network');
+  await expect(page.getByText('1 PDU or UPS gives no reading, so it is not verified.')).toBeVisible();
+  await expect(page.getByText('Everything is fine.')).toHaveCount(0);
+  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: /Switches and firewalls/ }).click();
+  await expect(page.getByText('Everything is fine.')).toBeVisible();
+
   // What an old check said is not how things are now.
   await page.route('**/api/network/overview', async (route) => {
     const response = await route.fetch();

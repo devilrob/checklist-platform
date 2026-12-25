@@ -190,6 +190,12 @@ export interface DayProblem extends Attention {
   to: string;
 }
 
+/** A day of the company, with the time zone its hours are to be shown in. */
+export interface DayDetail {
+  zone: string;
+  problems: DayProblem[];
+}
+
 export interface DaySummary {
   day: string;
   checks: number;

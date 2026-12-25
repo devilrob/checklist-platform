@@ -22,8 +22,8 @@ function Board({ data, latest, permissions }: { data: Overview; latest: NonNulla
     power: power.status === 'unavailable' ? t('network.standing.unverified') : power.status === 'empty' ? t('network.noPower') : t('network.fine', { ok: power.devices.filter((device) => device.status === 'ok').length, total: power.devices.length }),
   };
   const verified = !data.old && (area === 'power' || network.status !== 'unavailable') && (area === 'network' || (power.status !== 'unavailable' && power.status !== 'empty'));
-  // Without any sensor there is nothing that says power is well.
-  const readAll = area === 'network' || power.devices.some((device) => device.status === 'ok');
+  // A device without a sensor is not a problem to look at, but nothing says that it is well.
+  const noSensor = area === 'network' ? 0 : power.devices.filter((device) => device.status === 'unsupported').length;
   return (
     <>
       <CheckNotices overview={data} permissions={permissions} />
@@ -34,7 +34,7 @@ function Board({ data, latest, permissions }: { data: Overview; latest: NonNulla
       </div>
       <div className={open ? WITH_PANEL : ''}>
         <div className="min-w-0 space-y-3">
-          {rows.length === 0 && (verified && readAll
+          {rows.length === 0 && (verified && noSensor === 0
             ? <Notice tone="success">{t('network.allFine')}</Notice>
             : <Notice tone="info">{t('network.nothingKnown')}</Notice>)}
           {rows.length > 0 && (
@@ -61,6 +61,7 @@ function Board({ data, latest, permissions }: { data: Overview; latest: NonNulla
             </section>
           )}
           {network.availabilityNotReported > 0 && area !== 'power' && <p className="text-sm opacity-80">{t('network.noAvailability', { count: network.availabilityNotReported })}</p>}
+          {noSensor > 0 && <p className="text-sm opacity-80">{t('network.noSensor', { count: noSensor })}</p>}
           {power.unrecognized > 0 && area !== 'network' && <p className="text-sm opacity-80">{t('network.unrecognized', { count: power.unrecognized })}</p>}
         </div>
         {open && <DevicePanel key={open} id={open} permissions={permissions} onClose={() => show('')} />}
