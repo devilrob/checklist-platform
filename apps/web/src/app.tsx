@@ -38,7 +38,7 @@ function Home({ me }: { me: Me }) {
 
 function buildRouter(me: Me) {
   const root = createRootRoute({ component: () => <Shell me={me} /> });
-  const allowed = (who: Me, permission?: string) => !permission || who.permissions.includes(permission);
+  const allowed = (who: Me, permission?: string | string[]) => !permission || [permission].flat().some((entry) => who.permissions.includes(entry));
   const page = (path: string, component: () => React.ReactNode): AnyRoute => createRoute({ getParentRoute: () => root, path, component });
   const core = (path: string, component: () => React.ReactNode): AnyRoute => page(path, () => (allowed(me, coreNav.find((item) => item.path === path)?.permission) ? component() : <NoAccess />));
   const routes = [

@@ -1196,6 +1196,19 @@ describe('what is not finished', () => {
     expect(await states('done')).toContain(second);
   });
 
+  it('keeps an old failure in sight behind many that were solved', async () => {
+    await settings({ mode: 'live' });
+    fake.failWith = { method: 'createUser', error: new DirectoryError('Access denied', 'refused') };
+    const old = (await make({ firstName: 'Still', lastName: 'Missing' })).body.id as string;
+    await run(old);
+    await sql("update provisioning_requests set created_at = now() - interval '5 days' where id = $1", [old]);
+    // More than fit in the list, all of them of somebody who was created afterwards.
+    await sql(`insert into provisioning_requests select (jsonb_populate_record(r, jsonb_build_object('id', gen_random_uuid(), 'created_at', r.created_at - n * interval '1 minute'))).*
+      from provisioning_requests r, generate_series(1, 120) n where r.sam = 'twicetried' and r.status = 'failed'`);
+    expect(await row(old)).toMatchObject({ attention: ['failed'] });
+    expect((await now()).more).toBe(false);
+  });
+
   it('finds the person to copy by name, only for who may create', async () => {
     expect((await operator.call('GET', '/api/provisioning/lookup/people?q=temp')).status).toBe(403);
     expect((await admin.call('GET', '/api/provisioning/lookup/people?q=t')).status).toBe(400);

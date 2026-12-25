@@ -71,3 +71,18 @@ test('operators and viewers see only what their role allows', async ({ page }) =
     await expect(page.getByText('<b>Stuck</b> queue.', { exact: false })).toBeVisible();
   }
 });
+
+test('who may only look at groups still reaches the history of their changes', async ({ page }) => {
+  await page.route('**C:/Program Files/Git/api/auth/me', async (route) => {
+    const response = await route.fetch();
+    const body = await response.json() as { permissions?: string[] };
+    await route.fulfill({ response, json: { ...body, ...(body.permissions && { permissions: ['provisioning.review'] }) } });
+  });
+  await signIn(page, admin.email, admin.password);
+  await expect(page.getByRole('navigation', { name: 'Menu' })).toBeVisible();
+  await page.goto('/provisioning/history');
+  await expect(page.getByRole('region', { name: 'Group changes' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Now', exact: true })).toHaveCount(0);
+  await page.goto('/provisioning');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('No access');
+});

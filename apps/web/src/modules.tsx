@@ -14,8 +14,8 @@ export interface WebModule {
   /** How this module works, in both languages; the Help module collects it. */
   help: HelpBook;
   texts: { en: object; es: object };
-  /** `needs` is the permission the page asks for when it is more than the module's own; without it, the module's menu permission. */
-  pages: { path: string; needs?: string; render: (me: Me) => ReactNode }[];
+  /** `needs` is the permission the page asks for when it is not the module's own; without it, the module's menu permission. Any of several is enough. */
+  pages: { path: string; needs?: string | string[]; render: (me: Me) => ReactNode }[];
   /** Figures this module adds to the home page, shown to people who hold the permission. */
   widgets?: { permission: string; render: () => ReactNode }[];
   /** First steps of this module, shown on the home page to people who hold the permission until each is done. */
