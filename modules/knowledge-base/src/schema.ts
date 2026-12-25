@@ -35,6 +35,8 @@ export const articles = pgTable('kb_articles', {
   systemId: uuid('system_id').references(() => terms.id, { onDelete: 'set null' }),
   severity: text('severity').$type<Severity>().notNull().default(''),
   status: text('status').$type<Status>().notNull(),
+  /** When the writer of a draft finished it and asked for it to be published. */
+  readyAt: at('ready_at'),
   author: text('author').notNull(),
   updatedBy: text('updated_by').notNull(),
   createdAt: at('created_at').notNull().defaultNow(),
@@ -106,4 +108,6 @@ export const feedback = pgTable('kb_feedback', {
   userId: uuid('user_id').notNull(),
   orgId: orgId(),
   useful: boolean('useful').notNull(),
+  /** Only an opinion given after the article's last change says that something is still wrong. Empty for one already dealt with. */
+  votedAt: at('voted_at'),
 }, (table) => [primaryKey({ columns: [table.articleId, table.userId] })]);

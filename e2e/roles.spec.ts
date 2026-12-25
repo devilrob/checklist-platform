@@ -6,7 +6,7 @@ const temporary = 'Another-Long-Pass-7!';
 const chosen = 'Third-Long-Pass-5!';
 
 const everyone = ['/', '/checklist', '/checklist/history', '/network', '/network/closets', '/network/devices', '/network/history', '/inspections', '/inspections/history', '/knowledge', '/help'];
-const operatorOnly = ['/notifications', '/notifications/history', '/provisioning', '/provisioning/history', '/provisioning/membership', '/inventory', '/inventory/notes', '/inventory/vulnerabilities', '/inventory/reports', '/inventory/sources', '/knowledge/new', '/knowledge/manage'];
+const operatorOnly = ['/notifications', '/notifications/history', '/provisioning', '/provisioning/history', '/provisioning/membership', '/inventory', '/inventory/notes', '/inventory/vulnerabilities', '/inventory/reports', '/inventory/sources', '/knowledge/new', '/knowledge/pending', '/knowledge/settings'];
 const adminOnly = ['/checklist/templates', '/checklist/settings', '/network/settings', '/inspections/closets', '/inspections/fields', '/inspections/settings',
   '/notifications/settings', '/notifications/templates', '/provisioning/settings', '/provisioning/new', '/notifications/new', '/printers', '/printers/new', '/printers/people', '/printers/history', '/printers/settings', '/inventory/settings',
   '/reports/audit', '/configuration/company', '/configuration/mail', '/configuration/accounts', '/configuration/groups', '/configuration/modules', '/configuration/backups', '/configuration/status'];
@@ -69,6 +69,15 @@ test('operators and viewers see only what their role allows', async ({ page }) =
     // The excerpt keeps what was typed: a ">" inside a line is text, not a quote mark.
     await page.goto('/knowledge');
     await expect(page.getByText('<b>Stuck</b> queue.', { exact: false })).toBeVisible();
+    // Who writes but does not publish is told so before typing over a published article.
+    if (account.role === 'operator') {
+      await page.getByRole('link', { name: 'Restart a printer' }).click();
+      await expect(page.getByRole('heading', { level: 1, name: 'Restart a printer' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Edit' })).toHaveCount(0);
+      await page.goto(`${page.url()}/edit`);
+      await expect(page.getByText('Your role does not allow this.')).toBeVisible();
+      await expect(page.getByLabel('Title')).toHaveCount(0);
+    }
   }
 });
 

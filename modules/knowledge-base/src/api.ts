@@ -5,15 +5,15 @@ import {
 import { audit, mimeFor, refusal } from '@platform/core';
 import { type CurrentSession, DB, Permission, RequestId, RequiresModule, Session, Validate } from '@platform/core/nest';
 import { type Db, settings } from '@platform/db';
-import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, type SQL, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, not, or, type SQL, sql } from 'drizzle-orm';
 import {
   type Article, type ArticleInput, type ArticleList, type ArticleUpdate, articleSchema, articleUpdateSchema, feedbackSchema,
-  isImage, type LibraryFile, normalize, PAGE_SIZE, SEVERITIES, STATUSES, type Status, type TermInput, termRenameSchema, termSchema,
-  type TrashRow, type VersionRow,
+  isImage, type Library, LIBRARY_PAGE_SIZE, normalize, type OldVersion, PAGE_SIZE, PENDING, type Pending, type PendingCounts, type Quota, SEVERITIES,
+  type StateChange, stateSchema, STATUSES, type Status, type Term, type TermInput, termRenameSchema, termSchema, type TrashRow, type VersionRow,
 } from './article.js';
 import { manifest } from './manifest.js';
 import { articleFiles, articles, feedback, files, terms, versions } from './schema.js';
-import { addMonths, inHistory, keepVersion, searchColumns, setFiles, storeFile, today, type Tx } from './store.js';
+import { addMonths, inHistory, keepVersion, searchColumns, setFiles, storeFile, today, type Tx, zoneOf } from './store.js';
 
 export { manifest } from './manifest.js';
 export { migrations } from './migrations.js';
@@ -33,6 +33,8 @@ interface ListQuery {
   status?: string;
   tag?: string;
   review?: string;
+  pending?: string;
+  all?: string;
   sort?: string;
   page?: string;
 }
@@ -46,7 +48,17 @@ const forbidden = () => new ForbiddenException({ error: 'forbidden' });
 /** Marks a decision taken here, so a repeated V7 import leaves the article alone. */
 const CLAIMED = { importedVersion: null };
 
-const needsReview = () => sql<boolean>`coalesce(${articles.reviewDue} <= ${today()}, false)`;
+const needsReview = (day: string) => sql<boolean>`coalesce(${articles.reviewDue} <= ${day}, false)`;
+
+/** Readers it did not help since its last change. Written in full because a column inside a sub-select loses its table's name. */
+const complaints = sql<number>`(select count(*)::int from kb_feedback f where f.article_id = kb_articles.id and not f.useful and f.voted_at > kb_articles.updated_at)`;
+
+const waits = (what: Pending, day: string): SQL => ({
+  ready: and(eq(articles.status, 'draft'), isNotNull(articles.readyAt))!,
+  drafts: and(eq(articles.status, 'draft'), isNull(articles.readyAt))!,
+  review: and(eq(articles.status, 'published'), needsReview(day))!,
+  unhelpful: and(eq(articles.status, 'published'), sql`${complaints} > 0`)!,
+})[what];
 
 /** Readers see published articles; drafts and templates belong to those who write. */
 function visible(session: CurrentSession): SQL {
@@ -66,9 +78,12 @@ function snippet(article: { problem: string; solution: string; notes: string }, 
     .join('\n')
     // Quote and list marks only where they are marks: at the start of a line. Elsewhere they are text.
     .replace(/^[ \t]*(?:>+|[-+] )/gm, ' ')
+    // The line under the headings of a table.
+    .replace(/^[ \t]*\|?[ \t:|-]*-{3}[ \t:|-]*$/gm, ' ')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/[#*_`|~]+/g, ' ')
+    .replace(/[*`~]+/g, '')
+    .replace(/[#_|]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
   const searchable = normalize(plain);
@@ -91,6 +106,9 @@ class ArticlesController {
     const tag = text(query.tag);
     const category = UUID.test(query.category ?? '') ? query.category! : null;
     const system = UUID.test(query.system ?? '') ? query.system! : null;
+    const day = await today(this.db, session.orgId);
+    // For who only reads there is nothing waiting: what they see is published.
+    const pending = session.permissions.includes('kb.write') ? PENDING.find((value) => value === query.pending) : undefined;
     const where = and(
       visible(session),
       status ? eq(articles.status, status) : ne(articles.status, 'template'),
@@ -101,23 +119,28 @@ class ArticlesController {
         ? inArray(articles.categoryId, this.db.select({ id: terms.id }).from(terms).where(or(eq(terms.id, category), eq(terms.parentId, category))))
         : undefined,
       tag ? sql`exists (select 1 from unnest(${articles.tags}) t where lower(t) = lower(${tag}))` : undefined,
-      query.review === 'due' ? needsReview() : undefined,
+      query.review === 'due' ? needsReview(day) : undefined,
+      pending ? waits(pending, day) : undefined,
       ...words.map(wordMatches),
     );
     const rank = words.length
       ? sql.join(words.map((word) => sql`(word_similarity(${word}, ${articles.searchTitle}) * 2 + word_similarity(${word}, ${articles.searchText}))`), sql` + `)
       : null;
     const order = query.sort === 'views' ? [desc(articles.views), desc(articles.updatedAt)]
+      : pending === 'ready' ? [asc(articles.readyAt)]
+      : pending === 'review' ? [asc(articles.reviewDue)]
       : rank ? [sql`${rank} desc`, desc(articles.updatedAt)]
       : [desc(articles.updatedAt)];
     const page = Math.max(0, Number.parseInt(query.page ?? '', 10) || 0);
+    // Every template is offered at once when an article is started.
+    const size = status === 'template' && query.all ? 200 : PAGE_SIZE;
     const rows = await this.db
-      .select({ article: articles, needsReview: needsReview(), total: sql<number>`count(*) over ()::int` })
+      .select({ article: articles, needsReview: needsReview(day), total: sql<number>`count(*) over ()::int` })
       .from(articles)
       .where(where)
       .orderBy(...order)
-      .limit(PAGE_SIZE)
-      .offset(page * PAGE_SIZE);
+      .limit(size)
+      .offset(page * size);
     const tags = await this.db.execute<{ tag: string }>(sql`
       select distinct unnest(${articles.tags}) as tag from ${articles} where ${visible(session)} order by 1`);
     return {
@@ -125,16 +148,39 @@ class ArticlesController {
       tags: tags.rows.map((row) => row.tag),
       items: rows.map(({ article, needsReview: due }) => ({
         id: article.id, title: article.title, snippet: snippet(article, words), tags: article.tags,
-        categoryId: article.categoryId, systemId: article.systemId, severity: article.severity, status: article.status,
-        updatedAt: article.updatedAt.toISOString(), updatedBy: article.updatedBy, needsReview: due, views: article.views,
+        categoryId: article.categoryId, systemId: article.systemId, severity: article.severity, status: article.status, ready: article.readyAt !== null,
+        updatedAt: article.updatedAt.toISOString(), updatedBy: article.updatedBy, reviewDue: article.reviewDue, needsReview: due, views: article.views,
       })),
     };
+  }
+
+  /** How much waits for somebody, and the company's clock for every date of the module. */
+  @Get('pending')
+  @Permission('kb.write')
+  async pending(@Session() session: CurrentSession): Promise<PendingCounts> {
+    const publishes = session.permissions.includes('kb.publish');
+    const day = await today(this.db, session.orgId);
+    const count = (what: Pending) => sql<number>`(count(*) filter (where ${waits(what, day)}))::int`;
+    const [row] = await this.db
+      .select({ ready: count('ready'), drafts: count('drafts'), review: count('review'), unhelpful: count('unhelpful') })
+      .from(articles)
+      .where(visible(session));
+    return { ...row!, ...(!publishes && { review: 0, unhelpful: 0 }), publishes };
+  }
+
+  @Get('config')
+  @Permission('kb.read')
+  async config(@Session() session: CurrentSession) {
+    return { zone: await zoneOf(this.db, session.orgId) };
   }
 
   @Get('articles/:id')
   @Permission('kb.read')
   async read(@Param('id', ParseUUIDPipe) id: string, @Session() session: CurrentSession): Promise<Article> {
-    const [row] = await this.db.select({ article: articles, needsReview: needsReview() }).from(articles).where(and(eq(articles.id, id), visible(session)));
+    const [row] = await this.db
+      .select({ article: articles, needsReview: needsReview(await today(this.db, session.orgId)), complaints })
+      .from(articles)
+      .where(and(eq(articles.id, id), visible(session)));
     if (!row) throw notFound();
     const attached = await this.db
       .select({ fileId: files.id, name: articleFiles.name, mime: files.mime, size: files.size, attached: articleFiles.attached })
@@ -146,13 +192,14 @@ class ArticlesController {
     const a = row.article;
     return {
       id: a.id, title: a.title, problem: a.problem, solution: a.solution, notes: a.notes, tags: a.tags, categoryId: a.categoryId,
-      systemId: a.systemId, severity: a.severity, status: a.status, reviewMonths: a.reviewMonths, author: a.author, updatedBy: a.updatedBy,
+      systemId: a.systemId, severity: a.severity, status: a.status, ready: a.readyAt !== null, reviewMonths: a.reviewMonths, author: a.author, updatedBy: a.updatedBy,
       createdAt: a.createdAt.toISOString(), updatedAt: a.updatedAt.toISOString(), version: a.version, reviewedOn: a.reviewedOn,
       reviewDue: a.reviewDue, needsReview: row.needsReview, views: a.views, files: attached,
       useful: {
         yes: votes.filter((vote) => vote.useful).length,
         no: votes.filter((vote) => !vote.useful).length,
         mine: votes.find((vote) => vote.userId === session.userId)?.useful ?? null,
+        complaints: row.complaints,
       },
     };
   }
@@ -163,10 +210,11 @@ class ArticlesController {
     this.mayUse(session, input.status);
     const id = await this.failing(session, requestId, 'kb.article.create_failed', input.title, () => this.db.transaction(async (tx) => {
       await this.checkTerms(tx, session.orgId, input);
-      const { files: attached, ...values } = input;
+      const { files: attached, ready, ...values } = input;
       const [created] = await tx.insert(articles).values({
         ...values, ...searchColumns(input), orgId: session.orgId, author: session.email, updatedBy: session.email,
-        reviewDue: input.reviewMonths ? addMonths(today(), input.reviewMonths) : null,
+        readyAt: ready && input.status === 'draft' ? new Date() : null,
+        reviewDue: input.reviewMonths ? addMonths(await today(tx, session.orgId), input.reviewMonths) : null,
       }).returning({ id: articles.id });
       await setFiles(tx, session.orgId, created!.id, attached, [input.problem, input.solution, input.notes]);
       return created!.id;
@@ -193,18 +241,43 @@ class ArticlesController {
       await this.checkTerms(tx, session.orgId, input);
       await keepVersion(tx, current);
       // Parsing again leaves out `version` and `overwrite`, which are not columns.
-      const { files: attached, ...values } = articleSchema.parse(input);
+      const { files: attached, ready, ...values } = articleSchema.parse(input);
       // The due date moves only when the interval changes; "reviewed" is a separate action.
       const reviewDue = input.reviewMonths === current.reviewMonths ? current.reviewDue
-        : input.reviewMonths ? addMonths(current.reviewedOn ?? today(), input.reviewMonths) : null;
+        : input.reviewMonths ? addMonths(current.reviewedOn ?? await today(tx, session.orgId), input.reviewMonths) : null;
       await tx.update(articles).set({
-        ...values, ...searchColumns(input), reviewDue, version: current.version + 1, updatedBy: session.email, updatedAt: new Date(),
+        ...values, ...searchColumns(input), reviewDue, readyAt: ready && input.status === 'draft' ? current.readyAt ?? new Date() : null, version: current.version + 1, updatedBy: session.email, updatedAt: new Date(),
       }).where(eq(articles.id, id));
       await setFiles(tx, session.orgId, id, attached, [input.problem, input.solution, input.notes]);
       return current.version + 1;
     }));
     await this.record(session, requestId, 'kb.article.updated', id, { title: input.title, status: input.status, overwrite: input.overwrite === true });
     return { id, version };
+  }
+
+  /** Publishes a draft, asks for it, or takes an article away from the readers. Its text stays as it is. */
+  @Post('articles/:id/state')
+  @Permission('kb.write')
+  async state(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new Validate(stateSchema)) { to, version }: StateChange,
+    @Session() session: CurrentSession,
+    @RequestId() requestId: string,
+  ) {
+    const status = to === 'published' ? 'published' : 'draft';
+    this.mayUse(session, status);
+    const action = await this.db.transaction(async (tx) => {
+      const current = await this.lock(tx, session, id);
+      this.mayUse(session, current.status);
+      if (current.status === 'template') throw new BadRequestException({ error: 'is_template' });
+      // What is published is what was read, not something saved a moment ago.
+      if (current.version !== version) throw new ConflictException({ error: 'edit_conflict', updatedBy: current.updatedBy, version: current.version });
+      // The number goes up so that an editor open elsewhere does not undo this; the text did not change, so no earlier version is kept.
+      await tx.update(articles).set({ ...CLAIMED, status, readyAt: to === 'ready' ? current.readyAt ?? new Date() : null, version: current.version + 1 }).where(eq(articles.id, id));
+      return to === 'published' ? 'kb.article.published' : current.status === 'published' ? 'kb.article.unpublished' : to === 'ready' ? 'kb.article.ready' : 'kb.article.kept_as_draft';
+    });
+    await this.record(session, requestId, action, id);
+    return { ok: true };
   }
 
   @Delete('articles/:id')
@@ -229,6 +302,15 @@ class ArticlesController {
       .where(and(eq(versions.articleId, id), eq(versions.orgId, session.orgId)))
       .orderBy(desc(versions.version));
     return rows.map((row) => ({ version: row.version, title: row.snapshot.title, savedBy: row.savedBy, savedAt: row.savedAt.toISOString() }));
+  }
+
+  @Get('articles/:id/versions/:version')
+  @Permission('kb.write')
+  async oldVersion(@Param('id', ParseUUIDPipe) id: string, @Param('version', ParseIntPipe) version: number, @Session() session: CurrentSession): Promise<OldVersion> {
+    const [row] = await this.db.select().from(versions).where(and(eq(versions.articleId, id), eq(versions.version, version), eq(versions.orgId, session.orgId)));
+    if (!row) throw notFound();
+    const { title, problem, solution, notes } = row.snapshot;
+    return { version, title, problem, solution, notes, savedBy: row.savedBy, savedAt: row.savedAt.toISOString() };
   }
 
   @Post('articles/:id/versions/:version/restore')
@@ -266,10 +348,13 @@ class ArticlesController {
   async reviewed(@Param('id', ParseUUIDPipe) id: string, @Session() session: CurrentSession, @RequestId() requestId: string) {
     await this.db.transaction(async (tx) => {
       const current = await this.lock(tx, session, id);
+      const day = await today(tx, session.orgId);
       await tx.update(articles).set({
-        ...CLAIMED, reviewedOn: today(), reviewNotified: false,
-        reviewDue: current.reviewMonths ? addMonths(today(), current.reviewMonths) : null,
+        ...CLAIMED, reviewedOn: day, reviewNotified: false,
+        reviewDue: current.reviewMonths ? addMonths(day, current.reviewMonths) : null,
       }).where(eq(articles.id, id));
+      // Whoever reviews it has seen what the readers said; the opinions stay counted.
+      await tx.update(feedback).set({ votedAt: null }).where(and(eq(feedback.articleId, id), not(feedback.useful)));
     });
     await this.record(session, requestId, 'kb.article.reviewed', id);
     return { ok: true };
@@ -293,8 +378,8 @@ class ArticlesController {
     if (!article) throw notFound();
     await this.db
       .insert(feedback)
-      .values({ articleId: id, userId: session.userId, orgId: session.orgId, useful: input.useful })
-      .onConflictDoUpdate({ target: [feedback.articleId, feedback.userId], set: { useful: input.useful } });
+      .values({ articleId: id, userId: session.userId, orgId: session.orgId, useful: input.useful, votedAt: new Date() })
+      .onConflictDoUpdate({ target: [feedback.articleId, feedback.userId], set: { useful: input.useful, votedAt: new Date() } });
     return { ok: true };
   }
 
@@ -378,12 +463,23 @@ class TermsController {
 
   @Get()
   @Permission('kb.read')
-  list(@Session() session: CurrentSession) {
-    return this.db
-      .select({ id: terms.id, kind: terms.kind, name: terms.name, parentId: terms.parentId })
-      .from(terms)
-      .where(eq(terms.orgId, session.orgId))
-      .orderBy(asc(sql`lower(${terms.name})`));
+  async list(@Session() session: CurrentSession): Promise<Term[]> {
+    const [rows, uses] = await Promise.all([
+      this.db
+        .select({ id: terms.id, kind: terms.kind, name: terms.name, parentId: terms.parentId })
+        .from(terms)
+        .where(eq(terms.orgId, session.orgId))
+        .orderBy(asc(sql`lower(${terms.name})`)),
+      this.db
+        .select({ categoryId: articles.categoryId, systemId: articles.systemId, count: sql<number>`count(*)::int` })
+        .from(articles)
+        .where(and(visible(session), ne(articles.status, 'template')))
+        .groupBy(articles.categoryId, articles.systemId),
+    ]);
+    return rows.map((term) => ({
+      ...term,
+      articles: uses.filter((use) => (term.kind === 'category' ? use.categoryId : use.systemId) === term.id).reduce((sum, use) => sum + use.count, 0),
+    }));
   }
 
   @Post()
@@ -454,7 +550,7 @@ class FilesController {
   }
 
   /** What the company's files take and what it may take; an administrator can change the limit. */
-  private async quota(orgId: string) {
+  private async quota(orgId: string): Promise<Quota> {
     const [[used], [row]] = await Promise.all([
       this.db.select({ bytes: sql<number>`coalesce(sum(${files.size}), 0)::float8` }).from(files).where(eq(files.orgId, orgId)),
       this.db.select({ value: settings.value }).from(settings).where(and(eq(settings.orgId, orgId), eq(settings.key, 'kb.quotaMb'))),
@@ -482,14 +578,18 @@ class FilesController {
 
   @Get()
   @Permission('kb.write')
-  async library(@Session() session: CurrentSession, @Query('q') query?: string): Promise<LibraryFile[]> {
-    const search = text(query).toLowerCase();
+  async library(@Session() session: CurrentSession, @Query() query: { q?: string; page?: string }): Promise<Library> {
+    const search = text(query.q).toLowerCase();
+    const page = Math.max(0, Number.parseInt(query.page ?? '', 10) || 0);
+    const found = and(eq(files.orgId, session.orgId), search ? sql`position(${search} in lower(${files.name})) > 0` : undefined);
+    const [count] = await this.db.select({ total: sql<number>`count(*)::int` }).from(files).where(found);
     const rows = await this.db
       .select({ id: files.id, name: files.name, mime: files.mime, size: files.size, uploadedBy: files.uploadedBy, uploadedAt: files.uploadedAt, inHistory })
       .from(files)
-      .where(and(eq(files.orgId, session.orgId), search ? sql`position(${search} in lower(${files.name})) > 0` : undefined))
-      .orderBy(desc(files.uploadedAt))
-      .limit(100);
+      .where(found)
+      .orderBy(desc(files.uploadedAt), asc(files.id))
+      .limit(LIBRARY_PAGE_SIZE)
+      .offset(page * LIBRARY_PAGE_SIZE);
     const uses = rows.length
       ? await this.db
         .select({ fileId: articleFiles.fileId, id: articles.id, title: articles.title })
@@ -497,11 +597,14 @@ class FilesController {
         .innerJoin(articles, eq(articles.id, articleFiles.articleId))
         .where(inArray(articleFiles.fileId, rows.map((row) => row.id)))
       : [];
-    return rows.map((row) => ({
-      ...row,
-      uploadedAt: row.uploadedAt.toISOString(),
-      usedBy: uses.filter((use) => use.fileId === row.id).map(({ id, title }) => ({ id, title })),
-    }));
+    return {
+      total: count!.total,
+      items: rows.map((row) => ({
+        ...row,
+        uploadedAt: row.uploadedAt.toISOString(),
+        usedBy: uses.filter((use) => use.fileId === row.id).map(({ id, title }) => ({ id, title })),
+      })),
+    };
   }
 
   @Get(':id')

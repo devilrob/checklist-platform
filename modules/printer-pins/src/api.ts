@@ -690,7 +690,10 @@ class SetupController {
   @Put('settings')
   @Permission('printers.manage')
   async saveSettings(@Body(new Validate(settingsSchema)) input: Settings, @Session() session: CurrentSession, @RequestId() requestId: string) {
+    const before = await readSettings(this.db, session.orgId);
     await writeSetting(this.db, session.orgId, SETTINGS_KEY, input);
+    // It is in everybody's row of the file, so the printers have the old one until they get a new file.
+    if (before.permissionSet !== input.permissionSet) await this.db.update(printerUsers).set({ loadedAt: null }).where(eq(printerUsers.orgId, session.orgId));
     await this.record(session, requestId, 'printer.settings.saved', 'settings', { ...input });
     return { ok: true };
   }

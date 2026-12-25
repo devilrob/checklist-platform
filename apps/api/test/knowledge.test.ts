@@ -69,6 +69,42 @@ describe('drafts and publishing', () => {
     expect((await operator.call('PUT', `/api/knowledge/articles/${draft.body.id}`, article({ status: 'draft', version: 2 }))).status).toBe(403);
     expect((await operator.call('DELETE', `/api/knowledge/articles/${draft.body.id}`)).status).toBe(403);
   });
+
+  it('takes an article from its writer to who publishes, and says what is left', async () => {
+    const pending = async (who: Client) => (await who.call('GET', '/api/knowledge/pending')).body as Record<string, number | boolean>;
+    const state = (who: Client, id: string, to: string, version: number) => who.call('POST', `/api/knowledge/articles/${id}/state`, { to, version });
+    const before = await pending(admin);
+    const id = (await operator.call('POST', '/api/knowledge/articles', article({ title: 'Badge reader', status: 'draft' }))).body.id as string;
+    expect(await pending(operator)).toMatchObject({ drafts: Number(before.drafts) + 1, ready: before.ready, publishes: false });
+    expect(await found(operator, 'pending=drafts')).toContain('Badge reader');
+
+    expect((await state(operator, id, 'published', 1)).status).toBe(403);
+    expect((await state(operator, id, 'ready', 1)).status).toBe(201);
+    expect(await found(admin, 'pending=ready')).toEqual(['Badge reader']);
+    expect(await found(admin, 'pending=drafts')).not.toContain('Badge reader');
+    expect((await pending(admin)).ready).toBe(Number(before.ready) + 1);
+    expect((await viewer.call('GET', '/api/knowledge/pending')).status).toBe(403);
+    // Who only reads cannot learn about drafts through the filter either.
+    expect(await found(viewer, 'pending=ready')).not.toContain('Badge reader');
+
+    // It is published as it was read, not as somebody saved it a moment ago.
+    await operator.call('PUT', `/api/knowledge/articles/${id}`, article({ title: 'Badge reader', solution: 'Changed.', status: 'draft', ready: true, version: 2 }));
+    expect((await state(admin, id, 'published', 2)).body.error).toBe('edit_conflict');
+    expect((await state(admin, id, 'published', 3)).status).toBe(201);
+    expect((await viewer.call('GET', `/api/knowledge/articles/${id}`)).body).toMatchObject({ status: 'published', ready: false, solution: 'Changed.', updatedBy: 'operator@example.com' });
+    // Publishing changes no text, so it leaves no version; the operator can no longer touch it.
+    expect((await admin.call('GET', `/api/knowledge/articles/${id}/versions`)).body).toHaveLength(1);
+    expect((await state(operator, id, 'draft', 4)).status).toBe(403);
+
+    expect((await state(admin, id, 'draft', 4)).status).toBe(201);
+    expect((await viewer.call('GET', `/api/knowledge/articles/${id}`)).status).toBe(404);
+    // An editor that was open while it was published does not undo it.
+    expect((await admin.call('PUT', `/api/knowledge/articles/${id}`, article({ version: 4 }))).body.error).toBe('edit_conflict');
+    const template = await create({ title: 'Outage template', status: 'template' });
+    expect((await state(admin, template, 'published', 1)).body.error).toBe('is_template');
+    const events = await sql<{ action: string }>('select action from audit_events where target = $1 order by id', [id]);
+    expect(events.map((event) => event.action)).toEqual(['kb.article.created', 'kb.article.ready', 'kb.article.updated', 'kb.article.published', 'kb.article.unpublished']);
+  });
 });
 
 describe('search and filters', () => {
@@ -80,6 +116,9 @@ describe('search and filters', () => {
     expect(await found(admin, 'q=impresion+servicio')).toEqual(['Impresión en recepción']);
     expect(await found(admin, 'q=certificte')).toEqual(['VPN fails at home']);
     expect(await found(admin, 'q=certificate+impresion')).toEqual([]);
+    // The line that says what it is about has the words without their marks.
+    await create({ title: 'Marks', problem: 'It is **stuck**.', solution: '| Code | Meaning |\n|---|:---:|\n| 1 | Paper |', tags: [] });
+    expect((await admin.call('GET', '/api/knowledge/articles?q=marks')).body.items[0].snippet).toBe('It is stuck. Code Meaning 1 Paper');
     // Pattern characters are searched as typed.
     expect(await found(admin, 'q=%25')).toEqual([]);
     expect(await found(admin, 'severity=Critical')).toEqual(['VPN fails at home']);
@@ -94,7 +133,21 @@ describe('search and filters', () => {
     expect((await admin.call('POST', '/api/knowledge/terms', { kind: 'category', name: 'Deeper', parentId: printers })).status).toBe(400);
     await create({ title: 'Paper jam', categoryId: printers });
     expect(await found(admin, `category=${hardware}`)).toEqual(['Paper jam']);
+    // The count is of what each person can see.
+    await create({ title: 'Paper jam draft', categoryId: printers, status: 'draft' });
+    const uses = async (who: Client) => ((await who.call('GET', '/api/knowledge/terms')).body as { id: string; articles: number }[]).find((term) => term.id === printers)!.articles;
+    expect([await uses(admin), await uses(viewer)]).toEqual([2, 1]);
     expect((await admin.call('POST', '/api/knowledge/articles', article({ systemId: hardware }))).body.error).toBe('unknown_system');
+  });
+});
+
+describe('templates', () => {
+  it('are all offered to start an article, and page by page in the library', async () => {
+    await sql(`insert into kb_articles (org_id, title, status, author, updated_by, search_title, search_text)
+      select $1, 'Many ' || n, 'template', 'admin@example.com', 'admin@example.com', 'many ' || n, 'many ' || n from generate_series(1, 25) n`, [orgId]);
+    const read = async (query: string) => { const { items, total } = (await admin.call('GET', `/api/knowledge/articles?status=template&q=many${query}`)).body as { items: unknown[]; total: number }; return [items.length, total]; };
+    expect([await read('&all=1'), await read(''), await read('&page=1')]).toEqual([[25, 25], [20, 25], [5, 25]]);
+    await sql("delete from kb_articles where title like 'Many %'");
   });
 });
 
@@ -108,6 +161,10 @@ describe('versions and trash', () => {
 
     const history = (await admin.call('GET', `/api/knowledge/articles/${id}/versions`)).body as { version: number; title: string }[];
     expect(history.map((row) => row.title)).toEqual(['Second title', 'First title']);
+    // It can be read before going back to it.
+    expect((await admin.call('GET', `/api/knowledge/articles/${id}/versions/1`)).body).toMatchObject({ title: 'First title', problem: 'The queue is stuck.', savedBy: 'admin@example.com' });
+    expect((await viewer.call('GET', `/api/knowledge/articles/${id}/versions/1`)).status).toBe(403);
+    expect((await admin.call('GET', `/api/knowledge/articles/${id}/versions/9`)).status).toBe(404);
     await admin.call('POST', `/api/knowledge/articles/${id}/versions/1/restore`);
     expect((await admin.call('GET', `/api/knowledge/articles/${id}`)).body).toMatchObject({ title: 'First title', version: 4 });
   });
@@ -158,7 +215,7 @@ describe('files', () => {
     expect(download.headers['content-disposition']).toContain('attachment');
     expect(download.headers['x-content-type-options']).toBe('nosniff');
     expect((await admin.call('DELETE', url)).body.error).toBe('in_use');
-    expect((await admin.call('GET', '/api/knowledge/files?q=trace')).body[0].usedBy).toEqual([{ id, title: 'With a log' }]);
+    expect((await admin.call('GET', '/api/knowledge/files?q=trace')).body.items[0].usedBy).toEqual([{ id, title: 'With a log' }]);
   });
 
   it('counts a file shown inside the text, and cleans up only what nothing uses', async () => {
@@ -178,8 +235,18 @@ describe('files', () => {
     expect(left).not.toContain(unused);
 
     // Nobody can delete it by hand either, or restoring that version would break.
-    expect((await admin.call('GET', '/api/knowledge/files?q=inline')).body[0]).toMatchObject({ usedBy: [], inHistory: true });
+    expect((await admin.call('GET', '/api/knowledge/files?q=inline')).body.items[0]).toMatchObject({ usedBy: [], inHistory: true });
     expect((await admin.call('DELETE', `/api/knowledge/files/${image}`)).body.error).toBe('in_use');
+  });
+
+  it('says how many files there are and gives them page by page', async () => {
+    await sql(`insert into kb_files (org_id, sha256, name, mime, size, content, uploaded_by)
+      select $1, 'paged' || n, 'paged ' || n || '.txt', 'text/plain', 1, 'x', 'admin@example.com' from generate_series(1, 60) n`, [orgId]);
+    const read = async (page: number) => (await admin.call('GET', `/api/knowledge/files?q=paged&page=${page}`)).body as { total: number; items: { id: string }[] };
+    const pages = [await read(0), await read(1), await read(2)];
+    expect(pages.map((page) => [page.total, page.items.length])).toEqual([[60, 50], [60, 10], [60, 0]]);
+    expect(new Set(pages.flatMap((page) => page.items.map((item) => item.id))).size).toBe(60);
+    await sql("delete from kb_files where sha256 like 'paged%'");
   });
 
   it('cleans up only the files of the company it runs for', async () => {
@@ -212,6 +279,50 @@ describe('review and feedback', () => {
     expect((await operator.call('POST', `/api/knowledge/articles/${id}/reviewed`)).status).toBe(403);
     await admin.call('POST', `/api/knowledge/articles/${id}/reviewed`);
     expect((await admin.call('GET', `/api/knowledge/articles/${id}`)).body.needsReview).toBe(false);
+  });
+
+  it('takes to who publishes what did not help, until it is corrected or reviewed', async () => {
+    const id = await create({ title: 'Old steps' });
+    const waiting = () => found(admin, 'pending=unhelpful');
+    const vote = (useful: boolean) => viewer.call('PUT', `/api/knowledge/articles/${id}/feedback`, { useful });
+    await vote(true);
+    expect(await waiting()).toEqual([]);
+    await vote(false);
+    expect(await waiting()).toEqual(['Old steps']);
+    expect((await admin.call('GET', '/api/knowledge/pending')).body.unhelpful).toBe(1);
+    // It is not for an operator to solve, because they cannot change what is published.
+    expect((await operator.call('GET', '/api/knowledge/pending')).body.unhelpful).toBe(0);
+
+    await admin.call('PUT', `/api/knowledge/articles/${id}`, article({ title: 'Old steps', solution: 'New steps.', version: 1 }));
+    expect(await waiting()).toEqual([]);
+    await vote(false);
+    expect((await admin.call('GET', `/api/knowledge/articles/${id}`)).body.useful).toMatchObject({ no: 1, complaints: 1 });
+    await admin.call('POST', `/api/knowledge/articles/${id}/reviewed`);
+    expect((await admin.call('GET', `/api/knowledge/articles/${id}`)).body.useful).toMatchObject({ no: 1, complaints: 0 });
+    expect(await waiting()).toEqual([]);
+  });
+
+  it("follows the company's day and language, and who publishes through a group gets the email", async () => {
+    const lead = await platform.account(admin, 'operator', 'lead@example.com');
+    expect((await lead.call('GET', '/api/knowledge/config')).body).toEqual({ zone: 'UTC' });
+    const [group] = await sql<{ id: string }>("insert into groups (org_id, name) values ($1, 'Publishers') returning id", [orgId]);
+    await sql("insert into group_permissions (group_id, permission) values ($1, 'kb.publish')", [group!.id]);
+    await sql("insert into group_members (group_id, user_id) select $1, id from users where email = 'lead@example.com'", [group!.id]);
+    const id = await create({ title: 'Of the lead' });
+    // The furthest zones are never on the same day.
+    const dayIn = (timeZone: string) => new Date().toLocaleDateString('sv-SE', { timeZone });
+    await sql("update kb_articles set review_due = $2, updated_by = 'lead@example.com' where id = $1", [id, dayIn('Pacific/Kiritimati')]);
+    const sent: { to: string; subject: string }[] = [];
+    const run = async (zone: string) => {
+      await sql("update organizations set timezone = $2, locale = 'es' where id = $1", [orgId, zone]);
+      await daily.run({ db: database.db, orgId, sendMail: async (message) => sent.push(message) > 0 });
+    };
+    await run('Pacific/Pago_Pago');
+    expect(sent).toEqual([]);
+    await run('Pacific/Kiritimati');
+    expect(sent).toEqual([expect.objectContaining({ to: 'lead@example.com', subject: 'Artículos de la base de conocimiento por revisar' })]);
+    await sql("update organizations set timezone = 'UTC', locale = 'en' where id = $1", [orgId]);
+    await admin.call('DELETE', `/api/knowledge/articles/${id}`);
   });
 
   it('counts views and one opinion per reader', async () => {

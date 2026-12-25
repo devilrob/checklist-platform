@@ -20,7 +20,7 @@ A PIN is of use when two things are done: the printers know it, and the person k
 ## How it is kept
 
 `loaded_at` and `told_at` say when the printers and the person got what is current, in whatever way. A new PIN empties both. A change
-of name, address or domain empties `loaded_at`, because it is in the file. `last_exported_at` and `last_emailed_at` stay as the record
+of name, address or domain empties `loaded_at`, because it is in the file; a change of the HP permission set empties everybody's. `last_exported_at` and `last_emailed_at` stay as the record
 of what this application did. People brought from V7 start from those two dates.
 
 ## Faults found while reading it

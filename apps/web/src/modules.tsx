@@ -1,7 +1,7 @@
 import { help as checklistHelp, manifest as checklist, pages as checklistPages, steps as checklistSteps, texts as checklistTexts, widgets as checklistWidgets } from '@modules/checklist/web';
 import { help as inspectionsHelp, manifest as inspections, pages as inspectionsPages, steps as inspectionsSteps, texts as inspectionsTexts, widgets as inspectionsWidgets } from '@modules/inspections/web';
 import { help as inventoryHelp, manifest as inventory, pages as inventoryPages, texts as inventoryTexts, widgets as inventoryWidgets } from '@modules/inventory/web';
-import { help as knowledgeBaseHelp, manifest as knowledgeBase, pages as knowledgeBasePages, texts as knowledgeBaseTexts } from '@modules/knowledge-base/web';
+import { help as knowledgeBaseHelp, manifest as knowledgeBase, pages as knowledgeBasePages, texts as knowledgeBaseTexts, widgets as knowledgeBaseWidgets } from '@modules/knowledge-base/web';
 import { help as networkWatchHelp, manifest as networkWatch, pages as networkWatchPages, steps as networkWatchSteps, texts as networkWatchTexts, widgets as networkWatchWidgets } from '@modules/network-watch/web';
 import { help as provisioningHelp, manifest as provisioning, pages as provisioningPages, texts as provisioningTexts, widgets as provisioningWidgets } from '@modules/provisioning/web';
 import { help as notificationsHelp, manifest as notifications, pages as notificationsPages, texts as notificationsTexts, widgets as notificationsWidgets } from '@modules/notifications/web';
@@ -29,6 +29,7 @@ export const webModules: WebModule[] = [
     help: knowledgeBaseHelp,
     texts: knowledgeBaseTexts,
     pages: knowledgeBasePages,
+    widgets: knowledgeBaseWidgets,
   },
   {
     manifest: printerPins,

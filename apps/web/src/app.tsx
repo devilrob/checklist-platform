@@ -30,7 +30,7 @@ function Home({ me }: { me: Me }) {
     <Page title={t('home.welcome', { name: me.displayName })}>
       <FirstSteps me={me} />
       <section aria-label={t('home.summary')} className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {webModules.filter((module) => me.modules.includes(module.manifest.id)).flatMap((module) => (module.widgets ?? []).filter((widget) => me.permissions.includes(widget.permission)).map((widget) => <div key={`${module.manifest.id}-${widget.permission}`} className="flex *:flex-1">{widget.render()}</div>))}
+        {webModules.filter((module) => me.modules.includes(module.manifest.id)).flatMap((module) => (module.widgets ?? []).filter((widget) => me.permissions.includes(widget.permission)).map((widget) => <div key={`${module.manifest.id}-${widget.permission}`} className="flex empty:hidden *:flex-1">{widget.render()}</div>))}
       </section>
     </Page>
   );

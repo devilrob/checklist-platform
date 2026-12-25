@@ -40,9 +40,11 @@ test('first setup, sign in and the knowledge base', async ({ page }) => {
   await page.getByLabel('Problem', { exact: true }).fill('<b>Stuck</b> queue.');
   await page.getByLabel('Solution', { exact: true }).fill('Hold the **power** button.');
   const picture = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  await expect(page.getByRole('complementary', { name: 'How it will be read' }).locator('strong', { hasText: 'power' })).toBeVisible();
   await page.getByLabel('Upload a file').setInputFiles({ name: 'step.png', mimeType: 'image/png', buffer: picture });
   await expect(page.getByLabel('Name on this article')).toHaveValue('step.png');
-  await page.getByRole('button', { name: 'Publish' }).click();
+  await expect(page.getByRole('button', { name: /^Everybody/ })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Reset a printer' })).toBeVisible();
   // Typed markup is shown as text; Markdown is rendered.
   await expect(page.getByText('<b>Stuck</b> queue.')).toBeVisible();
@@ -54,8 +56,37 @@ test('first setup, sign in and the knowledge base', async ({ page }) => {
   await page.getByRole('link', { name: 'Edit' }).click();
   await page.getByLabel('Title').fill('Restart a printer');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText('Version 1 · Reset a printer')).toBeVisible();
+  const earlier = page.getByRole('listitem').filter({ hasText: 'Version 1 · Reset a printer' });
+  await earlier.getByRole('button', { name: 'Read' }).click();
+  await expect(earlier.getByText('Hold the power button.')).toBeVisible();
+  // Somebody it did not help takes it to Pending, until it is looked at.
+  await page.getByRole('group', { name: 'Did it help?' }).getByRole('button', { name: /^No/ }).click();
+  await page.getByRole('link', { name: 'Pending', exact: true }).click();
+  await expect(page.getByRole('button', { name: /Did not help.*1 article/ })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('link', { name: 'Restart a printer' }).click();
+  await page.getByRole('button', { name: 'It is still right' }).click();
+  await expect(page.getByRole('region', { name: 'What is left to do' })).toHaveCount(0);
+
+  // Taken away from the readers it is a draft, and publishing it is one button.
+  await page.getByRole('button', { name: 'Take away from readers' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Take away from readers' }).click();
+  await page.getByRole('region', { name: 'What is left to do' }).getByRole('button', { name: 'Publish' }).click();
+  await expect(page.getByText('Everybody with access to the Knowledge Base')).toBeVisible();
+  // A category is made in Settings and becomes a button of the library once an article has it.
   await page.getByRole('link', { name: 'All articles' }).click();
+  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByLabel('New category').fill('Hardware');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByText('Hardware · 0 articles')).toBeVisible();
+  await page.getByRole('button', { name: 'Files', exact: true }).click();
+  await expect(page.getByText(/MB used of 2,048 MB/)).toBeVisible();
+  await page.getByRole('link', { name: 'Restart a printer' }).click();
+  await page.getByRole('link', { name: 'Edit' }).click();
+  await page.getByLabel('Category').selectOption({ label: 'Hardware' });
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('link', { name: 'All articles' }).click();
+  await page.getByRole('button', { name: 'Hardware (1)' }).click();
+  await expect(page).toHaveURL(/category=/);
   // Typed key by key: the filter lives in the address and must keep every letter.
   await page.getByLabel('Search').pressSequentially('powr');
   await expect(page).toHaveURL(/q=powr/);
