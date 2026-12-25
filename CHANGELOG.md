@@ -3,6 +3,23 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.27
+
+Knowledge Base is easier to follow, with the same look as the other modules.
+
+- **Library.** Write what happens in one search box. The categories are buttons that say how many articles they have.
+- **An article** says in a yellow box what is left to do, with the button that does it. Its details are beside the text, and an earlier version can be read before going back to it.
+- **New article in three steps.** What it is about, how it is solved, and who sees it. It is drawn beside while you write it.
+- **Pending.** Drafts, and the ones that are ready to be published. Who publishes also has the articles that are due for review, and those that did not help a reader.
+- **Settings.** Categories, systems, templates, files with the space they take, and the trash.
+- **Home** shows how many articles wait for somebody.
+- **Fixed.** Saving a published article as a draft or as a template took it away from the readers without saying so: now it is a button of its own that asks first. An article could be saved without a file that was still uploading. A template replaced what was written without asking. Deleting a category did not say that the ones inside it were deleted too. Dates follow the company's clock. Review emails also reach who publishes through a group, in the company's language.
+- **Fixed in Printer PINs.** After changing the HP permission set in Settings, everybody is asked to be loaded in the printers again.
+
+Articles, files, categories and earlier versions stay as they were. What readers answered before updating does not count as pending.
+
+Careful: if you changed the HP permission set with 8.0.0-rc.26, that change is not noticed afterwards. Choose everybody in *People* and download the file for HP once.
+
 ## 8.0.0-rc.26
 
 Printer PINs is easier to follow, with the same look as the other modules.
