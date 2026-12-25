@@ -11,7 +11,7 @@ import { DEFAULT_TEMPLATES } from './defaults.js';
 import { statusLink } from './job.js';
 import { manifest } from './manifest.js';
 import {
-  CONTENT_VARIABLES, type EmailRow, FINISHED, INITIAL_STATUS, type IncidentDetail, type IncidentInput, type IncidentList, incidentSchema, type IncidentRow, type IncidentType, isLive, MAIL_PROBLEM_DAYS,
+  CONTENT_VARIABLES, type EmailRow, FINISHED, INITIAL_STATUS, type IncidentDetail, type IncidentInput, type IncidentList, incidentSchema, type IncidentType, isLive, MAIL_PROBLEM_DAYS,
   type NowRow, PAGE_SIZE, type PreviewInput, previewSchema, SETTINGS_KEY, type Settings, settingsSchema, SPECS, statusRefusal, type Template, type TemplateInput, templateSchema, TYPES, type UpdateInput, type UpdateRow,
   updateSchema, variablesOf,
 } from './model.js';
@@ -553,7 +553,7 @@ class NotificationsController {
     const [{ total } = { total: 0 }] = await this.db.select({ total: sql<number>`count(*)::int` }).from(incidents).where(where);
     const rows = await this.db.select().from(incidents).where(where)
       .orderBy(sql`case when ${open} then 0 else 1 end`, desc(incidents.createdAt)).limit(PAGE_SIZE).offset((current - 1) * PAGE_SIZE);
-    const items: IncidentRow[] = await this.withAttention(session.orgId, rows);
+    const items = await this.withAttention(session.orgId, rows);
     return { items, total, page: current, pageSize: PAGE_SIZE };
   }
 

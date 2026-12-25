@@ -142,11 +142,12 @@ export function Table({ headings, children }: { headings: string[]; children: Re
   );
 }
 
-export function Confirm(props: { trigger: string; title: string; confirm: string; cancel: string; onConfirm: () => void }) {
+/** Asks once before doing it. `main` is for what a screen is there to do, such as sending; without it the answer is drawn as a danger. */
+export function Confirm(props: { trigger: string; title: string; confirm: string; cancel: string; main?: boolean; disabled?: boolean; busy?: boolean; onConfirm: () => void }) {
   return (
     <Dialog.Root>
       <Dialog.Trigger asChild>
-        <Button variant="secondary">{props.trigger}</Button>
+        <Button variant={props.main ? 'primary' : 'secondary'} disabled={props.disabled} busy={props.busy}>{props.trigger}</Button>
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 bg-black/50" />
@@ -154,7 +155,7 @@ export function Confirm(props: { trigger: string; title: string; confirm: string
           <Dialog.Title className="font-semibold">{props.title}</Dialog.Title>
           <div className="flex justify-end gap-2">
             <Dialog.Close asChild><Button variant="secondary">{props.cancel}</Button></Dialog.Close>
-            <Dialog.Close asChild><Button variant="danger" onClick={props.onConfirm}>{props.confirm}</Button></Dialog.Close>
+            <Dialog.Close asChild><Button variant={props.main ? 'primary' : 'danger'} onClick={props.onConfirm}>{props.confirm}</Button></Dialog.Close>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

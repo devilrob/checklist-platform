@@ -191,7 +191,7 @@ export interface NowRow extends IncidentRow {
   lastNews: string;
 }
 export interface IncidentList {
-  items: IncidentRow[];
+  items: NowRow[];
   total: number;
   page: number;
   pageSize: number;

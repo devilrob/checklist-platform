@@ -12,7 +12,8 @@ inspections and Network status, with the same look in the whole application.
   outage nobody has said anything about for a day.
 - **New notice** goes in three steps: what kind, what is happening, who receives it and when. The email is drawn beside it while it
   is typed. What is missing is named, and sending asks once, saying to whom. What was typed stays when going to another screen.
-- **History** has every notice, with quick buttons and search. One opens on its own page, the same as in Now.
+- **History** has every notice, with quick buttons and search. One opens beside the list to be read, and from there on a page of
+  its own to work on it, the same as in Now.
 - **Templates**: a new one starts from the default of its kind, never from a blank page, and is drawn beside with sample data.
 - **Settings**: recipients, public address and how long notices are kept. A wrong address is named.
 
