@@ -5,7 +5,7 @@ const admin = { email: 'admin@example.com', password: 'A-long-Test-Pass-9!' };
 const temporary = 'Another-Long-Pass-7!';
 const chosen = 'Third-Long-Pass-5!';
 
-const everyone = ['/', '/checklist', '/checklist/history', '/network', '/inspections', '/inspections/history', '/knowledge', '/help'];
+const everyone = ['/', '/checklist', '/checklist/history', '/network', '/network/closets', '/network/devices', '/network/history', '/inspections', '/inspections/history', '/knowledge', '/help'];
 const operatorOnly = ['/notifications', '/provisioning', '/provisioning/membership', '/inventory', '/inventory/notes', '/inventory/vulnerabilities', '/inventory/reports', '/inventory/sources', '/knowledge/new', '/knowledge/manage'];
 const adminOnly = ['/checklist/templates', '/checklist/settings', '/network/settings', '/inspections/closets', '/inspections/fields', '/inspections/settings',
   '/notifications/settings', '/notifications/templates', '/provisioning/settings', '/provisioning/activity', '/provisioning/health', '/provisioning/new', '/notifications/new', '/printers', '/printers/new', '/inventory/settings',

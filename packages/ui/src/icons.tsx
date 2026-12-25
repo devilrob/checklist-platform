@@ -25,6 +25,8 @@ const PATHS = {
   workstation: 'M3 4h18v12H3zM12 16v4M8 20h8',
   server: 'M4 3h16v7H4zM4 14h16v7H4zM8 6.5h.01M8 17.5h.01M12 6.5h4M12 17.5h4',
   switch: 'M3 9h18v7H3zM7 12.5h.01M11 12.5h.01M15 12.5h.01M18 12.5h.01',
+  power: 'M13 3 5 14h6l-1 7 9-12h-6z',
+  battery: 'M3 8h15v8H3zM21 11v2M7 11v2M11 11v2',
   register: 'M7 3h10v7H7zM5 14h14l2 7H3zM8 17.5h.01M12 17.5h.01M16 17.5h.01M12 10v4',
   check: 'M5 12l5 5L20 7',
   cross: 'M6 6l12 12M18 6 6 18',

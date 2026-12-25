@@ -173,14 +173,21 @@ describe('power', () => {
     const of = (name: string) => power.devices.find((item: { name: string }) => item.name === name);
     expect(power).toMatchObject({ status: 'critical', unrecognized: 1 });
     expect(of('idf-04pdu-01')).toMatchObject({ status: 'warning', location: 'IDF04', humidity: { state: 'warning', direction: 'high' } });
-    expect(of('mdf-pdu-10')).toMatchObject({ status: 'critical', location: 'MDF10', temperature: { value: 45, state: 'critical' } });
+    expect(of('mdf-pdu-10')).toMatchObject({ status: 'critical', location: 'MDF10', temperature: { value: 45, state: 'critical', limit: 40 } });
     expect(of('mdf-bat-07')).toMatchObject({ status: 'critical', batteryDead: true });
     expect(of('idf02-ups')).toMatchObject({ status: 'ok' });
     // The last value of an unreachable device says nothing.
     expect(of('idf-05pdu-01')).toMatchObject({ status: 'critical', temperature: { value: null, state: 'down' } });
     expect(of('idf-07pdu-01')).toMatchObject({ status: 'unsupported' });
-    const [today] = (await viewer.call('GET', '/api/network/overview')).body.days;
-    expect(today.maxTemperature).toBe(45);
+    const [today] = (await viewer.call('GET', '/api/network/history')).body;
+    expect(today).toMatchObject({ maxTemperature: 45 });
+    // One device, one line: what is wrong with it, and not each reading an unreachable one did not give.
+    const { attention } = (await viewer.call('GET', '/api/network/overview')).body;
+    expect(attention.map((item: { name: string }) => item.name)).toEqual(['idf-05pdu-01', 'mdf-bat-07', 'mdf-pdu-10', 'idf-04pdu-01']);
+    expect(attention.map((item: { issues: object[] }) => item.issues)).toEqual([
+      [{ what: 'down', state: 'down', value: null }], [{ what: 'battery', state: 'critical', value: 0 }],
+      [{ what: 'temperature', state: 'critical', value: 45, direction: 'high', limit: 40 }], [{ what: 'humidity', state: 'warning', value: 80, direction: 'high', limit: 70 }],
+    ]);
   });
 
   it('needs a time, an answer and at least one reading to call power good', async () => {
@@ -210,6 +217,58 @@ describe('power', () => {
     await admin.call('PUT', '/api/network/rules', { ...(await rules()), powerDeviceGroup: 'Elsewhere' });
     expect((await check()).power).toMatchObject({ status: 'unavailable', reason: 'no_power_group' });
     await admin.call('PUT', '/api/network/rules', { ...(await rules()), powerDeviceGroup: '' });
+  });
+});
+
+describe('what needs a look', () => {
+  it('says since when, and what had problems each day of the company', async () => {
+    await sql('delete from network_checks');
+    lnms.group = [];
+    await admin.call('PUT', '/api/network/rules', { ...(await rules()), excludedDeviceIds: [] });
+    const minutesAgo = async (minutes: number) => sql("update network_checks set at = now() - make_interval(mins => $1) where at > now() - interval '5 seconds'", [minutes]);
+    const overview = async () => (await viewer.call('GET', '/api/network/overview')).body;
+
+    // Wrong in every check there is: it can only be said that it was so already then.
+    lnms.devices = [sw(1, { status: false })];
+    await check();
+    await minutesAgo(60);
+    await check();
+    expect((await overview()).attention).toMatchObject([{ deviceId: '1', area: 'network', kind: 'switch', severity: 'bad', known: false }]);
+
+    await sql('delete from network_checks');
+    lnms.devices = [sw(1)];
+    await check();
+    await minutesAgo(60);
+    lnms.devices = [sw(1, { status: false })];
+    await check();
+    await minutesAgo(40);
+    // A check that could not read says nothing: the problem neither ended nor began there.
+    lnms.failing.add('/api/v0/devices');
+    await check();
+    await minutesAgo(20);
+    lnms.failing.clear();
+    await check();
+    const { attention, old } = await overview();
+    expect(old).toBe(false);
+    expect(attention).toMatchObject([{ known: true }]);
+    expect(Math.round((Date.now() - Date.parse(attention[0].since)) / 60_000)).toBe(40);
+
+    // A check of long ago is not how things are now.
+    await sql("update network_checks set at = at - interval '50 minutes'");
+    expect((await overview()).old).toBe(true);
+
+    // 03:30 UTC is still the day before in New York.
+    const [{ timezone }] = (await sql<{ timezone: string }>('select timezone from organizations')) as [{ timezone: string }];
+    await sql("update organizations set timezone = 'America/New_York'");
+    const [day] = (await sql<{ day: string }>("select to_char(now() - interval '3 days', 'YYYY-MM-DD') as day")) as [{ day: string }];
+    const before = new Date(Date.parse(`${day.day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+    await sql("update network_checks set at = $1::timestamptz + (at - (select max(at) from network_checks))", [`${day.day}T03:30:00Z`]);
+    expect((await viewer.call('GET', '/api/network/history')).body).toMatchObject([{ day: before, checks: 4, attention: 2, unavailable: 1, powerChecks: 0 }]);
+    const problems = (await viewer.call('GET', `/api/network/history/${before}`)).body;
+    expect(problems).toMatchObject([{ deviceId: '1', checks: 2, to: `${day.day}T03:30:00.000Z`, issues: [{ what: 'down' }] }]);
+    expect((await viewer.call('GET', `/api/network/history/${day.day}`)).body).toEqual([]);
+    expect((await viewer.call('GET', '/api/network/history/yesterday')).status).toBe(400);
+    await sql('update organizations set timezone = $1', [timezone]);
   });
 });
 

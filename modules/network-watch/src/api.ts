@@ -1,15 +1,16 @@
-import { BadRequestException, Body, ConflictException, Controller, Get, Inject, Module, Post, Put } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Get, Inject, Module, Param, Post, Put } from '@nestjs/common';
 import { audit, readSetting, type SecretStore, writeSetting } from '@platform/core';
 import { type CurrentSession, DB, Permission, RequestId, RequiresModule, SECRETS, Session, Validate } from '@platform/core/nest';
-import type { Db } from '@platform/db';
-import { desc, eq, sql } from 'drizzle-orm';
+import { type Db, organizations } from '@platform/db';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
+import { attentionOf, problemsOf, type Seen, sinceOf } from './attention.js';
 import { CONNECTION_KEY, listDevices, readRules, readTarget, RULES_KEY, runCheck, type StoredConnection } from './check.js';
 import { LibreNmsError } from './librenms.js';
 import { manifest } from './manifest.js';
 import {
-  type Check, type Connection, type ConnectionInput, connectionSchema, type DaySummary, type Device, type Overview, type Preview,
-  type Rules, rulesSchema,
+  type Check, type Connection, type ConnectionInput, connectionSchema, type DayProblem, type DaySummary, type Device, HISTORY_DAYS, OLD_AFTER_MINUTES, type Overview,
+  type Preview, type Rules, rulesSchema,
 } from './model.js';
 import { checks, inventory } from './schema.js';
 
@@ -26,26 +27,45 @@ class NetworkController {
   async overview(@Session() session: CurrentSession): Promise<Overview> {
     const connection = await readSetting<StoredConnection>(this.db, session.orgId, CONNECTION_KEY);
     const [latest] = await this.db.select().from(checks).where(eq(checks.orgId, session.orgId)).orderBy(desc(checks.at)).limit(1);
-    // Days as the server's clock sees them.
-    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const days = await this.db.execute(sql`
-      select to_char(c.at at time zone ${zone}, 'YYYY-MM-DD') as day,
-        count(*)::int as checks,
-        count(*) filter (where c.network ->> 'status' = 'attention')::int as attention,
-        count(*) filter (where c.network ->> 'status' = 'unavailable')::int as unavailable,
-        count(*) filter (where c.power ->> 'status' in ('critical', 'warning', 'unverified', 'unavailable'))::int as "powerProblems",
-        max((select max((item -> 'temperature' ->> 'value')::float) from jsonb_array_elements(c.power -> 'devices') item)) as "maxTemperature"
-      from network_checks c
-      where c.org_id = ${session.orgId} and c.at > now() - interval '7 days'
-      group by 1 order by 1 desc`);
     return {
       configured: Boolean(connection?.tokenRef),
       url: connection?.url ?? null,
       latest: latest
         ? { id: latest.id, at: latest.at.toISOString(), requestedBy: latest.requestedBy, network: latest.network, power: latest.power }
         : null,
-      days: days.rows as unknown as DaySummary[],
+      old: latest !== undefined && Date.now() - latest.at.getTime() > OLD_AFTER_MINUTES * 60_000,
+      attention: latest ? await this.attention(session.orgId, latest) : [],
     };
+  }
+
+  /** The last month by day, in the company's time zone. */
+  @Get('history')
+  @Permission('network.read')
+  async history(@Session() session: CurrentSession): Promise<DaySummary[]> {
+    const zone = await this.zone(session.orgId);
+    const days = await this.db.execute(sql`
+      select to_char(c.at at time zone ${zone}, 'YYYY-MM-DD') as day,
+        count(*)::int as checks,
+        count(*) filter (where c.network ->> 'status' = 'attention')::int as attention,
+        count(*) filter (where c.network ->> 'status' = 'unavailable')::int as unavailable,
+        count(*) filter (where c.power ->> 'status' in ('critical', 'warning', 'unverified', 'unavailable'))::int as "powerProblems",
+        count(*) filter (where c.power ->> 'status' <> 'empty')::int as "powerChecks",
+        max((select max((item -> 'temperature' ->> 'value')::float) from jsonb_array_elements(c.power -> 'devices') item)) as "maxTemperature"
+      from network_checks c
+      where c.org_id = ${session.orgId} and c.at > now() - make_interval(days => ${HISTORY_DAYS})
+      group by 1 order by 1 desc`);
+    return days.rows as unknown as DaySummary[];
+  }
+
+  /** What had problems that day, and from when to when. */
+  @Get('history/:day')
+  @Permission('network.read')
+  async day(@Param('day') day: string, @Session() session: CurrentSession): Promise<DayProblem[]> {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new BadRequestException({ error: 'invalid_input' });
+    const zone = await this.zone(session.orgId);
+    const rows = await this.db.select().from(checks)
+      .where(and(eq(checks.orgId, session.orgId), sql`to_char(${checks.at} at time zone ${zone}, 'YYYY-MM-DD') = ${day}`)).orderBy(asc(checks.at));
+    return problemsOf(rows.map((row) => ({ at: row.at.toISOString(), network: row.network, power: row.power })));
   }
 
   @Get('devices')
@@ -122,6 +142,27 @@ class NetworkController {
       throw new BadRequestException({ error: error instanceof LibreNmsError ? error.reason : 'bad_response' });
     });
     return { listed: devices.length, included: devices.filter((device) => device.role !== 'excluded').length, devices };
+  }
+
+  private async zone(orgId: string): Promise<string> {
+    const [row] = await this.db.select({ zone: organizations.timezone }).from(organizations).where(eq(organizations.id, orgId));
+    return row?.zone ?? 'UTC';
+  }
+
+  private async attention(orgId: string, latest: Pick<Check, 'network' | 'power'>): Promise<Overview['attention']> {
+    const items = attentionOf(latest);
+    if (!items.length) return [];
+    // Only the ids of what was wrong: a week of whole checks would be read every minute by every open screen.
+    const { rows } = await this.db.execute(sql`
+      select to_char(c.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as at,
+        case when c.network ->> 'status' <> 'unavailable' then jsonb_path_query_array(c.network, '$.findings[*].deviceId') end as network,
+        case when c.power ->> 'status' <> 'unavailable' then
+          jsonb_path_query_array(c.power, '$.devices[*] ? (@.status == "critical" || @.status == "warning" || @.status == "unverified").deviceId') end as power
+      from network_checks c where c.org_id = ${orgId} and c.at > now() - interval '7 days' order by c.at desc`);
+    return items.map((item) => {
+      const found = sinceOf(item.area, item.deviceId, rows as unknown as Seen[]);
+      return { ...item, since: found?.since ?? null, known: found?.known ?? false };
+    });
   }
 
   private record(session: CurrentSession, requestId: string, action: string, detail: Record<string, unknown>) {

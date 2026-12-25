@@ -117,6 +117,7 @@ test('network status from LibreNMS', async ({ page }) => {
   page.on('pageerror', (error) => errors.push(error.message));
   const device = (id: number, name: string, up: boolean) => ({ device_id: id, hostname: name, hardware: 'Cisco switch', status: up, last_polled: new Date().toISOString() });
   const librenms = createServer((request, response) => {
+    if (request.headers['x-auth-token'] !== 'test-librenms-token') return void response.writeHead(401).end();
     const path = request.url!.split('?')[0];
     const body = path === '/api/v0/devices' ? { devices: [device(1, 'core-1', true), device(2, 'core-2', false)] }
       : path === '/api/v0/devicegroups' ? { groups: [{ id: 1, name: 'PDU' }] }
@@ -129,19 +130,83 @@ test('network status from LibreNMS', async ({ page }) => {
   await signIn(page);
   await page.getByRole('link', { name: 'Network status' }).click();
   await expect(page.getByText('LibreNMS is not connected yet')).toBeVisible();
-  await page.getByRole('link', { name: 'Settings', exact: true }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Connect' }).click();
   await page.getByLabel('Address').fill(`http://127.0.0.1:${(librenms.address() as { port: number }).port}`);
+  // Saving tries it: a refused token is said there, not at the next check.
+  await page.getByLabel('API token').fill('wrong-token');
+  await page.getByRole('button', { name: 'Save and try it' }).click();
+  await expect(page.getByText('It was saved, but it does not connect:')).toBeVisible();
+  await expect(page.getByText('LibreNMS rejected the token.')).toBeVisible();
   await page.getByLabel('API token').fill('test-librenms-token');
-  await page.getByRole('button', { name: 'Save' }).first().click();
-  await expect(page.getByText('Saved.', { exact: true })).toBeVisible();
+  await expect(page.getByText('LibreNMS rejected the token.')).toBeHidden();
+  await page.getByRole('button', { name: 'Save and try it' }).click();
+  await expect(page.getByText('Connected: LibreNMS lists 2 devices.')).toBeVisible();
   await page.getByRole('button', { name: 'Preview' }).click();
-  await expect(page.getByText('Preview: 2 of 2 devices would be watched')).toBeVisible();
+  await expect(page.getByText('2 of 2 devices would be watched')).toBeVisible();
+  await page.getByText('Names and patterns').click();
+  await page.getByLabel('Switch name patterns').fill('(');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Check this value. (Switch name patterns)')).toBeVisible();
 
-  await page.getByRole('link', { name: 'Back to network status' }).click();
-  await page.getByRole('button', { name: 'Check now' }).click();
-  await expect(page.getByText('Needs attention')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'core-2' })).toBeVisible();
-  await expect(page.getByText('113 °F').first()).toBeVisible();
+  // Everything that needs a look is in one list, in words, and one opens beside it.
+  await page.getByRole('link', { name: 'See the network' }).click();
+  await expect(page.getByRole('row', { name: /core-2.*Problem.*Does not answer/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /idf-04pdu-01.*Temperature too high: 113 °F \(limit 104 °F\).*IDF04/ })).toBeVisible();
+  const choose = page.getByRole('group', { name: 'Show' });
+  await expect(choose.getByRole('button', { name: /Switches and firewalls/ })).toContainText('1 of 2 fine');
+  await choose.getByRole('button', { name: /Power/ }).click();
+  await expect(page.getByRole('row', { name: /core-2/ })).toHaveCount(0);
+  await choose.getByRole('button', { name: /Needs a look/ }).click();
+  const opener = page.getByRole('button', { name: 'core-2' });
+  const panel = page.getByRole('complementary', { name: 'Device: core-2' });
+  for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size);
+    await opener.click();
+    await expect(panel.getByText('Check that it has power and that its cable is connected.')).toBeInViewport();
+    await expect(panel.getByRole('link', { name: 'Open in LibreNMS' })).toHaveAttribute('href', /\/device\/device=2\/$/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(opener).toBeFocused();
+  }
+  for (const route of ['/network', '/network/closets', '/network/devices', '/network/history', '/network/settings']) {
+    await page.goto(route);
+    await expect(page.getByRole('heading', { level: 1, name: 'Network status' })).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    expect([route, await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)]).toEqual([route, 0]);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  await page.goto('/network/closets');
+  await page.getByRole('button', { name: /IDF04/ }).click();
+  await page.getByRole('complementary', { name: /IDF04/ }).getByRole('link', { name: 'idf-04pdu-01' }).click();
+  await expect(page.getByRole('complementary', { name: 'Device: idf-04pdu-01' }).getByText('Look at the ventilation')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Power (1)' })).toBeVisible();
+
+  // A device is left out, and brought back, from its own panel.
+  page.on('dialog', (dialog) => void dialog.accept());
+  await page.getByRole('button', { name: 'core-2' }).click();
+  await panel.getByRole('button', { name: 'Stop watching it' }).click();
+  await expect(panel.getByText('An administrator took it out')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Not watched (1)' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Watch it again' }).click();
+  await expect(panel.getByText('Does not answer')).toBeVisible();
+
+  await page.getByRole('link', { name: 'History', exact: true }).click();
+  await page.getByRole('row').nth(1).getByRole('button').click();
+  await expect(page.getByRole('complementary').filter({ hasText: 'core-2' })).toContainText('Does not answer');
+
+  // What an old check said is not how things are now.
+  await page.route('**/api/network/overview', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json() as object), old: true, attention: [] } });
+  });
+  await page.goto('/network');
+  await expect(page.getByText(/^The last check is from/)).toBeVisible();
+  await expect(page.getByText('Everything is fine.')).toHaveCount(0);
+  await page.goto('/');
+  await expect(page.getByText('Old check')).toBeVisible();
   librenms.close();
   expect(errors).toEqual([]);
 });
