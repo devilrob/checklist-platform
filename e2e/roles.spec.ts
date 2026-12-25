@@ -73,7 +73,7 @@ test('operators and viewers see only what their role allows', async ({ page }) =
 });
 
 test('who may only look at groups still reaches the history of their changes', async ({ page }) => {
-  await page.route('**C:/Program Files/Git/api/auth/me', async (route) => {
+  await page.route('**/api/auth/me', async (route) => {
     const response = await route.fetch();
     const body = await response.json() as { permissions?: string[] };
     await route.fulfill({ response, json: { ...body, ...(body.permissions && { permissions: ['provisioning.review'] }) } });
