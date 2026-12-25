@@ -3,6 +3,22 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.24
+
+IT notifications is easier to follow, with the same look as the other modules.
+
+- **Now.** The first screen shows each open notice, each one that has not gone out yet and each one whose email failed, with what to do in words. Choose one and tell how it is going right below it.
+- **What asks for a look.** An email that failed or was refused for some addresses, a maintenance that should have started or ended, and an outage without news for a day.
+- **New notice in three steps.** What it is about, what is happening, who receives it and when. The email is drawn beside it while you write, what is missing is named, and what you typed stays if you go to another screen.
+- **History beside the list.** Pressing a notice opens it next to the list.
+- **Templates and Settings.** A new template starts from the default of its kind and is drawn with sample data. A wrong address is named.
+- **Fixed: sending.** A scheduled notice can be stopped; before, it went out even when archived. Scheduled notices leave at their time, and quick updates right after the first notice, instead of waiting up to twenty minutes.
+- **Fixed: what the screens say.** A message whose email failed is no longer shown as *Sent*. The public page no longer says that it is not available when the connection fails for a moment or many people open it from one office. Times follow the company's clock.
+
+Notices, templates, recipients and settings stay as they were; nothing has to be set up again. The emails themselves are still in English.
+
+Careful: a scheduled notice that was archived before this update can still go out at its time. To stop it, restore it from *History* and archive it again.
+
 ## 8.0.0-rc.23
 
 Network status is easier to follow, with the same look as Inventory, Checklist and Closet inspections.
