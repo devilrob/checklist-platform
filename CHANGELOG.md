@@ -3,6 +3,22 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.25
+
+User provisioning is easier to follow, with the same look as the other modules.
+
+- **Now.** Each new person whose account is not finished, what asks for a look first. Choose one and see four steps below: account, Active Directory groups, Microsoft 365 and password, each saying what to do. When you have solved something in another way, say that it is taken care of.
+- **New user in three steps.** Who it is, what they should have, check and create. They can get the same as another person, the same as their role, or what you choose. Everything they will have is in one list beside, and any of it can be taken out. What you typed stays if you go to another screen, except passwords.
+- **Group membership.** One box to find somebody by name. A change is confirmed beside the list, no longer at the end of the page.
+- **History.** New people, group changes and all the activity in one place, with search.
+- **Settings.** It starts with how the connections are. Turning real changes on asks for confirmation.
+- **Home** shows how many new people are not finished.
+- **Fixed.** An account whose Microsoft 365 group failed was shown as *Created*, with nothing pending. Groups that were waiting stopped without saying so when the simulation was chosen again. A field that was copied and then emptied came back. Changing section in Settings erased what had been typed. Times follow the company's clock.
+
+The connections, the settings and the requests already made stay as they were; nothing has to be set up again. The simulation stays on or off as you had it, and groups that give power are still refused unless they were allowed.
+
+Careful: after updating, *Now* and Home may show accounts or groups that failed in the last 30 days and nobody had noticed. Look at each one, or say that it is taken care of.
+
 ## 8.0.0-rc.24
 
 IT notifications is easier to follow, with the same look as the other modules.
