@@ -36,3 +36,9 @@ The buttons, filters, tabs and steps come from `packages/ui`. A module does not 
 - Confirming a group change appeared at the end of the page, below every table.
 - A refused value was named as the code names it (`defaultOu`).
 - Times were shown in the browser's clock, not the company's.
+
+## Not done
+
+- What Active Directory, Microsoft 365 or Exchange answer when they refuse something is shown in their own words, in English.
+- The temporary password is shown on the screen; it is not sent to anybody.
+- An existing account is only looked at and its groups changed: disabling somebody who leaves is not part of this module.
