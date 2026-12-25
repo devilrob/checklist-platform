@@ -10,7 +10,7 @@ An article is written once, checked by somebody, and found again by whoever has 
   of the filters are folded. Every result says what it is about in one line.
 - **An article** (`/knowledge/$id`). The text on the left. On the right, what can be done and what is known: whether readers see it, files, when it was
   last reviewed. For who writes, what is left to do is written in words, with the button that does it.
-- **Pending** (`/knowledge/pending`), for who writes. Four tiles: ready to be published, drafts, due for review, and what readers
+- **Pending** (`/knowledge/pending`), for who writes. Tiles: ready to be published and drafts; for who publishes, also due for review and what readers
   said did not help. The chosen tile opens its list right below.
 - **New article** (`/knowledge/new`) in three steps: what it is about, how it is solved, and who sees it. It is drawn beside while it is written.
 - **Settings** (`/knowledge/settings`): categories, systems, templates, files with the space they take, trash.

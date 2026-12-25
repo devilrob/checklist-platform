@@ -146,6 +146,7 @@ export const v7Import: ModuleImport = {
     ];
     if (!apply) return { applied: false, counts, notes };
 
+    const day = await today(db, orgId);
     await db.transaction(async (tx) => {
       await tx.update(articles).set({ deletedAt: new Date(), deletedBy: 'import' }).where(gone);
       const stored = new Map<string, string>();
@@ -179,7 +180,7 @@ export const v7Import: ModuleImport = {
           createdAt,
           updatedAt: when(item.updatedAt, createdAt),
           reviewedOn,
-          reviewDue: pending ? today() : null,
+          reviewDue: pending ? day : null,
           // What was already pending in V7 is not announced by email.
           reviewNotified: pending,
           importedVersion: existing.get(id)?.version ?? 1,

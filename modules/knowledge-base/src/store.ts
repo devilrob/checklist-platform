@@ -1,5 +1,5 @@
 /** Database work shared by the API and the V7 import. */
-import type { Db } from '@platform/db';
+import { type Db, organizations } from '@platform/db';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import { type ArticleInput, inlineFileIds, normalize } from './article.js';
@@ -72,8 +72,14 @@ export async function removeUnusedFiles(db: Db, orgId: string): Promise<number> 
   return removed.rows.length;
 }
 
-/** The server's calendar day. Every review date is compared with this one, not with the database's clock. */
-export const today = () => new Date().toLocaleDateString('sv-SE');
+/** The company's clock: when its day changes, and how its dates are written. */
+export async function zoneOf(db: Pick<Db, 'select'>, orgId: string): Promise<string> {
+  const [row] = await db.select({ zone: organizations.timezone }).from(organizations).where(eq(organizations.id, orgId));
+  return row?.zone ?? 'UTC';
+}
+
+/** The company's calendar day. Every review date is compared with this one, not with the server's or the database's clock. */
+export const today = async (db: Pick<Db, 'select'>, orgId: string) => new Date().toLocaleDateString('sv-SE', { timeZone: await zoneOf(db, orgId) });
 
 export function addMonths(day: string, months: number): string {
   const [year, month, date] = day.split('-').map(Number) as [number, number, number];
