@@ -3,7 +3,7 @@ import type { Environment, EnvironmentSource } from '@platform/core';
 import { and, desc, eq, gt } from 'drizzle-orm';
 import { runCheck } from './check.js';
 import type { Check, PowerDevice, Reading } from './model.js';
-import { closetInName } from './power.js';
+import { closetInName, closetInPlace } from './power.js';
 import { checks } from './schema.js';
 
 const RECENT_MS = 60_000;
@@ -27,7 +27,7 @@ export function closetEnvironment(check: Check, closet: string): Environment {
   if (power.status === 'unavailable') return none('LibreNMS could not be read, so nothing was filled in.');
   const wanted = closetKey(closet);
   // A place with more words ("IDF04, floor 2") still says its closet; for one that says none, as an address, the name of the device does.
-  const found = power.devices.filter(({ location, name }) => closetKey(location) === wanted || closetKey(closetInName(location) || closetInName(name)) === wanted);
+  const found = power.devices.filter(({ location, name }) => closetKey(location) === wanted || closetKey(closetInPlace(location) ?? closetInName(name)) === wanted);
   if (!found.length) return none('No PDU or UPS of this closet was found in LibreNMS.');
   const hottest = pick(found, (device) => device.temperature, Math.max);
   const humid = pick(found, (device) => device.humidity, Math.max);

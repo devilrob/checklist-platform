@@ -43,6 +43,9 @@ function classify(raw: Raw, rules: Rules): { role: Role; rule: ScopeRule } {
   return out('not_in_scope');
 }
 
+/** The place as LibreNMS writes it: a text or, in some versions, an object with it. */
+export const locationIn = ({ location }: Raw): string => (typeof location === 'string' ? location : String((location as Raw | null | undefined)?.location ?? ''));
+
 /** Keeps only these fields: a LibreNMS record can also hold SNMP credentials. */
 export function toDevice(raw: Raw, rules: Rules): Device {
   const id = first(raw.device_id, raw.deviceId, raw.id) || null;
@@ -63,7 +66,7 @@ export function toDevice(raw: Raw, rules: Rules): Device {
     hostname,
     ip: first(raw.ip, raw.ipv4, raw.overwrite_ip) || null,
     os: first(raw.os, raw.type),
-    location: first(raw.location),
+    location: locationIn(raw),
     ...scope,
     down: isDown(raw.status),
     lastPoll: first(raw.last_polled, raw.last_poll, raw.lastPolled, raw.last_poll_attempted, raw.last_ping, raw.lastPollAttempted) || null,

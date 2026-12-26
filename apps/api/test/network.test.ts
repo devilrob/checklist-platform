@@ -173,6 +173,8 @@ describe('power', () => {
     lnms.group = [device(1, 'pdu-idf04')];
     lnms.devices = [device(1, 'pdu-idf04', { location: 'IDF04M' })];
     expect(await placed()).toEqual([['pdu-idf04', 'IDF04M']]);
+    lnms.devices = [device(1, 'pdu-idf04', { location: { location: 'IDF-04-M' } })];
+    expect(await placed()).toEqual([['pdu-idf04', 'IDF04M']]);
     // Without that list the reading is still kept.
     lnms.failing.add('/api/v0/devices');
     expect(await placed()).toEqual([['pdu-idf04', 'IDF04']]);
