@@ -758,7 +758,7 @@ test('inventory joins uploaded exports and shows what is missing', async ({ page
     name: 'ad.csv', mimeType: 'text/csv', buffer: Buffer.from('Name,Operating System,IPv4 Address\nLPT-1,Windows 11 Pro,10.0.0.1\nSRV-1,Windows Server 2022,10.0.0.9\n,Windows 10,\n'),
   });
   await expect(page.getByText('Uploaded.')).toBeVisible();
-  await expect(page.getByText('1 rows had data but no device name')).toBeVisible();
+  await expect(page.getByText('Rows with data but no device name, left out: 1')).toBeVisible();
   // The wrong export for a system is refused with the reason.
   await page.getByLabel('Upload export: Intune').setInputFiles({ name: 'x.csv', mimeType: 'text/csv', buffer: Buffer.from('Name\nLPT-1\n') });
   await expect(page.getByText('This is not the right export for that system')).toBeVisible();
@@ -791,6 +791,7 @@ test('inventory joins uploaded exports and shows what is missing', async ({ page
   await page.getByRole('button', { name: 'Write the note' }).click();
   await expect(page.getByLabel('Why is it missing?')).toBeVisible();
   await page.getByRole('link', { name: 'Reports', exact: true }).click();
+  await page.getByText('The workbook as things stand now').click();
   await expect(page.getByText('the report cannot be downloaded yet')).toBeVisible();
   await page.getByRole('link', { name: 'Notes', exact: true }).click();
   await page.getByRole('button', { name: 'Select or clear this page' }).click();
@@ -798,6 +799,7 @@ test('inventory joins uploaded exports and shows what is missing', async ({ page
   await page.getByRole('button', { name: /^Save for \d+ selected$/ }).click();
   await expect(page.getByText('Saved: ')).toBeVisible();
   await page.getByRole('link', { name: 'Reports', exact: true }).click();
+  await page.getByText('The workbook as things stand now').click();
   await expect(page.getByRole('link', { name: 'Download the Excel report' })).toBeVisible();
   await page.getByRole('link', { name: 'Devices', exact: true }).click();
   await expect(page.getByText('Notes done')).toBeVisible();
@@ -827,13 +829,32 @@ test('inventory joins uploaded exports and shows what is missing', async ({ page
   // Off until someone switches it on; this test never does, so no directory is asked.
   await page.getByRole('button', { name: 'Systems', exact: true }).click();
   for (const name of ['Active Directory', 'Location Logic', 'ManageEngine', 'Intune', 'Sophos', 'Microsoft Defender', 'Greenbone']) {
-    await page.getByLabel('System to set up').selectOption({ label: name === 'Microsoft Defender' ? 'Microsoft Defender' : name });
+    await page.getByRole('button', { name: `${name} Off` }).click();
     await expect(page.getByLabel(`Read ${name} automatically`)).not.toBeChecked();
     await expect(page.getByRole('button', { name: `Read ${name} now` })).toBeDisabled();
   }
-  await page.getByRole('button', { name: 'Rules', exact: true }).click();
+  // What is typed in a section is kept while another is looked at, and Save waits until there is something to save.
+  await page.getByRole('button', { name: 'How a device is recognised' }).click();
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  await page.getByLabel(/^Laptops/).fill('^NOTE-');
+  await page.getByRole('button', { name: 'Systems', exact: true }).click();
+  await page.getByRole('button', { name: 'How a device is recognised' }).click();
+  await expect(page.getByText('There are changes to save.')).toBeVisible();
+  // Nothing can be typed while it saves: it would be neither sent nor marked as pending.
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => { answer = resolve; });
+  await page.route('**/api/inventory/settings', async (route) => { if (route.request().method() === 'PUT') await held; await route.continue(); });
   await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByLabel(/^Laptops/)).toBeDisabled();
+  answer();
   await expect(page.getByText('Saved.')).toBeVisible();
+  await page.getByLabel('Device name').fill('LPT-9');
+  await page.getByRole('button', { name: 'Test', exact: true }).click();
+  await expect(page.getByText('Treated as Unknown.')).toBeVisible();
+  // The factory values show at once: before, the form kept the old ones and the next Save brought them back.
+  await page.getByRole('button', { name: 'Back to the factory values' }).click();
+  await page.getByRole('button', { name: 'Restore', exact: true }).click();
+  await expect(page.getByLabel(/^Laptops/)).toHaveValue(/\^LPT/);
   expect(errors).toEqual([]);
 });
 
@@ -843,7 +864,7 @@ test('vulnerabilities follow a finding from a report to an owner and show covera
   await signIn(page);
   await page.getByRole('link', { name: 'Inventory', exact: true }).click();
   await page.getByRole('link', { name: 'Vulnerabilities', exact: true }).click();
-  await page.getByRole('button', { name: 'Reports' }).click();
+  await page.getByRole('button', { name: 'Scans loaded' }).click();
   await expect(page.getByText('No report loaded yet.')).toBeVisible();
 
   const xml = '<get_reports_response><report id="r1"><report id="r1"><scan_run_status>Done</scan_run_status><task id="t1"><name>Weekly</name></task><scan_end>' + new Date().toISOString() + '</scan_end>'
@@ -858,24 +879,45 @@ test('vulnerabilities follow a finding from a report to an owner and show covera
   await page.getByLabel('Load report').setInputFiles({ name: 'bad.xml', mimeType: 'text/xml', buffer: Buffer.from('<other/>') });
   await expect(page.getByText('This is not a Greenbone report.')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Findings' }).click();
+  await page.getByRole('button', { name: 'To fix', exact: true }).click();
   await expect(page.getByText(/Only scans that ended in \w+ \d{4} count\./)).toBeVisible();
   await page.getByRole('button', { name: 'Weak TLS' }).click();
-  await expect(page.getByText('Finding detail: Weak TLS')).toBeVisible();
-  await page.getByLabel('Assign to').selectOption({ label: 'Admin' });
-  await page.getByRole('button', { name: 'Assign', exact: true }).click();
-  await expect(page.getByText('Assigned').first()).toBeVisible();
-  await page.getByRole('button', { name: 'Start fixing' }).click();
-  await expect(page.getByText('Fix started')).toBeVisible();
+  // Only the step that comes now asks for something.
+  const finding = page.getByRole('complementary', { name: 'Finding detail: Weak TLS' });
+  const now = finding.locator('[aria-current=step]');
+  await expect(now).toContainText('Someone takes it');
+  await finding.getByLabel('Assign to').selectOption({ label: 'Admin' });
+  await finding.getByRole('button', { name: 'Assign', exact: true }).click();
+  await expect(now).toContainText('It is being fixed');
+  await finding.getByRole('button', { name: 'Start fixing' }).click();
+  await expect(now).toContainText('Write what was done');
+  await finding.getByLabel('What was done').fill('TLS 1.0 switched off');
+  await finding.getByLabel('Ticket or change').fill('CHG-1');
+  await finding.getByRole('button', { name: 'Record evidence' }).click();
+  await expect(now).toContainText('The next scan confirms it');
+  await page.keyboard.press('Escape');
+  await expect(finding).toBeHidden();
+  // What was written down is still read once the risk is accepted, when the steps are gone.
+  await page.route(/\/vulnerabilities\/findings\/[0-9a-f-]+$/, async (route) => {
+    const response = await route.fetch();
+    const body = await response.json() as { finding: object };
+    await route.fulfill({ response, json: { ...body, finding: { ...body.finding, status: 'RISK_ACCEPTED' } } });
+  });
+  await page.reload();
+  await page.getByRole('table').getByText('Weak TLS').click();
+  await expect(finding.getByText('TLS 1.0 switched off')).toBeVisible();
+  await expect(now).toHaveCount(0);
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await page.reload();
 
-  await page.getByRole('button', { name: 'Coverage' }).click();
+  await page.getByRole('button', { name: 'Devices scanned', exact: true }).click();
   await expect(page.getByText('Scanned, with findings').first()).toBeVisible();
-  await page.getByRole('button', { name: 'Analysis' }).click();
+  await page.getByRole('button', { name: 'How it is going' }).click();
   await expect(page.getByRole('img', { name: 'Open findings by severity after each scan' })).toBeVisible();
   await expect(page.getByRole('link', { name: /Download Excel/ })).toBeVisible();
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Vulnerabilities', exact: true }).click();
-  await expect(page.getByText('Vulnerability rules')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'What counts as a finding' })).toBeVisible();
   // How Greenbone stands is seen from the inventory itself, not only from the settings.
   await page.getByRole('link', { name: 'Sources', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Greenbone' })).toBeVisible();

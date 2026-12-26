@@ -1,4 +1,4 @@
-import { ACTION_SECONDARY, api, ApiError, Notice, TabBar } from '@platform/ui';
+import { ACTION_SECONDARY, api, ApiError, Button, Notice, TabBar } from '@platform/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -16,6 +16,24 @@ export function Problem({ error }: { error: unknown }) {
 export const monthName = (month: string, language: string) => new Date(`${month}-15T12:00:00Z`).toLocaleString(language, { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 export const when = (value: string | null, language: string) => (value ? new Date(value).toLocaleString(language) : '—');
+
+/** A tick with its words beside it. */
+export function Check({ label, name, checked, disabled, onChange }: { label: string; name?: string; checked: boolean; disabled?: boolean; onChange: (value: boolean) => void }) {
+  return <label className="flex items-center gap-2 text-sm"><input type="checkbox" aria-label={name} checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />{label}</label>;
+}
+
+/** Page by page through a list; nothing when it fits in one. */
+export function Pager({ page, pages, onPage }: { page: number; pages: number; onPage: (page: number) => void }) {
+  const { t } = useTranslation();
+  if (pages <= 1) return null;
+  return (
+    <div className="flex items-center gap-3 text-sm">
+      <Button variant="secondary" disabled={page <= 1} onClick={() => onPage(page - 1)}>{t('inventory.previous')}</Button>
+      <span>{t('inventory.page', { page, pages })}</span>
+      <Button variant="secondary" disabled={page >= pages} onClick={() => onPage(page + 1)}>{t('inventory.next')}</Button>
+    </div>
+  );
+}
 
 /** The report link, or why there is none yet: the policy can ask for the notes first. */
 export function ReportLink({ label }: { label: string }) {

@@ -1,4 +1,4 @@
-import { api, Button, Card, Field, Notice, Select, TextArea } from '@platform/ui';
+import { api, Badge, Button, Card, ChoiceTile, Field, Notice, Select, TextArea } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -45,6 +45,9 @@ const SECRET_FIELDS: Record<ConnectorKey, { slot: string; show?: (form: Values) 
   ad: [{ slot: 'password' }], locationLogic: [{ slot: 'password' }], manageEngine: [{ slot: 'password' }], intune: [{ slot: 'password' }], sophos: [{ slot: 'password' }], defender: [{ slot: 'password' }],
   greenbone: [{ slot: 'password' }, { slot: 'ssh', show: ssh, multiline: (form) => form.sshAuth === 'key' }, { slot: 'passphrase', show: (form) => ssh(form) && form.sshAuth === 'key' }],
 };
+
+/** Fields that only narrow what is brought: they work left as they are. */
+const OPTIONAL: FieldSpec['kind'][] = ['choices', 'days', 'lines', 'area'];
 
 const lines = (value: string) => value.split('\n').map((line) => line.trim()).filter(Boolean);
 
@@ -155,7 +158,7 @@ function Form({ source, answer }: { source: ConnectorKey; answer: ConnectorAnswe
       <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
         <label className="flex items-center gap-2"><input type="checkbox" checked={Boolean(form.enabled)} onChange={(event) => change({ enabled: event.target.checked })} />{t('inventory.connector.enabled', { name })}</label>
         <div className="grid gap-3 sm:grid-cols-2">
-          {FIELDS[source].map(control)}
+          {FIELDS[source].filter((field) => !OPTIONAL.includes(field.kind)).map(control)}
           {SECRET_FIELDS[source].filter((entry) => !entry.show || entry.show(form)).map((entry) => {
             const known = answer.secrets.includes(entry.slot);
             const label = t(`inventory.connector.secrets.${source}.${entry.slot}`);
@@ -166,6 +169,12 @@ function Form({ source, answer }: { source: ConnectorKey; answer: ConnectorAnswe
               : <Field key={entry.slot} label={label} hint={hint} type="password" autoComplete="new-password" value={secrets[entry.slot] ?? ''} onChange={(event) => set(event.target.value)} />;
           })}
         </div>
+        {FIELDS[source].some((field) => OPTIONAL.includes(field.kind) && (!field.show || field.show(form))) && (
+          <details className="text-sm">
+            <summary className="cursor-pointer font-medium">{t('inventory.connector.optional')}</summary>
+            <div className="grid gap-3 pt-3 sm:grid-cols-2">{FIELDS[source].filter((field) => OPTIONAL.includes(field.kind)).map(control)}</div>
+          </details>
+        )}
         <div className="flex flex-wrap gap-2">
           <Button type="submit" disabled={save.isPending}>{t('inventory.connector.save', { name })}</Button>
           {source !== 'ad' && <Button variant="secondary" disabled={changed || test.isPending} onClick={() => test.mutate()}>{t('inventory.connector.test', { name })}</Button>}
@@ -186,12 +195,27 @@ function Form({ source, answer }: { source: ConnectorKey; answer: ConnectorAnswe
   );
 }
 
+const useConnector = (source: ConnectorKey) => useQuery({
+  queryKey: ['inventory', 'connector', source],
+  queryFn: () => api<ConnectorAnswer>('GET', `/api/inventory/connectors/${source}`),
+  refetchInterval: (query) => (query.state.data?.status?.state === 'queued' ? 3000 : false),
+});
+
+/** One system as a button: its name, and whether it is on, off or failing. */
+function Choice({ source, pressed, onClick }: { source: ConnectorKey; pressed: boolean; onClick: () => void }) {
+  const { t } = useTranslation();
+  const { data } = useConnector(source);
+  const state = !data ? null : !(data.settings as unknown as Values).enabled ? 'off' : data.status?.state === 'failed' ? 'failed' : 'on';
+  return (
+    <ChoiceTile icon={source === 'greenbone' || source === 'sophos' || source === 'defender' ? 'shield' : 'server'} pressed={pressed} onClick={onClick}>
+      <strong className="block">{source === 'greenbone' ? 'Greenbone' : t(`inventory.sources.${source}`)}</strong>{' '}
+      {state && <Badge tone={state === 'on' ? 'ok' : state === 'failed' ? 'bad' : 'neutral'}>{t(`inventory.connector.states.${state}`)}</Badge>}
+    </ChoiceTile>
+  );
+}
+
 function Connector({ source }: { source: ConnectorKey }) {
-  const answer = useQuery({
-    queryKey: ['inventory', 'connector', source],
-    queryFn: () => api<ConnectorAnswer>('GET', `/api/inventory/connectors/${source}`),
-    refetchInterval: (query) => (query.state.data?.status?.state === 'queued' ? 3000 : false),
-  });
+  const answer = useConnector(source);
   if (!answer.data) return <Problem error={answer.error} />;
   // Saved values replace what the form started with.
   return <Form key={JSON.stringify(answer.data.settings)} source={source} answer={answer.data} />;
@@ -203,12 +227,10 @@ export function Connectors() {
   return (
     <>
       <datalist id="inventory-days">{[0, 7, 30, 60, 90].map((day) => <option key={day} value={day} />)}</datalist>
-      <label className="block max-w-xs text-sm font-medium">
-        {t('inventory.connector.pick')}
-        <select className="mt-1 w-full rounded-md border border-slate-400 bg-white p-2 dark:border-slate-600 dark:bg-slate-900" value={source} onChange={(event) => setSource(event.target.value as ConnectorKey)}>
-          {CONNECTORS.map((key) => <option key={key} value={key}>{key === 'greenbone' ? 'Greenbone' : t(`inventory.sources.${key}`)}</option>)}
-        </select>
-      </label>
+      <p className="text-sm opacity-80">{t('inventory.connector.pick')}</p>
+      <div role="group" aria-label={t('inventory.sections.systems')} className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]">
+        {CONNECTORS.map((key) => <Choice key={key} source={key} pressed={key === source} onClick={() => setSource(key)} />)}
+      </div>
       <Connector key={source} source={source} />
     </>
   );

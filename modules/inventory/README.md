@@ -21,6 +21,27 @@ the next thing to do obvious.
   folded away for one that is.
 - The footer, for every module, is centred: year, company and version.
 
+### The other tabs
+
+Written before the change, on 2026-12-25, after reading every screen of the module. What was reported: only Devices had been
+redone; Notes, Vulnerabilities, Reports, Sources and Settings kept the old look and were hard to follow. The rule for all
+of them: say first what is asked of the person, show a list, open one item beside it, keep the rest folded.
+
+- **Notes** is a list of devices, not a pile of forms. Pressing one opens it beside the list with the question "why is it
+  missing?"; saving goes on to the next one without a note. Ticking several shows one box to write the same note for all.
+- **Vulnerabilities** has four views named by what they answer: *To fix*, *Devices scanned*, *How it is going*, *Scans
+  loaded*. *To fix* counts by severity with buttons, and a finding opens beside the list with its four steps (someone takes
+  it, it is fixed, what was done is written down, the next scan confirms it); only the step that comes now has its form.
+  Accepting a risk, the records and the history are folded under it.
+- **Devices scanned** counts by result with buttons. The notes that hold the report back are asked for at the top. What the
+  scan tasks did is folded. The rules for devices without a scan moved to Settings, where every other rule is.
+- **Reports** starts with the report of this month and its two buttons, then the earlier ones.
+- **Sources** puts what needs a look first.
+- **Settings** has one section for each question, and each has its own way back to the factory values: which systems each
+  device must be in, how a device is recognised, notes, monthly report, vulnerabilities, devices without a scan, systems,
+  and the rest. The systems are buttons that say whether each is on. Nothing changes until Save, and the bar says when
+  there is something to save.
+
 ## Which Greenbone scans count
 
 Written before the change, on 2026-12-23. Two faults were reported: scans of other months were added to the current

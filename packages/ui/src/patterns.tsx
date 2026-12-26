@@ -78,7 +78,7 @@ export function Pill({ pressed, onClick, children }: { pressed: boolean; onClick
 }
 
 /** Adds files. The browser's own control says "No file chosen" even when there are some. */
-export function FileButton({ label, onFiles, ...props }: { label: string; onFiles: (files: File[]) => void } & Pick<InputHTMLAttributes<HTMLInputElement>, 'accept' | 'capture' | 'disabled' | 'multiple'>) {
+export function FileButton({ label, onFiles, ...props }: { label: string; onFiles: (files: File[]) => void } & Pick<InputHTMLAttributes<HTMLInputElement>, 'accept' | 'aria-label' | 'capture' | 'disabled' | 'multiple'>) {
   return (
     <label className={`rounded-md border border-slate-400 bg-white px-3 py-2 text-sm font-medium focus-within:outline-2 dark:border-slate-600 dark:bg-slate-900 ${props.disabled ? 'opacity-50' : 'cursor-pointer'}`}>
       {label}

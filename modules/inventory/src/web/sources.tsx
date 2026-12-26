@@ -1,7 +1,7 @@
-import { api, Badge, Button, Card, Notice, Page, upload } from '@platform/ui';
+import { api, Badge, Button, Card, Confirm, FileButton, Notice, Page, upload } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { type ReactNode, useState } from 'react';
+import { Fragment, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ScannerAnswer, ScannerStatus, SnapshotInfo, SourceKey, SourceStatus } from '../model.js';
 import { monthName, Problem, Tabs, when } from './common.js';
@@ -24,10 +24,10 @@ function Row({ name, brings, state, facts, actions, children }: { name: string; 
   const { t } = useTranslation();
   return (
     <li className="space-y-2 p-4">
-      <div className="grid items-start gap-x-6 gap-y-2 md:grid-cols-[13rem_1fr_6rem_19rem]">
+      <div className="grid items-start gap-x-6 gap-y-2 md:grid-cols-[7rem_14rem_1fr_auto]">
+        <div><Badge tone={TONES[state]}>{t(`inventory.state.${state}`)}</Badge></div>
         <div><h3 className="font-semibold">{name}</h3><p className="text-sm opacity-80">{brings}</p></div>
         <div className="space-y-1 text-sm">{facts}</div>
-        <div><Badge tone={TONES[state]}>{t(`inventory.state.${state}`)}</Badge></div>
         <div className="flex flex-wrap gap-2 md:justify-end">{actions}</div>
       </div>
       {children}
@@ -38,27 +38,19 @@ function Row({ name, brings, state, facts, actions, children }: { name: string; 
 function Source({ status, canUpload, canRead }: { status: SourceStatus; canUpload: boolean; canRead: boolean }) {
   const { t, i18n } = useTranslation();
   const queries = useQueryClient();
-  const [done, setDone] = useState(false);
-  const [removing, setRemoving] = useState(false);
   const refresh = () => void queries.invalidateQueries({ queryKey: ['inventory'] });
   const send = useMutation({
     mutationFn: (file: File) => upload<SnapshotInfo>(`/api/inventory/snapshots?source=${status.source}`, file),
-    onSuccess: () => { setDone(true); refresh(); },
+    onSuccess: refresh,
   });
-  const remove = useMutation({ mutationFn: (id: string) => api('DELETE', `/api/inventory/snapshots/${id}`), onSuccess: () => { setRemoving(false); refresh(); } });
+  const remove = useMutation({ mutationFn: (id: string) => api('DELETE', `/api/inventory/snapshots/${id}`), onSuccess: () => { send.reset(); refresh(); } });
   const read = useMutation({ mutationFn: () => api('POST', `/api/inventory/connectors/${status.source}/run`, {}), onSuccess: refresh });
   const { current, automatic } = status;
   const name = t(`inventory.sources.${status.source}`);
   const byHand = canUpload && (
     <>
-      <label className="cursor-pointer rounded-md border border-slate-400 bg-white px-3 py-2 text-sm font-medium focus-within:outline-2 dark:border-slate-600 dark:bg-slate-900">
-        {t('inventory.upload')}
-        <input
-          type="file" accept=".csv,.txt,.xlsx,.zip" className="sr-only" aria-label={`${t('inventory.upload')}: ${name}`}
-          onChange={(event) => { const file = event.target.files?.[0]; setDone(false); if (file) send.mutate(file); event.target.value = ''; }}
-        />
-      </label>
-      {current && !removing && <Button variant="secondary" onClick={() => setRemoving(true)}>{t('inventory.removeUpload')}</Button>}
+      <FileButton label={t('inventory.upload')} aria-label={`${t('inventory.upload')}: ${name}`} accept=".csv,.txt,.xlsx,.zip" disabled={send.isPending} onFiles={([file]) => { if (file) send.mutate(file); }} />
+      {current && <Confirm trigger={t('inventory.removeUpload')} title={t('inventory.removeConfirm', { name: current.fileName })} confirm={t('inventory.removeNow')} cancel={t('inventory.cancel')} busy={remove.isPending} onConfirm={() => remove.mutate(current.id)} />}
     </>
   );
   const needs = <p className="text-sm opacity-80">{t('inventory.needs', { columns: status.required.join(', ') })}</p>;
@@ -82,17 +74,8 @@ function Source({ status, canUpload, canRead }: { status: SourceStatus; canUploa
     >
       {/* A source read by itself needs no file: uploading one stays at hand for the day it does not answer. */}
       {byHand && (automatic === undefined ? !current && needs : <details className="text-sm"><summary className="cursor-pointer">{t('inventory.byHand')}</summary><div className="space-y-2 pt-2">{needs}<div className="flex flex-wrap gap-2">{byHand}</div></div></details>)}
-      {removing && current && (
-        <div className="space-y-2">
-          <p className="text-sm">{t('inventory.removeConfirm', { name: current.fileName })}</p>
-          <div className="flex gap-2">
-            <Button onClick={() => remove.mutate(current.id)} disabled={remove.isPending}>{t('inventory.removeNow')}</Button>
-            <Button variant="secondary" onClick={() => setRemoving(false)}>{t('inventory.cancel')}</Button>
-          </div>
-        </div>
-      )}
       <Problem error={send.error ?? remove.error ?? read.error} />
-      {done && !send.error && <Notice tone="success">{t('inventory.uploaded')}</Notice>}
+      {send.isSuccess && <Notice tone="success">{t('inventory.uploaded')}</Notice>}
     </Row>
   );
 }
@@ -127,21 +110,16 @@ function Detect() {
   const { t } = useTranslation();
   const queries = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
-  const [loaded, setLoaded] = useState(false);
   const detect = useMutation({ mutationFn: (chosen: File) => upload<Suggestion>('/api/inventory/snapshots/detect', chosen) });
   const load = useMutation({
     mutationFn: (source: SourceKey) => upload<SnapshotInfo>(`/api/inventory/snapshots?source=${source}`, file!),
-    onSuccess: () => { setLoaded(true); void queries.invalidateQueries({ queryKey: ['inventory'] }); },
+    onSuccess: () => { void queries.invalidateQueries({ queryKey: ['inventory'] }); },
   });
   const found = detect.data;
   return (
     <Card title={t('inventory.detect.title')}>
       <p className="text-sm opacity-80">{t('inventory.detect.help')}</p>
-      <label className="cursor-pointer underline">
-        {t('inventory.detect.choose')}
-        <input type="file" accept=".csv,.txt,.xlsx,.zip" className="sr-only" aria-label={t('inventory.detect.choose')}
-          onChange={(event) => { const chosen = event.target.files?.[0]; setLoaded(false); load.reset(); if (chosen) { setFile(chosen); detect.mutate(chosen); } event.target.value = ''; }} />
-      </label>
+      <FileButton label={t('inventory.detect.choose')} accept=".csv,.txt,.xlsx,.zip" disabled={detect.isPending} onFiles={([chosen]) => { load.reset(); if (chosen) { setFile(chosen); detect.mutate(chosen); } }} />
       {file && <p className="text-sm">{file.name}</p>}
       <Problem error={detect.error ?? load.error} />
       {found && (
@@ -157,7 +135,7 @@ function Detect() {
           </div>
         </div>
       )}
-      {loaded && !load.error && <Notice tone="success">{t('inventory.uploaded')}</Notice>}
+      {load.isSuccess && <Notice tone="success">{t('inventory.uploaded')}</Notice>}
     </Card>
   );
 }
@@ -172,6 +150,13 @@ export function SourcesPage({ permissions }: { permissions: string[] }) {
   const automatic = (sources.data ?? []).filter((entry) => entry.automatic !== undefined);
   const reading = automatic.some((entry) => entry.automatic?.state === 'queued');
   const byItself = automatic.length > 0 || scanner?.enabled;
+  // What needs a look first; the rest keeps its usual order.
+  const rank = (state: SourceState) => ['failed', 'stale', 'empty', 'ok'].indexOf(state);
+  const canUpload = permissions.includes('inventory.upload');
+  const rows = [
+    ...(sources.data ?? []).map((status) => ({ key: status.source as string, state: stateOf(status), node: <Source status={status} canUpload={canUpload} canRead={permissions.includes('inventory.manage')} /> })),
+    ...(scanner ? [{ key: 'greenbone', state: scanner.state, node: <Scanner scanner={scanner} canOpen={permissions.includes('inventory.vulns.read')} /> }] : []),
+  ].sort((one, other) => rank(one.state) - rank(other.state));
   return (
     <Page wide title={t('inventory.title')}>
       <Tabs permissions={permissions} current="/inventory/sources" />
@@ -187,11 +172,10 @@ export function SourcesPage({ permissions }: { permissions: string[] }) {
       <Problem error={sources.error ?? scan.error ?? syncAll.error} />
       <section aria-label={t('inventory.sourcesPage.title')}>
         <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
-          {sources.data?.map((status) => <Source key={status.source} status={status} canUpload={permissions.includes('inventory.upload')} canRead={permissions.includes('inventory.manage')} />)}
-          {scanner && <Scanner scanner={scanner} canOpen={permissions.includes('inventory.vulns.read')} />}
+          {rows.map((row) => <Fragment key={row.key}>{row.node}</Fragment>)}
         </ul>
       </section>
-      {permissions.includes('inventory.upload') && <Detect />}
+      {canUpload && <Detect />}
     </Page>
   );
 }
