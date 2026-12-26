@@ -1,4 +1,6 @@
 import { stepAt, totpCode } from '@platform/core';
+import { connect, users } from '@platform/db';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DirectoryLoginError, type DirectoryLogin, type DirectoryLoginConfig, type DirectoryLoginFailure, domainOf, escapeFilter, failureOf, LdapDirectoryLogin } from '../dist/directory-login.js';
 import { PASSWORD, startPlatform } from './harness.js';
@@ -179,6 +181,25 @@ describe('moving an account between its own password and the directory', () => {
     expect((await admin.call('PATCH', `/api/users/${idOf('eva@example.com')}`, { directory: false })).body.error).toBe('password_needed');
     expect((await admin.call('PATCH', `/api/users/${idOf('eva@example.com')}`, { directory: false, password: PASSWORD })).status).toBe(200);
     expect((await platform.client().signIn('eva@example.com', PASSWORD)).status).toBe(200);
+  });
+});
+
+describe('a sign-in under way while its account moves to the directory', () => {
+  it('gives no session for the password it no longer uses', async () => {
+    await admin.call('POST', '/api/users', { email: 'late@example.com', displayName: 'Late', role: 'viewer', password: PASSWORD });
+    const database = connect(platform.config.DATABASE_URL);
+    try {
+      let signing!: ReturnType<ReturnType<typeof platform.client>['signIn']>;
+      await database.db.transaction(async (tx) => {
+        await tx.update(users).set({ directory: true }).where(eq(users.email, 'late@example.com'));
+        signing = platform.client().signIn('late@example.com', PASSWORD);
+        // It has checked the password and waits for the account, which this holds.
+        await expect.poll(async () => (await database.db.execute(sql`select 1 from pg_stat_activity where wait_event_type = 'Lock' and query like '%for share%'`)).rows.length, { timeout: 20_000 }).toBeGreaterThan(0);
+      });
+      expect((await signing).status).toBe(401);
+    } finally {
+      await database.close();
+    }
   });
 });
 
