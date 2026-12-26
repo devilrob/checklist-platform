@@ -3,6 +3,16 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.34
+
+The logo goes inside the emails, on the left, next to the name of the company.
+
+- **IT notifications.** `{{organization}}` in a template puts the logo and the name. Said again further down, or in the subject, it is only the name. A template that never says it gets them on top.
+- **Templates brought from V7** get their logo back where they had it. One saved again with rc.33 needs `{{organization}}` written in that place.
+- **The other emails** (checklist, inspections, inventory, printer PINs) have the same head.
+
+Starting templates nobody changed take the new head by themselves; any other stays as it is.
+
 ## 8.0.0-rc.33
 
 The templates of IT notifications, looked at one by one.
