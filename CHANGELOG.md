@@ -3,6 +3,20 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.33
+
+The templates of IT notifications, looked at one by one.
+
+- **Logo.** The preview shows the company's logo, as the email carries it. Templates brought from V7 no longer leave a broken picture.
+- **Updates.** What is new goes first, in green once it is over. Before, it was at the end.
+- **Nothing empty.** Data that was not typed no longer leaves its title or an empty box.
+- **Data loss alert.** It says what the sender has to do.
+- **Template editor.** It also shows how an update will look, and a button puts the design of the application in an older template.
+- **Times** read like those of the reports.
+
+Careful: the data loss alert names a person, so it no longer goes to the usual recipients. Whoever sends it writes who receives it.
+Starting templates nobody changed take the new design by themselves; any other stays as it is.
+
 ## 8.0.0-rc.32
 
 Every report, document and email has the company's logo and the same design.
