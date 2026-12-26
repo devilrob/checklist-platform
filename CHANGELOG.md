@@ -3,6 +3,20 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.32
+
+Every report, document and email has the company's logo and the same design.
+
+- **PDF reports.** The checklist and the closet inspection carry the logo, show the readings in a table and the photos two in a row, and no longer have blank pages. Their times are those of the company's time zone.
+- **Emails.** All of them share one frame, with the logo on top. IT notices keep their own template.
+- **Vulnerability records in Word** carry the logo too.
+- **Printing a page**, such as an article, puts the company on top. From the dark theme the text came out almost white: paper now always has the light theme.
+- **PDU and UPS without a sensor** in LibreNMS are listed apart from the problems, with what to check.
+- **Checklist counts.** Points the application reads by itself were counted as not answered. They now count as what was read.
+- **Several companies.** The menu and the Company page show the pictures of the company of whoever is signed in, not those of the first one.
+
+Careful: reports already made keep the PDF they were sent with. The new design is seen from the next one.
+
 ## 8.0.0-rc.31
 
 One square icon is enough for the light and the dark theme.
