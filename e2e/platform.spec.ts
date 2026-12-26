@@ -1163,6 +1163,10 @@ test('the company looks like itself: pictures that are never stretched, and sign
   await page.emulateMedia({ media: 'print' });
   await expect(page.getByText('Example Co', { exact: true }).filter({ visible: true })).toHaveCount(1);
   await expect(printed).toBeVisible();
+  // Paper is white, so the dark theme is left for the screen.
+  await dark(true);
+  expect(await page.getByRole('heading', { level: 1 }).evaluate((element) => { const probe = document.createElement('canvas').getContext('2d')!; probe.fillStyle = getComputedStyle(element).color; probe.fillRect(0, 0, 1, 1); return Math.max(...probe.getImageData(0, 0, 1, 1).data.slice(0, 3)); })).toBeLessThan(80);
+  await dark(false);
   await page.emulateMedia({ media: 'screen' });
 
   await page.goto('/configuration/security?section=directory');

@@ -94,7 +94,7 @@ const allowed = (code: number) => code === 9 || code === 10 || code === 13 || (c
 const clean = (value: string) => [...value].filter((char) => allowed(char.codePointAt(0)!)).join('');
 const esc = (value: string) => clean(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const run = (text: string, props = '') => `<w:r>${props ? `<w:rPr>${props}</w:rPr>` : ''}${clean(text).split(/\r?\n/).map((line) => `<w:t xml:space="preserve">${esc(line)}</w:t>`).join('<w:br/>')}</w:r>`;
-const paragraph = (text: string, props = '', space = 120) => `<w:p><w:pPr><w:spacing w:after="${space}"/></w:pPr>${run(text, props)}</w:p>`;
+const paragraph = (text: string, props = '', space = 120, withNext = false) => `<w:p><w:pPr>${withNext ? '<w:keepNext/>' : ''}<w:spacing w:after="${space}"/></w:pPr>${run(text, props)}</w:p>`;
 const cell = (text: string, width: number, name = false) => `<w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/>${name ? '<w:shd w:val="clear" w:color="auto" w:fill="F1F5F9"/>' : ''}</w:tcPr>${paragraph(text, name ? '<w:b/><w:color w:val="334155"/>' : '', 40)}</w:tc>`;
 const border = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map((side) => `<w:${side} w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/>`).join('');
 
@@ -114,9 +114,9 @@ export async function renderDocx(content: Content, company: Pick<Company, 'name'
     `<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="12" w:space="6" w:color="1D4ED8"/></w:pBdr><w:spacing w:after="200"/></w:pPr>${run(company.name, '<w:b/><w:color w:val="475569"/>')}</w:p>`,
     paragraph(content.title, '<w:b/><w:color w:val="0F172A"/><w:sz w:val="40"/>', 200),
     ...content.sections.flatMap((section) => [
-      paragraph(section.heading, '<w:b/><w:color w:val="0F172A"/><w:sz w:val="26"/>', 80),
+      paragraph(section.heading, '<w:b/><w:color w:val="0F172A"/><w:sz w:val="26"/>', 80, true),
       section.rows.length
-        ? `<w:tbl><w:tblPr><w:tblW w:w="9360" w:type="dxa"/><w:tblBorders>${border}</w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w="2800"/><w:gridCol w:w="6560"/></w:tblGrid>${section.rows.map(([label, value]) => `<w:tr>${cell(label, 2800, true)}${cell(value, 6560)}</w:tr>`).join('')}</w:tbl>`
+        ? `<w:tbl><w:tblPr><w:tblW w:w="9360" w:type="dxa"/><w:tblBorders>${border}</w:tblBorders><w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="110" w:type="dxa"/><w:right w:w="110" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="2800"/><w:gridCol w:w="6560"/></w:tblGrid>${section.rows.map(([label, value]) => `<w:tr>${cell(label, 2800, true)}${cell(value, 6560)}</w:tr>`).join('')}</w:tbl>`
         : paragraph('Nothing recorded.'),
       paragraph('', '', 120),
     ]),
