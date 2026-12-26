@@ -346,6 +346,9 @@ importers:
       '@platform/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@platform/documents':
+        specifier: workspace:*
+        version: link:../../packages/documents
       '@platform/jobs':
         specifier: workspace:*
         version: link:../../packages/jobs
@@ -361,9 +364,6 @@ importers:
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
-      pdfkit:
-        specifier: ^0.21.0
-        version: 0.21.0
       react:
         specifier: ^19.3.0
         version: 19.3.1
@@ -377,9 +377,6 @@ importers:
         specifier: ^4.6.0
         version: 4.6.7
     devDependencies:
-      '@types/pdfkit':
-        specifier: ^0.17.7
-        version: 0.17.7
       '@types/yazl':
         specifier: ^3.3.1
         version: 3.3.1
@@ -398,6 +395,9 @@ importers:
       '@platform/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@platform/documents':
+        specifier: workspace:*
+        version: link:../../packages/documents
       '@platform/jobs':
         specifier: workspace:*
         version: link:../../packages/jobs
@@ -416,9 +416,6 @@ importers:
       exceljs:
         specifier: ^4.4.0
         version: 4.4.0
-      pdfkit:
-        specifier: ^0.21.0
-        version: 0.21.0
       react:
         specifier: ^19.3.0
         version: 19.3.1
@@ -432,9 +429,6 @@ importers:
         specifier: ^4.6.0
         version: 4.6.7
     devDependencies:
-      '@types/pdfkit':
-        specifier: ^0.17.7
-        version: 0.17.7
       '@types/yazl':
         specifier: ^3.3.1
         version: 3.3.1
@@ -761,6 +755,19 @@ importers:
         version: 18.7.0-beta.19
 
   packages/directory: {}
+
+  packages/documents:
+    dependencies:
+      '@platform/core':
+        specifier: workspace:*
+        version: link:../core
+      pdfkit:
+        specifier: ^0.21.0
+        version: 0.21.0
+    devDependencies:
+      '@types/pdfkit':
+        specifier: ^0.17.7
+        version: 0.17.7
 
   packages/jobs:
     dependencies:

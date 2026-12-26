@@ -38,6 +38,7 @@ function SourceReading({ source }: { source: string }) {
           <p><Badge state={found.status} label={t(`checklist.reading_${found.status}`)} /> {found.summary}</p>
           {found.figures && found.figures.length > 0 && <p className="font-medium">{found.figures.map((figure) => `${figure.label}: ${figure.value}`).join(' · ')}</p>}
           {found.lines.length > 0 && <ul className="list-disc pl-5">{found.lines.map((line) => <li key={line}>{line}</li>)}</ul>}
+          {found.noSensor && found.noSensor.length > 0 && <p className="opacity-80">{t('checklist.noSensor', { devices: found.noSensor.join(', ') })}</p>}
         </>
       ) : <p>{t('checklist.readFailed')}</p>}
       <p className="flex flex-wrap items-center gap-3">

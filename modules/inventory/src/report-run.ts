@@ -1,3 +1,4 @@
+import { letterMail } from '@platform/contracts';
 import { isClosed } from './lifecycle.js';
 import { audit } from '@platform/core';
 import type { Db } from '@platform/db';
@@ -8,7 +9,7 @@ import { buildWorkbook, CoverageHeld, ReportBlocked } from './report-build.js';
 import { monthlyName, reportMonth } from './report-name.js';
 import { syncAll } from './sync.js';
 import { reportOf, sectionsOf, type Settings } from './model.js';
-import { type MailFacts, renderBody, reportSubject } from './report-mail.js';
+import { type MailFacts, reportLetter, reportSubject } from './report-mail.js';
 import { readScanMonth } from './scan-month.js';
 import { findings, reportRuns } from './schema.js';
 import { loadAssets, loadNotes, readSettings } from './store.js';
@@ -48,7 +49,7 @@ export async function previewMail(db: Db, orgId: string) {
   const settings = await readSettings(db, orgId);
   const report = reportOf(settings);
   const facts = await mailFacts(db, orgId, now, report.topOpenLimit);
-  return { subject: reportSubject(facts.month, facts.year, report.subject), to: report.recipients, cc: report.cc, body: renderBody(facts, sectionsOf(report), report.attach, '', linkOf(report)), attach: report.attach };
+  return { subject: reportSubject(facts.month, facts.year, report.subject), to: report.recipients, cc: report.cc, body: letterMail(reportLetter(facts, sectionsOf(report), report.attach, '', linkOf(report))).text, attach: report.attach };
 }
 
 /** Builds the workbook of a queued run, keeps it, and sends it when asked. A run never stays queued. */
@@ -90,7 +91,7 @@ export async function sendRun(context: Parameters<typeof runReport>[0], runId: s
   try {
     const sent = await context.sendMail({
       to: to.join(', '), ...(report.cc.length ? { cc: report.cc.join(', ') } : {}), subject: reportSubject(facts.month, facts.year, report.subject),
-      text: renderBody(facts, sectionsOf(report), attach, tooBig && report.attach ? 'The workbook is too big to attach: download it from the report history.' : 'Download the workbook from the report history.', linkOf(report)),
+      ...letterMail(reportLetter(facts, sectionsOf(report), attach, tooBig && report.attach ? 'The workbook is too big to attach: download it from the report history.' : 'Download the workbook from the report history.', linkOf(report))),
       attachments: attach ? [{ filename: run.fileName, content: run.content, contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }] : [],
     });
     const mail = await save(sent === false ? { state: 'skipped', at, to, reason: 'mail_not_configured' } : { state: 'sent', at, to, reason: tooBig && report.attach ? 'too_big_to_attach' : '' });

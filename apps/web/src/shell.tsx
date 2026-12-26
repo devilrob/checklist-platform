@@ -5,7 +5,7 @@ import { Link, Outlet, useRouterState } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { webModules } from './modules.js';
-import { Mark, useBranding } from './pages/branding.js';
+import { Mark, PrintHead, useOwnBranding } from './pages/branding.js';
 import { switchLanguage, switchTheme } from './preferences.js';
 import { topicOf } from './pages/help.js';
 
@@ -46,7 +46,7 @@ export function Shell({ me }: { me: Me }) {
   const queries = useQueryClient();
   const path = useRouterState({ select: (state) => state.location.pathname });
   const [open, setOpen] = useState(false);
-  const branding = useBranding().data;
+  const branding = useOwnBranding().data;
   useEffect(() => setOpen(false), [path]);
 
   const items: NavItem[] = [
@@ -109,6 +109,7 @@ export function Shell({ me }: { me: Me }) {
         </div>
       </header>
       <div className="flex min-w-0 flex-col p-4 print:block">
+        {branding && <PrintHead branding={branding} />}
         <main id="content" className="flex-1">
           <PageHelp.Provider value={topicOf(path) && <Link to="/help/$topic" params={{ topic: topicOf(path)! }} className="text-sm underline print:hidden">{t('help.how')}</Link>}><Outlet /></PageHelp.Provider>
         </main>

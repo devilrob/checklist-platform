@@ -2,13 +2,8 @@ import { api, Button, Card, Notice, Page, SidePanel } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import type { Answer, SubmissionDetail } from '../model.js';
+import { stateOf, type SubmissionDetail } from '../model.js';
 import { Badge, Problem, Tabs, when } from './common.js';
-
-function stateOf(answer: Answer, detail: SubmissionDetail): string {
-  if (answer.kind === 'source') return detail.evidence[answer.source ?? '']?.status ?? (detail.imported ? 'none' : 'unverified');
-  return answer.status ?? 'none';
-}
 
 const useDetail = (id: string) => useQuery({
   queryKey: ['checklist', 'detail', id],
@@ -62,7 +57,7 @@ function Detail({ id, data, permissions }: { id: string; data: SubmissionDetail;
         <p className="text-sm">{t('checklist.counts', { ...data.counts })}</p>
         <ul className="space-y-3">
           {data.answers.map((answer) => {
-            const state = stateOf(answer, data);
+            const state = stateOf(answer, data.evidence);
             const found = answer.source ? data.evidence[answer.source] : undefined;
             return (
               <li key={answer.rowId} className="space-y-1 border-t border-slate-200 pt-3 first:border-0 first:pt-0 dark:border-slate-800">
@@ -75,6 +70,7 @@ function Detail({ id, data, permissions }: { id: string; data: SubmissionDetail;
                   <div className="text-sm opacity-90">
                     <p>{found.summary} <span className="opacity-70">({when(found.at, i18n.language)})</span></p>
                     {found.lines.length > 0 && <ul className="list-disc pl-5">{found.lines.map((line) => <li key={line}>{line}</li>)}</ul>}
+                    {found.noSensor && found.noSensor.length > 0 && <p className="opacity-80">{t('checklist.noSensor', { devices: found.noSensor.join(', ') })}</p>}
                   </div>
                 )}
               </li>

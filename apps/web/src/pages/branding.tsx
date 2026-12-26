@@ -4,13 +4,18 @@ import { useEffect, useState } from 'react';
 
 export type ImageKind = 'logo' | 'logoDark' | 'icon';
 /** `images` says when each picture was set, or 0 when there is none. */
-export interface Branding { name: string; locale: string; images: Record<ImageKind, number>; directory: boolean; version: string }
+export interface Branding { /** Where its pictures are. */ path: string; name: string; locale: string; images: Record<ImageKind, number>; directory: boolean; version: string }
 
 export function useBranding() {
   return useQuery({ queryKey: ['branding'], queryFn: () => api<Branding>('GET', '/api/branding'), staleTime: 5 * 60_000 });
 }
 
-export const imageUrl = (branding: Branding, kind: ImageKind) => `/api/branding/images/${kind}?v=${branding.images[kind]}`;
+/** The company of the person who is signed in; `useBranding` is that of the installation, for whoever is not. */
+export function useOwnBranding() {
+  return useQuery({ queryKey: ['branding', 'own'], queryFn: () => api<Branding>('GET', '/api/branding/own'), staleTime: 5 * 60_000 });
+}
+
+export const imageUrl = (branding: Branding, kind: ImageKind) => `${branding.path}/${kind}?v=${branding.images[kind]}`;
 
 /** The logo for the background it is on. With only one, the other side shows it on the background it was made for. */
 export function Logo({ branding, className = 'h-10' }: { branding: Branding | undefined; className?: string }) {
@@ -22,6 +27,16 @@ export function Logo({ branding, className = 'h-10' }: { branding: Branding | un
       {logo > 0 && <img src={imageUrl(branding, 'logo')} alt="" className={`${look} ${logoDark ? 'dark:hidden' : 'rounded dark:bg-white dark:p-1'}`} />}
       {logoDark > 0 && <img src={imageUrl(branding, 'logoDark')} alt="" className={`${look} ${logo ? 'hidden dark:block' : 'rounded bg-slate-900 p-1 dark:bg-transparent'}`} />}
     </>
+  );
+}
+
+/** The company on top of whatever is printed. Paper is white, so it is the logo for light backgrounds in both themes. */
+export function PrintHead({ branding }: { branding: Branding }) {
+  return (
+    <div className="mb-4 hidden items-center justify-between border-b-2 border-blue-700 pb-3 print:flex">
+      {branding.images.logo > 0 && <img src={imageUrl(branding, 'logo')} alt="" className="max-h-12 w-auto max-w-48 object-contain" />}
+      <span className="font-semibold">{branding.name}</span>
+    </div>
   );
 }
 

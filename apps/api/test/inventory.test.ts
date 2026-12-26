@@ -526,7 +526,7 @@ describe('the report by email, and its history', () => {
     await settingsWith({ recipients: ['team@example.com'], attach: true, profile: 'custom', sections: { summary: true, actions: false, coverage: false, exceptions: false, health: false, topOpen: false } });
     const preview = (await admin.call('POST', '/api/inventory/report-runs/email-preview')).body as { subject: string; to: string[]; body: string };
     expect(preview.to).toEqual(['team@example.com']);
-    expect(preview.body).toContain('Summary');
+    expect(preview.body).toContain('Past their term');
     expect(preview.body).not.toContain('Main open findings');
     await admin.call('POST', '/api/inventory/report-runs', { send: true });
     const [queued] = await runs();

@@ -13,7 +13,8 @@ import { coverageSheet, exceptionsSheet } from '../src/coverage-sheets.js';
 import type { Analytics } from '../src/analytics.js';
 import { analysisCsv, classHealth, executiveSummary, observations } from '../src/insights.js';
 import { categoryOf, DEFAULT_EXCEPTION_POLICY, effective, exceptionPolicySchema, materialOf, preflight, quickAction } from '../src/exception-policy.js';
-import { renderBody } from '../src/report-mail.js';
+import { letterMail } from '@platform/contracts';
+import { reportLetter } from '../src/report-mail.js';
 import { matchHost } from '../src/reconcile.js';
 import { monthlyName } from '../src/report-name.js';
 import { scanMonthOf } from '../src/scan-month.js';
@@ -228,14 +229,16 @@ describe('the message of the report', () => {
   };
   const all = { summary: true, actions: true, coverage: true, exceptions: true, health: true, topOpen: true };
 
+  const renderBody = (...given: Parameters<typeof reportLetter>) => letterMail(reportLetter(...given)).text;
+
   it('tells only the parts chosen, and says how to get the workbook when it is not attached', () => {
     const body = renderBody(facts, all, true, '');
-    expect(body).toContain('Monthly Inventory - December 2026');
+    expect(reportLetter(facts, all, true, '')).toMatchObject({ title: 'Monthly Inventory - December 2026', tone: 'attention' });
     expect(body).toContain('The workbook is attached.');
-    expect(body).toContain('- Past their term: 2');
+    expect(body).toContain('Past their term: 2');
     expect(body).toContain('- critical (past term): Old TLS on srv-1');
     const short = renderBody(facts, { ...all, summary: false, actions: false, topOpen: false }, false, 'Download the workbook from the report history.');
-    expect(short).not.toContain('Summary');
+    expect(short).not.toContain('Past their term');
     expect(short).toContain('Approved exceptions: 1');
     expect(short).toContain('Download the workbook from the report history.');
   });
