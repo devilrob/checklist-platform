@@ -3,6 +3,14 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.31
+
+One square icon is enough for the light and the dark theme.
+
+- **Company.** There are three pictures again: a logo for light backgrounds, one for dark ones and one square icon. In the dark theme a dark symbol turns white by itself, and an icon with colours is shown on white. The icon of the browser tab does the same with the colours of the browser.
+
+Nothing has to be done after updating. If you chose a *Square icon for dark backgrounds* in 8.0.0-rc.30, it is no longer used.
+
 ## 8.0.0-rc.30
 
 The icon of the menu can be seen in the dark theme, and Network status shows the place each device has in LibreNMS.
