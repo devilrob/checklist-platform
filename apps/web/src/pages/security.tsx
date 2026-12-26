@@ -5,7 +5,7 @@ import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorNotice, onSubmit } from '../forms.js';
-import { DirectorySection } from './directory.js';
+import { DirectoryGroups, DirectorySection } from './directory.js';
 import { Centered } from './gate.js';
 
 interface State { enabled: boolean; required: boolean }
@@ -77,22 +77,23 @@ function PolicyCard() {
   );
 }
 
-const SECTIONS = ['mine', 'everyone', 'directory'] as const;
 
 export function SecurityPage({ permissions }: { permissions: string[] }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const asked = (useSearch({ strict: false }) as { section?: string }).section;
   const canManage = permissions.includes('settings.manage');
-  const section = canManage ? SECTIONS.find((key) => key === asked) ?? 'mine' : 'mine';
+  const canGroups = permissions.includes('groups.manage');
+  const sections = ['mine', ...(canManage ? ['everyone'] : []), ...(canManage || canGroups ? ['directory'] : [])];
+  const section = sections.find((key) => key === asked) ?? 'mine';
   return (
     <Page wide title={t('nav.security')}>
       <div className="flex flex-col gap-4 md:flex-row md:gap-6">
-        {canManage && <SectionNav label={t('nav.security')} sections={SECTIONS.map((key) => ({ key, label: t(`security.${key}`) }))} current={section} onChange={(key) => void navigate({ to: '/configuration/security', search: { section: key } as never })} />}
+        {sections.length > 1 && <SectionNav label={t('nav.security')} sections={sections.map((key) => ({ key, label: t(`security.${key}`) }))} current={section} onChange={(key) => void navigate({ to: '/configuration/security', search: { section: key } as never })} />}
         <div className="min-w-0 flex-1">
           {section === 'mine' && <TwoFactorCard />}
           {section === 'everyone' && <PolicyCard />}
-          {section === 'directory' && <DirectorySection canGroups={permissions.includes('groups.manage')} />}
+          {section === 'directory' && (canManage ? <DirectorySection canGroups={canGroups} /> : <DirectoryGroups />)}
         </div>
       </div>
     </Page>
