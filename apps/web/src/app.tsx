@@ -1,6 +1,6 @@
 import { StatusPage as NoticeStatusPage } from '@modules/notifications/web';
 import type { Me } from '@platform/contracts';
-import { api, ApiError, Notice, Page, setCsrfToken, ToastProvider } from '@platform/ui';
+import { api, ApiError, Notice, setCsrfToken, ToastProvider } from '@platform/ui';
 import { useQuery } from '@tanstack/react-query';
 import { createRootRoute, createRoute, createRouter, type AnyRoute, RouterProvider } from '@tanstack/react-router';
 import { useEffect, useMemo } from 'react';
@@ -12,7 +12,7 @@ import { webModules } from './modules.js';
 import { BackupsPage } from './pages/backups.js';
 import { EnrollPage, SecurityPage } from './pages/security.js';
 import { HelpPage, HelpTopicPage } from './pages/help.js';
-import { FirstSteps } from './pages/first-steps.js';
+import { Home } from './pages/home.js';
 import { GroupsPage } from './pages/groups.js';
 import { AccountsPage } from './pages/accounts.js';
 import { AuditPage } from './pages/audit.js';
@@ -23,18 +23,6 @@ import { ModulesPage } from './pages/modules.js';
 import { StatusPage } from './pages/status.js';
 import { NoAccess } from './pages/no-access.js';
 import { coreNav, Shell } from './shell.js';
-
-function Home({ me }: { me: Me }) {
-  const { t } = useTranslation();
-  return (
-    <Page title={t('home.welcome', { name: me.displayName })}>
-      <FirstSteps me={me} />
-      <section aria-label={t('home.summary')} className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {webModules.filter((module) => me.modules.includes(module.manifest.id)).flatMap((module) => (module.widgets ?? []).filter((widget) => me.permissions.includes(widget.permission)).map((widget) => <div key={`${module.manifest.id}-${widget.permission}`} className="flex empty:hidden *:flex-1">{widget.render()}</div>))}
-      </section>
-    </Page>
-  );
-}
 
 function buildRouter(me: Me) {
   const root = createRootRoute({ component: () => <Shell me={me} /> });

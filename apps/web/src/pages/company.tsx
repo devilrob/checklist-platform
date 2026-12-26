@@ -40,7 +40,7 @@ export function CompanyPage() {
   const branding = useBranding().data;
   const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return (
-    <Page title={t('nav.company')}>
+    <Page wide title={t('nav.company')}>
       <ErrorNotice error={company.error} />
       {company.data && (
         <Card>

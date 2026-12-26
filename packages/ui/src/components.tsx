@@ -1,6 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import type { ButtonHTMLAttributes, ComponentProps, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
-import { createContext, useCallback, useContext, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Icon, type IconName } from './icons.js';
 
 type Variant = 'primary' | 'secondary' | 'danger';
 
@@ -73,13 +74,17 @@ export function Card({ title, children }: { title?: string; children: ReactNode 
   );
 }
 
+/** The link to the help of the screen being shown; the shell provides it and `Page` puts it beside the title. */
+export const PageHelp = createContext<ReactNode>(null);
+
 /** One layout for every screen: title on the left, its actions on the right, then the content, aligned to the menu. `wide` is for lists that use the whole screen. */
 export function Page({ title, actions, wide = false, children }: { title: string; actions?: ReactNode; wide?: boolean; children: ReactNode }) {
+  const help = useContext(PageHelp);
   return (
     <div className={`space-y-4 ${wide ? 'max-w-[110rem]' : 'max-w-6xl'}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">{title}</h1>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+        {(actions || help) && <div className="flex flex-wrap items-center gap-3">{help}{actions}</div>}
       </div>
       {children}
     </div>
@@ -163,17 +168,54 @@ export function Confirm(props: { trigger: string; title: string; confirm: string
   );
 }
 
-const tones = { good: 'border-green-700', warn: 'border-amber-600', bad: 'border-red-700', plain: 'border-slate-300 dark:border-slate-700' } as const;
+const TILE = {
+  good: 'bg-green-100 text-green-900 dark:bg-green-950 dark:text-green-100', warn: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100',
+  bad: 'bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-100', plain: 'bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-100',
+} as const;
+type TileTone = keyof typeof TILE;
+const TILE_RANK: Record<TileTone, number> = { bad: 0, warn: 1, good: 2, plain: 3 };
+const TileContext = createContext<{ icon?: IconName; report: (tone: TileTone | null) => void }>({ report: () => undefined });
 
 /** One figure for the home page, with a word that says what it is so colour is never the only signal. */
-export function Tile({ title, value, state, note, href, tone = 'plain' }: { title: string; value: string; state?: string; note?: string; href: string; tone?: keyof typeof tones }) {
+export function Tile({ title, value, state, note, href, tone = 'plain' }: { title: string; value: string; state?: string; note?: string; href: string; tone?: TileTone }) {
+  const { icon, report } = useContext(TileContext);
+  useEffect(() => { report(tone); return () => report(null); }, [report, tone]);
   return (
-    <a href={href} className={`block rounded-lg border-l-4 border bg-white p-4 hover:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-800 ${tones[tone]}`}>
-      <p className="text-sm font-medium">{title}</p>
-      <p className="text-3xl font-semibold">{value}</p>
-      {state && <p className="text-sm font-medium">{state}</p>}
-      {note && <p className="text-sm text-slate-600 dark:text-slate-400">{note}</p>}
+    <a href={href} className="flex gap-3 rounded-lg border border-slate-200 bg-white p-4 no-underline shadow-sm hover:border-blue-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800">
+      {icon && <span aria-hidden="true" className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${TILE[tone]}`}><Icon name={icon} className="h-6 w-6" /></span>}
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-medium">{title}</span>
+        <span className="block text-2xl font-semibold">{value}</span>
+        {state && <span className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${TILE[tone]}`}>{state}</span>}
+        {note && <span className="mt-1 block text-sm text-slate-600 dark:text-slate-400">{note}</span>}
+      </span>
     </a>
+  );
+}
+
+function TileSlot({ id, icon, onTone, children }: { id: string; icon?: IconName; onTone: (id: string, tone: TileTone | null) => void; children: ReactNode }) {
+  const context = useMemo(() => ({ ...(icon && { icon }), report: (tone: TileTone | null) => onTone(id, tone) }), [id, icon, onTone]);
+  return <TileContext.Provider value={context}><div className="flex empty:hidden *:flex-1">{children}</div></TileContext.Provider>;
+}
+
+/** The figures of the home page, what needs a look first. `headline` gets how many do, once there is something to say. */
+export function TileBoard({ label, headline, items }: { label: string; headline: (look: number) => ReactNode; items: { id: string; icon?: IconName; node: ReactNode }[] }) {
+  const [tones, setTones] = useState<Record<string, TileTone>>({});
+  const onTone = useCallback((id: string, tone: TileTone | null) => setTones((current) => {
+    if (current[id] === (tone ?? undefined)) return current;
+    const next = { ...current };
+    if (tone) next[id] = tone; else delete next[id];
+    return next;
+  }), []);
+  const known = Object.values(tones);
+  const rank = (id: string) => TILE_RANK[tones[id] ?? 'plain'];
+  return (
+    <>
+      {known.length > 0 && headline(known.filter((tone) => tone === 'bad' || tone === 'warn').length)}
+      <section aria-label={label} className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+        {[...items].sort((one, other) => rank(one.id) - rank(other.id)).map((item) => <TileSlot key={item.id} id={item.id} icon={item.icon} onTone={onTone}>{item.node}</TileSlot>)}
+      </section>
+    </>
   );
 }
 
@@ -221,7 +263,7 @@ export function EmptyState({ text, action, note }: { text: string; action?: Reac
 /** One first step: done or not, what it is, and the link that does it. */
 export function SetupStep({ done, title, text, href, cta, doneLabel, todoLabel }: { done: boolean; title: string; text: string; href: string; cta: string; doneLabel: string; todoLabel: string }) {
   return (
-    <li className="flex flex-wrap items-center gap-3 py-3">
+    <li data-done={done} className="flex flex-wrap items-center gap-3 py-3">
       <Badge tone={done ? 'ok' : 'warn'}>{done ? doneLabel : todoLabel}</Badge>
       <div className="min-w-0 flex-1">
         <p className="font-medium">{title}</p>

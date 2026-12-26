@@ -93,7 +93,8 @@ test('first setup, sign in and the knowledge base', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Restart a printer' })).toBeVisible();
 
   await page.getByRole('link', { name: 'System status' }).click();
-  await expect(page.getByRole('status').filter({ hasText: '8.0.0-alpha.0' })).toContainText('Running');
+  await expect(page.getByRole('status').filter({ hasText: '8.0.0-alpha.0' })).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Background worker' })).toContainText('working');
   await page.getByRole('button', { name: 'Updates and system' }).click();
   // Updates are not set up in the test server: the card says so instead of offering a button.
   await expect(page.getByRole('heading', { name: 'Updates' })).toBeVisible();
@@ -904,7 +905,7 @@ test('IT notices from the address to the public status page', async ({ page }) =
   await expect(page.getByText('Saved.')).toBeVisible();
   // A mail server that answers nobody: the email will fail, and that must be seen.
   await page.getByRole('link', { name: 'Mail', exact: true }).click();
-  await page.getByLabel('Server').fill('127.0.0.1');
+  await page.getByLabel('Server', { exact: true }).fill('127.0.0.1');
   await page.getByLabel('Port').fill('9');
   await page.getByLabel(/^From|^Sender/).fill('it@example.com');
   await page.getByRole('button', { name: 'Save' }).click();
