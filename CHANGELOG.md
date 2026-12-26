@@ -3,6 +3,12 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.35
+
+In IT notifications the logo and the name of the company go only where the template says `{{organization}}`. Taken out, they no longer come back alone above the notice.
+
+A template that never says it now goes without the logo: open it, press **Company logo and name** where you want it, and save.
+
 ## 8.0.0-rc.34
 
 The logo goes inside the emails, on the left, next to the name of the company.
