@@ -1,11 +1,10 @@
-import { api, Button, type IconName, Notice, SidePanel, TextArea } from '@platform/ui';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { api, type IconName, Notice, SidePanel } from '@platform/ui';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { type Asset, type ExpectedColumn, type Issue, type Kind, kindOf, MAX_NOTE_LENGTH, type NoteEntry, type NotesAnswer, type SourceKey, type SourceRecord } from '../model.js';
+import { type Asset, type ExpectedColumn, type Issue, type Kind, kindOf, type NotesAnswer, type SourceKey, type SourceRecord } from '../model.js';
 import type { TraceRow } from '../trace.js';
 import { Problem, when } from './common.js';
-import { Outcome, type Saved } from './notes.js';
+import { NoteForm } from './note-form.js';
 
 export const KIND_ICONS: Record<Kind, IconName> = { laptop: 'laptop', workstation: 'workstation', server: 'server', pos: 'register', network: 'switch', printer: 'printer', unknown: 'help' };
 
@@ -18,34 +17,13 @@ export function useIssueNames() {
   return (asset: Asset, issue: Issue) => (issue === 'missing' ? asset.missing.map((column) => t(`inventory.columns.${column}`)) : issue === 'stale' ? asset.staleIn.map((source) => t(`inventory.sources.${source}`)) : []).join(', ');
 }
 
-/** The reason a device lacks something, written where the device is seen. */
-function NoteForm({ item }: { item: NoteEntry }) {
-  const { t } = useTranslation();
-  const queries = useQueryClient();
-  const [note, setNote] = useState(item.note);
-  const save = useMutation({
-    mutationFn: () => api<Saved>('POST', '/api/inventory/notes', { entries: [{ key: item.key, status: item.status, note }] }),
-    onSuccess: () => void queries.invalidateQueries({ queryKey: ['inventory'] }),
-  });
-  return (
-    <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
-      <TextArea label={t('inventory.panel.why')} rows={3} maxLength={MAX_NOTE_LENGTH} value={note} onChange={(event) => { save.reset(); setNote(event.target.value); }} />
-      {item.note && <p className="text-sm">{t('inventory.notes.status')}: {t(`inventory.notes.statuses.${item.status}`)}</p>}
-      {!note.trim() && item.suggestion && <Button variant="secondary" className="mr-2" onClick={() => setNote(item.suggestion)}>{t('inventory.panel.suggest')}</Button>}
-      <Button type="submit" busy={save.isPending} disabled={!note.trim() || note === item.note}>{t('inventory.panel.saveNote')}</Button>
-      <Problem error={save.error} />
-      <Outcome result={save.data} />
-    </form>
-  );
-}
-
 interface Detail { asset: Asset; issues: Issue[]; trace: { rows: TraceRow[] }; records: { source: SourceKey; record: SourceRecord }[] }
 const STATE_CLASS: Record<TraceRow['state'], string> = {
   present: 'font-medium text-green-800 dark:text-green-300', stale: 'font-medium text-amber-900 dark:text-amber-200', missing: 'font-bold text-amber-900 dark:text-amber-200', not_expected: 'opacity-70', present_not_expected: 'opacity-70',
 };
 
 /** One device beside the list: what is wrong and what to do first, then where it is, then every detail for who wants it. */
-export function DevicePanel({ assetKey, canWrite, onClose }: { assetKey: string; canWrite: boolean; onClose: () => void }) {
+export function DevicePanel({ assetKey, canWrite, canApprove, onClose }: { assetKey: string; canWrite: boolean; canApprove: boolean; onClose: () => void }) {
   const { t, i18n } = useTranslation();
   const detail = useQuery({ queryKey: ['inventory', 'asset', assetKey], queryFn: () => api<Detail>('GET', `/api/inventory/assets/${encodeURIComponent(assetKey)}`) });
   const notes = useQuery({ queryKey: ['inventory', 'notes'], queryFn: () => api<NotesAnswer>('GET', '/api/inventory/notes') });
@@ -72,7 +50,7 @@ export function DevicePanel({ assetKey, canWrite, onClose }: { assetKey: string;
             </ul>
           )}
           {asset.possibleSophos && <p className="text-sm">{t('inventory.possibleSophos', { name: asset.possibleSophos })}</p>}
-          {item && canWrite && <NoteForm key={item.key} item={item} />}
+          {item && canWrite && <NoteForm key={item.key} item={item} canApprove={canApprove} />}
           {item && !canWrite && item.note && <p className="text-sm">{t('inventory.notes.note')}: {item.note}</p>}
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
             {facts.map(([label, text]) => <div key={label} className="contents"><dt className="opacity-80">{t(`inventory.${label}`)}</dt><dd className="break-words">{text}</dd></div>)}

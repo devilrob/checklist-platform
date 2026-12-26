@@ -16,7 +16,8 @@ export function Widget() {
   const [critical, high] = [openOf('critical'), openOf('high')];
   const open = BUCKETS.reduce((sum, bucket) => sum + openOf(bucket), 0);
   const overdue = BUCKETS.reduce((sum, bucket) => sum + data.data.sla[bucket].overdue, 0);
-  const tone = critical > 0 || overdue > 0 ? 'bad' : high > 0 ? 'warn' : 'good';
+  // Red only for what is late, so that the colour and the words say the same.
+  const tone = overdue > 0 ? 'bad' : critical + high > 0 ? 'warn' : 'good';
   return (
     <Tile href="/inventory/vulnerabilities" title={t('inventory.widget.title')} tone={tone} value={String(open)}
       state={overdue > 0 ? t('inventory.widget.overdue', { count: overdue }) : t('inventory.widget.onTime')}

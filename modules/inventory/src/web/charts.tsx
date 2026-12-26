@@ -42,7 +42,7 @@ export function Trend({ points }: { points: Analytics['trend'] }) {
       </figcaption>
       <details>
         <summary>{t('inventory.vulns.asTable')}</summary>
-        <table className="text-left text-sm">
+        <table className="text-left text-sm [&_td]:p-2 [&_th]:p-2">
           <thead><tr><th scope="col">{t('inventory.vulns.date')}</th>{BUCKETS.map((bucket) => <th key={bucket} scope="col">{t(`inventory.vulns.buckets.${bucket}`)}</th>)}</tr></thead>
           <tbody>{points.map((point) => <tr key={point.date}><th scope="row" className="font-normal">{point.date}</th>{BUCKETS.map((bucket) => <td key={bucket}>{point[bucket]}</td>)}</tr>)}</tbody>
         </table>
@@ -55,7 +55,7 @@ export function Bars({ title, items }: { title: string; items: { label: string; 
   const max = Math.max(1, ...items.map((item) => item.value));
   return (
     <figure className="space-y-1">
-      <figcaption className="font-medium">{title}</figcaption>
+      <figcaption className="sr-only">{title}</figcaption>
       <ul className="space-y-1">
         {items.map((item) => (
           <li key={item.label} className="grid grid-cols-[8rem_1fr_3rem] items-center gap-2 text-sm">

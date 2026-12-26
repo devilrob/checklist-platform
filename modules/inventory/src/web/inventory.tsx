@@ -5,7 +5,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { issuesOf } from '../issues.js';
 import { type Asset, type AssetPage, EXPECTED_COLUMNS, ISSUES, type Issue, type Kind, kindOf, KINDS, SOURCES, type SourceKey } from '../model.js';
-import { Problem, Tabs } from './common.js';
+import { Pager, Problem, Tabs } from './common.js';
 import { DevicePanel, KIND_ICONS, useIssueNames } from './device.js';
 import { Steps } from './steps.js';
 
@@ -121,19 +121,13 @@ export function InventoryPage({ permissions }: { permissions: string[] }) {
                     </Table>
                   )}
                   <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-                    {pages > 1 && (
-                      <div className="flex items-center gap-3">
-                        <Button variant="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>{t('inventory.previous')}</Button>
-                        <span>{t('inventory.page', { page, pages })}</span>
-                        <Button variant="secondary" disabled={page >= pages} onClick={() => setPage(page + 1)}>{t('inventory.next')}</Button>
-                      </div>
-                    )}
+                    <Pager page={page} pages={pages} onPage={setPage} />
                     <p className="text-xs opacity-80">{t('inventory.legend')}</p>
                   </div>
                 </>
               )}
             </section>
-            {open && <DevicePanel key={open} assetKey={open} canWrite={permissions.includes('inventory.notes.write')} onClose={close} />}
+            {open && <DevicePanel key={open} assetKey={open} canWrite={permissions.includes('inventory.notes.write')} canApprove={permissions.includes('inventory.notes.approve')} onClose={close} />}
           </div>
         </>
       )}
