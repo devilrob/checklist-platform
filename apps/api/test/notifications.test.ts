@@ -522,6 +522,15 @@ describe('what a template does with the data', () => {
     expect(own).toContain('Priority <b>&mdash;</b>');
     expect(own).not.toContain('Workaround');
     expect(own).toContain('Please read this whole paragraph');
+    const picture = '<table><tr><td><img src="https://example.com/x.png" alt="Banner">{{workaround}}</td></tr></table>{{description}}';
+    expect((await preview({ type: 'outage', fields: { services: 'Email', description: 'Down' }, draft: { subject: 'x', html: picture } })).html).toContain('alt="Banner"');
+  });
+
+  it('writes both ends whole when the clocks change during a maintenance', async () => {
+    const window = async (starts_at: string, ends_at: string) => (await preview({ type: 'maintenance', fields: { services: 'VPN', description: 'Patching', starts_at, ends_at } })).html;
+    expect(await window('2026-11-01T05:30:00.000Z', '2026-11-01T06:30:00.000Z')).toContain('Nov 1, 2026, 1:30 AM EDT - Nov 1, 2026, 1:30 AM EST');
+    expect(await window('2026-03-08T06:00:00.000Z', '2026-03-08T08:00:00.000Z')).toContain('Mar 8, 2026, 1:00 AM EST - Mar 8, 2026, 4:00 AM EDT');
+    expect(await window('2026-12-28T03:00:00.000Z', '2026-12-28T05:00:00.000Z')).toContain('Dec 27, 2026, 10:00 PM - Dec 28, 2026, 12:00 AM EST');
   });
 
   it('says what is new before anything else, also in a template with no place for it', async () => {

@@ -95,8 +95,9 @@ export function formatWhen(value: string, zone: string): string {
 /** From one moment to another; the day is said once when both are on the same one. */
 function formatWindow(start: string, end: string, zone: string): string {
   const [from, to] = [Date.parse(start), Date.parse(end)];
-  if (!/Z$/.test(start) || !/Z$/.test(end) || !(from <= to)) return [start, end].filter(Boolean).map((value) => formatWhen(value, zone)).join(' - ');
-  // The zone is said once too, unless the clocks change in between.
+  // When the clocks change in between, each end is written whole: together they would share one zone, and even one hour.
+  if (!/Z$/.test(start) || !/Z$/.test(end) || !(from <= to) || offsetOf(from, zone) !== offsetOf(to, zone)) return [start, end].filter(Boolean).map((value) => formatWhen(value, zone)).join(' - ');
+  // The zone is said once too.
   return plainSpaces(clock(zone).formatRange(new Date(from), new Date(to))).replace(/ (\S+) - (.+ \1)$/, ' - $2');
 }
 
@@ -175,7 +176,8 @@ const LABEL_LENGTH = 60;
 function dropEmptyRows(html: string, values: Record<string, string>): string {
   return html.replace(/<tr\b[^>]*>(?:(?!<tr\b)[\s\S])*?<\/tr\s*>/gi, (row) => {
     const names = variablesIn(row);
-    if (!names.length || names.some((name) => values[name] !== '')) return row;
+    // A picture says something by itself.
+    if (!names.length || names.some((name) => values[name] !== '') || /<img\b/i.test(row)) return row;
     return plain(row.replace(VARIABLE, '')).length <= LABEL_LENGTH ? '' : row;
   });
 }
