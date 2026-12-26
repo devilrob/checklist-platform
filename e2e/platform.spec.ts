@@ -375,6 +375,10 @@ test('a checklist from writing it to its report', async ({ page }) => {
   await expect(page.getByLabel('Point', { exact: true }).nth(1)).toHaveValue('');
   await page.getByRole('button', { name: 'Remove point: 2' }).click();
   await expect(page.getByLabel('Point', { exact: true }).nth(1)).toHaveValue('Check the printers');
+  // A long address says only where it goes, and nothing runs over what is beside it.
+  await page.getByText(/time and link/).first().click();
+  await page.getByLabel('Link (optional)').first().fill(`https://sso.example.com/Account/Login?ReturnUrl=${'%2Fconnect%2Fauthorize'.repeat(12)}`);
+  await expect(page.getByText(/time and link · sso\.example\.com$/)).toBeVisible();
   await page.getByLabel('Name', { exact: true }).fill('Morning round');
   await page.getByRole('button', { name: 'Every day' }).click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();

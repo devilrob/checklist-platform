@@ -29,7 +29,7 @@ async function buildReport(context: TaskContext, id: string): Promise<boolean> {
     const evidenceFiles = await db.select().from(files).where(and(eq(files.orgId, orgId), eq(files.submissionId, id), eq(files.kind, 'evidence')));
     const settings = await readSettings(db, orgId);
     const pdf = await renderPdf({
-      id, company: await readCompany(db, orgId), title: settings.subjectPrefix, templateName: claimed.templateName, templateVersion: claimed.templateVersion,
+      id, company: await readCompany(db, orgId), title: settings.subjectPrefix, templateName: claimed.templateName,
       responsible: claimed.responsible, at: claimed.at, answers: claimed.answers, evidence: claimed.evidence,
       fileNames: evidenceFiles.map((file) => file.name), imported: claimed.imported,
     });
@@ -77,7 +77,7 @@ async function sendEmail(context: TaskContext, id: string, requestId: string): P
     title: settings.subjectPrefix, status: result.text, tone: result.tone === 'ok' ? 'ok' : result.tone === 'bad' ? 'attention' : 'plain',
     parts: [
       { facts: [
-        ['Checklist', `${claimed.templateName} (version ${claimed.templateVersion})`], ['Day', claimed.localDate], ['Responsible', claimed.responsible],
+        ['Checklist', claimed.templateName], ['Day', claimed.localDate], ['Responsible', claimed.responsible],
         ['Result', `${totals.ok} OK, ${totals.fail} failed, ${totals.attention} need attention, ${totals.na} not applicable, ${totals.unanswered} not answered`],
       ] },
       attention.length ? { heading: 'Needs attention', items: attention } : { text: 'Nothing needs attention.' },
