@@ -3,6 +3,17 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.29
+
+Active Directory finds people whose email is of another domain, and accounts can be deleted.
+
+- **Active Directory.** People can sign in with *username@domain* even when their account has an email of another domain, and with any of their email addresses. Before, they were not found, whatever group they were in.
+- **Try with a person** says why somebody is not found: there is no such person, two people have that email, or they are outside the part of the directory chosen in step 1.
+- **Accounts and roles.** An account can be deleted, after asking. What the person did stays in the history. Nobody can delete their own account.
+- **Fixed.** Disabling an account or changing its role could leave no administrator with a password of their own, to get in when Active Directory does not answer. Now one always stays.
+
+Careful: if you delete an Active Directory account that is still in a group that can get in, it is made again when that person signs in. To keep somebody out, disable the account instead. This was tested with a simulated directory only: use *Try with a person* after updating.
+
 ## 8.0.0-rc.28
 
 Home, Configuration and the rest of Inventory have the same look as the other modules, people can sign in with Active Directory, and the company logo is where it was missing.
