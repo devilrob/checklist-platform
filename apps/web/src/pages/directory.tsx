@@ -1,4 +1,4 @@
-import { api, Badge, Button, Confirm, Field, Notice, Pill, Select, Step, TextArea } from '@platform/ui';
+import { api, Badge, Button, Card, Confirm, Field, Notice, Pill, Select, Step, TextArea } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -137,6 +137,12 @@ function Try() {
       )}
     </div>
   );
+}
+
+/** For who manages groups but not the settings: who may come in, without the connection. */
+export function DirectoryGroups() {
+  const { t } = useTranslation();
+  return <Card title={t('directory.step.groups')}><Groups /></Card>;
 }
 
 /** Sign-in with the company directory, in the order it is set up: where it is, who may come in, and a try before anyone needs it. */

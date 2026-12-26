@@ -235,6 +235,11 @@ describe('sending', () => {
     await admin.call('PUT', `/api/checklist/templates/${made.id}`, { ...template({ name: 'Lost answer', active: false }), rows: made.rows });
     expect((await send(operator, made, [{ status: 'ok' }], { id })).body.replay).toBe(true);
     expect((await send(operator, made, [{ status: 'ok' }])).body.error).toBe('template_inactive');
+    // Also when the checklist was deleted in between; a new send, or another content with that id, is not let through.
+    await admin.call('DELETE', `/api/checklist/templates/${made.id}`);
+    expect((await send(operator, made, [{ status: 'ok' }], { id })).body).toEqual({ id, replay: true });
+    expect((await send(operator, made, [{ status: 'fail', note: 'Something else' }], { id })).body.error).toBe('submission_id_used');
+    expect((await send(operator, made, [{ status: 'ok' }])).status).toBe(404);
   });
 
   it('gives one upload to one checklist when two are sent at once', async () => {

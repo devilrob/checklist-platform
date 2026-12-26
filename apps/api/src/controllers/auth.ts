@@ -76,11 +76,11 @@ export class AuthController {
     }
     await succeed(this.db, input.email, request.ip, made);
     await this.db.delete(sessions).where(lt(sessions.expiresAt, new Date()));
-    // Holds the account while the session is written. A password change or deactivation either
+    // Holds the account while the session is written. A password change, a move to or from the directory, or deactivation either
     // happens first and is seen here, or waits and then revokes this session.
     const session = await this.db.transaction(async (tx) => {
       const [current] = await tx.select().from(users).where(eq(users.id, user.id)).for('share');
-      if (!current?.active || current.passwordHash !== user.passwordHash) throw new UnauthorizedException({ error: 'invalid_credentials' });
+      if (!current?.active || current.passwordHash !== user.passwordHash || current.directory !== user.directory) throw new UnauthorizedException({ error: 'invalid_credentials' });
       return createSession(tx, user.id);
     });
     await this.db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, user.id));
