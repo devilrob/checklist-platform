@@ -4,13 +4,18 @@ import { useEffect, useState } from 'react';
 
 export type ImageKind = 'logo' | 'logoDark' | 'icon';
 /** `images` says when each picture was set, or 0 when there is none. */
-export interface Branding { name: string; locale: string; images: Record<ImageKind, number>; directory: boolean; version: string }
+export interface Branding { /** Where its pictures are. */ path: string; name: string; locale: string; images: Record<ImageKind, number>; directory: boolean; version: string }
 
 export function useBranding() {
   return useQuery({ queryKey: ['branding'], queryFn: () => api<Branding>('GET', '/api/branding'), staleTime: 5 * 60_000 });
 }
 
-export const imageUrl = (branding: Branding, kind: ImageKind) => `/api/branding/images/${kind}?v=${branding.images[kind]}`;
+/** The company of the person who is signed in; `useBranding` is that of the installation, for whoever is not. */
+export function useOwnBranding() {
+  return useQuery({ queryKey: ['branding', 'own'], queryFn: () => api<Branding>('GET', '/api/branding/own'), staleTime: 5 * 60_000 });
+}
+
+export const imageUrl = (branding: Branding, kind: ImageKind) => `${branding.path}/${kind}?v=${branding.images[kind]}`;
 
 /** The logo for the background it is on. With only one, the other side shows it on the background it was made for. */
 export function Logo({ branding, className = 'h-10' }: { branding: Branding | undefined; className?: string }) {

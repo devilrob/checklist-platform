@@ -3,7 +3,7 @@ import { api, Button, Card, Confirm, Field, FileButton, Notice, Page, Select, up
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ErrorNotice, onSubmit } from '../forms.js';
-import { type Branding, type ImageKind, imageUrl, preparePicture, useBranding } from './branding.js';
+import { type Branding, type ImageKind, imageUrl, preparePicture, useOwnBranding } from './branding.js';
 
 /** One picture of the company, on the background it is for. */
 function Picture({ kind, branding }: { kind: ImageKind; branding: Branding }) {
@@ -37,7 +37,7 @@ export function CompanyPage() {
     mutationFn: (values: Record<string, string>) => api('PUT', '/api/settings/company', values),
     onSuccess: () => queries.invalidateQueries(),
   });
-  const branding = useBranding().data;
+  const branding = useOwnBranding().data;
   const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return (
     <Page wide title={t('nav.company')}>

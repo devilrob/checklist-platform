@@ -56,13 +56,13 @@ export function renderPdf(input: ReportInput): Promise<Buffer> {
     // What was read is long: it goes after the points, so that all of them are seen at once.
     for (const answer of answers) {
       const found = answer.kind === 'source' ? evidence[answer.source ?? ''] : undefined;
-      if (!found || (!found.figures?.length && !found.lines.length && !found.notes?.length)) continue;
+      if (!found || (!found.figures?.length && !found.lines.length && !found.noSensor?.length)) continue;
       sheet.heading(answer.label);
       sheet.paragraph(`Read on ${moment(found.at, company.zone)}.`);
       sheet.tiles((found.figures ?? []).map((figure) => ({ label: figure.label, value: String(figure.value) })));
       if (found.table?.rows.length) sheet.table(found.table.columns, found.table.rows);
       else sheet.list(found.lines);
-      for (const note of found.notes ?? []) sheet.paragraph(note);
+      if (found.noSensor?.length) sheet.paragraph(`No sensor in LibreNMS: ${found.noSensor.join(', ')}. LibreNMS answers but has no temperature, humidity or charge for them. Check that each one has its probe connected and that LibreNMS has discovered it.`);
     }
     if (input.fileNames.length) {
       sheet.heading('Evidence files');

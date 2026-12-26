@@ -1,3 +1,4 @@
+import { connect, organizationImages, organizations } from '@platform/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { imageType } from '../dist/controllers/branding.js';
 import { PASSWORD, startPlatform } from './harness.js';
@@ -56,6 +57,27 @@ describe('the company logo', () => {
     expect((await platform.client().call('GET', '/api/branding')).body.images).toMatchObject({ logo: 0 });
     expect((await platform.client().call('GET', '/api/branding/images/logo')).status).toBe(404);
     expect((await admin.call('GET', '/api/auth/me')).body.idleMinutes).toBe(60);
+  });
+
+  it('shows a person their own company, not the first one of the installation', async () => {
+    const database = connect(platform.config.DATABASE_URL);
+    try {
+      const [older] = await database.db.insert(organizations).values({ name: 'Older Co', createdAt: new Date(0) }).returning();
+      const theirs = Buffer.concat([PNG, Buffer.from('theirs')]);
+      await database.db.insert(organizationImages).values({ orgId: older!.id, kind: 'logo', content: theirs, type: 'image/png' });
+      expect((await admin.upload('/api/branding/images/logo', 'logo.png', PNG, 'PUT')).status).toBe(200);
+      expect((await platform.client().call('GET', '/api/branding')).body.name).toBe('Older Co');
+      expect((await platform.client().download('/api/branding/images/logo')).content.equals(theirs)).toBe(true);
+      const own = (await admin.call('GET', '/api/branding/own')).body;
+      expect(own).toMatchObject({ name: 'Example Co', path: '/api/branding/own/images' });
+      const logo = await admin.download(`${own.path}/logo`);
+      expect(logo.content.equals(PNG)).toBe(true);
+      expect(logo.headers['cache-control']).toContain('private');
+      expect((await platform.client().call('GET', '/api/branding/own')).status).toBe(401);
+      expect((await platform.client().call('GET', '/api/branding/own/images/logo')).status).toBe(401);
+    } finally {
+      await database.close();
+    }
   });
 
   it('recognizes images by their first bytes', () => {

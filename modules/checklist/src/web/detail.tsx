@@ -70,7 +70,7 @@ function Detail({ id, data, permissions }: { id: string; data: SubmissionDetail;
                   <div className="text-sm opacity-90">
                     <p>{found.summary} <span className="opacity-70">({when(found.at, i18n.language)})</span></p>
                     {found.lines.length > 0 && <ul className="list-disc pl-5">{found.lines.map((line) => <li key={line}>{line}</li>)}</ul>}
-                    {found.notes?.map((note) => <p key={note} className="opacity-80">{note}</p>)}
+                    {found.noSensor && found.noSensor.length > 0 && <p className="opacity-80">{t('checklist.noSensor', { devices: found.noSensor.join(', ') })}</p>}
                   </div>
                 )}
               </li>

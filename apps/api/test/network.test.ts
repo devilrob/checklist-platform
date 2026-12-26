@@ -216,7 +216,7 @@ describe('power', () => {
     expect(found).toMatchObject({ status: 'attention', summary: '6 PDU and UPS devices read: 3 critical, 1 with a warning, 1 without a sensor.' });
     expect(found.lines).toHaveLength(4);
     expect(found.lines.join()).not.toContain('idf-07pdu-01');
-    expect(found.notes).toEqual([expect.stringContaining('No sensor in LibreNMS: idf-07pdu-01 (IDF07).')]);
+    expect(found.noSensor).toEqual(['idf-07pdu-01 (IDF07)']);
     expect(found.figures).toContainEqual({ label: 'No sensor', value: 1 });
     expect(found.table.rows).toHaveLength(4);
     expect(found.table.rows.map((row: { text: string }[]) => row[5]!.text)).toEqual(expect.arrayContaining(['battery dead', 'critical', 'warning']));

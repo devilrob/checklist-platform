@@ -1,8 +1,8 @@
 import { BadRequestException, Controller, Delete, Get, HttpCode, Inject, Param, ParseEnumPipe, PayloadTooLargeException, Put, Req, Res } from '@nestjs/common';
 import { audit } from '@platform/core';
-import { type CurrentSession, DB, Permission, Public, RequestId, Session } from '@platform/core/nest';
+import { Authenticated, type CurrentSession, DB, Permission, Public, RequestId, Session } from '@platform/core/nest';
 import { type Db, type ImageKind, organizationImages, organizations } from '@platform/db';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, type SQL } from 'drizzle-orm';
 import type { FastifyReply } from 'fastify';
 import { directoryOrganizations } from '../directory-sign-in.js';
 import { version } from '../version.js';
@@ -27,19 +27,32 @@ export function imageType(content: Buffer): 'image/png' | 'image/jpeg' | 'image/
 export class BrandingController {
   constructor(@Inject(DB) private readonly db: Db) {}
 
-  /** The installation's company: with several, the oldest one. */
-  private first() {
-    return this.db.select({ id: organizations.id, name: organizations.name, locale: organizations.locale }).from(organizations).orderBy(asc(organizations.createdAt)).limit(1).then(([row]) => row);
+  /** The company asked for or, before anyone signs in, that of the installation: with several, the oldest one. */
+  private company(where?: SQL) {
+    return this.db.select({ id: organizations.id, name: organizations.name, locale: organizations.locale }).from(organizations).where(where).orderBy(asc(organizations.createdAt)).limit(1).then(([row]) => row);
   }
 
   @Get()
   @Public()
-  async branding() {
-    const org = await this.first();
+  branding() {
+    return this.describe('/api/branding/images');
+  }
+
+  /** That of the person who is signed in, which with several companies is not always the installation's. */
+  @Get('own')
+  @Authenticated()
+  own(@Session() session: CurrentSession) {
+    return this.describe('/api/branding/own/images', eq(organizations.id, session.orgId));
+  }
+
+  /** `path` is where its pictures are. */
+  private async describe(path: string, where?: SQL) {
+    const org = await this.company(where);
     const pictures = org ? await this.db.select({ kind: organizationImages.kind, at: organizationImages.updatedAt }).from(organizationImages).where(eq(organizationImages.orgId, org.id)) : [];
     // When each one was set, which its address carries so that a new one is seen at once; 0 when there is none.
     const since = (kind: ImageKind) => pictures.find((picture) => picture.kind === kind)?.at.getTime() ?? 0;
     return {
+      path,
       name: org?.name ?? '',
       locale: org?.locale ?? 'en',
       images: { logo: since('logo'), logoDark: since('logoDark'), icon: since('icon') },
@@ -51,13 +64,23 @@ export class BrandingController {
   @Get('images/:kind')
   @Public()
   async image(@Param('kind', KIND) kind: ImageKind, @Res({ passthrough: true }) reply: FastifyReply) {
-    const org = await this.first();
-    const [picture] = org ? await this.db.select().from(organizationImages).where(and(eq(organizationImages.orgId, org.id), eq(organizationImages.kind, kind))) : [];
+    const org = await this.company();
+    return this.send(org?.id, kind, 'public', reply);
+  }
+
+  @Get('own/images/:kind')
+  @Authenticated()
+  ownImage(@Param('kind', KIND) kind: ImageKind, @Session() session: CurrentSession, @Res({ passthrough: true }) reply: FastifyReply) {
+    return this.send(session.orgId, kind, 'private', reply);
+  }
+
+  private async send(orgId: string | undefined, kind: ImageKind, kept: 'public' | 'private', reply: FastifyReply) {
+    const [picture] = orgId ? await this.db.select().from(organizationImages).where(and(eq(organizationImages.orgId, orgId), eq(organizationImages.kind, kind))) : [];
     if (!picture) {
       void reply.status(404);
       return { error: 'not_found' };
     }
-    void reply.header('content-type', picture.type).header('cache-control', 'public, max-age=3600').header('content-security-policy', "default-src 'none'; sandbox");
+    void reply.header('content-type', picture.type).header('cache-control', `${kept}, max-age=3600`).header('content-security-policy', "default-src 'none'; sandbox");
     return reply.send(picture.content);
   }
 

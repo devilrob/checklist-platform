@@ -63,8 +63,8 @@ export interface Evidence {
   figures?: { label: string; value: number }[];
   /** The same devices or findings in columns, for the printed report. */
   table?: EvidenceTable;
-  /** What says nothing good or bad, such as devices without a sensor. */
-  notes?: string[];
+  /** Devices the source has no sensor for, so nothing can be said of them. */
+  noSensor?: string[];
   at: string;
 }
 

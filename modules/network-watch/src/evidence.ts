@@ -107,7 +107,7 @@ export const evidence: EvidenceSource[] = [
           columns: [{ label: 'Device', share: 5 }, { label: 'Closet', share: 3 }, { label: 'Temperature', share: 3 }, { label: 'Humidity', share: 3 }, { label: 'UPS charge', share: 3 }, { label: 'State', share: 3 }],
           rows: wrong.map(powerRow),
         },
-        ...(without.length && { notes: [`No sensor in LibreNMS: ${without.map(placed).join(', ')}. LibreNMS answers but has no temperature, humidity or charge for them. Check that each one has its probe connected and that LibreNMS has discovered it.`] }),
+        ...(without.length && { noSensor: without.map(placed) }),
         at: check.at,
       };
     },
