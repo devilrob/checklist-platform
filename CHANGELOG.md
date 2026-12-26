@@ -3,6 +3,23 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.28
+
+Home, Configuration and the rest of Inventory have the same look as the other modules, people can sign in with Active Directory, and the company logo is where it was missing.
+
+- **Logos.** In *Company* there is one for light backgrounds, one for dark ones and a square icon, so none is stretched. The logo is in the emails, on the pages the notices link to and on the sign-in screen.
+- **Active Directory.** Set up in *Security* in three steps: where it is, which groups may get in and what they may do, and a try with one person before turning it on. People sign in with their user name or their email.
+- **Sign-in screen** redone.
+- **Home** says in one line whether anything needs a look, with one figure for each module. A module that cannot be read says so.
+- **Configuration.** Every screen says how things are in words and shows first what is done most.
+- **Inventory, Notes.** The device opens beside the list, and saving goes on to the next one.
+- **Inventory, Vulnerabilities.** What to fix, the worst first. Each finding has four steps, and only the current one asks for something.
+- **Inventory, Reports, Sources and Settings.** This month's report first, the sources that need a look first, and one section for each question in the settings.
+- **Checklist.** A template can be deleted. What was already sent stays in the history.
+- **Fixed.** In the Inventory settings, going back to the factory values was undone by the next save. The Modules screen and some lines of the audit showed internal names.
+
+Careful: Active Directory sign-in was tested with a simulated directory only. Before relying on it, use *Save and test* and try one person, and keep one administrator with a password of their own. If your logo is a WebP picture, choose it again in *Company* so that emails can show it. Check the time zone in *Company*: the times in notices and reports follow it.
+
 ## 8.0.0-rc.27
 
 Knowledge Base is easier to follow, with the same look as the other modules.
