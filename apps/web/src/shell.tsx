@@ -1,5 +1,5 @@
 import type { Me, NavGroup } from '@platform/contracts';
-import { api, Button, Icon, type IconName } from '@platform/ui';
+import { api, Button, Icon, type IconName, PageHelp } from '@platform/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useRouterState } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
@@ -12,7 +12,7 @@ import { topicOf } from './pages/help.js';
 const GROUPS: NavGroup[] = ['home', 'operations', 'communications', 'users', 'assets', 'knowledge', 'reports', 'configuration'];
 
 /** The icon of an entry; entries without their own fall back to the icon of their group. */
-const ENTRY_ICONS: Record<string, IconName> = {
+export const ENTRY_ICONS: Record<string, IconName> = {
   '/network': 'network', '/inspections': 'inspections', '/notifications': 'bell', '/provisioning': 'userPlus', '/printers': 'printer', '/inventory': 'assets',
   '/help': 'help', '/reports/audit': 'reports', '/configuration/company': 'company', '/configuration/mail': 'communications', '/configuration/security': 'shield',
   '/configuration/accounts': 'users', '/configuration/groups': 'users', '/configuration/modules': 'modules', '/configuration/backups': 'backup', '/configuration/status': 'pulse',
@@ -110,8 +110,7 @@ export function Shell({ me }: { me: Me }) {
       </header>
       <div className="flex min-w-0 flex-col p-4 print:block">
         <main id="content" className="flex-1">
-          {topicOf(path) && <p className="mb-2 text-right text-sm"><Link to="/help/$topic" params={{ topic: topicOf(path)! }} className="underline">{t('help.how')}</Link></p>}
-          <Outlet />
+          <PageHelp.Provider value={topicOf(path) && <Link to="/help/$topic" params={{ topic: topicOf(path)! }} className="text-sm underline print:hidden">{t('help.how')}</Link>}><Outlet /></PageHelp.Provider>
         </main>
         <footer className="print:hidden mt-8 border-t border-slate-200 pt-3 text-center text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400">{t('nav.footer', { year: new Date().getFullYear(), company: me.organization.name, version: branding?.version ?? '' })}</footer>
       </div>

@@ -87,7 +87,7 @@ export function SecurityPage({ permissions }: { permissions: string[] }) {
   const sections = ['mine', ...(canManage ? ['everyone'] : []), ...(canManage || canGroups ? ['directory'] : [])];
   const section = sections.find((key) => key === asked) ?? 'mine';
   return (
-    <Page title={t('nav.security')}>
+    <Page wide title={t('nav.security')}>
       <div className="flex flex-col gap-4 md:flex-row md:gap-6">
         {sections.length > 1 && <SectionNav label={t('nav.security')} sections={sections.map((key) => ({ key, label: t(`security.${key}`) }))} current={section} onChange={(key) => void navigate({ to: '/configuration/security', search: { section: key } as never })} />}
         <div className="min-w-0 flex-1">

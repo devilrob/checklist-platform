@@ -93,7 +93,8 @@ test('first setup, sign in and the knowledge base', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Restart a printer' })).toBeVisible();
 
   await page.getByRole('link', { name: 'System status' }).click();
-  await expect(page.getByRole('status').filter({ hasText: '8.0.0-alpha.0' })).toContainText('Running');
+  await expect(page.getByRole('status').filter({ hasText: '8.0.0-alpha.0' })).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Background worker' })).toContainText('working');
   await page.getByRole('button', { name: 'Updates and system' }).click();
   // Updates are not set up in the test server: the card says so instead of offering a button.
   await expect(page.getByRole('heading', { name: 'Updates' })).toBeVisible();
@@ -341,6 +342,11 @@ test('network status from LibreNMS', async ({ page }) => {
   await expect(page.getByText('Fine', { exact: true })).toHaveCount(0);
   await page.goto('/');
   await expect(page.getByText('Old check')).toBeVisible();
+  // A part that cannot be read is said, and asks for a look: it is never taken for fine.
+  await page.route('**/api/network/overview', (route) => route.fulfill({ status: 500, json: { error: 'internal' } }));
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Summary' }).getByRole('link', { name: /Network/ })).toContainText('Could not be read');
+  await expect(page.getByRole('status').filter({ hasText: /need.? a look/ })).toBeVisible();
   // The screen keeps asking: a request under way when the test ends is not a failure.
   await page.unrouteAll({ behavior: 'ignoreErrors' });
   librenms.close();
@@ -906,7 +912,7 @@ test('IT notices from the address to the public status page', async ({ page }) =
   await expect(page.getByText('Saved.')).toBeVisible();
   // A mail server that answers nobody: the email will fail, and that must be seen.
   await page.getByRole('link', { name: 'Mail', exact: true }).click();
-  await page.getByLabel('Server').fill('127.0.0.1');
+  await page.getByLabel('Server', { exact: true }).fill('127.0.0.1');
   await page.getByLabel('Port').fill('9');
   await page.getByLabel(/^From|^Sender/).fill('it@example.com');
   await page.getByRole('button', { name: 'Save' }).click();
@@ -1055,6 +1061,14 @@ test('fits a phone, shows the icons and follows the chosen language', async ({ p
       if (box.wide) expect(['auto', 'scroll']).toContain(box.scrolls);
     }
   }
+  // The question is asked above the panel that covers the screen.
+  await page.goto('/configuration/groups');
+  await page.getByRole('button', { name: 'New group' }).click();
+  await page.getByLabel('Name', { exact: true }).fill('Night shift');
+  await page.getByRole('button', { name: 'Create' }).click();
+  await page.getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByText('Night shift')).toHaveCount(0);
   if (!(await page.getByRole('navigation', { name: 'Menu' }).isVisible())) await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByText('Admin', { exact: false }).first().click();
   await page.getByRole('button', { name: 'Español' }).click();

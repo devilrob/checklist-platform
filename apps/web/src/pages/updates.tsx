@@ -71,7 +71,7 @@ export function UpdatesCard() {
       )}
       {data?.configured && !running && (
         <div className="mt-2">
-          <Button onClick={() => check.mutate()} disabled={check.isPending}>{t('updates.check')}</Button>
+          <Button variant="secondary" onClick={() => check.mutate()} busy={check.isPending}>{t('updates.check')}</Button>
         </div>
       )}
       <ErrorNotice error={check.error} />
@@ -83,7 +83,7 @@ export function UpdatesCard() {
           <h3 className="font-medium">{t('updates.news')}</h3>
           <p className="whitespace-pre-wrap text-sm">{data.available.notes || t('updates.noNotes')}</p>
           {!running && (
-            <Confirm
+            <Confirm main
               trigger={t('updates.install')}
               title={t('updates.confirm', { version: data.available.version })}
               confirm={t('updates.install')}
