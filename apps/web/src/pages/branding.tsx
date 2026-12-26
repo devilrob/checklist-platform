@@ -25,6 +25,16 @@ export function Logo({ branding, className = 'h-10' }: { branding: Branding | un
   );
 }
 
+/** The company on top of whatever is printed. Paper is white, so it is the logo for light backgrounds in both themes. */
+export function PrintHead({ branding }: { branding: Branding }) {
+  return (
+    <div className="mb-4 hidden items-center justify-between border-b-2 border-blue-700 pb-3 print:flex">
+      {branding.images.logo > 0 && <img src={imageUrl(branding, 'logo')} alt="" className="max-h-12 w-auto max-w-48 object-contain" />}
+      <span className="font-semibold">{branding.name}</span>
+    </div>
+  );
+}
+
 /** The square mark beside the name in the menu: the icon, or the logo when there is none. */
 export function Mark({ branding }: { branding: Branding | undefined }) {
   const [onDark, setOnDark] = useState('');

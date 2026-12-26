@@ -1,4 +1,5 @@
 /** What a module can offer beyond its API: background work, a daily task and an import from V7. */
+import type { Letter } from '@platform/contracts';
 import type { Db } from '@platform/db';
 import type { SecretStore } from './secrets.js';
 import { readSetting } from './settings.js';
@@ -18,6 +19,9 @@ export interface MailMessage {
   to: string;
   subject: string;
   text: string;
+  /** The same in parts, for the look every email has. Without it the words go as one text. */
+  letter?: Letter;
+  /** A layout of its own, in place of that look. */
   html?: string;
   cc?: string;
   bcc?: string;
@@ -44,6 +48,11 @@ export interface TaskContext {
   queueLong?(moduleId: string, data: Record<string, unknown>): Promise<void>;
 }
 
+export interface EvidenceTable {
+  columns: { label: string; share: number }[];
+  rows: { text: string; tone?: 'warning' | 'bad' }[][];
+}
+
 /** What a source found, written for a report: never "ok" without data behind it. */
 export interface Evidence {
   status: 'ok' | 'attention' | 'unverified';
@@ -52,6 +61,10 @@ export interface Evidence {
   lines: string[];
   /** Totals the report shows beside the summary (watched, online, down...), so a short list still says how many were read. */
   figures?: { label: string; value: number }[];
+  /** The same devices or findings in columns, for the printed report. */
+  table?: EvidenceTable;
+  /** What says nothing good or bad, such as devices without a sensor. */
+  notes?: string[];
   at: string;
 }
 

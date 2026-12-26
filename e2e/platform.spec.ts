@@ -1158,6 +1158,12 @@ test('the company looks like itself: pictures that are never stretched, and sign
   await expect.poll(seen).toEqual(['29,78,216,255', '255,255,255,255']);
   await dark(false);
   await expect.poll(seen).toEqual(['29,78,216,255', '0,0,0,0']);
+  // Whatever is printed carries the company on top, and the menu stays out.
+  const printed = page.locator('img[src*="/images/logo?"]:visible, img[src$="/images/logo"]:visible').first();
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.getByText('Example Co', { exact: true }).filter({ visible: true })).toHaveCount(1);
+  await expect(printed).toBeVisible();
+  await page.emulateMedia({ media: 'screen' });
 
   await page.goto('/configuration/security?section=directory');
   await expect(page.getByRole('button', { name: 'Turn on' })).toBeDisabled();

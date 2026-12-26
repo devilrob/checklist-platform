@@ -1,12 +1,13 @@
 /** The PDF of a sent checklist and the ZIP that holds it with the evidence files. */
-import PDFDocument from 'pdfkit';
+import type { Company } from '@platform/core';
+import { moment, renderPdf as render, type Tone } from '@platform/documents';
 import { ZipFile } from 'yazl';
-import type { Answer, Evidence } from './model.js';
+import { type Answer, count, type Evidence, type PointState, stateOf } from './model.js';
 
 export interface ReportInput {
   /** The send's number, printed in the footer so a paper copy can be traced. */
   id: string;
-  organization: string;
+  company: Company;
   title: string;
   templateName: string;
   templateVersion: number;
@@ -18,78 +19,56 @@ export interface ReportInput {
   imported: boolean;
 }
 
-const WORD: Record<string, string> = { ok: 'OK', fail: 'FAILED', na: 'N/A', attention: 'ATTENTION', unverified: 'NOT VERIFIED' };
-const COLOR: Record<string, string> = { ok: '#166534', fail: '#991b1b', attention: '#991b1b', unverified: '#92400e', na: '#475569' };
+const POINT: Record<PointState, { text: string; tone: Tone }> = {
+  ok: { text: 'OK', tone: 'ok' }, fail: { text: 'FAILED', tone: 'bad' }, attention: { text: 'ATTENTION', tone: 'bad' },
+  unverified: { text: 'NOT VERIFIED', tone: 'warning' }, na: { text: 'N/A', tone: 'plain' }, unanswered: { text: 'NOT ANSWERED', tone: 'warning' },
+};
 
-function stateOf(answer: Answer, evidence: Record<string, Evidence>): string | null {
-  if (answer.kind === 'source') return evidence[answer.source ?? '']?.status ?? 'unverified';
-  return answer.status;
+/** The whole checklist in a word or two, for the report and its email. */
+export function outcome(answers: Answer[], evidence: Record<string, Evidence>): { text: string; tone: Tone } {
+  const { fail, attention, unanswered } = count(answers, evidence);
+  if (fail || attention) return { text: 'NEEDS ATTENTION', tone: 'bad' };
+  return unanswered ? { text: 'NOT COMPLETE', tone: 'warning' } : { text: 'ALL OK', tone: 'ok' };
 }
 
 export function renderPdf(input: ReportInput): Promise<Buffer> {
-  const doc = new PDFDocument({ size: 'A4', margin: 48, bufferPages: true, info: { Title: input.title, Author: input.responsible } });
-  const chunks: Buffer[] = [];
-  doc.on('data', (chunk: Buffer) => chunks.push(chunk));
-  const done = new Promise<Buffer>((resolve, reject) => {
-    doc.on('end', () => resolve(Buffer.concat(chunks)));
-    doc.on('error', reject);
-  });
-  const width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
-
-  doc.font('Helvetica-Bold').fontSize(18).fillColor('#0f172a').text(input.title);
-  doc.font('Helvetica').fontSize(10).fillColor('#475569').text(input.organization);
-  doc.moveDown(0.8).fillColor('#0f172a').fontSize(10);
-  const facts: [string, string][] = [
-    ['Checklist', `${input.templateName} (version ${input.templateVersion})`],
-    ['Sent', input.at.toLocaleString('en-US')],
-    ['Responsible', input.responsible],
-  ];
-  for (const [name, value] of facts) doc.font('Helvetica-Bold').text(`${name}: `, { continued: true }).font('Helvetica').text(value);
-  if (input.imported) doc.moveDown(0.3).fillColor('#92400e').text('Brought from the earlier version of the application: the answers are free text.').fillColor('#0f172a');
-
-  doc.moveDown(1);
-  for (const answer of input.answers) {
-    if (doc.y > doc.page.height - doc.page.margins.bottom - 90) doc.addPage();
-    const state = stateOf(answer, input.evidence);
-    const word = state ? (WORD[state] ?? '') : input.imported ? '' : 'NOT ANSWERED';
-    const top = doc.y;
-    doc.font('Helvetica-Bold').fontSize(10).fillColor('#0f172a').text(answer.label, doc.page.margins.left, top, { width: width - 100 });
-    const after = doc.y;
-    doc.font('Helvetica-Bold').fillColor(COLOR[state ?? 'na'] ?? '#475569').text(word, doc.page.margins.left + width - 96, top, { width: 96, align: 'right' });
-    doc.y = after;
-    doc.font('Helvetica').fontSize(9).fillColor('#0f172a');
-    if (answer.note) doc.text(answer.note, doc.page.margins.left + 10, doc.y, { width: width - 10 });
-    if (answer.kind === 'source') {
-      const found = input.evidence[answer.source ?? ''];
-      if (found) {
-        doc.fillColor('#334155').text(`${found.summary} (read ${new Date(found.at).toLocaleString('en-US')})`, doc.page.margins.left + 10, doc.y, { width: width - 10 });
-        if (found.figures?.length) {
-          doc.font('Helvetica-Bold').fillColor('#0f172a').text(found.figures.map((figure) => `${figure.label}: ${figure.value}`).join('   '), doc.page.margins.left + 10, doc.y, { width: width - 10 });
-          doc.font('Helvetica').fillColor('#334155');
-        }
-        for (const line of found.lines) doc.text(`• ${line}`, doc.page.margins.left + 20, doc.y, { width: width - 20 });
-      }
+  const { answers, evidence, company, imported } = input;
+  const totals = count(answers, evidence);
+  return render({
+    title: input.title, company, author: input.responsible, trace: input.id.slice(0, 8),
+    ...(!imported && { status: outcome(answers, evidence) }),
+    facts: [['Checklist', `${input.templateName} (version ${input.templateVersion})`], ['Responsible', input.responsible], ['Sent', moment(input.at, company.zone)], ['Evidence files', String(input.fileNames.length)]],
+  }, (sheet) => {
+    if (imported) sheet.paragraph('Brought from the earlier version of the application: the answers are free text.', 'warning');
+    else {
+      sheet.tiles([
+        { label: 'OK', value: String(totals.ok), tone: 'ok' }, { label: 'Failed', value: String(totals.fail), ...(totals.fail && { tone: 'bad' }) },
+        { label: 'Need attention', value: String(totals.attention), ...(totals.attention && { tone: 'bad' }) },
+        { label: 'Not applicable', value: String(totals.na) }, { label: 'Not answered', value: String(totals.unanswered), ...(totals.unanswered && { tone: 'warning' }) },
+      ]);
     }
-    doc.moveDown(0.4);
-    doc.moveTo(doc.page.margins.left, doc.y).lineTo(doc.page.margins.left + width, doc.y).strokeColor('#e2e8f0').stroke();
-    doc.moveDown(0.5);
-  }
-
-  if (input.fileNames.length) {
-    if (doc.y > doc.page.height - doc.page.margins.bottom - 60) doc.addPage();
-    doc.font('Helvetica-Bold').fontSize(11).fillColor('#0f172a').text('Evidence files', doc.page.margins.left, doc.y);
-    doc.font('Helvetica').fontSize(9);
-    for (const name of input.fileNames) doc.text(`• ${name}`);
-  }
-
-  const range = doc.bufferedPageRange();
-  for (let index = 0; index < range.count; index += 1) {
-    doc.switchToPage(range.start + index);
-    doc.font('Helvetica').fontSize(8).fillColor('#64748b')
-      .text(`${input.title} · ${input.id.slice(0, 8)} · Page ${index + 1} of ${range.count}`, doc.page.margins.left, doc.page.height - 36, { width, align: 'center', lineBreak: false });
-  }
-  doc.end();
-  return done;
+    sheet.heading('Points checked');
+    for (const answer of answers) {
+      const state = stateOf(answer, evidence);
+      const found = answer.kind === 'source' ? evidence[answer.source ?? ''] : undefined;
+      sheet.entry(answer.label, imported && state === 'unanswered' ? { text: 'SEE NOTE', tone: 'plain' } : POINT[state], [answer.note, found?.summary].filter(Boolean).join('\n'));
+    }
+    // What was read is long: it goes after the points, so that all of them are seen at once.
+    for (const answer of answers) {
+      const found = answer.kind === 'source' ? evidence[answer.source ?? ''] : undefined;
+      if (!found || (!found.figures?.length && !found.lines.length && !found.notes?.length)) continue;
+      sheet.heading(answer.label);
+      sheet.paragraph(`Read on ${moment(found.at, company.zone)}.`);
+      sheet.tiles((found.figures ?? []).map((figure) => ({ label: figure.label, value: String(figure.value) })));
+      if (found.table?.rows.length) sheet.table(found.table.columns, found.table.rows);
+      else sheet.list(found.lines);
+      for (const note of found.notes ?? []) sheet.paragraph(note);
+    }
+    if (input.fileNames.length) {
+      sheet.heading('Evidence files');
+      sheet.list(input.fileNames);
+    }
+  });
 }
 
 const safe = (name: string) => [...name].map((char) => (char.charCodeAt(0) < 32 || '\\/:*?"<>|'.includes(char) ? '_' : char)).join('').slice(0, 120) || 'file';

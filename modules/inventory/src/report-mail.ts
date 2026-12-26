@@ -1,5 +1,6 @@
+import type { Letter, LetterPart } from '@platform/contracts';
 import type { ClassHealth, ExecutiveSummary, Observation } from './insights.js';
-import type { ReportSection, Settings } from './model.js';
+import type { Settings } from './model.js';
 import { MONTHS } from './report-name.js';
 
 export const DEFAULT_SUBJECT = 'Monthly Inventory - {month} {year}';
@@ -28,22 +29,24 @@ const OBSERVATION: Record<Observation['code'], (value: number) => string> = {
 };
 
 /** The message: only the parts chosen, each from numbers the report carries. */
-export function renderBody(facts: MailFacts, sections: Settings['report']['sections'], attached: boolean, attachNote: string, link = ''): string {
-  const parts: string[] = [reportSubject(facts.month, facts.year), attached ? 'The workbook is attached.' : attachNote, link ? `The reports, with the workbook of each: ${link}` : ''].filter(Boolean);
-  const want = (section: ReportSection) => sections[section];
-  if (want('summary')) {
-    const s = facts.summary;
-    parts.push([
-      'Summary', `- Scan coverage: ${s.coverage ?? 'n/a'}${s.coverage === null ? '' : '%'}`, `- Open critical and high findings: ${s.openCriticalHigh}`, `- Past their term: ${s.overdue}`,
-      `- Accepted risks ending within 30 days: ${s.risksEndingIn30}`, ...facts.observations.map((entry) => `- ${OBSERVATION[entry.code](entry.value)}`),
-    ].join('\n'));
-  }
-  if (want('actions')) parts.push(['Devices with something missing', ...(facts.actions.length ? facts.actions.slice(0, 10).map((row) => `- ${row.problem}: ${row.devices}`) : ['- None'])].join('\n'));
-  if (want('coverage')) parts.push(['Scan coverage by kind of device', ...facts.classes.map((row) => `- ${SCOPE[row.scope]}: ${row.coverage ?? 'n/a'}% of ${row.devices}`)].join('\n'));
-  if (want('exceptions')) parts.push(`Approved exceptions: ${facts.approvedExceptions}`);
-  if (want('health')) parts.push(['Health by kind of device', ...facts.classes.map((row) => `- ${SCOPE[row.scope]}: ${STATE[row.state]}`)].join('\n'));
-  if (want('topOpen')) parts.push(['Main open findings', ...(facts.topOpen.length ? facts.topOpen.map((row) => `- ${row.bucket}${row.overdue ? ' (past term)' : ''}: ${row.title} on ${row.device}`) : ['- None'])].join('\n'));
-  return parts.join('\n\n');
+export function reportLetter(facts: MailFacts, sections: Settings['report']['sections'], attached: boolean, attachNote: string, link = ''): Letter {
+  const s = facts.summary;
+  const states = facts.classes.map((row) => row.state);
+  const bad = states.includes('critical') || s.overdue > 0;
+  const parts: (LetterPart | false)[] = [
+    { text: [attached ? 'The workbook is attached.' : attachNote, link ? `The reports, with the workbook of each: ${link}` : ''].filter(Boolean).join('\n') },
+    sections.summary && { facts: [['Scan coverage', s.coverage === null ? 'n/a' : `${s.coverage}%`], ['Open critical and high findings', String(s.openCriticalHigh)], ['Past their term', String(s.overdue)], ['Accepted risks ending within 30 days', String(s.risksEndingIn30)]] },
+    sections.summary && facts.observations.length > 0 && { heading: 'What to know', items: facts.observations.map((entry) => OBSERVATION[entry.code](entry.value)) },
+    sections.actions && { heading: 'Devices with something missing', items: facts.actions.length ? facts.actions.slice(0, 10).map((row) => `${row.problem}: ${row.devices}`) : ['None'] },
+    sections.coverage && { heading: 'Scan coverage by kind of device', items: facts.classes.map((row) => `${SCOPE[row.scope]}: ${row.coverage ?? 'n/a'}% of ${row.devices}`) },
+    sections.exceptions && { facts: [['Approved exceptions', String(facts.approvedExceptions)]] },
+    sections.health && { heading: 'Health by kind of device', items: facts.classes.map((row) => `${SCOPE[row.scope]}: ${STATE[row.state]}`) },
+    sections.topOpen && { heading: 'Main open findings', items: facts.topOpen.length ? facts.topOpen.map((row) => `${row.bucket}${row.overdue ? ' (past term)' : ''}: ${row.title} on ${row.device}`) : ['None'] },
+  ];
+  return {
+    title: reportSubject(facts.month, facts.year), tone: bad ? 'attention' : 'plain', ...(bad && { status: 'Needs attention' }),
+    parts: parts.filter((part): part is LetterPart => part !== false),
+  };
 }
 
 export { MONTHS };

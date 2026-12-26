@@ -131,13 +131,24 @@ export function refusal(answers: Answer[], evidence: Record<string, Evidence>): 
 export interface Counts {
   ok: number;
   fail: number;
+  /** Points the application read by itself that found a problem or could not be verified. */
+  attention: number;
   na: number;
   unanswered: number;
 }
 
-export function count(answers: Answer[]): Counts {
-  const counts: Counts = { ok: 0, fail: 0, na: 0, unanswered: 0 };
-  for (const answer of answers) counts[answer.status ?? 'unanswered'] += 1;
+export type PointState = 'ok' | 'fail' | 'na' | 'attention' | 'unverified' | 'unanswered';
+
+/** How a point came out. One the application reads by itself has no answer of a person: what it read is its answer. */
+export const stateOf = (answer: Answer, evidence: Record<string, Evidence>): PointState =>
+  (answer.kind === 'source' ? evidence[answer.source ?? '']?.status : answer.status) ?? 'unanswered';
+
+export function count(answers: Answer[], evidence: Record<string, Evidence>): Counts {
+  const counts: Counts = { ok: 0, fail: 0, attention: 0, na: 0, unanswered: 0 };
+  for (const answer of answers) {
+    const state = stateOf(answer, evidence);
+    counts[state === 'unverified' ? 'attention' : state] += 1;
+  }
   return counts;
 }
 

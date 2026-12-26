@@ -1,6 +1,6 @@
 /** Builds the report of a sent inspection and emails it, outside the request that saved it. */
-import { audit, type ModuleJob, type TaskContext } from '@platform/core';
-import { organizations } from '@platform/db';
+import { letterMail } from '@platform/contracts';
+import { audit, type ModuleJob, readCompany, type TaskContext } from '@platform/core';
 import { and, eq, inArray, isNull, lt, or } from 'drizzle-orm';
 import { manifest } from './manifest.js';
 import { renderPdf, renderZip } from './report.js';
@@ -26,10 +26,9 @@ async function buildReport(context: TaskContext, id: string): Promise<boolean> {
   if (!claimed) return false;
   try {
     const photos = await db.select().from(files).where(and(eq(files.orgId, orgId), eq(files.inspectionId, id), eq(files.kind, 'photo')));
-    const [org] = await db.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, orgId));
     const settings = await readSettings(db, orgId);
     const pdf = await renderPdf({
-      organization: org?.name ?? '', title: settings.subjectPrefix, closet: claimed.closetCode, location: [claimed.closetLocation, claimed.closetFloor].filter(Boolean).join(', '),
+      company: await readCompany(db, orgId), title: settings.subjectPrefix, closet: claimed.closetCode, location: [claimed.closetLocation, claimed.closetFloor].filter(Boolean).join(', '),
       inspector: claimed.inspector, at: claimed.at, answers: claimed.answers, notes: claimed.notes, environment: claimed.environment,
       photos: photos.map((photo) => ({ name: photo.name, content: photo.content, mime: photo.mime })), imported: claimed.imported, unit: settings.unit,
     });
@@ -66,22 +65,23 @@ async function sendEmail(context: TaskContext, id: string, requestId: string): P
   const zip = attached.find((file) => file.kind === 'zip');
   const photoCount = (await db.select({ id: files.id }).from(files).where(and(eq(files.inspectionId, id), eq(files.kind, 'photo')))).length;
   const withZip = Boolean(zip) && (pdf?.size ?? 0) + (zip?.size ?? 0) <= MAIL_LIMIT;
-  const text = [
-    `Closet: ${claimed.closetCode}${claimed.closetLocation ? ` (${claimed.closetLocation})` : ''}, ${claimed.localDate}`,
-    `Inspector: ${claimed.inspector}`,
-    '',
-    ...claimed.answers.map((answer) => `• ${answer.name}: ${answer.label}`),
-    ...(claimed.notes ? ['', `Notes: ${claimed.notes}`] : []),
-    '',
-    `Photos: ${photoCount}.`,
-    withZip ? `Attached: the PDF report (${size(pdf?.size ?? 0)}) and the ZIP with the photos (${size(zip?.size ?? 0)}).`
-      : `Attached: the PDF report (${size(pdf?.size ?? 0)}). The ZIP with the photos is too large to attach: download it from the application.`,
-  ].join('\n');
+  const message = letterMail({
+    title: settings.subjectPrefix, status: claimed.closetCode, tone: 'plain',
+    parts: [
+      { facts: [['Closet', claimed.closetCode], ...(claimed.closetLocation ? [['Place', claimed.closetLocation] as [string, string]] : []), ['Day', claimed.localDate], ['Inspector', claimed.inspector]] },
+      ...(claimed.answers.length ? [{ facts: claimed.answers.map((answer): [string, string] => [answer.name, answer.label]) }] : []),
+      ...(claimed.notes ? [{ facts: [['Notes', claimed.notes] as [string, string]] }] : []),
+      { heading: 'Attached', items: [
+        `The PDF report (${size(pdf?.size ?? 0)})`,
+        withZip ? `The ZIP with ${photoCount} photos (${size(zip?.size ?? 0)})` : 'The ZIP with the photos is too large to attach: download it from the application.',
+      ] },
+    ],
+  });
   try {
     const sent = await context.sendMail({
       to: settings.recipients.join(', '),
       subject: `${settings.subjectPrefix} ${claimed.closetCode} ${claimed.localDate}`,
-      text,
+      ...message,
       attachments: [
         ...(pdf ? [{ filename: pdf.name, content: pdf.content, contentType: pdf.mime }] : []),
         ...(withZip && zip ? [{ filename: zip.name, content: zip.content, contentType: zip.mime }] : []),

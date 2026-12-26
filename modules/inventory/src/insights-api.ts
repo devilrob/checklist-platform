@@ -1,5 +1,5 @@
 import { BadRequestException, Controller, ConflictException, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Body, Query, Res } from '@nestjs/common';
-import { audit } from '@platform/core';
+import { audit, readCompany } from '@platform/core';
 import { type CurrentSession, DB, Permission, RequestId, RequiresModule, Session, Validate } from '@platform/core/nest';
 import type { Db } from '@platform/db';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
@@ -115,7 +115,7 @@ export class InsightsController {
       if (latest?.contentHash === contentHash) return { ...documentInfo(latest), reused: true };
       const version = (latest?.version ?? 0) + 1;
       const now = new Date();
-      const file = await renderDocx(content, session.email, now, `${id.slice(0, 8)}/v${String(version).padStart(3, '0')}`);
+      const file = await renderDocx(content, await readCompany(tx, orgId), session.email, now, `${id.slice(0, 8)}/v${String(version).padStart(3, '0')}`);
       const sha256 = hash(file);
       const [saved] = await tx.insert(documents).values({
         orgId, findingId: id, kind, version, contentHash, fileName: `${kind}-${fileSafe(row.hostname || row.assetKey)}-v${String(version).padStart(3, '0')}.docx`, sha256, content: file, createdBy: session.email, createdAt: now,

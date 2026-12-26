@@ -1,9 +1,8 @@
 import type { MailTestResult, StoredSmtp } from '@platform/contracts';
-import { announceAlerts, audit, MAIL_OUTCOME_KEY, type MailOutcome, type Config, evaluateAlerts, isModuleEnabled, type Logger, readSetting, runDueBackup, runRetention, type ScheduledTask, SecretStore, writeSetting } from '@platform/core';
-import { connect, heartbeats, organizationImages, organizations } from '@platform/db';
+import { announceAlerts, audit, type MailMessage, MAIL_OUTCOME_KEY, type MailOutcome, type Config, evaluateAlerts, isModuleEnabled, type Logger, readCompany, readSetting, runDueBackup, runRetention, type ScheduledTask, SecretStore, writeSetting } from '@platform/core';
+import { connect, heartbeats, organizations } from '@platform/db';
 import { ALERTS, DAILY_BACKUP, DAILY_MODULES, FREQUENT_MODULES, type JobPayloads, LONG_JOB, MAIL_TEST, MODULE_JOB, RETENTION, startJobs } from '@platform/jobs';
-import { type CompanyLogo, sendMail, withLogo } from '@platform/mailer';
-import { and, eq } from 'drizzle-orm';
+import { dress, sendMail } from '@platform/mailer';
 import { backup, pruneBackups } from '@platform/ops';
 import { copyFile, mkdir, statfs } from 'node:fs/promises';
 import { basename, join } from 'node:path';
@@ -16,13 +15,7 @@ export async function startWorker(config: Config, logger: Logger): Promise<{ sto
   const secrets = new SecretStore(database.db, config.APP_MASTER_KEY, config.APP_MASTER_KEY_PREVIOUS);
   const jobs = await startJobs(config.DATABASE_URL, (error) => logger.error({ err: error }, 'job queue error'));
 
-  const logoOf = async (orgId: string): Promise<CompanyLogo | null> => {
-    const [row] = await database.db.select({ name: organizations.name, content: organizationImages.content, type: organizationImages.type })
-      .from(organizationImages).innerJoin(organizations, eq(organizations.id, organizationImages.orgId)).where(and(eq(organizationImages.orgId, orgId), eq(organizationImages.kind, 'logo')));
-    return row ?? null;
-  };
-
-  const send = async (orgId: string, message: Parameters<typeof sendMail>[2]) => {
+  const send = async (orgId: string, message: MailMessage) => {
     const smtp = await readSetting<StoredSmtp>(database.db, orgId, 'smtp');
     if (!smtp) return false;
     const password = smtp.passwordRef ? await secrets.get(orgId, smtp.passwordRef) : null;
@@ -30,7 +23,7 @@ export async function startWorker(config: Config, logger: Logger): Promise<{ sto
     // What happened is kept, so a mail that keeps failing is seen without anyone reading the logs.
     const outcome = async (ok: boolean, error: unknown) => writeSetting(database.db, orgId, MAIL_OUTCOME_KEY, { ok, at: new Date().toISOString(), error: ok ? null : error instanceof Error ? error.message : 'Unknown error' } satisfies MailOutcome).catch(() => undefined);
     try {
-      const result = await sendMail(smtp, password, withLogo(message, await logoOf(orgId)));
+      const result = await sendMail(smtp, password, dress(message, await readCompany(database.db, orgId)));
       await outcome(true, null);
       return result;
     } catch (error) {
@@ -59,7 +52,7 @@ export async function startWorker(config: Config, logger: Logger): Promise<{ sto
     db: database.db,
     orgId,
     secrets,
-    sendMail: (message: Parameters<typeof sendMail>[2]) => send(orgId, message),
+    sendMail: (message: MailMessage) => send(orgId, message),
     queueLong: (moduleId: string, data: Record<string, unknown>) => jobs.send(LONG_JOB, { moduleId, orgId, data, requestId: 'scheduled' }),
   });
 

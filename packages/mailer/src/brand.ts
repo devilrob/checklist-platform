@@ -1,43 +1,56 @@
+import type { Letter, LetterPart } from '@platform/contracts';
 import type { Mail } from './index.js';
 
-export interface CompanyLogo { name: string; content: Buffer; type: string }
+export interface MailCompany { name: string; logo: { content: Buffer; type: string; width: number; height: number } | null }
 
 const MAX_WIDTH = 220;
 const MAX_HEIGHT = 64;
 const CID = 'company-logo@platform';
-
-/** The size a PNG or JPEG says it has. Other formats are not shown by every mail program, so they have none here. */
-export function imageSize(content: Buffer): { width: number; height: number } | null {
-  if (content.length > 24 && content.readUInt32BE(0) === 0x89504e47) return { width: content.readUInt32BE(16), height: content.readUInt32BE(20) };
-  if (content.length < 4 || content.readUInt16BE(0) !== 0xffd8) return null;
-  for (let at = 2; at + 9 < content.length && content[at] === 0xff;) {
-    const marker = content[at + 1]!;
-    // The frame header, whatever its variant; C4, C8 and CC are other things.
-    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return { width: content.readUInt16BE(at + 7), height: content.readUInt16BE(at + 5) };
-    at += 2 + content.readUInt16BE(at + 2);
-  }
-  return null;
-}
+const ACCENT: Record<Letter['tone'], string> = { ok: '#16a34a', attention: '#dc2626', plain: '#2563eb' };
 
 const escape = (text: string) => text.replace(/[&<>"]/g, (char) => `&#${char.charCodeAt(0)};`);
+/** Plain words with their line breaks and their links. */
+const words = (text: string) => escape(text).replace(/https?:\/\/[^\s<]+[^\s<.,;:)]/g, (url) => `<a href="${url}" style="color:#1d4ed8;">${url}</a>`).replace(/\r?\n/g, '<br>');
 
-/** Plain words as a letter: the same text, with its line breaks and its links. */
-const letter = (text: string) => `<!doctype html><html><body style="margin:0;padding:0;background:#f1f5f9;">
-<div style="max-width:640px;margin:0 auto;padding:16px;font-family:Segoe UI,Arial,sans-serif;font-size:15px;line-height:1.5;color:#0f172a;">
-<div style="background:#ffffff;border:1px solid #e2e8f0;padding:20px;">${escape(text).replace(/https?:\/\/[^\s<]+[^\s<.,;:)]/g, (url) => `<a href="${url}">${url}</a>`).replace(/\r?\n/g, '<br>')}</div></div></body></html>`;
+const label = (text: string) => `<div style="font-size:12px;font-weight:bold;text-transform:uppercase;color:#334155;">${escape(text)}</div>`;
+const row = (inside: string) => `<tr><td style="padding:8px 20px;font-size:14px;line-height:1.6;color:#0f172a;">${inside}</td></tr>`;
+
+function part(entry: LetterPart): string {
+  if ('facts' in entry) {
+    const rows = entry.facts.map(([name, value], index) => {
+      const line = index ? 'border-top:1px solid #e2e8f0;' : '';
+      return `<tr><td style="padding:8px 12px;${line}width:34%;font-size:12px;font-weight:bold;text-transform:uppercase;color:#334155;vertical-align:top;">${escape(name)}</td><td style="padding:8px 12px;${line}font-size:14px;color:#0f172a;">${words(value)}</td></tr>`;
+    });
+    return row(`<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border:1px solid #e2e8f0;border-radius:6px;">${rows.join('')}</table>`);
+  }
+  const heading = entry.heading ? label(entry.heading) : '';
+  if ('items' in entry) return row(`${heading}<ul style="margin:6px 0 0;padding-left:20px;">${entry.items.map((item) => `<li style="margin:0 0 4px;">${words(item)}</li>`).join('')}</ul>`);
+  return row(`${heading}<div style="margin-top:${heading ? 6 : 0}px;">${words(entry.text)}</div>`);
+}
+
+/** The same frame the notices to everyone have: a coloured edge, what it is, and its parts under it. */
+const layout = (letter: Letter, company: string) => `<!doctype html>
+<html><body style="margin:0;padding:0;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td align="center" style="padding:20px;">
+<table role="presentation" width="640" cellspacing="0" cellpadding="0" border="0" style="max-width:640px;width:100%;background:#ffffff;border:1px solid #e2e8f0;border-top:6px solid ${ACCENT[letter.tone]};border-radius:8px;">
+<tr><td style="padding:18px 20px 8px;">${letter.status ? `<div style="font-size:12px;font-weight:bold;text-transform:uppercase;color:${ACCENT[letter.tone]};">${escape(letter.status)}</div>` : ''}<div style="margin-top:4px;font-size:22px;font-weight:bold;color:#0f172a;">${escape(letter.title)}</div></td></tr>
+${letter.parts.map(part).join('\n')}
+<tr><td style="padding:12px 20px 18px;font-size:12px;color:#64748b;">${escape(company)}</td></tr>
+</table></td></tr></table></body></html>`;
 
 /**
- * The company's logo at the top of a message. It travels inside it, because the server is often not reachable from where the
- * mail is read and mail programs do not show pictures from outside until asked.
+ * A message as it leaves: with the look every email of the platform has, unless it brings its own, and the company's logo on top.
+ * The logo travels inside it, because the server is often not reachable from where the mail is read and mail programs do not
+ * show pictures from outside until asked.
  */
-export function withLogo(mail: Mail, logo: CompanyLogo | null): Mail {
-  const size = logo && imageSize(logo.content);
-  if (!logo || !size?.width || !size.height) return mail;
-  const scale = Math.min(MAX_WIDTH / size.width, MAX_HEIGHT / size.height, 1);
-  const [width, height] = [Math.max(1, Math.round(size.width * scale)), Math.max(1, Math.round(size.height * scale))];
+export function dress({ letter, ...mail }: Mail & { letter?: Letter }, company: MailCompany): Mail {
+  const html = mail.html ?? layout(letter ?? { title: mail.subject, tone: 'plain', parts: [{ text: mail.text }] }, company.name);
+  const { logo } = company;
+  if (!logo) return { ...mail, html };
+  const scale = Math.min(MAX_WIDTH / logo.width, MAX_HEIGHT / logo.height, 1);
+  const [width, height] = [Math.max(1, Math.round(logo.width * scale)), Math.max(1, Math.round(logo.height * scale))];
   // On white: a logo made for light backgrounds would be lost where the mail program turns the page dark.
-  const header = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td align="center" style="padding:16px 16px 0;"><table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td bgcolor="#ffffff" style="background:#ffffff;padding:10px 16px;"><img src="cid:${CID}" width="${width}" height="${height}" alt="${escape(logo.name)}" style="display:block;border:0;width:${width}px;height:${height}px;"></td></tr></table></td></tr></table>`;
-  const html = mail.html ?? letter(mail.text);
+  const header = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td align="center" style="padding:16px 16px 0;"><table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td bgcolor="#ffffff" style="background:#ffffff;padding:10px 16px;"><img src="cid:${CID}" width="${width}" height="${height}" alt="${escape(company.name)}" style="display:block;border:0;width:${width}px;height:${height}px;"></td></tr></table></td></tr></table>`;
   const body = /<body[^>]*>/i.exec(html);
   const at = body ? body.index + body[0].length : 0;
   return {

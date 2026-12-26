@@ -1,5 +1,5 @@
 /** What the daily checklist takes from this module when it is sent. */
-import type { Evidence, EvidenceSource } from '@platform/core';
+import type { Evidence, EvidenceSource, EvidenceTable } from '@platform/core';
 import { and, desc, eq, gt } from 'drizzle-orm';
 import { runCheck } from './check.js';
 import type { Check, Finding, PowerDevice, Reading } from './model.js';
@@ -33,16 +33,26 @@ async function latest(context: Parameters<EvidenceSource['capture']>[0], request
 const finding = (item: Finding) => `${item.name}: ${{ down: 'down', stale: 'no recent data', availability: `availability ${item.availability?.toFixed(2)}%` }[item.state]}`;
 
 const fahrenheit = (celsius: number) => Math.round((celsius * 9 / 5 + 32) * 10) / 10;
-const reading = (label: string, value: Reading | undefined, unit: '°F' | '%') => {
-  if (!value) return null;
-  if (value.value === null || value.state === 'stale' || value.state === 'unread' || value.state === 'down') return `${label} ${value.state === 'down' ? 'device down' : 'not verified'}`;
-  return `${label} ${unit === '°F' ? fahrenheit(value.value) : value.value} ${unit}${value.state === 'ok' ? '' : ` (${value.state})`}`;
+const said = (value: Reading, unit: '°F' | '%') => {
+  if (value.state === 'unsupported') return 'no sensor';
+  if (value.state === 'down') return 'device down';
+  if (value.value === null || value.state === 'unread') return 'could not be read';
+  if (value.state === 'stale') return 'old reading';
+  return `${unit === '°F' ? fahrenheit(value.value) : value.value} ${unit}`;
 };
-const powerLine = (device: PowerDevice) => {
-  const parts = [reading('temperature', device.temperature, '°F'), reading('humidity', device.humidity, '%'), reading('charge', device.charge, '%')]
-    .filter(Boolean);
-  const state = device.batteryDead ? 'battery dead' : device.status;
-  return `${device.name}${device.location && ` (${device.location})`}: ${state}${parts.length ? `, ${parts.join(', ')}` : ''}`;
+const WORD = { ok: 'OK', warning: 'warning', critical: 'critical', unverified: 'not verified', unsupported: 'no sensor' } as const;
+const stateOf = (device: PowerDevice) => (device.batteryDead ? 'battery dead' : WORD[device.status]);
+const parts = ({ temperature, humidity, charge }: PowerDevice) => [
+  ...(temperature ? [{ label: 'temperature', value: temperature, unit: '°F' as const }] : []), ...(humidity ? [{ label: 'humidity', value: humidity, unit: '%' as const }] : []),
+  ...(charge ? [{ label: 'charge', value: charge, unit: '%' as const }] : []),
+];
+const crossed = (value: Reading) => value.state === 'warning' || value.state === 'critical';
+const placed = (device: PowerDevice) => `${device.name}${device.location && ` (${device.location})`}`;
+const powerLine = (device: PowerDevice) =>
+  `${placed(device)}: ${[stateOf(device), ...parts(device).map(({ label, value, unit }) => `${label} ${said(value, unit)}${crossed(value) ? ` (${value.state})` : ''}`)].join(', ')}`;
+const powerRow = (device: PowerDevice): EvidenceTable['rows'][number] => {
+  const cell = (value: Reading | undefined, unit: '°F' | '%') => ({ text: value ? said(value, unit) : '-', ...(value && crossed(value) && { tone: value.state === 'critical' ? 'bad' as const : 'warning' as const }) });
+  return [{ text: device.name }, { text: device.location || '-' }, cell(device.temperature, '°F'), cell(device.humidity, '%'), cell(device.charge, '%'), { text: stateOf(device), tone: device.status === 'critical' ? 'bad' : 'warning' }];
 };
 
 export const evidence: EvidenceSource[] = [
@@ -76,18 +86,28 @@ export const evidence: EvidenceSource[] = [
       if (power.status === 'unavailable') return unverified(power.reason, check.at);
       if (power.status === 'empty') return { status: 'unverified', summary: 'No PDU or UPS was found, so nothing was verified.', lines: [], at: check.at };
       const status = power.status === 'ok' ? 'ok' : power.status === 'unverified' ? 'unverified' : 'attention';
-      const word = { ok: 'OK', warning: 'warning', critical: 'critical', unverified: 'not verified' }[power.status];
+      const totals = (['critical', 'warning', 'unverified', 'unsupported'] as const).flatMap((state) => {
+        const found = power.devices.filter((device) => device.status === state).length;
+        return found ? [`${found} ${{ critical: 'critical', warning: 'with a warning', unverified: 'not verified', unsupported: 'without a sensor' }[state]}`] : [];
+      });
+      const wrong = power.devices.filter((device) => device.status !== 'ok' && device.status !== 'unsupported');
+      const without = power.devices.filter((device) => device.status === 'unsupported');
       return {
         status,
-        summary: `${power.devices.length} PDU and UPS devices read: ${word}.`,
+        summary: `${power.devices.length} PDU and UPS devices read: ${totals.join(', ') || 'all OK'}.`,
         // Only what needs a look is listed; the totals say how many were read.
         figures: [
           { label: 'Devices', value: power.devices.length },
-          ...(['ok', 'warning', 'critical', 'unverified'] as const).map((state) => ({
-            label: { ok: 'OK', warning: 'Warning', critical: 'Critical', unverified: 'Not verified' }[state], value: power.devices.filter((device) => device.status === state).length,
+          ...(['ok', 'warning', 'critical', 'unverified', 'unsupported'] as const).map((state) => ({
+            label: { ok: 'OK', warning: 'Warning', critical: 'Critical', unverified: 'Not verified', unsupported: 'No sensor' }[state], value: power.devices.filter((device) => device.status === state).length,
           })),
         ],
-        lines: power.devices.filter((device) => device.status !== 'ok').map(powerLine),
+        lines: wrong.map(powerLine),
+        table: {
+          columns: [{ label: 'Device', share: 5 }, { label: 'Closet', share: 3 }, { label: 'Temperature', share: 3 }, { label: 'Humidity', share: 3 }, { label: 'UPS charge', share: 3 }, { label: 'State', share: 3 }],
+          rows: wrong.map(powerRow),
+        },
+        ...(without.length && { notes: [`No sensor in LibreNMS: ${without.map(placed).join(', ')}. LibreNMS answers but has no temperature, humidity or charge for them. Check that each one has its probe connected and that LibreNMS has discovered it.`] }),
         at: check.at,
       };
     },

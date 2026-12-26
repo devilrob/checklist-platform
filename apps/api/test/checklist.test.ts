@@ -300,11 +300,14 @@ describe('sources', () => {
     lnms.devices = [device(1, true)];
     const healthy = await send(operator, made, [{ status: 'ok' }, {}]);
     expect((await detail(healthy.body.id)).evidence.network).toMatchObject({ status: 'ok', lines: [] });
+    // What the application read by itself is an answer: it is never counted as not answered.
+    expect((await detail(healthy.body.id)).counts).toEqual({ ok: 2, fail: 0, attention: 0, na: 0, unanswered: 0 });
     await sql('delete from network_checks');
     lnms.devices = [device(1, true), device(2, false)];
     const down = await send(operator, made, [{ status: 'ok' }, {}]);
     const saved = await detail(down.body.id);
     expect(saved.evidence.network).toMatchObject({ status: 'attention', lines: ['core-2: down'] });
+    expect(saved.counts).toMatchObject({ ok: 1, attention: 1, unanswered: 0 });
     lnms.devices = [device(1, true)];
     expect((await detail(down.body.id)).evidence.network.status).toBe('attention');
     expect((await admin.call('GET', '/api/checklist/submissions?problems=1')).body.items.map((item: { id: string }) => item.id)).toContain(down.body.id);

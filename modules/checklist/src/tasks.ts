@@ -1,3 +1,4 @@
+import { letterMail } from '@platform/contracts';
 import { audit, type ScheduledTask } from '@platform/core';
 import { and, eq, isNull, lt, sql } from 'drizzle-orm';
 import { deliver, waiting } from './job.js';
@@ -41,7 +42,7 @@ export const frequent: ScheduledTask = {
         await context.sendMail({
           to: settings.recipients.join(', '),
           subject: `${settings.subjectPrefix}: not sent ${day}`,
-          text: `Nobody has sent the checklist "${template.name}" for ${day}. It was due at ${template.dueTime}.`,
+          ...letterMail({ title: 'Checklist not sent', status: 'Missing', tone: 'attention', parts: [{ text: `Nobody has sent the checklist "${template.name}" for ${day}. It was due at ${template.dueTime}.` }] }),
         }).catch(() => false);
       }
     }

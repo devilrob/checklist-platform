@@ -1,9 +1,9 @@
 /** Builds the report of a sent checklist and emails it, outside the request that saved it. */
-import { audit, type ModuleJob, type TaskContext } from '@platform/core';
-import { organizations } from '@platform/db';
+import { letterMail } from '@platform/contracts';
+import { audit, type ModuleJob, readCompany, type TaskContext } from '@platform/core';
 import { and, eq, inArray, isNull, lt, or } from 'drizzle-orm';
-import { count } from './model.js';
-import { renderPdf, renderZip } from './report.js';
+import { count, stateOf } from './model.js';
+import { outcome, renderPdf, renderZip } from './report.js';
 import { files, submissions } from './schema.js';
 import { readSettings } from './store.js';
 import { manifest } from './manifest.js';
@@ -27,10 +27,9 @@ async function buildReport(context: TaskContext, id: string): Promise<boolean> {
   if (!claimed) return false;
   try {
     const evidenceFiles = await db.select().from(files).where(and(eq(files.orgId, orgId), eq(files.submissionId, id), eq(files.kind, 'evidence')));
-    const [org] = await db.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, orgId));
     const settings = await readSettings(db, orgId);
     const pdf = await renderPdf({
-      id, organization: org?.name ?? '', title: settings.subjectPrefix, templateName: claimed.templateName, templateVersion: claimed.templateVersion,
+      id, company: await readCompany(db, orgId), title: settings.subjectPrefix, templateName: claimed.templateName, templateVersion: claimed.templateVersion,
       responsible: claimed.responsible, at: claimed.at, answers: claimed.answers, evidence: claimed.evidence,
       fileNames: evidenceFiles.map((file) => file.name), imported: claimed.imported,
     });
@@ -67,26 +66,32 @@ async function sendEmail(context: TaskContext, id: string, requestId: string): P
   const zip = attached.find((file) => file.kind === 'zip');
   const evidenceCount = (await db.select({ id: files.id }).from(files).where(and(eq(files.submissionId, id), eq(files.kind, 'evidence')))).length;
   const withZip = Boolean(zip) && (pdf?.size ?? 0) + (zip?.size ?? 0) <= MAIL_LIMIT;
-  const totals = count(claimed.answers);
-  const attention = [
-    ...claimed.answers.filter((answer) => answer.status === 'fail').map((answer) => `• ${answer.label}: FAILED. ${answer.note}`),
-    ...Object.entries(claimed.evidence).filter(([, found]) => found.status !== 'ok').map(([source, found]) => `• ${source}: ${found.status === 'unverified' ? 'NOT VERIFIED' : 'ATTENTION'}. ${found.summary}`),
-  ];
-  const text = [
-    `Responsible: ${claimed.responsible}`,
-    `Checklist: ${claimed.templateName} (version ${claimed.templateVersion}), ${claimed.localDate}`,
-    `Result: ${totals.ok} OK, ${totals.fail} failed, ${totals.na} not applicable, ${totals.unanswered} not answered.`,
-    '',
-    ...(attention.length ? ['Needs attention:', ...attention, ''] : ['Nothing needs attention.', '']),
-    `Evidence files: ${evidenceCount}.`,
-    withZip ? `Attached: the PDF report (${size(pdf?.size ?? 0)}) and the ZIP with the evidence (${size(zip?.size ?? 0)}).`
-      : `Attached: the PDF report (${size(pdf?.size ?? 0)}). The ZIP with the evidence is too large to attach: download it from the application.`,
-  ].join('\n');
+  const totals = count(claimed.answers, claimed.evidence);
+  const attention = claimed.answers.flatMap((answer) => {
+    const state = stateOf(answer, claimed.evidence);
+    if (state === 'fail') return [`${answer.label}: FAILED. ${answer.note}`];
+    return state === 'attention' || state === 'unverified' ? [`${answer.label}: ${state === 'unverified' ? 'NOT VERIFIED' : 'ATTENTION'}. ${claimed.evidence[answer.source ?? '']?.summary ?? ''}`] : [];
+  });
+  const result = outcome(claimed.answers, claimed.evidence);
+  const message = letterMail({
+    title: settings.subjectPrefix, status: result.text, tone: result.tone === 'ok' ? 'ok' : result.tone === 'bad' ? 'attention' : 'plain',
+    parts: [
+      { facts: [
+        ['Checklist', `${claimed.templateName} (version ${claimed.templateVersion})`], ['Day', claimed.localDate], ['Responsible', claimed.responsible],
+        ['Result', `${totals.ok} OK, ${totals.fail} failed, ${totals.attention} need attention, ${totals.na} not applicable, ${totals.unanswered} not answered`],
+      ] },
+      attention.length ? { heading: 'Needs attention', items: attention } : { text: 'Nothing needs attention.' },
+      { heading: 'Attached', items: [
+        `The PDF report (${size(pdf?.size ?? 0)})`,
+        withZip ? `The ZIP with ${evidenceCount} evidence files (${size(zip?.size ?? 0)})` : 'The ZIP with the evidence is too large to attach: download it from the application.',
+      ] },
+    ],
+  });
   try {
     const sent = await context.sendMail({
       to: settings.recipients.join(', '),
       subject: `${settings.subjectPrefix} ${claimed.localDate}`,
-      text,
+      ...message,
       attachments: [
         ...(pdf ? [{ filename: pdf.name, content: pdf.content, contentType: pdf.mime }] : []),
         ...(withZip && zip ? [{ filename: zip.name, content: zip.content, contentType: zip.mime }] : []),

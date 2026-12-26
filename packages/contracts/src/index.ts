@@ -223,3 +223,26 @@ export function idlePhase(now: number, lastActivity: number, idleMinutes: number
   if (idle >= limit) return 'expired';
   return idle >= limit / 2 ? 'warning' : 'active';
 }
+
+export type LetterPart =
+  | { facts: [label: string, value: string][] }
+  | { heading?: string; text: string }
+  | { heading: string; items: string[] };
+
+/** An email in parts: its layout and its plain words are both made from them, so they always say the same. */
+export interface Letter {
+  title: string;
+  /** In a word or two, how things are. */
+  status?: string;
+  tone: 'ok' | 'attention' | 'plain';
+  parts: LetterPart[];
+}
+
+/** What to send: the parts, and the same words for whoever reads mail without layout. */
+export const letterMail = (letter: Letter): { text: string; letter: Letter } => ({
+  letter,
+  text: letter.parts.map((part) => {
+    if ('facts' in part) return part.facts.map(([label, value]) => `${label}: ${value}`).join('\n');
+    return [...(part.heading ? [part.heading] : []), ...('items' in part ? part.items.map((item) => `- ${item}`) : [part.text])].join('\n');
+  }).join('\n\n'),
+});

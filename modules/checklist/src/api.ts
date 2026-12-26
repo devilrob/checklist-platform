@@ -536,7 +536,7 @@ class ChecklistController {
   private summary(row: typeof submissions.$inferSelect): Omit<SubmissionRow, 'attention'> {
     return {
       id: row.id, at: row.at.toISOString(), localDate: row.localDate, templateName: row.templateName, responsible: row.responsible,
-      counts: count(row.answers),
+      counts: count(row.answers, row.evidence),
       reportStatus: row.reportStatus, emailStatus: row.emailStatus, imported: row.imported,
     };
   }

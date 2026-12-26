@@ -211,6 +211,15 @@ describe('power', () => {
       [{ what: 'down', state: 'down', value: null }], [{ what: 'battery', state: 'critical', value: 0 }],
       [{ what: 'temperature', state: 'critical', value: 45, direction: 'high', limit: 40 }], [{ what: 'humidity', state: 'warning', value: 80, direction: 'high', limit: 70 }],
     ]);
+    // The checklist lists what is wrong, and says apart which ones have no sensor.
+    const found = (await admin.call('POST', '/api/checklist/evidence/power')).body;
+    expect(found).toMatchObject({ status: 'attention', summary: '6 PDU and UPS devices read: 3 critical, 1 with a warning, 1 without a sensor.' });
+    expect(found.lines).toHaveLength(4);
+    expect(found.lines.join()).not.toContain('idf-07pdu-01');
+    expect(found.notes).toEqual([expect.stringContaining('No sensor in LibreNMS: idf-07pdu-01 (IDF07).')]);
+    expect(found.figures).toContainEqual({ label: 'No sensor', value: 1 });
+    expect(found.table.rows).toHaveLength(4);
+    expect(found.table.rows.map((row: { text: string }[]) => row[5]!.text)).toEqual(expect.arrayContaining(['battery dead', 'critical', 'warning']));
   });
 
   it('needs a time, an answer and at least one reading to call power good', async () => {
