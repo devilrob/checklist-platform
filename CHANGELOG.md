@@ -3,6 +3,16 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.30
+
+The icon of the menu can be seen in the dark theme, and Network status shows the place each device has in LibreNMS.
+
+- **Company.** There is a square icon for dark backgrounds. Without it, the other one is shown on white in the dark theme. The icon of the browser tab follows the colours of the browser.
+- **Network status.** The closet of a PDU or UPS is its *Location* in LibreNMS. Before, it was read from the name of the device and lost the letter after the number: IDF04M was shown as IDF04. The name is used only when LibreNMS has no place, or one that says nothing.
+- **Closet inspections.** The readings of IDF04M are no longer taken for IDF04.
+
+Careful: a closet in *Closet inspections* needs the same name as the *Location* in LibreNMS for its readings to be filled in. Inspections already saved do not change: if you have closets that differ only in the last letter, look at the readings of the older ones. The right places appear after the next check of the network.
+
 ## 8.0.0-rc.29
 
 Active Directory finds people whose email is of another domain, and accounts can be deleted.
