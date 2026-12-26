@@ -15,6 +15,13 @@
       "when": 1798314738274,
       "tag": "0001_template_design",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798318988167,
+      "tag": "0002_logo_inside",
+      "breakpoints": true
     }
   ]
 }

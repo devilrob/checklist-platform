@@ -1143,7 +1143,8 @@ test('the company looks like itself: pictures that are never stretched, and sign
   // One icon is enough: a dark symbol turns white in the dark theme, and one with colours goes on white.
   const seen = () => page.evaluate(async () => {
     const image = [...document.querySelectorAll<HTMLImageElement>('img[alt=""]')].find((entry) => entry.offsetWidth > 0)!;
-    await image.decode();
+    // While it is being changed it cannot be read: it is asked again.
+    try { await image.decode(); } catch { return []; }
     const canvas = Object.assign(document.createElement('canvas'), { width: 64, height: 64 });
     const pen = canvas.getContext('2d')!;
     pen.drawImage(image, 0, 0, 64, 64);
@@ -1174,7 +1175,7 @@ test('the company looks like itself: pictures that are never stretched, and sign
   const outage = page.getByRole('region', { name: 'Outage', exact: true });
   await outage.getByRole('button', { name: 'Edit' }).first().click();
   const drawn = page.frameLocator('iframe');
-  const logo = drawn.getByRole('img', { name: 'Example Co' });
+  const logo = drawn.locator('img');
   await expect(logo).toBeVisible();
   expect(await logo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(800);
   await page.getByRole('button', { name: 'Update', exact: true }).click();

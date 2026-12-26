@@ -1,4 +1,5 @@
 /** Turns a template and the typed values into the email. Text is escaped once, here, and nowhere else. */
+import { companyMark } from '@platform/mailer/brand';
 import { CONTENT_VARIABLES, ENGLISH_STATUS, FINISHED, type FieldSpec, type IncidentType, SPECS, SYSTEM_VARIABLES, variablesOf } from './model.js';
 
 const VARIABLE = /{{\s*([a-z_]+)\s*}}/g;
@@ -17,8 +18,19 @@ export function sanitizeHtml(value: string): string {
     .replace(/\s(href|src)\s*=\s*("\s*javascript:[^"]*"|'\s*javascript:[^']*'|javascript:[^\s>]+)/gi, '');
 }
 
-/** Takes out the pictures no mail program could show: without an address, or with one that only means something inside a server. */
-export const dropDeadImages = (html: string): string => html.replace(/<img\b(?![^>]*\ssrc\s*=\s*["']?(?:https?:|data:|cid:))[^>]*>/gi, '');
+const DEAD_IMAGE = /<img\b(?![^>]*\ssrc\s*=\s*["']?(?:https?:|data:|cid:))[^>]*>/gi;
+/**
+ * Takes out the pictures no mail program could show: without an address, or with one that only means something inside a server.
+ * The first that was a logo, as V7 wrote it, leaves its place to the logo and the name of the company.
+ */
+export function dropDeadImages(html: string): string {
+  let placed = false;
+  return html.replace(DEAD_IMAGE, (image) => {
+    if (placed || !/\ssrc\s*=\s*(?:""|''|["']?[^"'\s>]*logo)/i.test(image)) return '';
+    placed = true;
+    return '{{organization}}';
+  });
+}
 
 export function htmlToText(html: string): string {
   return html
@@ -188,8 +200,17 @@ export function render(input: RenderInput): Rendered {
   const typed = new Set(SPECS[input.type].map((spec) => spec.key));
   const used = variablesIn(input.template.html);
   // What nobody typed is a dash where its place cannot go, such as one of several boxes in a row.
-  const fill = (source: string) => source.replace(VARIABLE, (whole, name: string) => (name in values ? values[name] || (typed.has(name) ? '&mdash;' : '') : whole));
-  let html = fill(dropEmptyRows(dropDeadImages(input.template.html), values));
+  const source = dropEmptyRows(dropDeadImages(input.template.html), values);
+  const opening = Math.max(0, source.search(/<body\b/i));
+  let marked = false;
+  let html = source.replace(VARIABLE, (whole, name: string, at: number) => {
+    // The first place of the company, unless it is inside a tag, carries its logo too; the others only name it.
+    if (name === 'organization' && !marked && at >= opening && source.lastIndexOf('<', at) <= source.lastIndexOf('>', at)) {
+      marked = true;
+      return companyMark(input.organization);
+    }
+    return name in values ? values[name] || (typed.has(name) ? '&mdash;' : '') : whole;
+  });
   // What is added is already finished text: it goes in after the template is filled, so a `{{...}}` typed in an update stays as typed.
   if (values.view_live_status && !used.includes('view_live_status')) {
     const link = `<div style="padding:12px 20px;">${values.view_live_status}</div>`;

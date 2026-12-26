@@ -512,6 +512,13 @@ describe('what a template does with the data', () => {
     }
   });
 
+  it('puts the logo and the name where the template names the company: once, never inside a tag, and not in the subject', async () => {
+    const html = '<html><head><title>{{organization}}</title></head><body><a title="{{organization}}">x</a><h1>{{organization}}</h1><p>{{body}}</p><p>{{organization}}</p></body></html>';
+    const seen = (await admin.call('POST', '/api/notifications/incidents/preview', { type: 'general', fields: { title: 'x', body: 'y' }, draft: { subject: '{{organization}}: {{title}}', html } })).body;
+    expect(seen.subject).toBe('Example Co: x');
+    expect(seen.html.replace(/data:[^"]+/, '')).toMatch(/<title>Example Co<\/title>.*<a title="Example Co">x<\/a><h1><img [^>]+><span[^>]*>&nbsp;&nbsp;Example Co<\/span><\/h1><p>y<\/p><p>Example Co<\/p>/);
+  });
+
   it('leaves out the titles of what was not typed, and marks it where its place stays', async () => {
     const bare = (await preview({ type: 'outage', fields: { services: 'Email', description: 'Down' } })).html;
     expect(bare).not.toContain('What to do meanwhile');
@@ -548,7 +555,8 @@ describe('what a template does with the data', () => {
   it('takes out pictures no mail program could show, in a new template and in one already saved', async () => {
     const html = '<p>{{body}}</p><img src="" alt="A"><img src="/old.svg" alt="B"><img alt="C"><img src="https://example.com/x.png" alt="D">';
     const saved = (await admin.call('POST', '/api/notifications/templates', { name: 'Pictures', type: 'general', subject: '{{title}}', html })).body;
-    expect(saved.html.match(/alt="."/g)).toEqual(['alt="D"']);
+    // The one that was a logo leaves its place to the logo of the company.
+    expect(saved.html).toMatch(/^<p>\{\{body\}\}<\/p>\{\{organization\}\}<img src="https:[^>]*alt="D">$/);
     await sql('update notifications_templates set html = $1 where id = $2', [html, saved.id]);
     expect((await preview({ type: 'general', fields: { title: 'x', body: 'y' }, templateId: saved.id })).html).not.toMatch(/alt="[ABC]"/);
     await admin.call('DELETE', `/api/notifications/templates/${saved.id}`);
@@ -618,6 +626,7 @@ describe('import from V7', () => {
     expect(mine).toMatchObject({ type: 'outage', isDefault: true, subject: 'IT Service Notification - {{number}} - {{services}}' });
     expect(mine.html).toContain('{{description}}');
     expect(mine.html).not.toMatch(/logo_url|<img/);
+    expect(mine.html).toContain('{{organization}}');
 
     const list = (await admin.call('GET', '/api/notifications/incidents?state=all')).body.items as { id: string; number: string; imported: boolean }[];
     const incident = await detail(list.find((entry) => entry.number === 'INC-1001')!.id);

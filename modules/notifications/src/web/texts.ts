@@ -11,7 +11,7 @@ const en = {
     services: 'Wi-Fi and email', users: 'Everyone on floor 2', priority: 'High', started_at: '2026-01-15T09:00', starts_at: '2026-01-15T18:00', ends_at: '2026-01-15T20:00', description: 'The wireless network is down. We are working on it.', workaround: 'Use a cable meanwhile.',
     title: 'New printers next week', body: 'The printers of floor 2 will be replaced on Monday.', sender_email: 'person@example.com', email_subject: 'Payroll file', detected_data: 'Bank account numbers', secure_method: 'The secure file share', details: 'The message was held and did not leave.',
   },
-  vars: { number: 'Notice number', status: 'Status', status_link: 'Address of the public page', view_live_status: 'Button to the public page', latest_update: 'Latest update', timeline: 'Everything said so far', maintenance_window: 'From when to when', service_desk_contact: 'Service desk contact', organization: 'Company name' },
+  vars: { number: 'Notice number', status: 'Status', status_link: 'Address of the public page', view_live_status: 'Button to the public page', latest_update: 'Latest update', timeline: 'Everything said so far', maintenance_window: 'From when to when', service_desk_contact: 'Service desk contact', organization: 'Company logo and name' },
   status_: {
     investigating: 'Investigating', identified: 'Identified', monitoring: 'Monitoring', resolved: 'Resolved', closed: 'Closed',
     scheduled: 'Scheduled', delayed: 'Delayed', in_progress: 'In progress', completed: 'Completed', cancelled: 'Cancelled', sent: 'Sent',
@@ -71,7 +71,7 @@ const es: typeof en = {
     services: 'Wi-Fi y correo', users: 'Todo el piso 2', priority: 'Alta', started_at: '2026-01-15T09:00', starts_at: '2026-01-15T18:00', ends_at: '2026-01-15T20:00', description: 'La red inalámbrica no funciona. Estamos trabajando en ello.', workaround: 'Usa un cable mientras tanto.',
     title: 'Impresoras nuevas la próxima semana', body: 'El lunes se cambian las impresoras del piso 2.', sender_email: 'persona@example.com', email_subject: 'Archivo de nómina', detected_data: 'Números de cuenta', secure_method: 'La carpeta segura', details: 'El mensaje se retuvo y no salió.',
   },
-  vars: { number: 'Número del aviso', status: 'Estado', status_link: 'Dirección de la página pública', view_live_status: 'Botón a la página pública', latest_update: 'Última novedad', timeline: 'Todo lo dicho hasta ahora', maintenance_window: 'De cuándo a cuándo', service_desk_contact: 'Contacto de la mesa de ayuda', organization: 'Nombre de la empresa' },
+  vars: { number: 'Número del aviso', status: 'Estado', status_link: 'Dirección de la página pública', view_live_status: 'Botón a la página pública', latest_update: 'Última novedad', timeline: 'Todo lo dicho hasta ahora', maintenance_window: 'De cuándo a cuándo', service_desk_contact: 'Contacto de la mesa de ayuda', organization: 'Logo y nombre de la empresa' },
   status_: {
     investigating: 'Investigando', identified: 'Identificado', monitoring: 'En vigilancia', resolved: 'Resuelto', closed: 'Cerrado',
     scheduled: 'Programado', delayed: 'Retrasado', in_progress: 'En curso', completed: 'Completado', cancelled: 'Cancelado', sent: 'Enviado',
