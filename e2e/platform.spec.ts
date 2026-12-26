@@ -341,6 +341,8 @@ test('network status from LibreNMS', async ({ page }) => {
   await expect(page.getByText('Fine', { exact: true })).toHaveCount(0);
   await page.goto('/');
   await expect(page.getByText('Old check')).toBeVisible();
+  // The screen keeps asking: a request under way when the test ends is not a failure.
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
   librenms.close();
   expect(errors).toEqual([]);
 });
