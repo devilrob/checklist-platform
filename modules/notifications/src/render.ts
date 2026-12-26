@@ -2,6 +2,8 @@
 import { companyMark } from '@platform/mailer/brand';
 import { CONTENT_VARIABLES, ENGLISH_STATUS, FINISHED, type FieldSpec, type IncidentType, SPECS, SYSTEM_VARIABLES, variablesOf } from './model.js';
 
+/** A whole tag; a `>` inside a quoted value does not end it. */
+const TAG = /<[a-z!/](?:"[^"]*"|'[^']*'|[^'">])*>/gi;
 const VARIABLE = /{{\s*([a-z_]+)\s*}}/g;
 
 export function escapeHtml(value: string): string {
@@ -44,7 +46,7 @@ export function htmlToText(html: string): string {
     .replace(/<\/\s*(p|div|tr|h[1-6]|li)\s*>/gi, '\n')
     .replace(/<\/\s*t[dh]\s*>/gi, '  ')
     .replace(/<[^>]+>/g, '')
-    .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
+    .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#(\d{2,5});/g, (_whole, code: string) => String.fromCharCode(Number(code))).replace(/&amp;/g, '&')
     .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
@@ -202,10 +204,11 @@ export function render(input: RenderInput): Rendered {
   // What nobody typed is a dash where its place cannot go, such as one of several boxes in a row.
   const source = dropEmptyRows(dropDeadImages(input.template.html), values);
   const opening = Math.max(0, source.search(/<body\b/i));
+  const tags = [...source.matchAll(TAG)].map((tag) => [tag.index, tag.index + tag[0].length] as const);
   let marked = false;
   let html = source.replace(VARIABLE, (whole, name: string, at: number) => {
     // The first place of the company, unless it is inside a tag, carries its logo too; the others only name it.
-    if (name === 'organization' && !marked && at >= opening && source.lastIndexOf('<', at) <= source.lastIndexOf('>', at)) {
+    if (name === 'organization' && !marked && at >= opening && !tags.some(([from, to]) => from < at && at < to)) {
       marked = true;
       return companyMark(input.organization);
     }
