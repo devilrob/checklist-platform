@@ -1,5 +1,5 @@
 import type { Analytics } from '../analytics.js';
-import { api, Tile } from '@platform/ui';
+import { api, Tile, TileGap } from '@platform/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { type Bucket, BUCKETS } from '../model.js';
@@ -7,7 +7,7 @@ import { type Bucket, BUCKETS } from '../model.js';
 export function Widget() {
   const { t } = useTranslation();
   const data = useQuery({ queryKey: ['home', 'inventory'], queryFn: () => api<Analytics & { scansThisMonth: number }>('GET', '/api/inventory/vulnerabilities/analytics'), refetchInterval: 60_000 });
-  if (!data.data) return null;
+  if (!data.data) return <TileGap href="/inventory/vulnerabilities" title={t('inventory.widget.title')} failed={data.isError} />;
   const last = data.data.trend.at(-1);
   if (!last) return <Tile href="/inventory/vulnerabilities" title={t('inventory.widget.title')} value="—" state={t('inventory.widget.none')} />;
   if (!data.data.scansThisMonth) return <Tile href="/inventory/vulnerabilities" title={t('inventory.widget.title')} tone="warn" value="—" state={t('inventory.widget.noneThisMonth')} note={t('inventory.widget.lastScan', { date: last.date })} />;

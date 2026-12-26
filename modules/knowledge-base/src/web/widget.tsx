@@ -1,4 +1,4 @@
-import { api, Tile } from '@platform/ui';
+import { api, Tile, TileGap } from '@platform/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { PendingCounts } from '../article.js';
@@ -7,7 +7,7 @@ import type { PendingCounts } from '../article.js';
 export function Widget() {
   const { t } = useTranslation();
   const counts = useQuery({ queryKey: ['home', 'knowledge'], queryFn: () => api<PendingCounts>('GET', '/api/knowledge/pending'), refetchInterval: 60_000 });
-  if (!counts.data) return null;
+  if (!counts.data) return <TileGap href="/knowledge/pending" title={t('kb.widget.title')} failed={counts.isError} />;
   const { publishes, ready, drafts, review, unhelpful } = counts.data;
   const left = publishes ? ready + review + unhelpful : drafts;
   if (left === 0) return null;

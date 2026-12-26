@@ -29,7 +29,7 @@ export class ModuleHealthController {
       cachedCheck('backups', async () => {
         const state = await readBackupState(db);
         if (state.lastError) return { state: 'unhealthy' as const, detail: 'the last backup failed' };
-        return state.lastSuccessAt ? { state: 'healthy' as const } : { state: 'unknown' as const, detail: 'no backup yet' };
+        return state.lastSuccessAt ? { state: 'healthy' as const } : { state: 'unknown' as const, detail: 'no scheduled backup yet' };
       }),
       cachedCheck('mail', async () => {
         const outcome = await readSetting<MailOutcome>(db, orgId, MAIL_OUTCOME_KEY);

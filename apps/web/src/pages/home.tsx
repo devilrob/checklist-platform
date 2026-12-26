@@ -20,7 +20,7 @@ export function Home({ me }: { me: Me }) {
     <Page wide title={t('home.welcome', { name: me.displayName })}>
       <p className="-mt-3 text-sm text-slate-600 first-letter:uppercase dark:text-slate-400">{new Date().toLocaleDateString(i18n.language, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
       <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
-        <div className="min-w-0 flex-1 space-y-4"><TileBoard label={t('home.summary')} headline={headline} items={items} /></div>
+        <div className="min-w-0 flex-1 space-y-4"><TileBoard label={t('home.summary')} unread={t('home.unread')} headline={headline} items={items} /></div>
         <FirstSteps me={me} />
       </div>
     </Page>

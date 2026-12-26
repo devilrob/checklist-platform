@@ -1,4 +1,4 @@
-import { api, Tile } from '@platform/ui';
+import { api, Tile, TileGap } from '@platform/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { Overview } from '../model.js';
@@ -6,7 +6,7 @@ import type { Overview } from '../model.js';
 export function Widget() {
   const { t, i18n } = useTranslation();
   const data = useQuery({ queryKey: ['home', 'network'], queryFn: () => api<Overview>('GET', '/api/network/overview'), refetchInterval: 60_000 });
-  if (!data.data) return null;
+  if (!data.data) return <TileGap href="/network" title={t('network.widget.title')} failed={data.isError} />;
   const { configured, latest, old } = data.data;
   if (!configured || !latest) return <Tile href="/network" title={t('network.widget.title')} value="—" state={t('network.widget.none')} />;
   const note = t('network.widget.note', { at: new Date(latest.at).toLocaleString(i18n.language) });

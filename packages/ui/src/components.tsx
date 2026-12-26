@@ -155,8 +155,9 @@ export function Confirm(props: { trigger: string; title: string; confirm: string
         <Button variant={props.main ? 'primary' : 'secondary'} disabled={props.disabled} busy={props.busy}>{props.trigger}</Button>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 bg-black/50" />
-        <Dialog.Content aria-describedby={undefined} className="fixed top-1/2 left-1/2 w-[min(28rem,90vw)] -translate-1/2 space-y-4 rounded-lg bg-white p-4 dark:bg-slate-900">
+        {/* Above the side panel, which covers the whole screen of a phone. */}
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
+        <Dialog.Content aria-describedby={undefined} className="fixed z-50 top-1/2 left-1/2 w-[min(28rem,90vw)] -translate-1/2 space-y-4 rounded-lg bg-white p-4 dark:bg-slate-900">
           <Dialog.Title className="font-semibold">{props.title}</Dialog.Title>
           <div className="flex justify-end gap-2">
             <Dialog.Close asChild><Button variant="secondary">{props.cancel}</Button></Dialog.Close>
@@ -173,8 +174,10 @@ const TILE = {
   bad: 'bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-100', plain: 'bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-100',
 } as const;
 type TileTone = keyof typeof TILE;
+/** What a tile says of itself: its tone, or that its figure has not arrived yet. */
+type TileReport = TileTone | 'waiting' | null;
 const TILE_RANK: Record<TileTone, number> = { bad: 0, warn: 1, good: 2, plain: 3 };
-const TileContext = createContext<{ icon?: IconName; report: (tone: TileTone | null) => void }>({ report: () => undefined });
+const TileContext = createContext<{ icon?: IconName; unread: string; report: (tone: TileReport) => void }>({ unread: '', report: () => undefined });
 
 /** One figure for the home page, with a word that says what it is so colour is never the only signal. */
 export function Tile({ title, value, state, note, href, tone = 'plain' }: { title: string; value: string; state?: string; note?: string; href: string; tone?: TileTone }) {
@@ -193,27 +196,34 @@ export function Tile({ title, value, state, note, href, tone = 'plain' }: { titl
   );
 }
 
-function TileSlot({ id, icon, onTone, children }: { id: string; icon?: IconName; onTone: (id: string, tone: TileTone | null) => void; children: ReactNode }) {
-  const context = useMemo(() => ({ ...(icon && { icon }), report: (tone: TileTone | null) => onTone(id, tone) }), [id, icon, onTone]);
+/** In place of a tile without its figure. While it is on its way there is nothing to see; if it could not be read, that is said and asks for a look. */
+export function TileGap({ title, href, failed }: { title: string; href: string; failed: boolean }) {
+  const { unread, report } = useContext(TileContext);
+  useEffect(() => { if (failed) return; report('waiting'); return () => report(null); }, [report, failed]);
+  return failed ? <Tile href={href} title={title} tone="warn" value="—" state={unread} /> : null;
+}
+
+function TileSlot({ id, icon, unread, onTone, children }: { id: string; icon?: IconName; unread: string; onTone: (id: string, tone: TileReport) => void; children: ReactNode }) {
+  const context = useMemo(() => ({ ...(icon && { icon }), unread, report: (tone: TileReport) => onTone(id, tone) }), [id, icon, unread, onTone]);
   return <TileContext.Provider value={context}><div className="flex empty:hidden *:flex-1">{children}</div></TileContext.Provider>;
 }
 
-/** The figures of the home page, what needs a look first. `headline` gets how many do, once there is something to say. */
-export function TileBoard({ label, headline, items }: { label: string; headline: (look: number) => ReactNode; items: { id: string; icon?: IconName; node: ReactNode }[] }) {
-  const [tones, setTones] = useState<Record<string, TileTone>>({});
-  const onTone = useCallback((id: string, tone: TileTone | null) => setTones((current) => {
+/** The figures of the home page, what needs a look first. `headline` gets how many do, once every figure has arrived or failed. `unread` is what a tile says when its figure could not be read. */
+export function TileBoard({ label, unread, headline, items }: { label: string; unread: string; headline: (look: number) => ReactNode; items: { id: string; icon?: IconName; node: ReactNode }[] }) {
+  const [tones, setTones] = useState<Record<string, TileTone | 'waiting'>>({});
+  const onTone = useCallback((id: string, tone: TileReport) => setTones((current) => {
     if (current[id] === (tone ?? undefined)) return current;
     const next = { ...current };
     if (tone) next[id] = tone; else delete next[id];
     return next;
   }), []);
   const known = Object.values(tones);
-  const rank = (id: string) => TILE_RANK[tones[id] ?? 'plain'];
+  const rank = (id: string) => { const tone = tones[id]; return TILE_RANK[!tone || tone === 'waiting' ? 'plain' : tone]; };
   return (
     <>
-      {known.length > 0 && headline(known.filter((tone) => tone === 'bad' || tone === 'warn').length)}
+      {known.length > 0 && !known.includes('waiting') && headline(known.filter((tone) => tone === 'bad' || tone === 'warn').length)}
       <section aria-label={label} className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
-        {[...items].sort((one, other) => rank(one.id) - rank(other.id)).map((item) => <TileSlot key={item.id} id={item.id} icon={item.icon} onTone={onTone}>{item.node}</TileSlot>)}
+        {[...items].sort((one, other) => rank(one.id) - rank(other.id)).map((item) => <TileSlot key={item.id} id={item.id} icon={item.icon} unread={unread} onTone={onTone}>{item.node}</TileSlot>)}
       </section>
     </>
   );

@@ -15,6 +15,7 @@ export const en = {
   noAccess: { title: 'No access', text: 'Your account does not have permission to open this page. If you need it, ask an administrator to add you to a group that has it.', home: 'Back to Home' },
   help: { title: 'Help', how: 'How does this work?', intro: 'How each part of the application works. Only what you can use is listed.', search: 'Search the help', none: 'Nothing in the help matches "{{query}}".', missing: 'That help page does not exist or is not for you.', all: 'All help', open: 'Open this section' },
   home: {
+    unread: 'Could not be read',
     look_one: 'One thing needs a look', look_other: '{{count}} things need a look', fine: 'Everything is fine',
     welcome: 'Welcome, {{name}}', summary: 'Summary', stepDone: 'Done', stepTodo: 'To do',
     steps: {
@@ -169,6 +170,7 @@ export const es: typeof en = {
   noAccess: { title: 'Sin acceso', text: 'Tu cuenta no tiene permiso para abrir esta página. Si la necesitas, pide a un administrador que te agregue a un grupo que lo tenga.', home: 'Volver al inicio' },
   help: { title: 'Ayuda', how: '¿Cómo funciona?', intro: 'Cómo funciona cada parte de la aplicación. Solo aparece lo que puedes usar.', search: 'Buscar en la ayuda', none: 'Nada en la ayuda coincide con «{{query}}».', missing: 'Esa página de ayuda no existe o no es para ti.', all: 'Toda la ayuda', open: 'Abrir esta sección' },
   home: {
+    unread: 'No se pudo leer',
     look_one: 'Una cosa necesita que la mires', look_other: '{{count}} cosas necesitan que las mires', fine: 'Todo está bien',
     welcome: 'Hola, {{name}}', summary: 'Resumen', stepDone: 'Hecho', stepTodo: 'Pendiente',
     steps: {

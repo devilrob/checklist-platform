@@ -1,4 +1,4 @@
-import { api, Tile } from '@platform/ui';
+import { api, Tile, TileGap } from '@platform/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { NowRow } from '../model.js';
@@ -6,7 +6,7 @@ import type { NowRow } from '../model.js';
 export function Widget() {
   const { t } = useTranslation();
   const data = useQuery({ queryKey: ['home', 'notifications'], queryFn: () => api<{ items: NowRow[]; open: number }>('GET', '/api/notifications/now'), refetchInterval: 60_000 });
-  if (!data.data) return null;
+  if (!data.data) return <TileGap href="/notifications" title={t('notifications.widget.title')} failed={data.isError} />;
   const { open, items } = data.data;
   const look = items.filter((item) => item.attention.length > 0).length;
   return (
