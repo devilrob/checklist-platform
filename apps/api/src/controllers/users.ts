@@ -74,7 +74,7 @@ export class UsersController {
       await tx
         .update(users)
         .set({ ...changes, ...(changes.directory && { mustChangePassword: false }), ...(passwordHash ? { passwordHash, mustChangePassword: id !== session.userId } : {}) })
-        .where(eq(users.id, id));
+        .where(and(eq(users.id, id), eq(users.orgId, session.orgId)));
       if (changes.role) await setRoleGroup(tx, session.orgId, id, changes.role);
       if (passwordHash || changes.active === false || changes.role || (changes.directory !== undefined && changes.directory !== user.directory)) {
         await revokeSessions(tx, id, id === session.userId ? session.tokenHash : undefined);
@@ -99,7 +99,7 @@ export class UsersController {
       if ((await otherHolders(tx, session.orgId, 'groups.manage', { userId: id })) === 0) throw new ConflictException({ error: 'last_manager' });
       await this.secrets.remove(session.orgId, totpSecretName(id), tx);
       // Their sessions and their place in the groups go with the account.
-      await tx.delete(users).where(eq(users.id, id));
+      await tx.delete(users).where(and(eq(users.id, id), eq(users.orgId, session.orgId)));
       await audit(tx, { orgId: session.orgId, actor: session.email, action: 'user.deleted', target: user.email, detail: { role: user.role, directory: user.directory }, requestId });
     });
     return { ok: true };
