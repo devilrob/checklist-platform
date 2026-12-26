@@ -513,10 +513,19 @@ describe('what a template does with the data', () => {
   });
 
   it('puts the logo and the name where the template names the company: once, never inside a tag, and not in the subject', async () => {
-    const html = '<html><head><title>{{organization}}</title></head><body><a title="{{organization}}">x</a><h1>{{organization}}</h1><p>{{body}}</p><p>{{organization}}</p></body></html>';
+    const html = '<html><head><title>{{organization}}</title></head><body><a title="IT > {{organization}}">x</a><h1>{{organization}}</h1><p>{{body}}</p><p>{{organization}}</p></body></html>';
     const seen = (await admin.call('POST', '/api/notifications/incidents/preview', { type: 'general', fields: { title: 'x', body: 'y' }, draft: { subject: '{{organization}}: {{title}}', html } })).body;
     expect(seen.subject).toBe('Example Co: x');
-    expect(seen.html.replace(/data:[^"]+/, '')).toMatch(/<title>Example Co<\/title>.*<a title="Example Co">x<\/a><h1><img [^>]+><span[^>]*>&nbsp;&nbsp;Example Co<\/span><\/h1><p>y<\/p><p>Example Co<\/p>/);
+    expect(seen.html.replace(/data:[^"]+/, '')).toMatch(/<title>Example Co<\/title>.*<a title="IT > Example Co">x<\/a><h1><img [^>]+><span[^>]*>&nbsp;&nbsp;Example Co<\/span><\/h1><p>y<\/p><p>Example Co<\/p>/);
+  });
+
+  it('writes the name of the company as it is in the plain words too', async () => {
+    await clear();
+    await sql('update organizations set name = $1', ['A & B "Co" <x>']);
+    const { id } = (await send(admin, 'outage', outage())).body;
+    await run(id);
+    await sql('update organizations set name = $1', ['Example Co']);
+    expect(sent[0]!.text).toContain('A & B "Co" <x>');
   });
 
   it('leaves out the titles of what was not typed, and marks it where its place stays', async () => {
