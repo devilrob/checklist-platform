@@ -39,7 +39,7 @@ platform and the four V7 had in use. What was found and is now different:
 
 - The preview did not show the logo, which is put in when the email leaves. It now draws the email as it is received.
 - The logo stood alone above the notice. `{{organization}}` now puts the logo and the name where the template says it: the first time
-  in the body with the logo, the others and the subject only the name. A template that never says it gets them on top.
+  in the body with the logo, the others and the subject only the name. A template that never says it goes without them.
 - V7 wrote the address of its logo in each template. Brought here it left a broken picture under the real logo. It now leaves its place to
   `{{organization}}`. Other pictures no mail program could show are taken out when a template is brought, saved and written, so notices already open are right too.
 - What is new was the last thing in the email, and under the foot in the templates of V7: who opened *Resolved* read first that it

@@ -15,11 +15,10 @@ describe('the look of an email', () => {
     expect(dress({ ...mail, html }, company()).html).toBe(html);
   });
 
-  it('puts them on top of a layout that does not name it, in proportion, and the logo travels with the message', () => {
-    const sent = dress({ ...mail, html: '<html><body style="x"><p>Text</p></body></html>' }, company(logo(640, 80)));
-    expect(sent.html).toMatch(/<body style="x"><table.*<img src="cid:([^"]+)" width="220" height="28".*Example &#34;Co&#34;.*<\/table><p>Text/);
+  it('keeps the logo in proportion, never enlarged, and it travels with the message', () => {
+    const sent = dress(mail, company(logo(640, 80)));
+    expect(sent.html).toMatch(/<img src="cid:[^"]+" width="220" height="28"/);
     expect(sent.inline).toMatchObject([{ cid: /cid:([^"]+)/.exec(sent.html!)![1], contentType: 'image/png' }]);
-    // Never enlarged.
     expect(dress(mail, company(logo(40, 40))).html).toContain('width="40" height="40"');
   });
 
@@ -32,8 +31,8 @@ describe('the look of an email', () => {
     expect(sent.inline).toBeUndefined();
   });
 
-  it('leaves a layout of its own as it is when there is no logo', () => {
-    expect(dress({ ...mail, html: '<p>Mine</p>' }, company()).html).toBe('<p>Mine</p>');
+  it('leaves a layout of its own that does not name the company as it is, with a logo or without', () => {
+    for (const picture of [null, logo(100, 100)]) expect(dress({ ...mail, html: '<p>Mine</p>' }, company(picture))).toEqual({ ...mail, html: '<p>Mine</p>' });
   });
 
   it('says the same in the layout and in plain words', () => {
