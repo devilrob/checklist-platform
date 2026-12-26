@@ -4,7 +4,7 @@
  */
 import { LibreNmsError } from './librenms.js';
 import type { Power, PowerDevice, PowerStatus, Reading, ReadingState, Rules, Unavailable } from './model.js';
-import { isDown, type Raw } from './scope.js';
+import { isDown, locationIn, type Raw } from './scope.js';
 
 export type Get = (path: string) => Promise<unknown>;
 
@@ -65,14 +65,28 @@ function reading(sensor: Raw, device: Raw, staleMs: number, now: number): Readin
   return { value: Number.isFinite(value) ? value : null, state, ...(direction && { direction }), ...(crossed != null && { limit: crossed }), at };
 }
 
-/** "idf-04pdu-01" and "mdf-bat-07" name their closet; otherwise what LibreNMS says. */
-export function closetOf(name: string, device: Raw): string {
+const written = (kind: string, number: string, letter = '') => `${kind.toUpperCase()}${number.replace(/^0+(?=\d)/, '').padStart(2, '0')}${letter.toUpperCase()}`;
+
+/** The closet a device name says: "idf-04pdu-01", "pdu-idf04m" and "mdf-bat-07". A letter after the number is part of it. */
+export function closetInName(name: string): string {
   const lower = name.toLowerCase();
-  const found = /(?:^|[^a-z])(idf|mdf)(\d{1,4})/.exec(lower) ?? /^(idf|mdf)-(\d{1,4})/.exec(lower) ?? /^(idf|mdf)-[a-z]+-(\d{1,4})(?:-\d+)?$/.exec(lower);
-  if (found) return found[1]!.toUpperCase() + found[2]!.padStart(2, '0');
-  const location = device.location;
-  const value = (typeof location === 'string' ? location : String((location as Raw | null)?.location ?? '')).trim();
-  return /^(?:idf|mdf)$/i.test(value) ? '' : value;
+  const found = /(?:^|[^a-z])(idf|mdf)[\s_-]?(\d{1,4})(?:([a-z])(?![a-z]))?/.exec(lower) ?? /^(idf|mdf)-[a-z]+-(\d{1,4})(?:-\d+)?$/.exec(lower);
+  return found ? written(found[1]!, found[2]!, found[3]) : '';
+}
+
+/** Where LibreNMS says a device is. Its name is only read when that place is empty or says nothing. */
+export function placeOf(name: string, location: string): string {
+  const place = location.trim();
+  const closet = /^(idf|mdf)[\s_-]*(\d{1,4})[\s_-]?([a-z]?)$/i.exec(place);
+  if (closet) return written(closet[1]!, closet[2]!, closet[3]);
+  return /^(?:idf|mdf|uninitialized|unknown)?$/i.test(place) ? closetInName(name) : place;
+}
+
+/** The closet written in a longer place ("IDF04M, floor 2"), whole or not at all: "IDF04-2" is another closet, not IDF04. Null when it names none. */
+export function closetInPlace(place: string): string | null {
+  if (!/(?:^|[^a-z])(?:idf|mdf)[\s_-]?\d/i.test(place)) return null;
+  const found = /(?:^|[^a-z])(idf|mdf)[\s_-]?(\d{1,4})(?:[\s_-]?([a-z]))?(?=$|[\s,;:()/])/i.exec(place);
+  return found ? written(found[1]!, found[2]!, found[3]) : '';
 }
 
 const RANK: Record<ReadingState, number> = { down: 5, critical: 4, warning: 3, stale: 2, unread: 2, ok: 1, unsupported: 0 };
@@ -80,7 +94,8 @@ const AS_STATUS: Record<ReadingState, PowerStatus> = {
   down: 'critical', critical: 'critical', warning: 'warning', stale: 'unverified', unread: 'unverified', ok: 'ok', unsupported: 'unsupported',
 };
 
-export async function readPower(get: Get, rules: Rules, now: number): Promise<Power> {
+/** `places` is where the list of all devices says each one is: some versions of LibreNMS leave it out of the devices of a group. */
+export async function readPower(get: Get, rules: Rules, now: number, places: Promise<Map<string | null, string>>): Promise<Power> {
   const wanted = rules.powerDeviceGroup.toLowerCase();
   const groups = listIn(await get('/api/v0/devicegroups'), 'groups');
   const group = wanted
@@ -146,6 +161,7 @@ export async function readPower(get: Get, rules: Rules, now: number): Promise<Po
     return noPower('unreachable');
   }
 
+  const placed = await places;
   const staleMs = rules.powerStaleMinutes * 60_000;
   const devices: PowerDevice[] = [];
   let unrecognized = 0;
@@ -167,7 +183,7 @@ export async function readPower(get: Get, rules: Rules, now: number): Promise<Po
       if (sensor && has(sensor)) return reading(sensor, device, staleMs, now);
       return { value: null, state: unread.has(key(id, sensorClass)) ? 'unread' : 'unsupported', at: lastSeen };
     };
-    const base = { deviceId: id, kind, name, hostname, ip: (device.ip as string) || null, location: closetOf(name, device) };
+    const base = { deviceId: id, kind, name, hostname, ip: (device.ip as string) || null, location: placeOf(name, placed.get(id) || locationIn(device)) };
     if (kind === 'pdu') {
       const temperature = read('temperature');
       const humidity = read('humidity');

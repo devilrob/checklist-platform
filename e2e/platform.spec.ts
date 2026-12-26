@@ -230,7 +230,7 @@ test('network status from LibreNMS', async ({ page }) => {
     const path = request.url!.split('?')[0];
     const body = path === '/api/v0/devices' ? { devices: [device(1, 'core-1', true), device(2, 'core-2', false)] }
       : path === '/api/v0/devicegroups' ? { groups: [{ id: 1, name: 'PDU' }] }
-        : path === '/api/v0/devicegroups/1' ? { devices: [{ device_id: 3, hostname: 'idf-04pdu-01', status: true, last_polled: new Date().toISOString() }] }
+        : path === '/api/v0/devicegroups/1' ? { devices: [{ device_id: 3, hostname: 'idf-04pdu-01', location: 'IDF04M', status: true, last_polled: new Date().toISOString() }] }
           : { sensors: [{ sensor_id: 1, device_id: 3, sensor_class: 'temperature', sensor_current: 45, sensor_limit: 40 }], health: [] };
     response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(body));
   });
@@ -260,7 +260,7 @@ test('network status from LibreNMS', async ({ page }) => {
   // Everything that needs a look is in one list, in words, and one opens beside it.
   await page.getByRole('link', { name: 'See the network' }).click();
   await expect(page.getByRole('row', { name: /core-2.*Problem.*Does not answer/ })).toBeVisible();
-  await expect(page.getByRole('row', { name: /idf-04pdu-01.*Temperature too high: 113 °F \(limit 104 °F\).*IDF04/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /idf-04pdu-01.*Temperature too high: 113 °F \(limit 104 °F\).*IDF04M/ })).toBeVisible();
   const choose = page.getByRole('group', { name: 'Show' });
   await expect(choose.getByRole('button', { name: /Switches and firewalls/ })).toContainText('1 of 2 fine');
   await choose.getByRole('button', { name: /Power/ }).click();
@@ -287,8 +287,8 @@ test('network status from LibreNMS', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
 
   await page.goto('/network/closets');
-  await page.getByRole('button', { name: /IDF04/ }).click();
-  await page.getByRole('complementary', { name: /IDF04/ }).getByRole('link', { name: 'idf-04pdu-01' }).click();
+  await page.getByRole('button', { name: /IDF04M/ }).click();
+  await page.getByRole('complementary', { name: /IDF04M/ }).getByRole('link', { name: 'idf-04pdu-01' }).click();
   await expect(page.getByRole('complementary', { name: 'Device: idf-04pdu-01' }).getByText('Look at the ventilation')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Power (1)' })).toBeVisible();
@@ -1139,7 +1139,18 @@ test('the company looks like itself: pictures that are never stretched, and sign
   // The tab icon is drawn inside a square before there is one of its own.
   await expect(page.locator('link[rel=icon]')).toHaveAttribute('href', /^data:image\/png/);
   expect(await choose('Logo for dark backgrounds', '#ffffff')).toEqual([800, 200]);
-  expect(await choose('Square icon', '#1d4ed8')).toEqual([256, 256]);
+  expect(await choose('Square icon for light backgrounds', '#0f172a')).toEqual([256, 256]);
+  // The menu shows one that can be read on each side: until there is one for the dark, the dark icon is on white.
+  const inMenu = page.locator('img[src*="/images/icon"]:not([alt*="icon"])').locator('visible=true');
+  const look = () => inMenu.evaluate((image: HTMLImageElement) => [new URL(image.src).pathname.split('/').pop(), getComputedStyle(image).backgroundColor]);
+  expect(await look()).toEqual(['icon', 'rgba(0, 0, 0, 0)']);
+  const dark = (on: boolean) => page.evaluate((value) => document.documentElement.classList.toggle('dark', value), on);
+  await dark(true);
+  expect(await look()).toEqual(['icon', 'rgb(255, 255, 255)']);
+  expect(await choose('Square icon for dark backgrounds', '#ffffff')).toEqual([256, 256]);
+  await expect.poll(look).toEqual(['iconDark', 'rgba(0, 0, 0, 0)']);
+  await dark(false);
+  expect(await look()).toEqual(['icon', 'rgba(0, 0, 0, 0)']);
 
   await page.goto('/configuration/security?section=directory');
   await expect(page.getByRole('button', { name: 'Turn on' })).toBeDisabled();

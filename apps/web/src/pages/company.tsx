@@ -17,7 +17,7 @@ function Picture({ kind, branding }: { kind: ImageKind; branding: Branding }) {
   return (
     <li className="space-y-3 rounded-lg border border-slate-200 p-4 dark:border-slate-800">
       <div><h3 className="font-semibold">{t(`company.picture.${kind}`)}</h3><p className="text-sm opacity-80">{t(`company.pictureHelp.${kind}`)}</p></div>
-      <div className={`flex h-28 items-center justify-center rounded-md border border-slate-300 p-3 dark:border-slate-700 ${kind === 'logoDark' ? 'bg-slate-900 text-slate-200' : 'bg-white text-slate-700'}`}>
+      <div className={`flex h-28 items-center justify-center rounded-md border border-slate-300 p-3 dark:border-slate-700 ${kind === 'logoDark' || kind === 'iconDark' ? 'bg-slate-900 text-slate-200' : 'bg-white text-slate-700'}`}>
         {has ? <img src={imageUrl(branding, kind)} alt={t(`company.picture.${kind}`)} className="max-h-full max-w-full object-contain" /> : <span className="text-center text-sm">{t(`company.pictureNone.${kind}`)}</span>}
       </div>
       <ErrorNotice error={set.error ?? remove.error} />
@@ -66,7 +66,7 @@ export function CompanyPage() {
       {branding && (
         <Card title={t('company.logo')}>
           <p className="text-sm">{t('company.logoHelp')}</p>
-          <ul className="grid gap-4 md:grid-cols-3">{(['logo', 'logoDark', 'icon'] as const).map((kind) => <Picture key={kind} kind={kind} branding={branding} />)}</ul>
+          <ul className="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">{(['logo', 'logoDark', 'icon', 'iconDark'] as const).map((kind) => <Picture key={kind} kind={kind} branding={branding} />)}</ul>
         </Card>
       )}
     </Page>

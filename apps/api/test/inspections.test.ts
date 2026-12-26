@@ -2,7 +2,7 @@ import ExcelJS from 'exceljs';
 import { v7Import } from '@modules/inspections/import';
 import { deliver } from '@modules/inspections/job';
 import { daily, frequent } from '@modules/inspections/tasks';
-import { closetKey } from '@modules/network-watch/environment';
+import { closetEnvironment, closetKey } from '@modules/network-watch/environment';
 import { SecretStore, type TaskContext } from '@platform/core';
 import { connect, organizations } from '@platform/db';
 import { randomBytes } from 'node:crypto';
@@ -247,6 +247,25 @@ describe('readings', () => {
     expect(closetKey('IDF04')).toBe(closetKey('idf4'));
     expect(closetKey('IDF40')).not.toBe(closetKey('IDF4'));
     expect(closetKey('MDF-01')).not.toBe(closetKey('IDF-01'));
+  });
+
+  it('takes the readings of that closet only: IDF04M is not IDF04', () => {
+    const pdu = (name: string, location: string, value: number) => {
+      const reading = { value, state: 'ok' as const, at: new Date().toISOString() };
+      return { deviceId: name, kind: 'pdu' as const, name, hostname: name, ip: null, location, status: 'ok' as const, temperature: reading, humidity: reading };
+    };
+    const power = { status: 'ok' as const, unrecognized: 0, devices: [pdu('pdu-a', 'IDF04', 40), pdu('pdu-idf04', 'IDF04M', 56), pdu('pdu-c', 'IDF05, floor 2', 50), pdu('pdu-idf06', 'Main street 1', 60),
+      pdu('pdu-e', 'IDF-08-M', 61), pdu('pdu-idf09', 'IDF09-2', 62), pdu('pdu-g', 'IDF 10M (annex)', 63)] };
+    const of = (closet: string) => closetEnvironment({ id: 'x', at: new Date().toISOString(), requestedBy: null, power } as never, closet);
+    expect(of('IDF-04')).toMatchObject({ devices: ['pdu-a'], humidityPct: 40 });
+    expect(of('IDF04M')).toMatchObject({ devices: ['pdu-idf04'], humidityPct: 56 });
+    expect(of('IDF 5').devices).toEqual(['pdu-c']);
+    expect(of('IDF06').devices).toEqual(['pdu-idf06']);
+    expect(of('IDF07').available).toBe(false);
+    // A closet is taken whole: never the shorter one it starts like.
+    expect(of('IDF08M').devices).toEqual(['pdu-e']);
+    expect(of('IDF10M').devices).toEqual(['pdu-g']);
+    for (const shorter of ['IDF08', 'IDF09', 'IDF10']) expect(of(shorter).devices, shorter).toEqual([]);
   });
 
   it('fills nothing in while LibreNMS is not connected', async () => {

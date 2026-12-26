@@ -8,7 +8,7 @@ import { directoryOrganizations } from '../directory-sign-in.js';
 import { version } from '../version.js';
 
 const MAX_IMAGE_BYTES = 512 * 1024;
-const KIND = new ParseEnumPipe({ logo: 'logo', logoDark: 'logoDark', icon: 'icon' });
+const KIND = new ParseEnumPipe({ logo: 'logo', logoDark: 'logoDark', icon: 'icon', iconDark: 'iconDark' });
 
 interface UploadRequest {
   file(): Promise<{ toBuffer(): Promise<Buffer> } | undefined>;
@@ -42,7 +42,7 @@ export class BrandingController {
     return {
       name: org?.name ?? '',
       locale: org?.locale ?? 'en',
-      images: { logo: since('logo'), logoDark: since('logoDark'), icon: since('icon') },
+      images: { logo: since('logo'), logoDark: since('logoDark'), icon: since('icon'), iconDark: since('iconDark') },
       directory: (await directoryOrganizations(this.db)).length > 0,
       version,
     };

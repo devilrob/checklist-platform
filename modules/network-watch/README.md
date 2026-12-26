@@ -11,6 +11,7 @@ inspections, with the same look in the whole application.
 - **A device opens beside the list**, here and in Devices: what is wrong, what to do, its readings, why it is watched, and the way
   to its page in LibreNMS. An administrator can stop watching it there, without looking up its ID for the settings.
 - **Closets** has the temperature, humidity and battery of each closet, the worst first. One opens beside the list with its PDU and UPS.
+  The place is the *Location* of the device in LibreNMS. Its name ("pdu-idf04m") is read only when that is empty or says just "IDF".
 - **Devices** is the whole list with how each one is, and quick buttons: problems, switches, firewalls, power, not watched. A PDU or
   UPS that is read is *power*, not *not watched*.
 - **History** has the last 30 days. A day opens beside the list with what had problems, from when to when.

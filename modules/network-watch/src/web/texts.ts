@@ -7,7 +7,7 @@ const en = {
   areas: { network: 'Switches and firewalls', power: 'Power', both: 'switches, firewalls and power' },
   everything: 'Needs a look', toLook: '{{count}} devices', toLook_one: '1 device', fine: '{{ok}} of {{total}} fine', noPower: 'No PDU or UPS found',
   attention: 'What needs a look', allFine: 'Everything is fine.', nothingKnown: 'No problem is known, but not everything could be verified.', closetsFine: 'No closet has problems.',
-  noPowerYet: 'There are no PDU or UPS readings yet. They come from a LibreNMS group with PDU in its name.', noCloset: 'No closet in its name', noDevices: 'There is no list of devices yet. It comes with the first check.',
+  noPowerYet: 'There are no PDU or UPS readings yet. They come from a LibreNMS group with PDU in its name.', noCloset: 'Without a place in LibreNMS', noDevices: 'There is no list of devices yet. It comes with the first check.',
   whatIsWrong: 'What is wrong', sinceWhen: 'Since', at: '{{at}}', before: 'Before {{at}}', since: 'Since {{at}}.', sinceAtLeast: 'Since {{at}} or before.',
   standing: { bad: 'Problem', warn: 'Look at it', ok: 'Fine', unverified: 'Not verified', unsupported: 'No sensor', excluded: 'Not watched' },
   issue: {
@@ -68,7 +68,7 @@ const es: typeof en = {
   areas: { network: 'Switches y firewalls', power: 'Energía', both: 'switches, firewalls y energía' },
   everything: 'Hay que mirar', toLook: '{{count}} equipos', toLook_one: '1 equipo', fine: '{{ok}} de {{total}} bien', noPower: 'No se encontró PDU ni UPS',
   attention: 'Lo que hay que mirar', allFine: 'Todo está bien.', nothingKnown: 'No se conoce ningún problema, pero no se pudo verificar todo.', closetsFine: 'Ningún closet tiene problemas.',
-  noPowerYet: 'Todavía no hay lecturas de PDU ni UPS. Vienen de un grupo de LibreNMS con PDU en el nombre.', noCloset: 'Sin closet en el nombre', noDevices: 'Todavía no hay lista de equipos. Llega con la primera revisión.',
+  noPowerYet: 'Todavía no hay lecturas de PDU ni UPS. Vienen de un grupo de LibreNMS con PDU en el nombre.', noCloset: 'Sin lugar en LibreNMS', noDevices: 'Todavía no hay lista de equipos. Llega con la primera revisión.',
   whatIsWrong: 'Qué pasa', sinceWhen: 'Desde', at: '{{at}}', before: 'Antes del {{at}}', since: 'Desde el {{at}}.', sinceAtLeast: 'Desde el {{at}} o antes.',
   standing: { bad: 'Problema', warn: 'Míralo', ok: 'Bien', unverified: 'Sin verificar', unsupported: 'Sin sensor', excluded: 'No vigilado' },
   issue: {
