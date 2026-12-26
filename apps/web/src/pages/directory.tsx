@@ -10,7 +10,7 @@ interface Directory {
 interface Link { dn: string; groupId: string }
 interface Person { displayName: string; email: string; groups: string[]; local: boolean }
 type Failed = { ok: false; reason: string };
-type Tested = Failed | { ok: true; baseDn: string; links: number; person: Person | null };
+type Tested = Failed | { ok: true; baseDn: string; links: number; person: Person | null; missing: { why: 'nobody' | 'several' | 'elsewhere'; at: string } | null };
 type Found = Failed | { ok: true; groups: { dn: string; name: string; description: string }[] };
 
 /** The name at the start of a directory address, which is what people know it by. */
@@ -129,7 +129,7 @@ function Try() {
       </form>
       <ErrorNotice error={test.error} />
       {answer && !answer.ok && <Notice tone="error">{t(`directory.reason.${answer.reason}`)}</Notice>}
-      {answer?.ok && !person && <Notice tone="error">{t('directory.unknownPerson')}</Notice>}
+      {answer?.ok && answer.missing && <Notice tone="error">{t(`directory.missing.${answer.missing.why}`, { at: answer.missing.at })}</Notice>}
       {person && (
         <Notice tone={person.groups.length && !person.local ? 'success' : 'error'}>
           <strong>{person.displayName}</strong> ({person.email}): {person.local ? t('directory.isLocal') : person.groups.length ? t('directory.getsIn', { groups: person.groups.join(', ') }) : t('directory.inNoGroup')}

@@ -53,6 +53,20 @@ test('operators and viewers see only what their role allows', async ({ page }) =
     await expect(page.getByRole('cell', { name: account.email })).toBeVisible();
   }
 
+  // Somebody added by mistake is taken away again; the account in use cannot be.
+  await page.getByRole('button', { name: 'New account' }).click();
+  await page.getByLabel('Name', { exact: true }).fill('Mia Mistake');
+  await page.getByLabel('Email', { exact: true }).fill('mistake@example.com');
+  await page.getByLabel('Temporary password').fill(temporary);
+  await page.getByRole('button', { name: 'Create the account' }).click();
+  await page.getByRole('button', { name: 'Mia Mistake' }).click();
+  await page.getByRole('button', { name: 'Delete the account' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete the account' }).click();
+  await expect(page.getByRole('cell', { name: 'mistake@example.com' })).toHaveCount(0);
+  await page.getByRole('row', { name: new RegExp(admin.email) }).getByRole('button').click();
+  await expect(page.getByText('This is your account')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Delete the account' })).toHaveCount(0);
+
   for (const account of accounts) {
     await page.context().clearCookies();
     await signIn(page, account.email, temporary);

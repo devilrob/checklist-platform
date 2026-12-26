@@ -62,9 +62,10 @@ switch. A platform operator and caching of effective permissions are still to do
 **Directory groups (2026-12-25).** `directory_links` ties any number of Active Directory groups to a group here; they are chosen in
 Security, step 2 of Active Directory, and the permissions follow at each sign-in. The person is looked up first with the lookup
 account, by username, `DOMAIN\\user`, sign-in name or email, and only then is their password tried with the address found; groups
-inside groups count. A refusal says whose problem it is (no group chosen, not in a group, a local account with that email, the
+inside groups count. An email may be any of the person's addresses, and `username@domain` works for everybody of that domain, as in
+Windows. When nobody is found, the try says why: no such person, two with that email, or one outside the part it looks in. A refusal says whose problem it is (no group chosen, not in a group, a local account with that email, the
 certificate, the lookup account) only after the right password, and the reason goes to the audit. One administrator always keeps
-a password of their own. Tried only against a small LDAP server inside the tests, never a real controller.
+a password of their own, whether the change is a deletion, a new role or a move. Tried only against a small LDAP server inside the tests, never a real controller.
 
 **Branding (2026-12-25).** `organization_images` holds a logo for light backgrounds, one for dark ones and a square icon. The
 browser turns what is chosen into PNG before sending it. `organizations.logo` and `groups.directory_group` are no longer read and

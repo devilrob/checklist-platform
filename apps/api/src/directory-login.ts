@@ -31,13 +31,16 @@ export interface DirectoryPerson {
   matched: string[];
 }
 
+/** Why nobody was found: no such person, more than one, or one outside the part of the directory it looks in (and where). */
+export interface DirectoryMissing { why: 'nobody' | 'several' | 'elsewhere'; at: string }
+
 export interface DirectoryGroup { dn: string; name: string; description: string }
 
 /** Checks a person's password against the company directory and says which of the given groups they are in. */
 export interface DirectoryLogin {
   authenticate(config: DirectoryLoginConfig, serviceSecret: string, username: string, password: string, groupDns: string[]): Promise<DirectoryPerson>;
   /** Proves that the settings work, and says what the directory knows of one person without asking for their password. */
-  test(config: DirectoryLoginConfig, serviceSecret: string, username: string, groupDns: string[]): Promise<{ baseDn: string; person: DirectoryPerson | null }>;
+  test(config: DirectoryLoginConfig, serviceSecret: string, username: string, groupDns: string[]): Promise<{ baseDn: string; person: DirectoryPerson | null; missing: DirectoryMissing | null }>;
   /** Groups whose name has this text, the first ones. */
   searchGroups(config: DirectoryLoginConfig, serviceSecret: string, wanted: string): Promise<DirectoryGroup[]>;
 }
@@ -96,7 +99,7 @@ export const domainOf = (baseDn: string): string => [...baseDn.matchAll(/(?:^|,)
 /** What to look a person up by: an address, or a username with or without the short name of the domain in front. */
 export function personFilter(typed: string): string {
   const who = escapeFilter(typed.includes('@') ? typed : typed.slice(typed.lastIndexOf('\\') + 1));
-  return `(&(objectCategory=person)(objectClass=user)${typed.includes('@') ? `(|(userPrincipalName=${who})(mail=${who}))` : `(sAMAccountName=${who})`})`;
+  return `(&(objectCategory=person)(objectClass=user)${typed.includes('@') ? `(|(userPrincipalName=${who})(mail=${who})(proxyAddresses=smtp:${who}))` : `(sAMAccountName=${who})`})`;
 }
 
 export class LdapDirectoryLogin implements DirectoryLogin {
@@ -104,7 +107,7 @@ export class LdapDirectoryLogin implements DirectoryLogin {
     // Empty passwords are an anonymous bind to many servers, which "succeeds".
     if (!password) throw new DirectoryLoginError('invalid_credentials');
     const found = await this.asService(config, serviceSecret, (client) => this.look(client, config, username, groupDns));
-    if (!found) throw new DirectoryLoginError('invalid_credentials');
+    if ('why' in found) throw new DirectoryLoginError('invalid_credentials');
     // Bound by its own address in the directory: people type a username or an email, and neither has to be the name they sign in with.
     await this.bound(config, found.dn, password, async () => undefined);
     return found.person;
@@ -113,8 +116,24 @@ export class LdapDirectoryLogin implements DirectoryLogin {
   test(config: DirectoryLoginConfig, serviceSecret: string, username: string, groupDns: string[]) {
     return this.asService(config, serviceSecret, async (client) => {
       await client.search(config.baseDn, { scope: 'base', attributes: ['dn'] });
-      return { baseDn: config.baseDn, person: username ? (await this.look(client, config, username, groupDns))?.person ?? null : null };
+      if (!username) return { baseDn: config.baseDn, person: null, missing: null };
+      const found = await this.look(client, config, username, groupDns);
+      if (!('why' in found)) return { baseDn: config.baseDn, person: found.person, missing: null };
+      return { baseDn: config.baseDn, person: null, missing: found.why === 'nobody' ? await this.elsewhere(client, config, username) : found };
     });
+  }
+
+  /** Looks once more in the whole domain, to say that the person exists but outside the part chosen in the settings. */
+  private async elsewhere(client: Client, config: DirectoryLoginConfig, username: string): Promise<DirectoryMissing> {
+    const nobody: DirectoryMissing = { why: 'nobody', at: '' };
+    try {
+      const root = text((await client.search('', { scope: 'base', attributes: ['defaultNamingContext'] })).searchEntries[0]?.['defaultNamingContext']);
+      if (!root || root.toLowerCase() === config.baseDn.toLowerCase()) return nobody;
+      const [entry] = await this.entries(client, root, username);
+      return entry ? { why: 'elsewhere', at: entry.dn } : nobody;
+    } catch {
+      return nobody; // An extra hint: a server that does not give it changes nothing.
+    }
   }
 
   searchGroups(config: DirectoryLoginConfig, serviceSecret: string, wanted: string): Promise<DirectoryGroup[]> {
@@ -128,12 +147,20 @@ export class LdapDirectoryLogin implements DirectoryLogin {
     });
   }
 
-  private async look(client: Client, config: DirectoryLoginConfig, username: string, groupDns: string[]): Promise<{ dn: string; person: DirectoryPerson } | null> {
-    const { searchEntries } = await client.search(config.baseDn, { scope: 'sub', filter: personFilter(username), attributes: ['displayName', 'mail', 'userPrincipalName', 'sAMAccountName'] });
+  private async entries(client: Client, baseDn: string, typed: string) {
+    const search = async (who: string) => (await client.search(baseDn, { scope: 'sub', filter: personFilter(who), attributes: ['displayName', 'mail', 'userPrincipalName', 'sAMAccountName'] })).searchEntries;
+    const found = await search(typed);
+    const at = typed.lastIndexOf('@');
+    // Active Directory takes username@domain from everybody, also from who has another address written in their account.
+    return found.length === 0 && at > 0 && typed.slice(at + 1).toLowerCase() === domainOf(baseDn) ? search(typed.slice(0, at)) : found;
+  }
+
+  private async look(client: Client, config: DirectoryLoginConfig, username: string, groupDns: string[]): Promise<{ dn: string; person: DirectoryPerson } | DirectoryMissing> {
+    const searchEntries = await this.entries(client, config.baseDn, username);
     // An address can be the mail of one person and the sign-in name of another: the sign-in name wins, and two of the same kind are nobody.
     const exact = searchEntries.filter((entry) => text(entry['userPrincipalName']).toLowerCase() === username.toLowerCase());
     const entry = exact.length === 1 ? exact[0] : searchEntries.length === 1 ? searchEntries[0] : undefined;
-    if (!entry) return null;
+    if (!entry) return { why: searchEntries.length ? 'several' : 'nobody', at: '' };
     const matched: string[] = [];
     for (const group of groupDns) {
       // 1.2.840.113556.1.4.1941 follows nested groups. Asked of this one person, so the answer is them or nobody.
