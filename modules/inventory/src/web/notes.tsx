@@ -113,7 +113,7 @@ export function NotesPage({ permissions }: { permissions: string[] }) {
                     <Pill key={issue} pressed={chosenIssues.includes(issue)} onClick={() => { setPage(1); setChosenIssues(chosenIssues.includes(issue) ? chosenIssues.filter((entry) => entry !== issue) : [...chosenIssues, issue]); }}>{t(`inventory.notes.issues.${issue}`)}</Pill>
                   ))}
                 </div>
-                {chosenIssues.length > 1 && (
+                {chosenIssues.length > 0 && (
                   <Select label={t('inventory.notes.combinationMode')} value={mode} onChange={(event) => { setPage(1); setMode(event.target.value as CombinationMode); }}>
                     {COMBINATION_MODES.map((name) => <option key={name} value={name}>{t(`inventory.notes.modes.${name}`)}</option>)}
                   </Select>

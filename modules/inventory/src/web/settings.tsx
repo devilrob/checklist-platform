@@ -201,7 +201,8 @@ function Form({ initial, section, onReset }: { initial: Settings; section: FormS
   };
   return (
     <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
-      {parts[section]()}
+      {/* Closed while it saves: what was typed meanwhile would be neither sent nor marked as pending. */}
+      <fieldset disabled={save.isPending} className="min-w-0 space-y-4">{parts[section]()}</fieldset>
       <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <Button type="submit" busy={save.isPending} disabled={!changed}>{t('inventory.save')}</Button>
         <p role="status" className="text-sm">{save.isSuccess ? t('inventory.saved') : changed ? t('inventory.unsaved') : t('inventory.noChanges')}</p>

@@ -840,7 +840,13 @@ test('inventory joins uploaded exports and shows what is missing', async ({ page
   await page.getByRole('button', { name: 'Systems', exact: true }).click();
   await page.getByRole('button', { name: 'How a device is recognised' }).click();
   await expect(page.getByText('There are changes to save.')).toBeVisible();
+  // Nothing can be typed while it saves: it would be neither sent nor marked as pending.
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => { answer = resolve; });
+  await page.route('**/api/inventory/settings', async (route) => { if (route.request().method() === 'PUT') await held; await route.continue(); });
   await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByLabel(/^Laptops/)).toBeDisabled();
+  answer();
   await expect(page.getByText('Saved.')).toBeVisible();
   await page.getByLabel('Device name').fill('LPT-9');
   await page.getByRole('button', { name: 'Test', exact: true }).click();
@@ -891,6 +897,18 @@ test('vulnerabilities follow a finding from a report to an owner and show covera
   await expect(now).toContainText('The next scan confirms it');
   await page.keyboard.press('Escape');
   await expect(finding).toBeHidden();
+  // What was written down is still read once the risk is accepted, when the steps are gone.
+  await page.route(/\/vulnerabilities\/findings\/[0-9a-f-]+$/, async (route) => {
+    const response = await route.fetch();
+    const body = await response.json() as { finding: object };
+    await route.fulfill({ response, json: { ...body, finding: { ...body.finding, status: 'RISK_ACCEPTED' } } });
+  });
+  await page.reload();
+  await page.getByRole('table').getByText('Weak TLS').click();
+  await expect(finding.getByText('TLS 1.0 switched off')).toBeVisible();
+  await expect(now).toHaveCount(0);
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await page.reload();
 
   await page.getByRole('button', { name: 'Devices scanned', exact: true }).click();
   await expect(page.getByText('Scanned, with findings').first()).toBeVisible();

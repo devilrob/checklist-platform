@@ -83,7 +83,7 @@ function Steps({ detail, canWork }: { detail: FindingDetail; canWork: boolean })
         {step(1, 'fix', canWork && states[1] === 'now' && <Button busy={act.isPending} onClick={() => send({ action: 'start_remediation' })}>{t('inventory.vulns.start')}</Button>)}
         {step(2, 'write', (
           <>
-            {written && <ul className="w-full space-y-1">{finding.evidence.map((item) => <li key={item.at}><strong>{item.ticket}</strong>: {item.details} <span className="opacity-80">({item.by})</span></li>)}</ul>}
+            {written && <Written finding={finding} />}
             {canWork && fixing && (written ? <details className="w-full"><summary className="cursor-pointer underline">{t('inventory.vulns.path.more')}</summary><div className="pt-2">{evidence}</div></details> : evidence)}
           </>
         ))}
@@ -93,6 +93,8 @@ function Steps({ detail, canWork }: { detail: FindingDetail; canWork: boolean })
     </>
   );
 }
+
+const Written = ({ finding }: { finding: FindingDetail['finding'] }) => <ul className="w-full space-y-1 text-sm">{finding.evidence.map((item) => <li key={item.at}><strong>{item.ticket}</strong>: {item.details} <span className="opacity-80">({item.by})</span></li>)}</ul>;
 
 /** For what cannot be fixed now: someone asks, someone else decides. */
 function Risk({ detail, permissions }: { detail: FindingDetail; permissions: string[] }) {
@@ -184,7 +186,9 @@ export function FindingPanel({ id, permissions, onClose }: { id: string; permiss
           {!finding.inInventory && <Notice tone="info">{t('inventory.vulns.notInInventory')}</Notice>}
           {finding.summary && <p className="text-sm break-words">{finding.summary}</p>}
           {finding.solution && <div className="rounded-md bg-blue-50 p-3 text-sm break-words dark:bg-blue-950/50"><strong className="block">{t('inventory.vulns.howToFix')}</strong>{finding.solution}</div>}
-          {finding.status !== 'RISK_ACCEPTED' && finding.status !== 'EXCLUDED_BY_POLICY' && <Steps key={finding.status} detail={detail.data} canWork={canWork} />}
+          {finding.status !== 'RISK_ACCEPTED' && finding.status !== 'EXCLUDED_BY_POLICY'
+            ? <Steps key={finding.status} detail={detail.data} canWork={canWork} />
+            : finding.evidence.length > 0 && <section className="space-y-2"><h3 className="text-sm font-semibold">{t('inventory.vulns.details')}</h3><Written finding={finding} /></section>}
           <Risk detail={detail.data} permissions={permissions} />
           <Documents finding={finding} canWork={canWork} />
           <details className="text-sm">
