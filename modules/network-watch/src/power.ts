@@ -4,7 +4,7 @@
  */
 import { LibreNmsError } from './librenms.js';
 import type { Power, PowerDevice, PowerStatus, Reading, ReadingState, Rules, Unavailable } from './model.js';
-import { isDown, type Raw } from './scope.js';
+import { isDown, locationIn, type Raw } from './scope.js';
 
 export type Get = (path: string) => Promise<unknown>;
 
@@ -77,12 +77,17 @@ export function closetInName(name: string): string {
 /** Where LibreNMS says a device is. Its name is only read when that place is empty or says nothing. */
 export function placeOf(name: string, location: string): string {
   const place = location.trim();
-  const closet = /^(idf|mdf)[\s_-]*(\d{1,4})([a-z]?)$/i.exec(place);
+  const closet = /^(idf|mdf)[\s_-]*(\d{1,4})[\s_-]?([a-z]?)$/i.exec(place);
   if (closet) return written(closet[1]!, closet[2]!, closet[3]);
   return /^(?:idf|mdf|uninitialized|unknown)?$/i.test(place) ? closetInName(name) : place;
 }
 
-const locationIn = ({ location }: Raw): string => (typeof location === 'string' ? location : String((location as Raw | null | undefined)?.location ?? ''));
+/** The closet written in a longer place ("IDF04M, floor 2"), whole or not at all: "IDF04-2" is another closet, not IDF04. Null when it names none. */
+export function closetInPlace(place: string): string | null {
+  if (!/(?:^|[^a-z])(?:idf|mdf)[\s_-]?\d/i.test(place)) return null;
+  const found = /(?:^|[^a-z])(idf|mdf)[\s_-]?(\d{1,4})(?:[\s_-]?([a-z]))?(?=$|[\s,;:()/])/i.exec(place);
+  return found ? written(found[1]!, found[2]!, found[3]) : '';
+}
 
 const RANK: Record<ReadingState, number> = { down: 5, critical: 4, warning: 3, stale: 2, unread: 2, ok: 1, unsupported: 0 };
 const AS_STATUS: Record<ReadingState, PowerStatus> = {
