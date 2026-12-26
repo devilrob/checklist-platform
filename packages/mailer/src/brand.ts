@@ -59,3 +59,10 @@ export function dress({ letter, ...mail }: Mail & { letter?: Letter }, company: 
     inline: [...(mail.inline ?? []), { cid: CID, filename: logo.type === 'image/png' ? 'logo.png' : 'logo.jpg', content: logo.content, contentType: logo.type }],
   };
 }
+
+/** An email as whoever receives it sees it, to be shown on a screen: there the logo has to be written in it. */
+export function asSeen(html: string, company: MailCompany): string {
+  const { logo } = company;
+  const dressed = dress({ to: '', subject: '', text: '', html }, company).html ?? html;
+  return logo ? dressed.replace(`cid:${CID}`, () => `data:${logo.type};base64,${logo.content.toString('base64')}`) : dressed;
+}

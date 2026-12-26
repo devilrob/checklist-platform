@@ -1169,6 +1169,33 @@ test('the company looks like itself: pictures that are never stretched, and sign
   await dark(false);
   await page.emulateMedia({ media: 'screen' });
 
+  // A notice is drawn as it will be received: with the logo, and with what is new on top.
+  await page.goto('/notifications/templates');
+  const outage = page.getByRole('region', { name: 'Outage', exact: true });
+  await outage.getByRole('button', { name: 'Edit' }).first().click();
+  const drawn = page.frameLocator('iframe');
+  const logo = drawn.getByRole('img', { name: 'Example Co' });
+  await expect(logo).toBeVisible();
+  expect(await logo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(800);
+  await page.getByRole('button', { name: 'Update', exact: true }).click();
+  await expect(drawn.getByText('Latest update: Resolved')).toBeVisible();
+  // Any template can take the design of the application, and nothing is saved until it is asked.
+  await expect(page.getByRole('button', { name: 'Use the application design' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'HTML' }).click();
+  await page.getByLabel('Body (HTML)').fill('<p>{{description}}</p>');
+  await expect(drawn.getByText('Unplanned service outage')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Use the application design' }).click();
+  await expect(drawn.getByText('Unplanned service outage')).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+
+  // An alert that names a person does not take the usual list.
+  await page.getByRole('link', { name: 'New notice' }).first().click();
+  await page.getByRole('button', { name: /^Data loss alert/ }).click();
+  await page.getByLabel('Sender email').fill('person@example.com');
+  await expect(page.getByLabel('To *')).toHaveValue('');
+  await page.getByRole('button', { name: 'Add person@example.com' }).click();
+  await expect(page.getByLabel('To *')).toHaveValue('person@example.com');
+
   await page.goto('/configuration/security?section=directory');
   await expect(page.getByRole('button', { name: 'Turn on' })).toBeDisabled();
   await page.getByLabel('Domain controller').fill('127.0.0.1');

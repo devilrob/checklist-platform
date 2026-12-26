@@ -3,7 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type FieldSpec, isLive, type Template, TYPES } from '../model.js';
+import { type FieldSpec, isLive, type Template, toEveryone, TYPES } from '../model.js';
 import { addresses, badAddresses, BadAddresses, type Config, Frame, KIND_ICON, Missing, Problem, Tabs, useConfig } from './common.js';
 import { type Draft, draftOf, dropDraft, keepDraft } from './draft.js';
 
@@ -19,10 +19,12 @@ function Composer({ config, me }: { config: Config; me: Me }) {
   const change = (changes: Partial<Draft>) => setDraft((current) => ({ ...current, ...changes }));
   const { type } = draft;
   const fields = (type && draft.fields[type]) || {};
-  const to = draft.to ?? config.defaults.to.join('\n');
-  const cc = draft.cc ?? config.defaults.cc.join('\n');
-  const bcc = draft.bcc ?? config.defaults.bcc.join('\n');
+  const usual = !type || toEveryone(type) ? config.defaults : { to: [], cc: [], bcc: [] };
+  const to = draft.to ?? usual.to.join('\n');
+  const cc = draft.cc ?? usual.cc.join('\n');
+  const bcc = draft.bcc ?? usual.bcc.join('\n');
   const people = [to, cc, bcc].flatMap(addresses);
+  const sender = (fields.sender_email ?? '').trim();
   const live = type !== null && isLive(type);
   const label = (key: string) => t(`notifications.fields.${key}`);
 
@@ -74,7 +76,7 @@ function Composer({ config, me }: { config: Config; me: Me }) {
         <Step number={1} title={t('notifications.whatKind')}>
           <div role="group" aria-label={t('notifications.whatKind')} className="grid gap-3 sm:grid-cols-2">
             {TYPES.map((entry) => (
-              <ChoiceTile key={entry} icon={KIND_ICON[entry]} pressed={type === entry} onClick={() => change({ type: entry, templateId: '' })}>
+              <ChoiceTile key={entry} icon={KIND_ICON[entry]} pressed={type === entry} onClick={() => change({ type: entry, templateId: '', ...(type && toEveryone(type) !== toEveryone(entry) && { to: null, cc: null, bcc: null }) })}>
                 <strong className="block">{t(`notifications.types.${entry}`)}</strong><span className="text-sm">{t(`notifications.typeHelp.${entry}`)}</span>
               </ChoiceTile>
             ))}
@@ -109,6 +111,12 @@ function Composer({ config, me }: { config: Config; me: Me }) {
             <Step number={3} title={t('notifications.whoAndWhen')}>
               <TextArea label={`${label('to')} *`} rows={2} value={to} onChange={(event) => change({ to: event.target.value })} />
               <p className="text-sm opacity-80">{t('notifications.oneEach')}</p>
+              {!toEveryone(type) && (
+                <div className="space-y-2">
+                  <p className="text-sm">{t('notifications.onlyWho')}</p>
+                  {sender && !addresses(to).includes(sender) && <Button variant="secondary" onClick={() => change({ to: [...addresses(to), sender].join('\n') })}>{t('notifications.addSender', { address: sender })}</Button>}
+                </div>
+              )}
               <details open={openCopies}>
                 <summary className="cursor-pointer text-sm font-medium">{t('notifications.copies')}</summary>
                 <div className="grid gap-3 pt-3 sm:grid-cols-2">

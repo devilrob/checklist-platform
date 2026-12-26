@@ -32,6 +32,22 @@ The buttons, filters, tabs and steps come from `packages/ui`. A module does not 
 - A variable added in the HTML editor went after the end of the page.
 - Changing the kind of notice, or going to Settings to set the public address, erased what had been typed.
 
+## The templates, looked at one by one
+
+On 2026-12-26 each template was drawn with every value, with only the required ones and as an update, both the four of the
+platform and the four V7 had in use. What was found and is now different:
+
+- The preview did not show the logo, which is put in when the email leaves. It now draws the email as it is received.
+- V7 wrote the address of its logo in each template. Brought here it left a broken picture under the real logo. Pictures no mail
+  program could show are taken out when a template is brought, saved and written, so notices already open are right too.
+- What is new was the last thing in the email, and under the foot in the templates of V7: who opened *Resolved* read first that it
+  did not work. It now goes first, in green once it is over, and the way round it is no longer given.
+- A value left empty kept its title. Its row now goes; where it shares a row with others, it is a dash.
+- The alert of data loss did not say what to do, and went to the usual list although it names a person. It now asks for its own
+  recipients, on the screen and in the API.
+- Times read as those of the reports, and a window within one day says the day once.
+- Templates nobody had changed take the new design with migration `0001`. Any other can take it with a button in the editor.
+
 ## Not done
 
 - Recipients of a notice cannot be changed after it is sent; *Send again* takes other addresses.

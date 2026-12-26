@@ -3,7 +3,8 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { hasHead, joinDocument, splitDocument } from '../document.js';
-import { type IncidentType, SPECS, type Template, TYPES, variablesOf } from '../model.js';
+import { DEFAULT_TEMPLATES } from '../defaults.js';
+import { type IncidentType, isLive, SPECS, type Template, TYPES, variablesOf } from '../model.js';
 import { Frame, KIND_ICON, Problem, Tabs } from './common.js';
 import { VariableButtons, VisualEditor } from './visual.js';
 
@@ -27,11 +28,19 @@ function Editor({ type, initial, start, onDone }: { type: IncidentType; initial:
     onSuccess: () => { void queries.invalidateQueries({ queryKey: ['notifications', 'templates'] }); onDone(); },
   });
   const samples = Object.fromEntries(SPECS[type].map((spec) => [spec.key, t(`notifications.example.${spec.key}`)]));
-  const draft = useSettled({ type, fields: samples, draft: { subject: form.subject, html: form.html } });
+  // How it announces something new is seen too: it is the email people receive most.
+  const [news, setNews] = useState(false);
+  const draft = useSettled({ type, fields: samples, draft: { subject: form.subject, html: form.html }, ...(news && { news: t(`notifications.exampleNews.${type}`), status: type === 'outage' ? 'resolved' : 'completed' }) });
   const preview = useQuery({
     queryKey: ['notifications', 'preview', JSON.stringify(draft)], placeholderData: keepPreviousData,
     queryFn: () => api<{ subject: string; html: string }>('POST', '/api/notifications/incidents/preview', draft),
   });
+  const ours = DEFAULT_TEMPLATES[type];
+  const useOurs = () => {
+    setForm((current) => ({ ...current, subject: ours.subject, html: ours.html }));
+    setParts(splitDocument(ours.html));
+    setVisualKey((key) => key + 1);
+  };
   // Where the cursor is, not after the end of the page.
   const insert = (token: string) => {
     const area = code.current?.querySelector('textarea');
@@ -61,6 +70,12 @@ function Editor({ type, initial, start, onDone }: { type: IncidentType; initial:
           </div>
         )}
         <Problem error={save.error} />
+        {form.html !== ours.html && (
+          <div className="space-y-2">
+            <p className="text-sm opacity-80">{t('notifications.useDesignHelp')}</p>
+            <Button variant="secondary" onClick={useOurs}>{t('notifications.useDesign')}</Button>
+          </div>
+        )}
         <div className="flex gap-2">
           <Button type="submit" busy={save.isPending}>{t('notifications.save')}</Button>
           <Button variant="secondary" onClick={onDone}>{t('notifications.cancel')}</Button>
@@ -68,6 +83,12 @@ function Editor({ type, initial, start, onDone }: { type: IncidentType; initial:
       </form>
       <section aria-label={t('notifications.preview')} className="min-w-0 space-y-3 rounded-lg border border-slate-200 bg-white p-4 xl:sticky xl:top-4 dark:border-slate-800 dark:bg-slate-900">
         <h2 className="text-base font-semibold">{t('notifications.previewSample')}</h2>
+        {isLive(type) && (
+          <div className="flex gap-2" role="group" aria-label={t('notifications.whichEmail')}>
+            <Pill pressed={!news} onClick={() => setNews(false)}>{t('notifications.emailKind.initial')}</Pill>
+            <Pill pressed={news} onClick={() => setNews(true)}>{t('notifications.emailKind.update')}</Pill>
+          </div>
+        )}
         <Problem error={preview.error} />
         {preview.data && <><p className="text-sm break-words"><span className="opacity-80">{t('notifications.subjectLine')}:</span> <strong>{preview.data.subject}</strong></p><Frame html={preview.data.html} title={t('notifications.preview')} /></>}
       </section>

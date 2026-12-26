@@ -592,6 +592,9 @@ importers:
       '@platform/jobs':
         specifier: workspace:*
         version: link:../../packages/jobs
+      '@platform/mailer':
+        specifier: workspace:*
+        version: link:../../packages/mailer
       '@platform/ui':
         specifier: workspace:*
         version: link:../../packages/ui

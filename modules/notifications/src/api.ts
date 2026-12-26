@@ -1,8 +1,9 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, Get, Inject, Module, NotFoundException, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
-import { audit, writeSetting } from '@platform/core';
+import { audit, readCompany, writeSetting } from '@platform/core';
 import { type CurrentSession, DB, JOBS, Permission, RequestId, RequiresModule, Session, Validate } from '@platform/core/nest';
 import { auditEvents, type Db, users } from '@platform/db';
 import { type Jobs, MODULE_JOB } from '@platform/jobs';
+import { asSeen } from '@platform/mailer/brand';
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, like, not, or, type SQL, sql } from 'drizzle-orm';
 import { createHash, randomBytes } from 'node:crypto';
 import { z } from 'zod';
@@ -12,11 +13,11 @@ import { statusLink } from './job.js';
 import { manifest } from './manifest.js';
 import {
   CONTENT_VARIABLES, type EmailRow, FINISHED, INITIAL_STATUS, type IncidentDetail, type IncidentInput, type IncidentList, incidentSchema, type IncidentType, isLive, MAIL_PROBLEM_DAYS,
-  type NowRow, PAGE_SIZE, type PreviewInput, previewSchema, SETTINGS_KEY, type Settings, settingsSchema, SPECS, statusRefusal, type Template, type TemplateInput, templateSchema, TYPES, type UpdateInput, type UpdateRow,
+  type NowRow, PAGE_SIZE, type PreviewInput, previewSchema, SETTINGS_KEY, type Settings, settingsSchema, SPECS, statusRefusal, type Template, type TemplateInput, templateSchema, toEveryone, TYPES, type UpdateInput, type UpdateRow,
   updateSchema, variablesOf,
 } from './model.js';
 import { PublicController } from './public.js';
-import { missingFields, render, sanitizeHtml, templateRefusal, toInstant } from './render.js';
+import { dropDeadImages, missingFields, render, sanitizeHtml, templateRefusal, toInstant } from './render.js';
 import { emails, incidents, templates, updates } from './schema.js';
 import { mailReady, organizationName, readSettings, zoneOf } from './store.js';
 
@@ -31,9 +32,13 @@ const MAX_SCHEDULE_DAYS = 366;
 /** Nobody works through more open notices than this; the screen says how many there are. */
 const NOW_LIMIT = 100;
 
-const toTemplate = (row: typeof templates.$inferSelect): Template => ({ id: row.id, name: row.name, type: row.type, subject: row.subject, html: row.html, isDefault: row.isDefault, version: row.version, updatedAt: row.updatedAt.toISOString() });
+const toTemplate = (row: typeof templates.$inferSelect): Template => ({ id: row.id, name: row.name, type: row.type, subject: row.subject, html: dropDeadImages(row.html), isDefault: row.isDefault, version: row.version, updatedAt: row.updatedAt.toISOString() });
 const titleOf = (fields: Record<string, string>) => fields.services || fields.title || fields.email_subject || '';
 const searchOf = (parts: string[]) => parts.join(' ').toLowerCase().slice(0, 20_000);
+const recipientsOf = (input: Pick<IncidentInput, 'type' | 'to' | 'cc' | 'bcc'>, settings: Settings) => {
+  const usual = toEveryone(input.type) ? settings : { to: [], cc: [], bcc: [] };
+  return { to: input.to ?? usual.to, cc: input.cc ?? usual.cc, bcc: input.bcc ?? usual.bcc };
+};
 const domainOf = (base: string) => {
   try {
     return new URL(base).hostname;
@@ -81,7 +86,7 @@ class NotificationsController {
   }
 
   private checked(input: TemplateInput): TemplateInput {
-    const html = sanitizeHtml(input.html);
+    const html = dropDeadImages(sanitizeHtml(input.html));
     const problem = templateRefusal(input.type, input.subject, html);
     if (problem) throw new BadRequestException({ error: 'template_invalid', unknown: problem.unknown, missing: problem.missing });
     return { ...input, html };
@@ -215,10 +220,9 @@ class NotificationsController {
     const rendered = render({
       type: input.type, template: { subject: chosen.subject, html: chosen.html }, number: input.number || '(assigned when sent)', status: input.status || INITIAL_STATUS[input.type], fields: typed,
       zone, organization: await organizationName(this.db, orgId), serviceDeskContact: settings.serviceDeskContact,
-      statusLink: isLive(input.type) ? statusLink(settings.publicBaseUrl, 'preview', false) : '', timeline: [], announce: false,
+      statusLink: isLive(input.type) ? statusLink(settings.publicBaseUrl, 'preview', false) : '', timeline: input.news ? [{ text: input.news, at: new Date().toISOString(), status: input.status || INITIAL_STATUS[input.type] }] : [], announce: Boolean(input.news),
     });
-    const to = input.to ?? settings.to;
-    return { rendered, chosen, settings, zone, missing, to, cc: input.cc ?? settings.cc, bcc: input.bcc ?? settings.bcc };
+    return { rendered, chosen, settings, zone, missing, ...recipientsOf(input, settings) };
   }
 
   @Post('incidents/preview')
@@ -226,7 +230,7 @@ class NotificationsController {
   async preview(@Body(new Validate(previewSchema)) input: PreviewInput, @Session() session: CurrentSession) {
     const built = await this.build(session.orgId, input);
     return {
-      subject: built.rendered.subject, html: built.rendered.html, missing: built.missing, templateName: built.chosen.name,
+      subject: built.rendered.subject, html: asSeen(built.rendered.html, await readCompany(this.db, session.orgId)), missing: built.missing, templateName: built.chosen.name,
       to: built.to, cc: built.cc, bcc: built.bcc, publicUrlMissing: isLive(input.type) && !built.settings.publicBaseUrl,
     };
   }
@@ -264,7 +268,7 @@ class NotificationsController {
     const zone = await zoneOf(this.db, session.orgId);
     const settings = await readSettings(this.db, session.orgId);
     const fields = normalizeFields(input.type, input.fields, zone);
-    const to = input.to ?? settings.to;
+    const { to, cc, bcc } = recipientsOf(input, settings);
     if (!to.length) throw new BadRequestException({ error: 'recipients_required' });
     if (isLive(input.type) && !settings.publicBaseUrl) throw new ConflictException({ error: 'public_url_required' });
     const rows = await this.ensureTemplates(session.orgId);
@@ -310,7 +314,7 @@ class NotificationsController {
           number = `${prefix}${String((top?.n ?? 0) + 1).padStart(2, '0')}`;
         }
         await tx.insert(incidents).values({
-          id: input.id, orgId: session.orgId, number, type: input.type, status: initial, fields, toList: to, ccList: input.cc ?? settings.cc, bccList: input.bcc ?? settings.bcc,
+          id: input.id, orgId: session.orgId, number, type: input.type, status: initial, fields, toList: to, ccList: cc, bccList: bcc,
           templateId: chosen.id, templateName: chosen.name, templateSubject: chosen.subject, templateHtml: chosen.html,
           publicToken: isLive(input.type) ? randomBytes(24).toString('hex') : null, createdBy: session.email, createdByName: author, requestHash,
           searchText: searchOf([number, ...Object.values(fields), author]),
@@ -319,7 +323,7 @@ class NotificationsController {
           incidentId: input.id, orgId: session.orgId, kind: 'initial', visibility: 'public', text: fields.description ?? fields.body ?? fields.details ?? '', status: initial, authorName: author, authorEmail: session.email, emailId,
         }).returning({ id: updates.id });
         await tx.insert(emails).values({
-          id: emailId, orgId: session.orgId, incidentId: input.id, updateId: update!.id, kind: 'initial', toList: to, ccList: input.cc ?? settings.cc, bccList: input.bcc ?? settings.bcc,
+          id: emailId, orgId: session.orgId, incidentId: input.id, updateId: update!.id, kind: 'initial', toList: to, ccList: cc, bccList: bcc,
           messageId: `<${emailId}@${domainOf(settings.publicBaseUrl)}>`, dueAt, scheduled, createdBy: session.email,
         });
         return { id: input.id, number, replay: false, scheduled };
