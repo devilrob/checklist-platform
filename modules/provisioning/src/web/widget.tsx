@@ -1,4 +1,4 @@
-import { api, Tile } from '@platform/ui';
+import { api, Tile, TileGap } from '@platform/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { RequestsNow } from '../model.js';
@@ -6,7 +6,7 @@ import type { RequestsNow } from '../model.js';
 export function Widget() {
   const { t } = useTranslation();
   const now = useQuery({ queryKey: ['home', 'provisioning'], queryFn: () => api<RequestsNow>('GET', '/api/provisioning/now'), refetchInterval: 60_000 });
-  if (!now.data) return null;
+  if (!now.data) return <TileGap href="/provisioning" title={t('provisioning.widget.title')} failed={now.isError} />;
   const { items, more } = now.data;
   const look = items.filter((item) => item.attention.length > 0).length;
   return (

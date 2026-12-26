@@ -113,7 +113,9 @@ export function BackupsPage() {
   const backups = useQuery({ queryKey: ['backups'], queryFn: () => api<Backups>('GET', '/api/system/backups') });
   const create = useMutation({ mutationFn: () => api('POST', '/api/system/backups'), onSuccess: () => { refresh(); toast('success', t('backups.made')); } });
   const data = backups.data;
-  const state = !data?.enabled ? 'off' : data.state.lastError ? 'failed' : !data.state.lastSuccessAt ? 'none' : data.schedule.enabled ? 'good' : 'manual';
+  // One made by hand counts as a backup too; the state only follows the scheduled ones.
+  const last = data ? [data.state.lastSuccessAt, ...data.files.map((file) => file.createdAt)].filter((at) => at !== null).sort().at(-1) ?? null : null;
+  const state = !data?.enabled ? 'off' : data.state.lastError ? 'failed' : !last ? 'none' : data.schedule.enabled ? 'good' : 'manual';
   return (
     <Page wide title={t('backups.title')} actions={data && <Button onClick={() => create.mutate()} busy={create.isPending} disabled={!data.enabled}>{t('backups.create')}</Button>}>
       <ErrorNotice error={backups.error ?? create.error} />
@@ -121,7 +123,7 @@ export function BackupsPage() {
         <>
           <p className="flex flex-wrap items-center gap-3 text-sm">
             <Badge tone={state === 'good' ? 'ok' : state === 'failed' || state === 'off' ? 'bad' : 'warn'}>{t(`backups.state.${state}`)}</Badge>
-            {state === 'off' ? t('backups.notConfigured') : t('backups.last', { when: when(data.state.lastSuccessAt) })}
+            {state === 'off' ? t('backups.notConfigured') : t('backups.last', { when: when(last) })}
           </p>
           {data.state.lastError && <Notice tone="error">{t('backups.failed', { when: when(data.state.lastAttemptAt), error: data.state.lastError })}</Notice>}
           <div className="flex flex-col gap-4 md:flex-row md:gap-6">
