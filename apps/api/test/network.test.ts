@@ -159,6 +159,27 @@ describe('power', () => {
     sensor_id: id * 10, device_id: id, sensor_class: sensorClass, sensor_current: value, ...changes,
   });
 
+  it('puts each device where LibreNMS says, and reads its name only when that says nothing', async () => {
+    const places: [string, string | object | null, string][] = [
+      ['pdu-idf04m', 'IDF04M', 'IDF04M'], ['pdu-idf05', 'IDF09', 'IDF09'], ['pdu-idf06', { location: 'idf-6b' }, 'IDF06B'], ['pdu-idf07', 'Main street 1', 'Main street 1'],
+      ['pdu-idf08m', null, 'IDF08M'], ['idf-10pdu-01', 'IDF', 'IDF10'], ['pdu-idf11', 'Uninitialized', 'IDF11'], ['mdf-pdu-12', '', 'MDF12'],
+    ];
+    lnms.sensors = [];
+    lnms.group = places.map(([name, location], index) => device(index + 1, name, { location }));
+    const placed = async () => (await check()).power.devices.map((item: { name: string; location: string }) => [item.name, item.location]).sort();
+    expect(await placed()).toEqual(places.map(([name, , expected]) => [name, expected]).sort());
+    // Some versions leave the place out of the devices of a group, and give it in the list of all of them.
+    const before = lnms.devices;
+    lnms.group = [device(1, 'pdu-idf04')];
+    lnms.devices = [device(1, 'pdu-idf04', { location: 'IDF04M' })];
+    expect(await placed()).toEqual([['pdu-idf04', 'IDF04M']]);
+    // Without that list the reading is still kept.
+    lnms.failing.add('/api/v0/devices');
+    expect(await placed()).toEqual([['pdu-idf04', 'IDF04']]);
+    lnms.failing.clear();
+    lnms.devices = before;
+  });
+
   it('judges temperature, humidity and battery against the limits of LibreNMS', async () => {
     lnms.group = [
       device(1, 'idf-04pdu-01'), device(2, 'mdf-pdu-10'), device(3, 'mdf-bat-07'), device(4, 'idf02-ups'),

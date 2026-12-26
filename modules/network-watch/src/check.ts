@@ -40,9 +40,11 @@ export async function runCheck(db: Db, secrets: SecretStore, orgId: string, requ
   const rules = await readRules(db, orgId);
   const now = Date.now();
 
+  const listing = listDevices(target, rules).then((devices) => ({ devices }), (error: unknown) => ({ reason: reasonOf(error) }));
+  const places = listing.then((answer) => new Map('devices' in answer ? answer.devices.map((device) => [device.id, device.location]) : []));
   const [listed, power] = await Promise.all([
-    listDevices(target, rules).then((devices) => ({ devices }), (error: unknown) => ({ reason: reasonOf(error) })),
-    readPower(client(target), rules, now).catch((error: unknown) => noPower(reasonOf(error))),
+    listing,
+    readPower(client(target), rules, now, places).catch((error: unknown) => noPower(reasonOf(error))),
   ]);
   const network = 'devices' in listed ? assess(listed.devices, rules, now) : unavailable(listed.reason);
 

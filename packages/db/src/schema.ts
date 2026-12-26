@@ -18,7 +18,7 @@ export const organizations = pgTable('organizations', {
   createdAt: at('created_at').notNull().defaultNow(),
 });
 
-export type ImageKind = 'logo' | 'logoDark' | 'icon';
+export type ImageKind = 'logo' | 'logoDark' | 'icon' | 'iconDark';
 
 /** The pictures of a company: its logo for light and for dark backgrounds, and the square icon of the browser tab. */
 export const organizationImages = pgTable('organization_images', {

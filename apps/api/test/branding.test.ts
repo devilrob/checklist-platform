@@ -17,7 +17,7 @@ afterAll(() => platform?.stop());
 describe('what shows before anyone signs in', () => {
   it('has no name until the company exists, then its name, version and whether there is a logo', async () => {
     const before = (await platform.client().call('GET', '/api/branding')).body;
-    expect(before).toMatchObject({ name: '', images: { logo: 0, logoDark: 0, icon: 0 }, directory: false });
+    expect(before).toMatchObject({ name: '', images: { logo: 0, logoDark: 0, icon: 0, iconDark: 0 }, directory: false });
     expect(before.version).toMatch(/^\d+\.\d+\.\d+/);
     await admin.call('POST', '/api/setup', { organizationName: 'Example Co', displayName: 'Admin', email: 'admin@example.com', password: PASSWORD, code: await platform.setupCode() });
     expect((await platform.client().call('GET', '/api/branding')).body).toMatchObject({ name: 'Example Co', images: { logo: 0 } });
@@ -36,6 +36,8 @@ describe('the company logo', () => {
     expect(shown.images).toMatchObject({ logoDark: 0, icon: 0 });
     // Each one has its own place.
     expect((await admin.upload('/api/branding/images/logoDark', 'dark.png', PNG, 'PUT')).status).toBe(200);
+    expect((await admin.upload('/api/branding/images/iconDark', 'icon.png', PNG, 'PUT')).status).toBe(200);
+    expect((await platform.client().download('/api/branding/images/iconDark')).status).toBe(200);
     expect((await admin.upload('/api/branding/images/banner', 'x.png', PNG, 'PUT')).status).toBe(400);
     expect(shown.images.logo).toBeGreaterThan(0);
     const logo = await platform.client().download('/api/branding/images/logo');

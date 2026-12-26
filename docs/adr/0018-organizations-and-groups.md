@@ -67,7 +67,7 @@ Windows. When nobody is found, the try says why: no such person, two with that e
 certificate, the lookup account) only after the right password, and the reason goes to the audit. One administrator always keeps
 a password of their own, whether the change is a deletion, a new role or a move. Tried only against a small LDAP server inside the tests, never a real controller.
 
-**Branding (2026-12-25).** `organization_images` holds a logo for light backgrounds, one for dark ones and a square icon. The
+**Branding (2026-12-25).** `organization_images` holds a logo for light backgrounds, one for dark ones and a square icon for each. The
 browser turns what is chosen into PNG before sending it. `organizations.logo` and `groups.directory_group` are no longer read and
 are removed in a later release.
 
