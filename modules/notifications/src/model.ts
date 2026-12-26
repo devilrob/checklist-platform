@@ -8,6 +8,9 @@ export type IncidentType = (typeof TYPES)[number];
 export const LIVE_TYPES: readonly IncidentType[] = ['outage', 'maintenance'];
 export const isLive = (type: IncidentType) => LIVE_TYPES.includes(type);
 
+/** Whether it goes to the usual recipients. An alert names a person, so whoever writes it says who reads it. */
+export const toEveryone = (type: IncidentType) => type !== 'dlp';
+
 export const STATUSES: Record<IncidentType, readonly string[]> = {
   outage: ['investigating', 'identified', 'monitoring', 'resolved', 'closed'],
   maintenance: ['scheduled', 'in_progress', 'delayed', 'completed', 'cancelled'],
@@ -106,7 +109,10 @@ export const incidentSchema = z.object({
 });
 export type IncidentInput = z.infer<typeof incidentSchema>;
 
-export const previewSchema = incidentSchema.omit({ id: true, sendAt: true }).extend({ status: z.string().max(40).optional(), draft: z.object({ subject: z.string().max(300), html: z.string().max(200_000) }).optional() });
+export const previewSchema = incidentSchema.omit({ id: true, sendAt: true }).extend({ status: z.string().max(40).optional(), draft: z.object({ subject: z.string().max(300), html: z.string().max(200_000) }).optional(),
+  /** Draws the email of an update that says this, instead of the first notice. */
+  news: z.string().max(4000).optional(),
+});
 export type PreviewInput = z.infer<typeof previewSchema>;
 
 export const updateSchema = z.object({

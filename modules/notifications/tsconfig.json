@@ -12,6 +12,7 @@
     { "path": "../../packages/core" },
     { "path": "../../packages/db" },
     { "path": "../../packages/jobs" },
+    { "path": "../../packages/mailer" },
     { "path": "../../packages/ui" }
   ]
 }

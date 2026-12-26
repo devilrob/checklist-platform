@@ -14,7 +14,7 @@ import { z } from 'zod';
 import { manifest } from './manifest.js';
 import { type IncidentType, isLive, SETTINGS_KEY, SPECS, STATUSES, variablesOf } from './model.js';
 import { DEFAULT_TEMPLATES } from './defaults.js';
-import { sanitizeHtml } from './render.js';
+import { dropDeadImages, sanitizeHtml } from './render.js';
 import { emails, incidents, templates, updates } from './schema.js';
 import { readSettings } from './store.js';
 
@@ -162,7 +162,7 @@ export const v7Import: ModuleImport = {
       const taken = hereTemplates.some((entry) => entry.type === type && entry.isDefault && !(wantsDefault && entry.version === 1 && entry.name === DEFAULT_TEMPLATES[type].name));
       await db.insert(templates).values({
         id, orgId, name: stored(row.name).slice(0, 120) || 'Imported template', type, subject: subject.text.replace(/\s+/g, ' ').trim() || DEFAULT_TEMPLATES[type].subject,
-        html: sanitizeHtml(html.text) || DEFAULT_TEMPLATES[type].html, isDefault: wantsDefault && !taken,
+        html: dropDeadImages(sanitizeHtml(html.text)) || DEFAULT_TEMPLATES[type].html, isDefault: wantsDefault && !taken,
       }).onConflictDoNothing();
     }
 

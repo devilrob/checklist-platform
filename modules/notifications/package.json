@@ -39,6 +39,7 @@
     "@platform/core": "workspace:*",
     "@platform/db": "workspace:*",
     "@platform/jobs": "workspace:*",
+    "@platform/mailer": "workspace:*",
     "@platform/ui": "workspace:*",
     "@tanstack/react-query": "^5.108.0",
     "@tanstack/react-router": "^1.171.0",

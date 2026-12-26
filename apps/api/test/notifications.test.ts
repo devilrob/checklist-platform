@@ -231,7 +231,7 @@ describe('the email', () => {
     expect(message.html).not.toContain('&amp;amp;');
     expect(message.html).toContain('The share is down.<br>We are on it.');
     // The start was typed on the company's clock (New York) and is shown on it.
-    expect(message.html).toContain('2026-12-09 14:00');
+    expect(message.html).toContain('Dec 9, 2026, 2:00 PM EST');
     const link = (await detail(id)).link as string;
     expect(link).toMatch(new RegExp(`^${BASE}/status/[0-9a-f]{48}$`));
     expect(message.html).toContain(link);
@@ -247,7 +247,7 @@ describe('the email', () => {
     const { id } = (await send(admin, 'maintenance', { services: 'VPN', description: 'Patching', starts_at: '2026-12-09T14:00', ends_at: '2026-12-09T16:30' })).body;
     expect((await detail(id)).fields).toMatchObject({ starts_at: '2026-12-09T19:00:00.000Z', ends_at: '2026-12-09T21:30:00.000Z' });
     await run(id);
-    expect(sent[0]!.html).toContain('2026-12-09 14:00 EST - 2026-12-09 16:30 EST');
+    expect(sent[0]!.html).toContain('Dec 9, 2026, 2:00 - 4:30 PM EST');
   });
 
   it('sends once, and keeps a failure, a rejection and a missing mail setup visible', async () => {
@@ -498,6 +498,74 @@ describe('resend, schedule and archive', () => {
   });
 });
 
+describe('what a template does with the data', () => {
+  const preview = async (body: object) => (await admin.call('POST', '/api/notifications/incidents/preview', body)).body as { html: string; to: string[] };
+
+  it('draws the logo of the company, as the email carries it', async () => {
+    const picture = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+    expect((await preview({ type: 'general', fields: { title: 'x', body: 'y' } })).html).not.toContain('<img');
+    expect((await admin.upload('/api/branding/images/logo', 'logo.png', picture, 'PUT')).status).toBe(200);
+    for (const type of ['outage', 'maintenance', 'general', 'dlp']) {
+      const { html } = await preview({ type, fields: {} });
+      expect(html.match(/<img/g), type).toHaveLength(1);
+      expect(html).toContain(`src="data:image/png;base64,${picture.toString('base64')}"`);
+    }
+  });
+
+  it('leaves out the titles of what was not typed, and marks it where its place stays', async () => {
+    const bare = (await preview({ type: 'outage', fields: { services: 'Email', description: 'Down' } })).html;
+    expect(bare).not.toContain('What to do meanwhile');
+    expect(bare).not.toContain('Priority');
+    expect((await preview({ type: 'outage', fields: { services: 'Email', description: 'Down', workaround: 'Phone' } })).html).toContain('What to do meanwhile');
+    const html = '<table><tr><td>Priority <b>{{priority}}</b></td><td>{{number}}</td></tr><tr><td>Workaround</td><td>{{workaround}}</td></tr><tr><td>Please read this whole paragraph, because it says things nobody typed. {{users}}</td></tr></table>{{description}}';
+    const own = (await preview({ type: 'outage', fields: { services: 'Email', description: 'Down' }, draft: { subject: 'x', html } })).html;
+    expect(own).toContain('Priority <b>&mdash;</b>');
+    expect(own).not.toContain('Workaround');
+    expect(own).toContain('Please read this whole paragraph');
+    const picture = '<table><tr><td><img src="https://example.com/x.png" alt="Banner">{{workaround}}</td></tr></table>{{description}}';
+    expect((await preview({ type: 'outage', fields: { services: 'Email', description: 'Down' }, draft: { subject: 'x', html: picture } })).html).toContain('alt="Banner"');
+  });
+
+  it('writes both ends whole when the clocks change during a maintenance', async () => {
+    const window = async (starts_at: string, ends_at: string) => (await preview({ type: 'maintenance', fields: { services: 'VPN', description: 'Patching', starts_at, ends_at } })).html;
+    expect(await window('2026-11-01T05:30:00.000Z', '2026-11-01T06:30:00.000Z')).toContain('Nov 1, 2026, 1:30 AM EDT - Nov 1, 2026, 1:30 AM EST');
+    expect(await window('2026-03-08T06:00:00.000Z', '2026-03-08T08:00:00.000Z')).toContain('Mar 8, 2026, 1:00 AM EST - Mar 8, 2026, 4:00 AM EDT');
+    expect(await window('2026-12-28T03:00:00.000Z', '2026-12-28T05:00:00.000Z')).toContain('Dec 27, 2026, 10:00 PM - Dec 28, 2026, 12:00 AM EST');
+  });
+
+  it('says what is new before anything else, also in a template with no place for it', async () => {
+    const fields = { services: 'Email', description: 'It does not arrive', workaround: 'Use the phone' };
+    for (const draft of [undefined, { subject: 'x', html: '<html><body><p>{{description}}</p><p>The foot</p></body></html>' }]) {
+      const { html } = await preview({ type: 'outage', fields, draft, news: 'It is back', status: 'resolved' });
+      expect(html.indexOf('It is back')).toBeGreaterThan(0);
+      expect(html.indexOf('It is back')).toBeLessThan(html.indexOf('It does not arrive'));
+      expect(html).toContain('Latest update: Resolved');
+      // Nobody has to get round something that already works.
+      expect(html).not.toContain('Use the phone');
+    }
+  });
+
+  it('takes out pictures no mail program could show, in a new template and in one already saved', async () => {
+    const html = '<p>{{body}}</p><img src="" alt="A"><img src="/old.svg" alt="B"><img alt="C"><img src="https://example.com/x.png" alt="D">';
+    const saved = (await admin.call('POST', '/api/notifications/templates', { name: 'Pictures', type: 'general', subject: '{{title}}', html })).body;
+    expect(saved.html.match(/alt="."/g)).toEqual(['alt="D"']);
+    await sql('update notifications_templates set html = $1 where id = $2', [html, saved.id]);
+    expect((await preview({ type: 'general', fields: { title: 'x', body: 'y' }, templateId: saved.id })).html).not.toMatch(/alt="[ABC]"/);
+    await admin.call('DELETE', `/api/notifications/templates/${saved.id}`);
+  });
+
+  it('never sends an alert that names a person to the usual list', async () => {
+    await clear();
+    const fields = { sender_email: 'person@example.com', email_subject: 'Payroll' };
+    expect((await preview({ type: 'dlp', fields })).to).toEqual([]);
+    expect((await send(admin, 'dlp', fields)).body.error).toBe('recipients_required');
+    const { id } = (await send(admin, 'dlp', fields, { to: ['person@example.com'] })).body;
+    expect(await detail(id)).toMatchObject({ to: ['person@example.com'], cc: [], bcc: [] });
+    await run(id);
+    expect(sent[0]!.html).toContain('What the sender has to do');
+  });
+});
+
 describe('import from V7', () => {
   it('brings templates, notices, updates, the email log and the public links, once, without sending anything', async () => {
     await clear();
@@ -549,7 +617,7 @@ describe('import from V7', () => {
     const mine = templatesNow.find((entry) => entry.name === 'Outage')!;
     expect(mine).toMatchObject({ type: 'outage', isDefault: true, subject: 'IT Service Notification - {{number}} - {{services}}' });
     expect(mine.html).toContain('{{description}}');
-    expect(mine.html).not.toContain('logo_url');
+    expect(mine.html).not.toMatch(/logo_url|<img/);
 
     const list = (await admin.call('GET', '/api/notifications/incidents?state=all')).body.items as { id: string; number: string; imported: boolean }[];
     const incident = await detail(list.find((entry) => entry.number === 'INC-1001')!.id);
@@ -875,7 +943,7 @@ describe('what somebody is waiting on', () => {
   it('keeps the line breaks of plain details', async () => {
     await clear();
     const fields = { sender_email: 'person@example.com', email_subject: 'Payroll' };
-    const { id } = (await send(admin, 'dlp', { ...fields, details: 'One\nTwo < three' })).body;
+    const { id } = (await send(admin, 'dlp', { ...fields, details: 'One\nTwo < three' }, { to: ['person@example.com'] })).body;
     await run(id);
     expect(sent[0]!.html).toContain('One<br>Two &lt; three');
   });
