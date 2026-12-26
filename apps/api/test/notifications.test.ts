@@ -505,11 +505,15 @@ describe('what a template does with the data', () => {
     const picture = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
     expect((await preview({ type: 'general', fields: { title: 'x', body: 'y' } })).html).not.toContain('<img');
     expect((await admin.upload('/api/branding/images/logo', 'logo.png', picture, 'PUT')).status).toBe(200);
+    // With none chosen, the starting designs are used, whatever the tests before wrote in the others.
+    const chosen = await sql('select id from notifications_templates where is_default');
+    await sql('update notifications_templates set is_default = false');
     for (const type of ['outage', 'maintenance', 'general', 'dlp']) {
       const { html } = await preview({ type, fields: {} });
       expect(html.match(/<img/g), type).toHaveLength(1);
       expect(html).toContain(`src="data:image/png;base64,${picture.toString('base64')}"`);
     }
+    await sql('update notifications_templates set is_default = true where id = any($1)', [chosen.map((row) => row.id)]);
   });
 
   it('puts the logo and the name where the template names the company: once, never inside a tag, and not in the subject', async () => {
@@ -517,6 +521,9 @@ describe('what a template does with the data', () => {
     const seen = (await admin.call('POST', '/api/notifications/incidents/preview', { type: 'general', fields: { title: 'x', body: 'y' }, draft: { subject: '{{organization}}: {{title}}', html } })).body;
     expect(seen.subject).toBe('Example Co: x');
     expect(seen.html.replace(/data:[^"]+/, '')).toMatch(/<title>Example Co<\/title>.*<a title="IT > Example Co">x<\/a><h1><img [^>]+><span[^>]*>&nbsp;&nbsp;Example Co<\/span><\/h1><p>y<\/p><p>Example Co<\/p>/);
+    // Taken out of the template, it is nowhere.
+    const without = (await admin.call('POST', '/api/notifications/incidents/preview', { type: 'general', fields: { title: 'x', body: 'y' }, draft: { subject: '{{title}}', html: '<body><p>{{body}}</p></body>' } })).body;
+    expect(without.html).toBe('<body><p>y</p></body>');
   });
 
   it('writes the name of the company as it is in the plain words too', async () => {

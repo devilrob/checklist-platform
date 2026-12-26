@@ -47,23 +47,19 @@ ${letter.parts.map(part).join('\n')}
 
 /**
  * A message as it leaves: with the look every email of the platform has, unless it brings its own, and the logo of the company next
- * to its name. A layout with no place for them gets them on top. The logo travels inside the message, because the server is often
+ * to its name. A layout of its own that does not name it goes without. The logo travels inside the message, because the server is often
  * not reachable from where the mail is read and mail programs do not show pictures from outside until asked.
  */
 export function dress({ letter, ...mail }: Mail & { letter?: Letter }, company: MailCompany): Mail {
   const html = mail.html ?? layout(letter ?? { title: mail.subject, tone: 'plain', parts: [{ text: mail.text }] }, company.name);
   const { logo } = company;
-  if (!logo) return { ...mail, html };
+  if (!logo || !NAME.test(html)) return { ...mail, html };
   const scale = Math.min(MAX_WIDTH / logo.width, MAX_HEIGHT / logo.height, 1);
   const [width, height] = [Math.max(1, Math.round(logo.width * scale)), Math.max(1, Math.round(logo.height * scale))];
   // On white: a logo made for light backgrounds would be lost where the mail program turns the page dark. The name is beside it, so it needs no other words.
   const lockup = (name: string) => `<img src="cid:${CID}" width="${width}" height="${height}" alt="" style="border:0;width:${width}px;height:${height}px;vertical-align:middle;background:#ffffff;"><span style="font-family:Arial,Helvetica,sans-serif;font-size:18px;font-weight:bold;text-transform:none;letter-spacing:normal;color:#0f172a;vertical-align:middle;">&nbsp;&nbsp;${name}</span>`;
   const inline = [...(mail.inline ?? []), { cid: CID, filename: logo.type === 'image/png' ? 'logo.png' : 'logo.jpg', content: logo.content, contentType: logo.type }];
-  if (NAME.test(html)) return { ...mail, html: html.replace(NAME, (_whole, name: string) => lockup(name)), inline };
-  const header = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td align="center" style="padding:16px 20px 0;"><table role="presentation" width="640" cellspacing="0" cellpadding="0" border="0" style="max-width:640px;width:100%;"><tr><td bgcolor="#ffffff" style="background:#ffffff;padding:12px 20px;">${lockup(escape(company.name))}</td></tr></table></td></tr></table>`;
-  const body = /<body[^>]*>/i.exec(html);
-  const at = body ? body.index + body[0].length : 0;
-  return { ...mail, html: html.slice(0, at) + header + html.slice(at), inline };
+  return { ...mail, html: html.replace(NAME, (_whole, name: string) => lockup(name)), inline };
 }
 
 /** An email as whoever receives it sees it, to be shown on a screen: there the logo has to be written in it. */
