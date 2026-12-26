@@ -46,11 +46,11 @@ export function Field({ label, hint, ...props }: InputHTMLAttributes<HTMLInputEl
   );
 }
 
-export function TextArea({ label, ...props }: ComponentProps<'textarea'> & { label: string }) {
+export function TextArea({ label, hint, ...props }: ComponentProps<'textarea'> & { label: string; hint?: string }) {
   const id = useId();
   return (
-    <Labelled label={label} id={id}>
-      <textarea id={id} className={control} {...props} />
+    <Labelled label={label} hint={hint} id={id}>
+      <textarea id={id} aria-describedby={hint ? `${id}-hint` : undefined} className={control} {...props} />
     </Labelled>
   );
 }

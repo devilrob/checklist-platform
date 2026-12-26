@@ -48,6 +48,20 @@ const fingerprint = (rows: Row[]) => JSON.stringify(rows.map((row) => [row.id, r
 
 const searchOf = (parts: string[]) => parts.join(' ').toLowerCase().slice(0, 20_000);
 
+/** What the person answered in each row, with the row as it was then. */
+const answersOf = (rows: (Pick<Answer, 'label' | 'kind' | 'source' | 'required'> & { id: string })[], input: SubmissionInput): Answer[] => rows.map((row) => {
+  const given = input.answers.find((answer) => answer.rowId === row.id);
+  return {
+    rowId: row.id, label: row.label, kind: row.kind, ...(row.source && { source: row.source }), required: row.required,
+    status: row.kind === 'manual' ? (given?.status ?? null) : null, note: (given?.note ?? '').trim(),
+  };
+});
+
+/** The same for the same person sending the same thing again, so that a repeated send is recognised. */
+const hashOf = (userId: string, input: SubmissionInput, answers: Answer[]) => createHash('sha256')
+  .update(JSON.stringify({ user: userId, template: input.templateId, version: input.version, answers, files: [...input.fileIds].sort() }))
+  .digest('hex');
+
 @Controller('api/checklist')
 @RequiresModule(manifest.id)
 class ChecklistController {
@@ -168,6 +182,19 @@ class ChecklistController {
     return toTemplate(saved, rows);
   }
 
+  /**
+   * Takes the list away, with what people had half filled in. The checklists already sent stay in the history, with their name,
+   * answers and reports, because they are the proof that the work was done.
+   */
+  @Delete('templates/:id')
+  @Permission('checklist.manage')
+  async removeTemplate(@Param('id', ParseUUIDPipe) id: string, @Session() session: CurrentSession, @RequestId() requestId: string) {
+    const [removed] = await this.db.delete(templates).where(and(eq(templates.id, id), eq(templates.orgId, session.orgId))).returning({ name: templates.name });
+    if (!removed) throw notFound();
+    await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'checklist.template.deleted', target: id, detail: { name: removed.name }, requestId });
+    return { ok: true };
+  }
+
   // ---- Drafts ----
 
   /** What a source reads right now, so the person sees what a send would record. Reading may take a new check, so it is a POST. */
@@ -266,7 +293,14 @@ class ChecklistController {
   @Permission('checklist.run')
   async submit(@Body(new Validate(submissionSchema)) input: SubmissionInput, @Session() session: CurrentSession, @RequestId() requestId: string) {
     const [template] = await this.db.select().from(templates).where(and(eq(templates.id, input.templateId), eq(templates.orgId, session.orgId)));
-    if (!template) throw notFound();
+    if (!template) {
+      // Deleted since. A send that did arrive, and whose answer was lost, is still found by what it recorded.
+      const [sent] = await this.db.select({ answers: submissions.answers }).from(submissions).where(and(eq(submissions.id, input.id), eq(submissions.orgId, session.orgId)));
+      if (!sent) throw notFound();
+      const again = await this.replay(input.id, session.orgId, hashOf(session.userId, input, answersOf(sent.answers.map(({ rowId, ...row }) => ({ ...row, id: rowId })), input)));
+      if (again) return again;
+      throw notFound();
+    }
     // The version the person filled in, so that a send whose answer was lost can be found again after the template changed.
     const [current] = await this.db.select().from(templateVersions).where(and(eq(templateVersions.templateId, template.id), eq(templateVersions.version, input.version)));
     if (!current) throw new ConflictException({ error: 'template_changed' });
@@ -274,16 +308,8 @@ class ChecklistController {
 
     // The server decides what each row is: the screen only says how it was answered.
     if (input.answers.some((answer) => !rows.some((row) => row.id === answer.rowId))) throw new BadRequestException({ error: 'invalid_answers' });
-    const answers: Answer[] = rows.map((row) => {
-      const given = input.answers.find((answer) => answer.rowId === row.id);
-      return {
-        rowId: row.id, label: row.label, kind: row.kind, ...(row.source && { source: row.source }), required: row.required,
-        status: row.kind === 'manual' ? (given?.status ?? null) : null, note: (given?.note ?? '').trim(),
-      };
-    });
-    const requestHash = createHash('sha256')
-      .update(JSON.stringify({ user: session.userId, template: template.id, version: input.version, answers, files: [...input.fileIds].sort() }))
-      .digest('hex');
+    const answers = answersOf(rows, input);
+    const requestHash = hashOf(session.userId, input, answers);
     const replay = await this.replay(input.id, session.orgId, requestHash);
     if (replay) return replay;
     if (!template.active) throw new ConflictException({ error: 'template_inactive' });

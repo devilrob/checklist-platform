@@ -57,7 +57,18 @@ roles, the permission catalog, effective permissions as the union of the user's 
 applies at once; an account in no group keeps its role's permissions), the screen under Configuration, and the "last manager"
 rule. A permission added in a later release goes once to the system groups of the roles that have it (`platform.permissions.seeded`
 remembers what was given), and one an administrator took away is not given back. Enabled modules keep using the existing module
-switch. Directory groups, a platform operator and caching of effective permissions are still to do.
+switch. A platform operator and caching of effective permissions are still to do.
+
+**Directory groups (2026-12-25).** `directory_links` ties any number of Active Directory groups to a group here; they are chosen in
+Security, step 2 of Active Directory, and the permissions follow at each sign-in. The person is looked up first with the lookup
+account, by username, `DOMAIN\\user`, sign-in name or email, and only then is their password tried with the address found; groups
+inside groups count. A refusal says whose problem it is (no group chosen, not in a group, a local account with that email, the
+certificate, the lookup account) only after the right password, and the reason goes to the audit. One administrator always keeps
+a password of their own. Tried only against a small LDAP server inside the tests, never a real controller.
+
+**Branding (2026-12-25).** `organization_images` holds a logo for light backgrounds, one for dark ones and a square icon. The
+browser turns what is chosen into PNG before sending it. `organizations.logo` and `groups.directory_group` are no longer read and
+are removed in a later release.
 
 ## Consequences
 

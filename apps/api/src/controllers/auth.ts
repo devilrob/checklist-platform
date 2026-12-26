@@ -7,7 +7,7 @@ import { and, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import type { FastifyReply } from 'fastify';
 import type { z } from 'zod';
 import { CONFIG, DIRECTORY_LOGIN } from '../context.js';
-import { type DirectoryLogin, DirectoryLoginError, type DirectoryLoginFailure } from '../directory-login.js';
+import { type DirectoryLogin, DirectoryLoginError, type DirectoryLoginFailure, SETTINGS_PROBLEMS } from '../directory-login.js';
 import { directoryOrganizations, signInWithDirectory } from '../directory-sign-in.js';
 import { enabledModules } from '../enabled-modules.js';
 import { AllowPasswordChange } from '../guard.js';
@@ -49,14 +49,17 @@ export class AuthController {
           valid = true;
           break;
         } catch (error) {
-          if (error instanceof DirectoryLoginError && error.code !== 'invalid_credentials') refusal = error.code;
-          else if (!(error instanceof DirectoryLoginError)) throw error;
+          if (!(error instanceof DirectoryLoginError)) throw error;
+          if (error.code === 'invalid_credentials') continue;
+          refusal = error.code;
+          // Kept with its real reason: the person only learns whether it is theirs to solve.
+          await audit(this.db, { orgId, actor: input.email, action: 'auth.directory.refused', target: error.code, requestId });
         }
       }
     }
     if (!user || !valid || !user.active) {
       if (user) await audit(this.db, { orgId: user.orgId, actor: user.email, action: 'auth.login.failed', requestId });
-      if (refusal === 'unreachable') throw new HttpException({ error: 'directory_unreachable' }, 503);
+      if (refusal && SETTINGS_PROBLEMS.includes(refusal)) throw new HttpException({ error: 'directory_unreachable' }, 503);
       if (refusal) throw new UnauthorizedException({ error: `directory_${refusal}` });
       throw new UnauthorizedException({ error: 'invalid_credentials' });
     }
@@ -73,11 +76,11 @@ export class AuthController {
     }
     await succeed(this.db, input.email, request.ip, made);
     await this.db.delete(sessions).where(lt(sessions.expiresAt, new Date()));
-    // Holds the account while the session is written. A password change or deactivation either
+    // Holds the account while the session is written. A password change, a move to or from the directory, or deactivation either
     // happens first and is seen here, or waits and then revokes this session.
     const session = await this.db.transaction(async (tx) => {
       const [current] = await tx.select().from(users).where(eq(users.id, user.id)).for('share');
-      if (!current?.active || current.passwordHash !== user.passwordHash) throw new UnauthorizedException({ error: 'invalid_credentials' });
+      if (!current?.active || current.passwordHash !== user.passwordHash || current.directory !== user.directory) throw new UnauthorizedException({ error: 'invalid_credentials' });
       return createSession(tx, user.id);
     });
     await this.db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, user.id));
@@ -97,7 +100,7 @@ export class AuthController {
   @AllowPasswordChange()
   async me(@Session() session: CurrentSession): Promise<Me> {
     const [row] = await this.db
-      .select({ user: users, organization: organizations })
+      .select({ user: users, organization: { name: organizations.name, locale: organizations.locale } })
       .from(users)
       .innerJoin(organizations, eq(organizations.id, users.orgId))
       .where(eq(users.id, session.userId));

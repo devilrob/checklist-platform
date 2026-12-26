@@ -42,11 +42,14 @@ test('operators and viewers see only what their role allows', async ({ page }) =
   await expect(page.getByRole('navigation', { name: 'Menu' })).toBeVisible();
   await page.goto('/configuration/accounts');
   for (const account of accounts) {
-    await page.getByLabel('Name', { exact: true }).last().fill(account.name);
-    await page.getByLabel('Email').last().fill(account.email);
-    await page.getByLabel('Role', { exact: true }).last().selectOption(account.role);
-    await page.getByLabel('Temporary password').last().fill(temporary);
-    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await page.getByRole('button', { name: 'New account' }).click();
+    const panel = page.getByRole('complementary', { name: 'New account' });
+    await panel.getByLabel('Name', { exact: true }).fill(account.name);
+    await panel.getByLabel('Email').fill(account.email);
+    await panel.getByRole('button', { name: account.role === 'operator' ? 'Operator' : 'Viewer' }).click();
+    await panel.getByLabel('Temporary password').fill(temporary);
+    await panel.getByRole('button', { name: 'Create the account' }).click();
+    await expect(panel).toHaveCount(0);
     await expect(page.getByRole('cell', { name: account.email })).toBeVisible();
   }
 
@@ -94,4 +97,22 @@ test('who may only look at groups still reaches the history of their changes', a
   await expect(page.getByRole('link', { name: 'Now', exact: true })).toHaveCount(0);
   await page.goto('/provisioning');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('No access');
+  // The screen keeps asking: a request under way when the test ends is not a failure.
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
+test('who manages groups but not the settings still says which directory groups may get in', async ({ page }) => {
+  await page.route('**/api/auth/me', async (route) => {
+    const response = await route.fetch();
+    const body = await response.json() as { permissions?: string[] };
+    await route.fulfill({ response, json: { ...body, ...(body.permissions && { permissions: ['groups.manage'] }) } });
+  });
+  await signIn(page, admin.email, admin.password);
+  await expect(page.getByRole('navigation', { name: 'Menu' })).toBeVisible();
+  await page.goto('/configuration/security?section=directory');
+  await expect(page.getByLabel('Find a group by its name')).toBeVisible();
+  await expect(page.getByLabel('Domain controller')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Rules for everyone' })).toHaveCount(0);
+  // The screen keeps asking: a request under way when the test ends is not a failure.
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });

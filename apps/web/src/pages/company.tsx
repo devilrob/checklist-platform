@@ -1,9 +1,33 @@
 import type { CompanySettings } from '@platform/contracts';
-import { api, Button, Card, Confirm, Field, Notice, Page, Select, upload } from '@platform/ui';
+import { api, Button, Card, Confirm, Field, FileButton, Notice, Page, Select, upload } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ErrorNotice, onSubmit } from '../forms.js';
-import { Logo, useBranding } from './branding.js';
+import { type Branding, type ImageKind, imageUrl, preparePicture, useBranding } from './branding.js';
+
+/** One picture of the company, on the background it is for. */
+function Picture({ kind, branding }: { kind: ImageKind; branding: Branding }) {
+  const { t } = useTranslation();
+  const queries = useQueryClient();
+  const refresh = () => void queries.invalidateQueries({ queryKey: ['branding'] });
+  const path = `/api/branding/images/${kind}`;
+  const set = useMutation({ mutationFn: async (file: File) => upload(path, await preparePicture(file, kind), 'PUT'), onSuccess: refresh });
+  const remove = useMutation({ mutationFn: () => api('DELETE', path), onSuccess: refresh });
+  const has = branding.images[kind] > 0;
+  return (
+    <li className="space-y-3 rounded-lg border border-slate-200 p-4 dark:border-slate-800">
+      <div><h3 className="font-semibold">{t(`company.picture.${kind}`)}</h3><p className="text-sm opacity-80">{t(`company.pictureHelp.${kind}`)}</p></div>
+      <div className={`flex h-28 items-center justify-center rounded-md border border-slate-300 p-3 dark:border-slate-700 ${kind === 'logoDark' ? 'bg-slate-900 text-slate-200' : 'bg-white text-slate-700'}`}>
+        {has ? <img src={imageUrl(branding, kind)} alt={t(`company.picture.${kind}`)} className="max-h-full max-w-full object-contain" /> : <span className="text-center text-sm">{t(`company.pictureNone.${kind}`)}</span>}
+      </div>
+      <ErrorNotice error={set.error ?? remove.error} />
+      <div className="flex flex-wrap items-center gap-2">
+        <FileButton label={t(has ? 'company.pictureChange' : 'company.pictureAdd')} accept="image/png,image/jpeg,image/webp" disabled={set.isPending} onFiles={([file]) => set.mutate(file!)} />
+        {has && <Confirm trigger={t('company.logoRemove')} title={t('company.logoConfirm')} confirm={t('company.logoRemove')} cancel={t('common.cancel')} onConfirm={() => remove.mutate()} />}
+      </div>
+    </li>
+  );
+}
 
 export function CompanyPage() {
   const { t } = useTranslation();
@@ -14,16 +38,14 @@ export function CompanyPage() {
     onSuccess: () => queries.invalidateQueries(),
   });
   const branding = useBranding().data;
-  const refreshLogo = () => void queries.invalidateQueries({ queryKey: ['branding'] });
-  const setLogo = useMutation({ mutationFn: (file: File) => upload('/api/branding/logo', file, 'PUT'), onSuccess: refreshLogo });
-  const removeLogo = useMutation({ mutationFn: () => api('DELETE', '/api/branding/logo'), onSuccess: refreshLogo });
+  const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return (
     <Page title={t('nav.company')}>
-      <div className="max-w-2xl space-y-4">
       <ErrorNotice error={company.error} />
       {company.data && (
         <Card>
-          <form className="space-y-3" onSubmit={onSubmit((values) => save.mutate(values))}>
+          {company.data.timezone === 'UTC' && here !== 'UTC' && <Notice tone="info">{t('company.zoneHint', { zone: here })}</Notice>}
+          <form className="grid gap-4 md:grid-cols-2" onSubmit={onSubmit((values) => save.mutate(values))}>
             <Field label={t('company.name')} name="name" required defaultValue={company.data.name} />
             <Select label={t('company.locale')} name="locale" defaultValue={company.data.locale}>
               <option value="en">English</option>
@@ -33,20 +55,20 @@ export function CompanyPage() {
               {['UTC', ...Intl.supportedValuesOf('timeZone').filter((zone) => zone !== 'UTC')].map((zone) => <option key={zone}>{zone}</option>)}
             </Select>
             <Field label={t('company.publicUrl')} hint={t('company.publicUrlHint')} name="publicUrl" type="url" defaultValue={company.data.publicUrl} />
-            <ErrorNotice error={save.error} />
-            {save.isSuccess && <Notice tone="success">{t('common.saved')}</Notice>}
-            <Button type="submit" disabled={save.isPending}>{t('common.save')}</Button>
+            <div className="space-y-3 md:col-span-2">
+              <ErrorNotice error={save.error} />
+              {save.isSuccess && <Notice tone="success">{t('common.saved')}</Notice>}
+              <Button type="submit" busy={save.isPending}>{t('common.save')}</Button>
+            </div>
           </form>
         </Card>
       )}
-      <Card title={t('company.logo')}>
-        <p className="text-sm">{t('company.logoHelp')}</p>
-        <ErrorNotice error={setLogo.error ?? removeLogo.error} />
-        <Logo branding={branding} className="h-16 w-auto" />
-        <input type="file" aria-label={t('company.logo')} accept="image/png,image/jpeg,image/webp" onChange={(event) => { const file = event.target.files?.[0]; if (file) setLogo.mutate(file); event.target.value = ''; }} />
-        {branding?.hasLogo && <Confirm trigger={t('company.logoRemove')} title={t('company.logoConfirm')} confirm={t('company.logoRemove')} cancel={t('common.cancel')} onConfirm={() => removeLogo.mutate()} />}
-      </Card>
-      </div>
+      {branding && (
+        <Card title={t('company.logo')}>
+          <p className="text-sm">{t('company.logoHelp')}</p>
+          <ul className="grid gap-4 md:grid-cols-3">{(['logo', 'logoDark', 'icon'] as const).map((kind) => <Picture key={kind} kind={kind} branding={branding} />)}</ul>
+        </Card>
+      )}
     </Page>
   );
 }

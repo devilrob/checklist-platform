@@ -2,6 +2,7 @@ import type { SmtpSettings } from '@platform/contracts';
 import { createTransport } from 'nodemailer';
 import { alignSender, AttachmentPolicyError, decideAttachments, isSizeOrPolicyRejection } from './policy.js';
 
+export * from './brand.js';
 export * from './policy.js';
 
 export interface Mail {
@@ -18,6 +19,8 @@ export interface Mail {
   inReplyTo?: string;
   references?: string[];
   attachments?: { filename: string; content: Buffer; contentType: string }[];
+  /** Pictures the layout shows by their `cid`; not files to the person who reads it. */
+  inline?: { cid: string; filename: string; content: Buffer; contentType: string }[];
 }
 
 /** What the mail server did with each address. */
@@ -41,7 +44,9 @@ export async function sendMail(smtp: SmtpSettings, password: string | null, mail
   });
   try {
     const sender = alignSender(smtp.from, smtp.username, mail.replyTo);
-    const { accepted, rejected } = await transport.sendMail({ ...mail, ...sender }).catch((error: unknown) => {
+    const { inline = [], attachments = [], ...rest } = mail;
+    const all = [...attachments, ...inline.map((picture) => ({ ...picture, contentDisposition: 'inline' as const }))];
+    const { accepted, rejected } = await transport.sendMail({ ...rest, ...sender, attachments: all }).catch((error: unknown) => {
       if (mail.attachments?.length && isSizeOrPolicyRejection(error)) throw new AttachmentPolicyError('SMTP_ATTACHMENT_REJECTED', decision, 'The mail server refused the message because of its size or its attachments');
       throw error;
     });

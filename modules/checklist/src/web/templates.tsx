@@ -1,4 +1,4 @@
-import { api, Badge, Button, Card, EmptyState, Field, Icon, Notice, Page, Pill, Select, Table, WITH_PANEL } from '@platform/ui';
+import { api, Badge, Button, Card, Confirm, EmptyState, Field, Icon, Notice, Page, Pill, Select, Table, WITH_PANEL } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
@@ -161,6 +161,7 @@ function Editor({ initial, id, sources, onSaved, onClose }: { initial: Draft; id
 export function TemplatesPage({ permissions }: { permissions: string[] }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const queries = useQueryClient();
   const open = (useSearch({ strict: false }) as { open?: string }).open ?? '';
   const templates = useQuery({ queryKey: ['checklist', 'templates'], queryFn: () => api<Template[]>('GET', '/api/checklist/templates') });
   const sources = useQuery({ queryKey: ['checklist', 'sources'], queryFn: () => api<{ id: string }[]>('GET', '/api/checklist/sources') });
@@ -168,6 +169,7 @@ export function TemplatesPage({ permissions }: { permissions: string[] }) {
   const [made, setMade] = useState('');
   const show = (id: string) => void navigate({ to: '/checklist/templates', search: (id ? { open: id } : {}) as never });
   const start = (id: string) => { setMade(''); show(id); };
+  const remove = useMutation({ mutationFn: (id: string) => api('DELETE', `/api/checklist/templates/${id}`), onSuccess: () => queries.invalidateQueries({ queryKey: ['checklist'] }) });
   const list = templates.data ?? [];
   const current = list.find((template) => template.id === open);
   const editing = open === 'new' || Boolean(current);
@@ -175,7 +177,7 @@ export function TemplatesPage({ permissions }: { permissions: string[] }) {
   return (
     <Page wide title={t('checklist.title')} actions={!editing && list.length > 0 && <Button onClick={() => start('new')}>{t('checklist.newTemplate')}</Button>}>
       <Tabs permissions={permissions} current="/checklist/templates" />
-      <Problem error={templates.error ?? sources.error} />
+      <Problem error={templates.error ?? sources.error ?? remove.error} />
       {templates.data && sources.data && editing && (
         <Editor
           key={made === open ? 'new' : open} initial={current ? fromTemplate(current) : blank()} id={current?.id ?? null} sources={sources.data.map((source) => source.id)}
@@ -185,13 +187,14 @@ export function TemplatesPage({ permissions }: { permissions: string[] }) {
       {templates.data && !editing && list.length === 0 && <EmptyState text={t('checklist.noTemplates')} action={<Button onClick={() => start('new')}>{t('checklist.step.cta')}</Button>} />}
       {!editing && list.length > 0 && (
         <section aria-label={t('checklist.templates')} className="rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-          <Table headings={[t('checklist.name'), t('checklist.when.title'), t('checklist.rows'), t('checklist.steps.state')]}>
+          <Table headings={[t('checklist.name'), t('checklist.when.title'), t('checklist.rows'), t('checklist.steps.state'), '']}>
             {list.map((template) => (
               <tr key={template.id}>
                 <td><span className="flex items-center gap-3"><Icon name="operations" className="h-6 w-6" /><button type="button" className="text-left font-semibold text-blue-700 underline dark:text-blue-300" onClick={() => start(template.id)}>{template.name}</button></span></td>
                 <td>{scheduleText(t, template)}</td>
                 <td>{template.rows.length}</td>
                 <td><Badge tone={template.active ? 'ok' : 'neutral'}>{t(template.active ? 'checklist.on' : 'checklist.off')}</Badge></td>
+                <td className="text-right"><Confirm trigger={t('checklist.deleteTemplate')} title={t('checklist.confirmDeleteTemplate', { name: template.name })} confirm={t('checklist.deleteTemplate')} cancel={t('checklist.cancel')} busy={remove.isPending} onConfirm={() => remove.mutate(template.id)} /></td>
               </tr>
             ))}
           </Table>

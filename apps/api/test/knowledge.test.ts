@@ -407,7 +407,7 @@ describe('import from V7', () => {
     const [row] = await sql<{ id: string }>("select id from kb_articles where title = 'Literal &amp; stays'");
     await admin.call('POST', `/api/knowledge/articles/${row!.id}/reviewed`);
     expect((await run(true)).counts).toMatchObject({ 'kept because edited here': 2 });
-    expect((await admin.call('GET', `/api/knowledge/articles/${row!.id}`)).body.reviewedOn).toBe(new Date().toLocaleDateString('sv-SE'));
+    expect((await admin.call('GET', `/api/knowledge/articles/${row!.id}`)).body.reviewedOn).toBe(new Date().toISOString().slice(0, 10));
   });
 
   it('reads an extracted V7 backup', async () => {

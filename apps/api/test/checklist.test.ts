@@ -126,6 +126,19 @@ describe('templates', () => {
     expect((await admin.call('GET', `/api/checklist/templates/${made.id}/versions/1`)).body.rows).toEqual(made.rows);
   });
 
+  it('deletes one for good, and keeps what was sent with it', async () => {
+    const made = await create({ name: 'Old round', rows: [rowOf('Doors'), rowOf('Lights')] });
+    const id = (await send(operator, made, [{ status: 'ok' }, { status: 'ok' }])).body.id;
+    await operator.call('PUT', `/api/checklist/templates/${made.id}/draft`, { version: 1, answers: [], fileIds: [] });
+    expect((await operator.call('DELETE', `/api/checklist/templates/${made.id}`)).status).toBe(403);
+    expect((await admin.call('DELETE', `/api/checklist/templates/${made.id}`)).status).toBe(200);
+    expect((await admin.call('DELETE', `/api/checklist/templates/${made.id}`)).status).toBe(404);
+    expect((await admin.call('GET', '/api/checklist/templates')).body.some((entry: { id: string }) => entry.id === made.id)).toBe(false);
+    expect((await admin.call('GET', '/api/checklist/today')).body.items.some((entry: { id: string }) => entry.id === made.id)).toBe(false);
+    expect(await detail(id)).toMatchObject({ templateName: 'Old round', answers: [{ label: 'Doors', status: 'ok' }, { label: 'Lights' }] });
+    expect((await admin.call('GET', '/api/checklist/submissions?q=old+round')).body.items.map((item: { id: string }) => item.id)).toEqual([id]);
+  });
+
   it('refuses a source that does not exist and repeated row ids', async () => {
     expect((await admin.call('POST', '/api/checklist/templates', template({ rows: [rowOf('x', { kind: 'source', source: 'nope' })] }))).body.error).toBe('unknown_source');
     const id = crypto.randomUUID();
@@ -222,6 +235,11 @@ describe('sending', () => {
     await admin.call('PUT', `/api/checklist/templates/${made.id}`, { ...template({ name: 'Lost answer', active: false }), rows: made.rows });
     expect((await send(operator, made, [{ status: 'ok' }], { id })).body.replay).toBe(true);
     expect((await send(operator, made, [{ status: 'ok' }])).body.error).toBe('template_inactive');
+    // Also when the checklist was deleted in between; a new send, or another content with that id, is not let through.
+    await admin.call('DELETE', `/api/checklist/templates/${made.id}`);
+    expect((await send(operator, made, [{ status: 'ok' }], { id })).body).toEqual({ id, replay: true });
+    expect((await send(operator, made, [{ status: 'fail', note: 'Something else' }], { id })).body.error).toBe('submission_id_used');
+    expect((await send(operator, made, [{ status: 'ok' }])).status).toBe(404);
   });
 
   it('gives one upload to one checklist when two are sent at once', async () => {

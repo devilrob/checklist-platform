@@ -11,12 +11,23 @@ export const organizations = pgTable('organizations', {
   locale: text('locale').$type<'en' | 'es'>().notNull().default('en'),
   timezone: text('timezone').notNull().default('UTC'),
   publicUrl: text('public_url').notNull().default(''),
-  /** The company logo (PNG, JPEG or WebP, small) and when it was set. */
+  /** Moved to `organization_images`; kept one release so that going back to the previous version still shows it. */
   logo: bytes('logo'),
   logoType: text('logo_type'),
   logoUpdatedAt: at('logo_updated_at'),
   createdAt: at('created_at').notNull().defaultNow(),
 });
+
+export type ImageKind = 'logo' | 'logoDark' | 'icon';
+
+/** The pictures of a company: its logo for light and for dark backgrounds, and the square icon of the browser tab. */
+export const organizationImages = pgTable('organization_images', {
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  kind: text('kind').$type<ImageKind>().notNull(),
+  content: bytes('content').notNull(),
+  type: text('type').$type<'image/png' | 'image/jpeg' | 'image/webp'>().notNull(),
+  updatedAt: at('updated_at').notNull().defaultNow(),
+}, (table) => [primaryKey({ columns: [table.orgId, table.kind] })]);
 
 export const sites = pgTable('sites', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -52,10 +63,17 @@ export const groups = pgTable('groups', {
   system: boolean('system').notNull().default(false),
   /** For a system group, the role it stands for. */
   role: text('role').$type<'admin' | 'operator' | 'viewer'>(),
-  /** The directory group whose members belong to this group at each sign-in; null when it is managed by hand. */
+  /** Moved to `directory_links`; still written with the first link so that going back to the previous version keeps working. */
   directoryGroup: text('directory_group'),
   createdAt: at('created_at').notNull().defaultNow(),
 }, (table) => [uniqueIndex('groups_name_unique').on(table.orgId, sql`lower(${table.name})`)]);
+
+/** The members of a directory group belong to this group at each sign-in. A group can have several. */
+export const directoryLinks = pgTable('directory_links', {
+  groupId: uuid('group_id').notNull().references(() => groups.id, { onDelete: 'cascade' }),
+  dn: text('dn').notNull(),
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+}, (table) => [primaryKey({ columns: [table.groupId, table.dn] }), index('directory_links_org').on(table.orgId)]);
 
 export const groupMembers = pgTable('group_members', {
   groupId: uuid('group_id').notNull().references(() => groups.id, { onDelete: 'cascade' }),
