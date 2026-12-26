@@ -1,4 +1,4 @@
-import { PASSWORD_MIN_LENGTH, ROLES, type Role, type UserRow } from '@platform/contracts';
+import { type Me, PASSWORD_MIN_LENGTH, ROLES, type Role, type UserRow } from '@platform/contracts';
 import { api, Badge, Button, Card, Confirm, EmptyState, Field, Notice, Page, Pill, SidePanel, TabBar, Table, useToast, WITH_PANEL } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
@@ -37,10 +37,15 @@ function AccountPanel({ user, directoryOn, onClose }: { user: UserRow; directory
     mutationFn: (changes: Changes) => api('PATCH', `/api/users/${user.id}`, changes),
     onSuccess: () => { toast('success', t('common.saved')); void queries.invalidateQueries({ queryKey: ['users'] }); void queries.invalidateQueries({ queryKey: ['sessions'] }); },
   });
+  const mine = queries.getQueryData<Me>(['me'])?.id === user.id;
+  const remove = useMutation({
+    mutationFn: () => api('DELETE', `/api/users/${user.id}`),
+    onSuccess: () => { toast('success', t('accounts.removed')); onClose(); void queries.invalidateQueries({ queryKey: ['users'] }); void queries.invalidateQueries({ queryKey: ['sessions'] }); void queries.invalidateQueries({ queryKey: ['groups'] }); },
+  });
   const clearTwoFactor = useMutation({ mutationFn: () => api('DELETE', `/api/auth/2fa/users/${user.id}`), onSuccess: () => toast('success', t('twoFactor.cleared')) });
   return (
     <SidePanel label={t('accounts.account')} icon="users" title={user.displayName} subtitle={user.email} close={t('common.close')} onClose={onClose}>
-      <ErrorNotice error={update.error ?? clearTwoFactor.error} />
+      <ErrorNotice error={update.error ?? remove.error ?? clearTwoFactor.error} />
       <Part title={t('accounts.role')}><RoleChoice value={user.role} onChange={(role) => { if (role !== user.role) update.mutate({ role }); }} /></Part>
       <Part title={t('accounts.signsIn')}>
         <p className="text-sm">{t(user.directory ? 'accounts.withDirectory' : 'accounts.withPassword')}</p>
@@ -55,9 +60,13 @@ function AccountPanel({ user, directoryOn, onClose }: { user: UserRow; directory
       </Part>
       <Part title={t('accounts.status')}>
         <p><Badge tone={user.active ? 'ok' : 'neutral'}>{t(user.active ? 'accounts.active' : 'accounts.disabled')}</Badge></p>
-        {user.active
-          ? <Confirm trigger={t('accounts.disable')} title={t('accounts.confirmDisable', { name: user.displayName })} confirm={t('accounts.disable')} cancel={t('common.cancel')} onConfirm={() => update.mutate({ active: false })} />
-          : <Button variant="secondary" onClick={() => update.mutate({ active: true })}>{t('accounts.enable')}</Button>}
+        <div className="flex flex-wrap gap-2">
+          {user.active
+            ? <Confirm trigger={t('accounts.disable')} title={t('accounts.confirmDisable', { name: user.displayName })} confirm={t('accounts.disable')} cancel={t('common.cancel')} onConfirm={() => update.mutate({ active: false })} />
+            : <Button variant="secondary" onClick={() => update.mutate({ active: true })}>{t('accounts.enable')}</Button>}
+          {!mine && <Confirm trigger={t('accounts.remove')} title={t(user.directory ? 'accounts.confirmRemoveDirectory' : 'accounts.confirmRemove', { name: user.displayName, email: user.email })} confirm={t('accounts.remove')} cancel={t('common.cancel')} busy={remove.isPending} onConfirm={() => remove.mutate()} />}
+        </div>
+        {mine && <p className="text-sm opacity-80">{t('accounts.ownAccount')}</p>}
       </Part>
     </SidePanel>
   );

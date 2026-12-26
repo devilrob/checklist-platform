@@ -1,20 +1,21 @@
 import { requireStrongPassword } from '../security.js';
-import { BadRequestException, Body, ConflictException, Controller, Get, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Delete, Get, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { createUserSchema, updateUserSchema, type UserRow } from '@platform/contracts';
-import { audit, hashPassword } from '@platform/core';
-import { type CurrentSession, DB, Permission, RequestId, Session, Validate } from '@platform/core/nest';
+import { audit, hashPassword, type SecretStore } from '@platform/core';
+import { type CurrentSession, DB, Permission, RequestId, SECRETS, Session, Validate } from '@platform/core/nest';
 import { type Db, users } from '@platform/db';
 import { and, asc, eq, ne, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { directoryConfig } from '../directory-sign-in.js';
-import { setRoleGroup } from '../groups.js';
+import { otherHolders, setRoleGroup } from '../groups.js';
+import { totpSecretName } from '../security.js';
 import { revokeSessions } from '../sessions.js';
 
 const columns = { id: users.id, email: users.email, displayName: users.displayName, role: users.role, active: users.active, directory: users.directory, lastLoginAt: users.lastLoginAt };
 
 @Controller('api/users')
 export class UsersController {
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(@Inject(DB) private readonly db: Db, @Inject(SECRETS) private readonly secrets: SecretStore) {}
 
   @Get()
   @Permission('users.manage')
@@ -67,23 +68,13 @@ export class UsersController {
       const [user] = await tx.select().from(users).where(and(eq(users.id, id), eq(users.orgId, session.orgId)));
       if (!user) throw new NotFoundException({ error: 'not_found' });
 
-      const losesAdmin = user.role === 'admin' && user.active && (changes.active === false || (changes.role && changes.role !== 'admin'));
-      if (losesAdmin) {
-        const others = await tx
-          .select({ id: users.id })
-          .from(users)
-          .where(and(eq(users.orgId, session.orgId), eq(users.role, 'admin'), eq(users.active, true), ne(users.id, id)))
-          .limit(1);
-        if (others.length === 0) throw new ConflictException({ error: 'last_administrator' });
-      }
-      // One administrator must be able to get in when the directory does not answer.
-      const [local] = await tx.select({ id: users.id }).from(users).where(and(eq(users.orgId, session.orgId), eq(users.role, 'admin'), eq(users.active, true), eq(users.directory, false), ne(users.id, id))).limit(1);
-      if (!user.directory && user.role === 'admin' && user.active && changes.directory && !local) throw new ConflictException({ error: 'last_local_administrator' });
+      const losesAdmin = changes.active === false || (changes.role !== undefined && changes.role !== 'admin');
+      await this.keepAdministrators(tx, user, losesAdmin, losesAdmin || changes.directory === true);
 
       await tx
         .update(users)
         .set({ ...changes, ...(changes.directory && { mustChangePassword: false }), ...(passwordHash ? { passwordHash, mustChangePassword: id !== session.userId } : {}) })
-        .where(eq(users.id, id));
+        .where(and(eq(users.id, id), eq(users.orgId, session.orgId)));
       if (changes.role) await setRoleGroup(tx, session.orgId, id, changes.role);
       if (passwordHash || changes.active === false || changes.role || (changes.directory !== undefined && changes.directory !== user.directory)) {
         await revokeSessions(tx, id, id === session.userId ? session.tokenHash : undefined);
@@ -91,5 +82,34 @@ export class UsersController {
       await audit(tx, { orgId: session.orgId, actor: session.email, action: 'user.updated', target: user.email, detail: { fields: Object.keys(input) }, requestId });
     });
     return { ok: true };
+  }
+
+  /** Takes the account away. What the person did stays in the history and in the audit, with their name. */
+  @Delete(':id')
+  @Permission('users.manage')
+  async remove(@Param('id', ParseUUIDPipe) id: string, @Session() session: CurrentSession, @RequestId() requestId: string) {
+    if (id === session.userId) throw new ConflictException({ error: 'own_account' });
+    await this.db.transaction(async (tx) => {
+      // Neither accounts nor groups change meanwhile: both could take away the last person who manages this.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`platform.users.${session.orgId}`}))`);
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`platform.groups.${session.orgId}`}))`);
+      const [user] = await tx.select().from(users).where(and(eq(users.id, id), eq(users.orgId, session.orgId)));
+      if (!user) throw new NotFoundException({ error: 'not_found' });
+      await this.keepAdministrators(tx, user, true, true);
+      if ((await otherHolders(tx, session.orgId, 'groups.manage', { userId: id })) === 0) throw new ConflictException({ error: 'last_manager' });
+      await this.secrets.remove(session.orgId, totpSecretName(id), tx);
+      // Their sessions and their place in the groups go with the account.
+      await tx.delete(users).where(and(eq(users.id, id), eq(users.orgId, session.orgId)));
+      await audit(tx, { orgId: session.orgId, actor: session.email, action: 'user.deleted', target: user.email, detail: { role: user.role, directory: user.directory }, requestId });
+    });
+    return { ok: true };
+  }
+
+  /** Refuses a change that leaves no administrator, or none who can get in when the directory does not answer. */
+  private async keepAdministrators(tx: Pick<Db, 'select'>, user: typeof users.$inferSelect, losesAdmin: boolean, losesLocal: boolean) {
+    if (user.role !== 'admin' || !user.active) return;
+    const others = await tx.select({ directory: users.directory }).from(users).where(and(eq(users.orgId, user.orgId), eq(users.role, 'admin'), eq(users.active, true), ne(users.id, user.id)));
+    if (losesAdmin && others.length === 0) throw new ConflictException({ error: 'last_administrator' });
+    if (losesLocal && !user.directory && others.every((other) => other.directory)) throw new ConflictException({ error: 'last_local_administrator' });
   }
 }

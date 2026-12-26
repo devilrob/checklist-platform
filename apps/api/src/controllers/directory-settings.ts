@@ -102,11 +102,11 @@ export class DirectorySettingsController {
   async test(@Body(new Validate(directoryTestSchema)) input: z.infer<typeof directoryTestSchema>, @Session() session: CurrentSession) {
     const links = await directoryGroups(this.db, session.orgId);
     return this.asked(async (config, secret) => {
-      const { baseDn, person } = await this.directory.test(config, secret, input.username ?? '', [...new Set(links.map((link) => link.dn))]);
-      if (!person) return { baseDn, links: links.length, person };
+      const { baseDn, person, missing } = await this.directory.test(config, secret, input.username ?? '', [...new Set(links.map((link) => link.dn))]);
+      if (!person) return { baseDn, links: links.length, person, missing };
       const [local] = await this.db.select({ id: users.id }).from(users).where(and(eq(sql`lower(${users.email})`, person.email), eq(users.directory, false)));
       const given = links.filter((link) => person.matched.some((dn) => dn.toLowerCase() === link.dn.toLowerCase())).map((link) => link.name);
-      return { baseDn, links: links.length, person: { displayName: person.displayName, email: person.email, groups: [...new Set(given)], local: Boolean(local) } };
+      return { baseDn, links: links.length, person: { displayName: person.displayName, email: person.email, groups: [...new Set(given)], local: Boolean(local) }, missing };
     }, session.orgId);
   }
 
