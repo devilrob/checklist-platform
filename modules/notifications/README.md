@@ -38,8 +38,10 @@ On 2026-12-26 each template was drawn with every value, with only the required o
 platform and the four V7 had in use. What was found and is now different:
 
 - The preview did not show the logo, which is put in when the email leaves. It now draws the email as it is received.
-- V7 wrote the address of its logo in each template. Brought here it left a broken picture under the real logo. Pictures no mail
-  program could show are taken out when a template is brought, saved and written, so notices already open are right too.
+- The logo stood alone above the notice. `{{organization}}` now puts the logo and the name where the template says it: the first time
+  in the body with the logo, the others and the subject only the name. A template that never says it gets them on top.
+- V7 wrote the address of its logo in each template. Brought here it left a broken picture under the real logo. It now leaves its place to
+  `{{organization}}`. Other pictures no mail program could show are taken out when a template is brought, saved and written, so notices already open are right too.
 - What is new was the last thing in the email, and under the foot in the templates of V7: who opened *Resolved* read first that it
   did not work. It now goes first, in green once it is over, and the way round it is no longer given.
 - A value left empty kept its title. Its row now goes; where it shares a row with others, it is a dash.
