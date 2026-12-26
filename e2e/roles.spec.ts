@@ -97,6 +97,8 @@ test('who may only look at groups still reaches the history of their changes', a
   await expect(page.getByRole('link', { name: 'Now', exact: true })).toHaveCount(0);
   await page.goto('/provisioning');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('No access');
+  // The screen keeps asking: a request under way when the test ends is not a failure.
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
 test('who manages groups but not the settings still says which directory groups may get in', async ({ page }) => {
@@ -111,4 +113,6 @@ test('who manages groups but not the settings still says which directory groups 
   await expect(page.getByLabel('Find a group by its name')).toBeVisible();
   await expect(page.getByLabel('Domain controller')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Rules for everyone' })).toHaveCount(0);
+  // The screen keeps asking: a request under way when the test ends is not a failure.
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
