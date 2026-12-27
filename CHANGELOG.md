@@ -3,6 +3,11 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.36
+
+- **Checklist templates.** A long link no longer runs over the panel beside it: the line says only the site it goes to, and the whole address is in its field. In every screen, long words now break inside their box.
+- **Checklist report.** The PDF and the email say only the name of the checklist, without its version number. Reports already made do not change.
+
 ## 8.0.0-rc.35
 
 In IT notifications the logo and the name of the company go only where the template says `{{organization}}`. Taken out, they no longer come back alone above the notice.
