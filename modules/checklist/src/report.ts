@@ -10,7 +10,6 @@ export interface ReportInput {
   company: Company;
   title: string;
   templateName: string;
-  templateVersion: number;
   responsible: string;
   at: Date;
   answers: Answer[];
@@ -37,7 +36,7 @@ export function renderPdf(input: ReportInput): Promise<Buffer> {
   return render({
     title: input.title, company, author: input.responsible, trace: input.id.slice(0, 8),
     ...(!imported && { status: outcome(answers, evidence) }),
-    facts: [['Checklist', `${input.templateName} (version ${input.templateVersion})`], ['Responsible', input.responsible], ['Sent', moment(input.at, company.zone)], ['Evidence files', String(input.fileNames.length)]],
+    facts: [['Checklist', input.templateName], ['Responsible', input.responsible], ['Sent', moment(input.at, company.zone)], ['Evidence files', String(input.fileNames.length)]],
   }, (sheet) => {
     if (imported) sheet.paragraph('Brought from the earlier version of the application: the answers are free text.', 'warning');
     else {

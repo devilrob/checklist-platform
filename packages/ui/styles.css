@@ -18,7 +18,8 @@
 :root { color-scheme: light; }
 @media not print { :root.dark { color-scheme: dark; } }
 
-body { @apply bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100; }
+/* A long address or name breaks inside its box instead of running over what is beside it. */
+body { overflow-wrap: break-word; @apply bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100; }
 :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
 
 /* Rendered Markdown. */

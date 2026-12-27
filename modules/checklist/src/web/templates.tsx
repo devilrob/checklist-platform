@@ -31,6 +31,9 @@ function Versions({ id }: { id: string }) {
   );
 }
 
+/** Where a link goes, in short: the whole address is in its field. */
+const siteOf = (link: string) => (URL.canParse(link) && new URL(link).host) || link;
+
 function Editor({ initial, id, sources, onSaved, onClose }: { initial: Draft; id: string | null; sources: string[]; onSaved: (template: Template) => void; onClose: () => void }) {
   const { t } = useTranslation();
   const queries = useQueryClient();
@@ -107,7 +110,7 @@ function Editor({ initial, id, sources, onSaved, onClose }: { initial: Draft; id
                       <button type="button" className={small} aria-label={t('checklist.removeRow', { name })} disabled={form.rows.length === 1} onClick={() => change({ rows: form.rows.filter((_, at) => at !== index) })}>{t('checklist.remove')}</button>
                     </div>
                     <details className="text-sm">
-                      <summary className="cursor-pointer">{t('checklist.rowMore', { minutes: row.minutes })}{row.link && ` · ${row.link}`}</summary>
+                      <summary className="cursor-pointer">{t('checklist.rowMore', { minutes: row.minutes })}{row.link && ` · ${siteOf(row.link)}`}</summary>
                       <div className="grid gap-3 pt-2 md:grid-cols-[8rem_minmax(0,1fr)]">
                         <Field label={t('checklist.minutesLabel')} type="number" min={0} max={600} value={row.minutes} onChange={(event) => setRow(index, { minutes: Number(event.target.value) })} />
                         <Field label={t('checklist.link')} type="url" value={row.link} onChange={(event) => setRow(index, { link: event.target.value })} />

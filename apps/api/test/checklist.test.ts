@@ -328,6 +328,8 @@ describe('report and email', () => {
     await deliver(context, id, 'test');
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ to: 'team@example.com', subject: `Daily report ${today()}` });
+    // Only its name: how many times the points were changed says nothing to who reads it.
+    expect(sent[0]!.text).toMatch(/^Checklist: Report$/m);
     expect(sent[0]!.text).toContain('1 OK, 1 failed');
     expect(sent[0]!.text).toContain('Printers: FAILED. out of toner');
     const [pdf, zip] = sent[0]!.attachments!;
