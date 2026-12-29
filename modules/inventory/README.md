@@ -42,6 +42,168 @@ of them: say first what is asked of the person, show a list, open one item besid
   and the rest. The systems are buttons that say whether each is on. Nothing changes until Save, and the bar says when
   there is something to save.
 
+## Plan: devices registered here
+
+Written before any code, on 2026-12-29. The owner approved the prototype after nine rounds (the drawings are private to the
+owner; what matters of them is written below). Decision: [ADR 0020](../../docs/adr/0020-inventory-register.md). Status: **planned, nothing built**.
+
+What was asked: create devices in the module itself, for any company, with little to fill in; bring many at once from Excel;
+know what is under warranty; and leave the proof an auditor asks for.
+
+### What changes, in one paragraph
+
+Today a device exists only while some system reports it: the list is worked out on each read from the newest snapshots
+(`consolidate.ts`), joined by name, and a device that leaves every system leaves no trace. From now on a device is a **row of its own**.
+The systems stop deciding which devices exist; they confirm the ones registered and fill in their technical data. Location
+Logic stops being a system a device is expected in: it is read once more, to bring its devices here.
+
+### The screens
+
+- **Inventory.** One search (name, Tag Ref, serial, person, address, place, maker, state), a list of kinds, folded filters (place, state,
+  warranty, maker, system, age) and three views: *In inventory*, *Needs something* (a system is missing, data is missing, warranty near its
+  end), *Out of service*. Ticking devices changes state or place for all of them, with Undo. Export gives what the list shows.
+- **Add.** Kind (the usual five, the rest behind a search), then names: one, or many pasted. Each device asks its Tag Ref, person, place
+  and state, plus what its kind needs; place and state are taken from the device above. What is the same for all is asked once. What a
+  system knows is shown, not asked. A value that does not exist yet (person, place, maker) is created by writing it.
+- **Device.** Opens beside the list, as today. Place and state with their Change button, connected devices, data with who gave each,
+  purchase and warranty, documents and credentials, notes, history. Edit is the same form as Add.
+- **Template.** A new one is a name and an icon. Then: systems it must be in, data it carries and who gives each, what else can be
+  added to it, which standards apply. Location Logic is not offered.
+- **Import.** Example file, upload, correct on the screen, see what will be created, confirm. Nothing is stored before confirming.
+
+### Rules
+
+- **State.** Active, Spare, On loan, Needs repair, Out for repair, Retired, Donated, Liquidated, Sent for disposal, Historical. The last five are
+  *out of service*: nothing is expected of the device, no warranty notice, and it leaves the default view but never the database.
+- **Being registered here is enough.** A device in this register is never missing from Location Logic: it is not a gap, asks for no note and
+  never holds back the monthly report, whatever the note policy saved by the company says. What its template ticks (Intune, ManageEngine…)
+  still does. Said by the owner on 2026-12-29.
+- **Disposal** is refused by the **server** without a document: a file, or an `http(s)` link with no user or password in it.
+- Spare and out of service free the person and the connected devices; the screen says so before saving.
+- An out-of-service device that a system still reports is shown as "still in …": it is an account or an agent nobody removed.
+- **Place** is required. **Compliance category** is 1, 2, 3 or not applicable, and is the classification used for ISO 27001.
+- **Tag Ref** is the sticker: unique in the organization, never filled in from a serial number.
+- **Warranty** is years from the purchase date (29 February ends on the 28th). Its end is worked out, never typed.
+- **Credentials** are links to the company's password manager. A password is never stored, and a link that carries one is refused.
+- A monitor or docking station is on one device at a time; linking it elsewhere moves it. The link is seen from both ends.
+- A value comes from the system the template chose; if that one has none, from another system of the template, and the screen names it.
+- A template asked to meet SOX is changed by one person and approved by another. Until then the approved version is the one in use.
+- Personal data (the person) needs its own permission, is left out of exports unless ticked, and ticking it is audited.
+
+### Data
+
+Every table has `org_id`; every unique index starts with it.
+
+| Table | Holds | Notes |
+|---|---|---|
+| `inventory_devices` | key, name, template, Tag Ref, serial, state, place, person, area in charge, category, purchase date, warranty years and end, days of notice, other values, addresses, note, version, who and when | Unique: key; Tag Ref when there is one. `key` is `normalizeName(name)`, the one findings and notes use already. `version` refuses a save over someone else's change |
+| `inventory_templates` | name, icon, systems, data and who gives each, extras, standards, class for the matrix, counted in the report, pending change | Never deleted while a device uses it: archived |
+| `inventory_fields` | the company's own data: text, number, date or options; personal or not | |
+| `inventory_values` | places, makers, models, areas, suppliers, uses | Unique without regard to case. A place may carry `site_id` |
+| `inventory_people` | name, email | The history keeps the id, not the name, so a person can be erased without breaking it |
+| `inventory_links` | part, device | Unique by part |
+| `inventory_files`, `inventory_papers` | content with its hash; document, credential or disposal of a device, as file or link | Same shape as `kb_files`, checked with `refusal()` |
+| `inventory_device_events` | when, who, what changed (from, to), request | Only inserted: there is no route that edits or deletes one |
+
+### Permissions
+
+`inventory.devices.write` (admin, operator), `inventory.people.read` (admin, operator), `inventory.credentials.read` (admin),
+`inventory.templates.manage` (admin), `inventory.templates.approve` (admin). Reading the rest stays in `inventory.read`; places, settings and the
+switch below in `inventory.manage`.
+
+### What was found in the code, and what the plan does about it
+
+1. **Notes would come loose.** A note is stored under the device *and its set of gaps* (`noteKey`). Without Location Logic, "Location Logic + Intune"
+   becomes "Intune", the note no longer matches and, with `requireBeforeReport`, the monthly report stops. The switch copies those notes to
+   the set of gaps without it and leaves the first ones where they are, so turning it off finds them as they were.
+2. **Two tables of expectations.** Settings already says what each kind must be in (`expectations`). The templates replace it. They start from **what
+   the company has saved**, not from the prototype: there, servers ask for ManageEngine and MDR, and the factory values here do not, so
+   copying the prototype would open gaps on every server in one day. Afterwards each company ticks what it wants.
+3. **The person may be wrong.** `user` takes Active Directory first, whose column is the account's *description*. A registered person wins;
+   otherwise Intune, and never the description.
+4. **Tag Ref falls back to the serial number** in `connectors/location-logic.ts`. They are separated before anything is brought.
+5. **Most kinds are dropped on read.** In a mixed report `location-logic.ts` keeps computers and network only, and a row without a name
+   is never a device (at most a line of the network sheet). Bringing the devices reads the answer in full, not the stored snapshot, and lists what cannot be brought.
+   Many rows may share one name (the reader keeps one and sets the others beside it), and here a name is unique: the preview proposes one made
+   from the kind and the Tag Ref for those and for the ones with none, and a person accepts or corrects it.
+6. **Findings, notes and scans hang from the name.** Once the register is in use, renaming a device moves them in the same transaction, with its
+   place in the scans kept and the kind of scan pinned to it, and refuses a name in use. Where the new name already has the same finding or
+   note, both stay where they are. Before that, the name written here is a draft and moves nothing.
+7. **What only the systems know is not hidden.** Such a device stays listed, marked as not registered: an unknown machine is what a scan or an
+   auditor should find.
+8. **The report has a Location Logic column and a network sheet made from it.** Both are taken from the register after the switch. New kinds
+   (televisions, locks…) do not count in the monthly report until the template says so, or its percentages would jump.
+9. **Audit can be kept for only 30 days** (`retentionSchema`). PCI DSS 10.5.1 asks for twelve months. Part 6 raises the minimum to 365.
+10. **The export has nine fixed English columns, and the person is one of them** for anyone with `inventory.read`. The new one carries the person only
+   with its permission and when ticked. It keeps `safe()` against formulas and the audit entry it already writes.
+
+### The switch
+
+The setting `inventory.origin` (apart from `inventory.settings`, which an earlier version would save without it): `systems` (today, and the default after updating) or `register`. Installing a version changes nothing by itself.
+An administrator brings the devices, reviews them, and turns it on; turning it off goes back to today's list without losing what was
+registered. Nothing of Location Logic is removed until a later release, so an update can always be rolled back (AGENTS.md).
+
+### Parts
+
+One branch and one pull request each, in this order. A part is finished when `pnpm check` passes, its tests below exist, and this README says
+what was not tried against anything real.
+
+**1. The register.** Tables, ADR, rules in pure files (`register.ts`, `warranty.ts`), create, read, edit, change of state and place, history, `origin`,
+`consolidate` reading registered devices. No new screen: with `origin` at `systems` everything answers as before.
+*Tests:* the current inventory tests pass untouched; two organizations never see each other's; a stale `version` is refused; disposal without a document,
+with a `javascript:` link and with a password in the link is refused by the API; rename moves notes and findings; 5,000 devices answer
+in under a second on the test database; the migration leaves the previous version working.
+
+**2. Templates.** Seeds (34 kinds, in English as they are data and can be renamed), icons in `packages/ui`, own fields, systems, standards, approval by another
+person. The matrix in Settings gives way to a link here once `origin` is `register`.
+*Tests:* the templates made from a saved matrix expect exactly what the matrix did, device by device, except Location Logic; nobody approves
+their own change; a template in use cannot be deleted; every icon has a name that a screen reader says.
+
+**3. Add, edit and the device panel.** The form, pasted names, values created by writing, people, change of state for many with Undo, notes.
+*Tests:* e2e in English and Spanish, with keyboard and at phone width; duplicates of name and Tag Ref; a person is never shown without the permission;
+Undo restores only what that action changed, and is refused if someone edited since.
+
+**4. Connections, documents and credentials.** Links seen from both ends, files (25 MB, the platform's limit) with a quota per company, links.
+*Tests:* a monitor moves and never stays on two; a file whose content is not its extension is refused; downloads are attachments; a file of
+another organization answers 404; a credential link is not shown, exported or audited in clear without its permission.
+
+**5. List, Excel and bringing the devices.** New list and filters, export, example file made from the
+company's templates and values, import with preview, one-time read of Location Logic through the same preview, the switch.
+*Tests:* what is exported can be imported with no change; two rows with the same Tag Ref; hundreds of rows with one name, or none; formulas in cells; an empty cell never erases; a disposal
+without its link is refused by row; importing twice creates nothing; notes still match after the switch; a registered
+device that Location Logic does not have, with *Missing Location Logic* among the required notes, does not hold the report back, and the same device
+missing from Intune does.
+
+**6. Warranty and compliance.** In the daily task, one alert for the devices entering their notice that month (`raiseAlert`, key `inventory.warranty.<month>`),
+closed when none is left; review of the register every so often with who did it; retention of out-of-service devices; erasing a person; audit
+minimum. *Tests:* time zones and month ends; the same month does not email twice; no alert for a device out of service; an erased person is gone
+from tables, exports and history; history survives.
+
+**7. Technical data by itself.** Processor, memory, disk, serial and maker from ManageEngine; memory and disk from Intune. ManageEngine documents one
+call per computer, so it is read little by little and only when the last value is old. **First step:** the owner runs one read-only call and shares
+its field names, because the documentation was read but the answer of a real server was not.
+*Tests:* fake answers only; a system that fails keeps the last value and its date.
+
+A later release removes what the switch replaced: the matrix, the Location Logic column and, if no company uses it, its connector.
+
+### Decisions the owner still has to take
+
+| Question | Until answered |
+|---|---|
+| Do Donated and Liquidated need a document too? | Only disposal does |
+| How long are out-of-service devices kept? | For ever; nothing is deleted by itself |
+| Which of the new kinds count in the monthly report? | None beyond today's |
+| Do categories 1, 2 and 3 ask for different things (for example, backup for 1)? | They are only stored |
+
+### Not checked while writing this
+
+- Location Logic: the names under which its API gives place, status, purchase date and warranty. V8 does not read them today.
+- ManageEngine and Intune: which technical data the company's own servers return.
+- ISO 27001, NIS2 and SOX were read in summaries of others, not in the standards; PCI DSS 4.0.1 was read in its text. Whoever is in charge of compliance
+  should confirm the list of required data.
+- The vulnerability, coverage and report code was searched for what depends on the name and on Location Logic, not read in full. Part 1
+  starts by reading it.
+
 ## Which Greenbone scans count
 
 Written before the change, on 2026-12-23. Two faults were reported: scans of other months were added to the current
