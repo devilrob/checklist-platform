@@ -64,6 +64,13 @@
       "when": 1798575371928,
       "tag": "0008_device_register",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798578896405,
+      "tag": "0009_device_templates",
+      "breakpoints": true
     }
   ]
 }

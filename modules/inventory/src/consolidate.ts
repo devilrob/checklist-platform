@@ -5,8 +5,9 @@ import {
   type Asset, type AssetClass, type ExpectedColumn, EXPECTED_COLUMNS, type Issue, ISSUES, type Settings, type SourceKey, type SourceRecord, SOURCES,
 } from './model.js';
 import { osDiffers, timeOf } from './normalize.js';
-import { CLASS_OF, isOut, isUnmanagedKind, type Registered } from './register.js';
+import { CLASS_OF, isOut, type Registered } from './register.js';
 import { lookalikes } from './similar.js';
+import { isComputer, judge } from './templates.js';
 
 export interface SourceInput {
   source: SourceKey;
@@ -103,26 +104,28 @@ export function consolidate(systems: SourceInput[], settings: Settings, now = Da
     const os = chooseOs(records);
     const type = records.locationLogic?.type ?? '';
     const kind = own
-      ? { ...CLASS_OF[own.kind], matrixKey: own.kind, isServer: CLASS_OF[own.kind].assetClass === 'server', evidence: 'register', confidence: 1 }
+      ? { ...CLASS_OF[own.rules.kind], matrixKey: own.rules.kind, isServer: CLASS_OF[own.rules.kind].assetClass === 'server', evidence: 'register', confidence: 1 }
       : classify({ type, os: os.os, name: key }, settings.hostnamePatterns);
     const mdr = records.sophos && records.defender ? 'Sophos + Defender' : records.sophos ? 'Sophos' : records.defender ? 'Defender' : '';
 
     const row = settings.expectations[kind.matrixKey];
     const adRow = settings.expectations[adRowOf(kind.matrixKey, { type, os: os.os, name: key })];
-    const network = networkOnly.has(key) || Boolean(own && !sources.length && isUnmanagedKind(own.kind));
-    const expected = EXPECTED_COLUMNS.filter((column) => {
-      if (network || (register && column === 'locationLogic')) return false;
+    const asked = EXPECTED_COLUMNS.filter((column) => {
+      if (networkOnly.has(key) || (register && column === 'locationLogic')) return false;
       if (!(column === 'ad' ? adRow : row)[column]) return false;
       // Intune is expected only of a device confirmed to run a Windows client: without an OS, it is not.
       return !(column === 'intune' && !(intuneLoaded && isWindowsClient(os.os)));
     });
     const present = (column: ExpectedColumn) => (column === 'mdr' ? Boolean(records.sophos || records.defender) : Boolean(records[column]));
+    // A registered device answers to its template; one only the systems know, to the matrix of Settings.
+    const { expected, missing } = own ? judge(own.rules, { os: os.os, name: key }, (system) => Boolean(records[system]), intuneLoaded) : { expected: asked, missing: asked.filter((column) => !present(column)) };
     assets.push({
       key, name, presence, mdr, possibleSophos: '', ...os, ...chooseIp(records, own),
       assetClass: kind.assetClass, subClass: kind.subClass, matrixKey: kind.matrixKey, isServer: kind.isServer, evidence: kind.evidence, confidence: kind.confidence,
-      expected, missing: expected.filter((column) => !present(column)), staleIn,
+      expected, missing, staleIn,
       // The directory's column is the description of the account, which is not always a person: the register does not repeat it.
-      user: first('user', register ? NAME_ORDER.filter((source) => source !== 'ad') : NAME_ORDER), model: own?.model || first('model'), serial: own?.serial || first('serial'), network,
+      user: first('user', register ? NAME_ORDER.filter((source) => source !== 'ad') : NAME_ORDER), model: own?.model || first('model'), serial: own?.serial || first('serial'),
+      network: networkOnly.has(key) || Boolean(own && !sources.length && !expected.length && !isComputer(own.rules.kind)), counted: own?.rules.inReport ?? true,
       ips: [...new Set([...Object.values(records).flatMap((record) => record?.ips ?? []), ...(own?.ips ?? [])])],
       deviceId: own?.id ?? null, unregistered: Boolean(register && !own),
     });

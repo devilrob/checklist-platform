@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import { type AssetClass, MATRIX_KEYS, type MatrixKey, type SourceKey } from './model.js';
+import type { AssetClass, MatrixKey, SourceKey } from './model.js';
 import { isIPv4, normalizeName } from './normalize.js';
+import type { Rules } from './templates.js';
 import type { WarrantyState } from './warranty.js';
 
 /** The devices registered here: what one carries and the rules every change follows. Pure. */
@@ -36,13 +37,12 @@ export const CLASS_OF: Record<MatrixKey, { assetClass: AssetClass; subClass: str
 };
 /** Kinds listed on the network sheet of the report. */
 export const isNetworkKind = (kind: MatrixKey): boolean => CLASS_OF[kind].assetClass === 'network';
-/** Kinds no system is asked to know: with none reporting them, they are listed and nothing more. */
-export const isUnmanagedKind = (kind: MatrixKey): boolean => ['network', 'peripheral', 'unknown'].includes(CLASS_OF[kind].assetClass);
 
 const text = (max: number) => z.string().trim().max(max).default('');
 export const deviceSchema = z.object({
   name: z.string().trim().min(1).max(200).refine((value) => normalizeName(value) !== '', 'invalid_name'),
-  kind: z.enum(MATRIX_KEYS),
+  /** What it is, by the template that says what is asked of it. */
+  template: z.uuid(),
   /** The sticker on the device. */
   tag: text(100),
   serial: text(200),
@@ -69,7 +69,7 @@ export const linkSchema = z.string().trim().max(2000).refine((value) => {
   return (url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password;
 }, 'invalid_link');
 
-export const FIELDS = ['name', 'kind', 'tag', 'serial', 'maker', 'model', 'state', 'place', 'owner', 'category', 'boughtOn', 'warrantyYears', 'noticeDays', 'ips', 'note'] as const satisfies readonly (keyof DeviceInput)[];
+export const FIELDS = ['name', 'template', 'tag', 'serial', 'maker', 'model', 'state', 'place', 'owner', 'category', 'boughtOn', 'warrantyYears', 'noticeDays', 'ips', 'note'] as const satisfies readonly (keyof DeviceInput)[];
 export type DeviceField = (typeof FIELDS)[number];
 export interface Change { field: DeviceField | 'disposalLink'; from: unknown; to: unknown }
 
@@ -82,7 +82,7 @@ export interface Registered {
   id: string;
   key: string;
   name: string;
-  kind: MatrixKey;
+  rules: Rules;
   state: DeviceState;
   model: string;
   serial: string;

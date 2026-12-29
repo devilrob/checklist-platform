@@ -1,10 +1,12 @@
-import { api, Button, Card, Confirm, Field, FileButton, Notice, Page, SectionNav, Select, Table, TextArea, useToast } from '@platform/ui';
+import { ACTION_SECONDARY, api, Button, Card, Confirm, Field, FileButton, FilterFold, Notice, Page, SectionNav, Select, Table, TextArea, useToast } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
+import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { excludeInfrastructure, groupState, requireAllManaged, setGroup, SIMPLE_GROUP_NAMES } from '../matrix-groups.js';
 import { BUCKETS, EXPECTED_COLUMNS, type ExpectedColumn, MATRIX_KEYS, NOTE_ISSUES, REPORT_PROFILES, REPORT_SECTIONS, type Settings } from '../model.js';
 import { SCOPES, type ScopeKey as Scope } from '../scanner-health.js';
+import type { Origin } from '../register.js';
 import { Check, Problem, Tabs } from './common.js';
 import { Connectors } from './connectors.js';
 import { ExceptionRules } from './exceptions.js';
@@ -42,6 +44,7 @@ function Form({ initial, section, onReset }: { initial: Settings; section: FormS
   const { t } = useTranslation();
   const queries = useQueryClient();
   const [form, setForm] = useState(initial);
+  const origin = useQuery({ queryKey: ['inventory', 'origin'], queryFn: () => api<{ origin: Origin }>('GET', '/api/inventory/origin') });
   // Lists are typed one per line, so the text is kept as typed until it is saved.
   const [typed, setTyped] = useState(() => ({
     recipients: initial.report.recipients.join('\n'), cc: (initial.report.cc ?? []).join('\n'),
@@ -75,23 +78,35 @@ function Form({ initial, section, onReset }: { initial: Settings; section: FormS
     </Table>
   );
   const parts: Record<FormSection, () => ReactNode> = {
-    expected: () => (
-      <Card title={t('inventory.expectations')}>
-        <p className="text-sm opacity-80">{t('inventory.expectationsHelp')}</p>
-        {advanced
-          ? matrix(MATRIX_KEYS.map((key) => ({ key, label: t(`inventory.kinds.${key}`), on: (column) => form.expectations[key][column], set: (column, value) => change({ expectations: { ...form.expectations, [key]: { ...form.expectations[key], [column]: value } } }) })))
-          : matrix(SIMPLE_GROUP_NAMES.map((group) => ({ key: group, label: t(`inventory.simple.groups.${group}`), on: (column) => groupState(form.expectations, group, column), set: (column, value) => change({ expectations: setGroup(form.expectations, group, column, value) }) })))}
-        <Check label={t('inventory.simple.advanced')} checked={advanced} onChange={setAdvanced} />
-        <div className="space-y-2">
-          <p className="text-sm font-medium">{t('inventory.simple.shortcuts')}</p>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={() => change({ expectations: requireAllManaged(form.expectations) })}>{t('inventory.simple.requireAll')}</Button>
-            <Button variant="secondary" onClick={() => change({ expectations: excludeInfrastructure(form.expectations) })}>{t('inventory.simple.noInfra')}</Button>
+    expected: () => {
+      const table = (
+        <Card title={t('inventory.expectations')}>
+          <p className="text-sm opacity-80">{t('inventory.expectationsHelp')}</p>
+          {advanced
+            ? matrix(MATRIX_KEYS.map((key) => ({ key, label: t(`inventory.kinds.${key}`), on: (column) => form.expectations[key][column], set: (column, value) => change({ expectations: { ...form.expectations, [key]: { ...form.expectations[key], [column]: value } } }) })))
+            : matrix(SIMPLE_GROUP_NAMES.map((group) => ({ key: group, label: t(`inventory.simple.groups.${group}`), on: (column) => groupState(form.expectations, group, column), set: (column, value) => change({ expectations: setGroup(form.expectations, group, column, value) }) })))}
+          <Check label={t('inventory.simple.advanced')} checked={advanced} onChange={setAdvanced} />
+          <div className="space-y-2">
+            <p className="text-sm font-medium">{t('inventory.simple.shortcuts')}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" onClick={() => change({ expectations: requireAllManaged(form.expectations) })}>{t('inventory.simple.requireAll')}</Button>
+              <Button variant="secondary" onClick={() => change({ expectations: excludeInfrastructure(form.expectations) })}>{t('inventory.simple.noInfra')}</Button>
+            </div>
           </div>
-        </div>
-        <Factory part="expectations" onReset={onReset} />
-      </Card>
-    ),
+          <Factory part="expectations" onReset={onReset} />
+        </Card>
+      );
+      // Once the list is made from the register, a device answers to its template; the matrix is left for the ones nobody has registered.
+      return origin.data?.origin !== 'register' ? table : (
+        <>
+          <Card title={t('inventory.templates.title')}>
+            <p className="text-sm">{t('inventory.templates.link')}</p>
+            <Link className={ACTION_SECONDARY} to="/inventory/templates">{t('inventory.templates.open')}</Link>
+          </Card>
+          <FilterFold label={t('inventory.templates.unregistered')} active={0}>{table}</FilterFold>
+        </>
+      );
+    },
     kinds: () => (
       <Card title={t('inventory.patterns')}>
         <p className="text-sm opacity-80">{t('inventory.patternsHelp')}</p>

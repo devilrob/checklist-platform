@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { consolidate } from '../src/consolidate.js';
-import { DEFAULT_SETTINGS, type MatrixKey, type SourceKey, type SourceRecord } from '../src/model.js';
+import { DEFAULT_EXPECTATIONS, DEFAULT_SETTINGS, type SourceKey, type SourceRecord } from '../src/model.js';
 import { missingRequired, noteItems } from '../src/notes.js';
 import { changesOf, deviceSchema, linkSchema, type Registered } from '../src/register.js';
+import { rulesFrom, type TemplateKind } from '../src/templates.js';
 import { todayIn, warrantyEnds, warrantyState } from '../src/warranty.js';
 
 const NOW = Date.parse('2026-12-15T12:00:00Z');
 const record = (name: string, more: Partial<SourceRecord> = {}): SourceRecord => ({ name, display: name, fqdn: '', os: '', osVersion: '', ips: [], lastSeen: '', user: '', type: '', model: '', manufacturer: '', serial: '', assetTag: '', ...more });
-const device = (name: string, kind: MatrixKey, more: Partial<Registered> = {}): Registered => ({ id: `id-${name}`, key: name, name, kind, state: 'active', model: '', serial: '', ips: [], ...more });
+const device = (name: string, kind: TemplateKind, more: Partial<Registered> = {}): Registered => ({ id: `id-${name}`, key: name, name, rules: { kind, inReport: true, ...rulesFrom(DEFAULT_EXPECTATIONS, kind) }, state: 'active', model: '', serial: '', ips: [], ...more });
 const run = (inputs: { source: SourceKey; records: SourceRecord[] }[], register: Registered[]) => consolidate(inputs, DEFAULT_SETTINGS, NOW, register);
 
 describe('the warranty', () => {
@@ -34,8 +35,8 @@ describe('the warranty', () => {
 });
 
 describe('what a registered device may carry', () => {
-  const least = { name: 'TV-1', kind: 'peripheral', place: 'Lobby', category: 'none' };
-  it('asks for a name, a kind, a place and a category, and nothing else', () => {
+  const least = { name: 'TV-1', template: '7b0f1e1c-3c55-4c8e-9d57-0f6f3c1d2a10', place: 'Lobby', category: 'none' };
+  it('asks for a name, a template, a place and a category, and nothing else', () => {
     expect(deviceSchema.parse(least)).toMatchObject({ state: 'active', tag: '', ips: [], boughtOn: null });
     for (const field of Object.keys(least)) expect(deviceSchema.safeParse({ ...least, [field]: undefined }).success).toBe(false);
     expect(deviceSchema.safeParse({ ...least, name: '...' }).success).toBe(false);

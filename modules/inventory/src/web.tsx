@@ -4,6 +4,7 @@ import { NotesPage } from './web/notes.js';
 import { ReportsPage } from './web/reports.js';
 import { SettingsPage } from './web/settings.js';
 import { SourcesPage } from './web/sources.js';
+import { TemplatesPage } from './web/templates.js';
 
 export { manifest } from './manifest.js';
 export { help } from './help.js';
@@ -16,7 +17,7 @@ export const texts = {
 };
 export const widgets = [{ permission: 'inventory.vulns.read', render: () => <Widget /> }];
 
-type Me = { permissions: string[] };
+type Me = { email: string; permissions: string[] };
 
 export const pages = [
   { path: '/inventory', render: (me: Me) => <InventoryPage permissions={me.permissions} /> },
@@ -24,5 +25,6 @@ export const pages = [
   { path: '/inventory/vulnerabilities', needs: 'inventory.vulns.read', render: (me: Me) => <VulnerabilitiesPage permissions={me.permissions} /> },
   { path: '/inventory/reports', needs: 'inventory.vulns.read', render: (me: Me) => <ReportsPage permissions={me.permissions} /> },
   { path: '/inventory/sources', render: (me: Me) => <SourcesPage permissions={me.permissions} /> },
+  { path: '/inventory/templates', render: (me: Me) => <TemplatesPage permissions={me.permissions} email={me.email} /> },
   { path: '/inventory/settings', needs: 'inventory.manage', render: (me: Me) => <SettingsPage permissions={me.permissions} /> },
 ];

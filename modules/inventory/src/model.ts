@@ -300,6 +300,8 @@ export interface Asset {
   serial: string;
   /** Equipment no system manages, known only by Location Logic or by the register: listed, with nothing expected of it. */
   network: boolean;
+  /** Counts in the monthly report, its notes and the coverage of the scans; a template can say no. */
+  counted: boolean;
   /** The device in the register, once the list is made from it. */
   deviceId: string | null;
   /** The list is made from the register and only the systems know this device. */

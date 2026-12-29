@@ -61,9 +61,9 @@ export const noteKey = (assetKey: string, labels: string[]) => [assetKey.toUpper
 
 const ageDays = (updatedAt: string, now: number) => Math.max(0, Math.floor((now - Date.parse(updatedAt)) / DAY));
 
-/** One entry per device with something missing (network-only equipment has nothing expected of it). */
+/** One entry per device with something missing (network-only equipment has nothing expected of it, and a template can leave its devices out of the report). */
 export function noteItems(assets: Asset[], saved: Map<string, SavedNote>, policy: NotePolicy, now = Date.now()): NoteItem[] {
-  const items = assets.filter((asset) => !asset.network).flatMap((asset): NoteItem[] => {
+  const items = assets.filter((asset) => asset.counted && !asset.network).flatMap((asset): NoteItem[] => {
     const missing = SYSTEMS.filter((system) => asset.missing.includes(system.column));
     const noIp = !asset.ip;
     if (!missing.length && !noIp) return [];

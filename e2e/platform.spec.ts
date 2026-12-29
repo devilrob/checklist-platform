@@ -862,6 +862,81 @@ test('inventory joins uploaded exports and shows what is missing', async ({ page
   expect(errors).toEqual([]);
 });
 
+test('the templates that say what each kind of device must be in', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await signIn(page);
+  await page.goto('/inventory');
+  await page.getByRole('link', { name: 'Templates', exact: true }).click();
+  await page.getByRole('button', { name: 'Start with the usual templates' }).click();
+  await expect(page.getByRole('button', { name: 'Laptop' })).toBeVisible();
+
+  // A name and a picture, which follows the name until another is chosen.
+  await page.getByRole('button', { name: 'New template' }).click();
+  const panel = page.getByRole('complementary', { name: 'New template' });
+  await panel.getByLabel('Name', { exact: true }).fill('Projector');
+  await expect(panel.getByRole('button', { name: 'Projector' })).toHaveAttribute('aria-pressed', 'true');
+  await panel.getByRole('button', { name: 'Television' }).click();
+  await panel.getByLabel('Name', { exact: true }).fill('Projector 4K');
+  await expect(panel.getByRole('button', { name: 'Television' })).toHaveAttribute('aria-pressed', 'true');
+  await panel.getByRole('button', { name: 'Create and choose its data' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Projector 4K' })).toBeVisible();
+  await expect(page.getByText('Location Logic')).toHaveCount(0);
+
+  // A system can give its data once the template asks for it, and gives none when it no longer does.
+  await page.getByLabel('Add data').selectOption({ label: 'Processor' });
+  const processor = page.getByLabel('Who gives Processor');
+  await expect(processor.locator('option')).toHaveCount(2);
+  await page.getByLabel('ManageEngine', { exact: true }).check();
+  await processor.selectOption({ label: 'ManageEngine' });
+  await page.getByLabel('ManageEngine', { exact: true }).uncheck();
+  await expect(processor).toHaveValue('each');
+  await page.getByLabel('Intune', { exact: true }).check();
+  // A standard brings the data it asks for, which then cannot be taken away.
+  await page.getByLabel('NIS2').check();
+  await expect(page.getByRole('button', { name: 'Remove What it is used for' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Create new data' }).click();
+  await page.getByLabel('Name of the data').fill('Lamp');
+  await page.getByLabel('Type', { exact: true }).selectOption('choice');
+  await page.getByLabel('Options', { exact: true }).fill('LED, Laser');
+  await page.getByRole('button', { name: 'Create data', exact: true }).click();
+  await expect(page.getByLabel('Who gives Lamp')).toHaveValue('each');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Saved.')).toBeVisible();
+  await page.reload();
+  await page.getByLabel('Find a template').fill('4k');
+  await page.getByRole('button', { name: 'Projector 4K' }).click();
+  await expect(page.getByLabel('Intune', { exact: true })).toBeChecked();
+  await expect(page.getByLabel('Who gives Lamp')).toBeVisible();
+  // Leaving with something typed asks first.
+  await page.getByLabel('Counts in the report and in the coverage of the scans').check();
+  await page.getByRole('button', { name: 'Back to the templates' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Leave' }).click();
+
+  // The search is still there on the way back.
+  await page.getByLabel('Find a template').fill('');
+  // With SOX the change waits for someone else; who asked can only take it back.
+  await page.getByRole('button', { name: 'Server', exact: true }).click();
+  await page.getByLabel('ManageEngine', { exact: true }).check();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'A change waits for approval' })).toBeVisible();
+  await expect(page.getByText('Active Directory → Active Directory, ManageEngine')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Withdraw' }).click();
+  await expect(page.getByRole('heading', { name: 'A change waits for approval' })).toHaveCount(0);
+  await expect(page.getByLabel('ManageEngine', { exact: true })).not.toBeChecked();
+
+  // On a phone nothing is wider than the screen, neither the list nor a template with all its pictures.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  await page.getByRole('button', { name: 'Change icon' }).click();
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  await page.getByRole('button', { name: 'Back to the templates' }).click();
+  await expect(page.getByRole('button', { name: 'Laptop' })).toBeVisible();
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  expect(errors).toEqual([]);
+});
+
 test('vulnerabilities follow a finding from a report to an owner and show coverage', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));

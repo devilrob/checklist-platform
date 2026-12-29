@@ -11,7 +11,7 @@ import {
   type Change, changesOf, type DeviceDetail, type DeviceInput, type DevicePage, deviceSchema, type DeviceState, type DeviceView, isOut, linkSchema, ORIGIN_KEY, type Origin, ORIGINS, STATES,
 } from './register.js';
 import { carryNotes, moveDevice } from './register-store.js';
-import { deviceEvents, devicePapers, devices } from './schema.js';
+import { deviceEvents, devicePapers, devices, templates } from './schema.js';
 import { currentRecords, readOrigin, zoneOf } from './store.js';
 import { todayIn, warrantyEnds, warrantyState } from './warranty.js';
 
@@ -31,9 +31,10 @@ const changeSchema = z.object({
 const originSchema = z.object({ origin: z.enum(ORIGINS) });
 
 const inputOf = (row: Row): DeviceInput => ({
-  name: row.name, kind: row.kind, tag: row.tag, serial: row.serial, maker: row.maker, model: row.model, state: row.state, place: row.place, owner: row.owner, category: row.category,
+  name: row.name, template: row.templateId, tag: row.tag, serial: row.serial, maker: row.maker, model: row.model, state: row.state, place: row.place, owner: row.owner, category: row.category,
   boughtOn: row.boughtOn, warrantyYears: row.warrantyYears, noticeDays: row.noticeDays, ips: row.ips, note: row.note,
 });
+const columnsOf = ({ template, ...rest }: DeviceInput) => ({ ...rest, templateId: template, key: normalizeName(rest.name) });
 const viewOf = (row: Row, today: string, seenBy: Map<string, SourceKey[]>): DeviceView => {
   const out = isOut(row.state);
   const ends = warrantyEnds(row.boughtOn, row.warrantyYears);
@@ -87,6 +88,14 @@ export class DevicesController {
     return new Set(sent.map((row) => row.id));
   }
 
+  /** Only a template of this company, and not an archived one. Held until the save ends, so that nobody deletes it meanwhile. */
+  private async refuseTemplates(tx: Tx, orgId: string, list: DeviceInput[]): Promise<void> {
+    const ids = [...new Set(list.map((device) => device.template))];
+    const usable = new Set((await tx.select({ id: templates.id }).from(templates).where(and(eq(templates.orgId, orgId), eq(templates.archived, false), inArray(templates.id, ids))).for('share')).map((row) => row.id));
+    const wrong = list.filter((device) => !usable.has(device.template)).map((device) => device.name);
+    if (wrong.length) throw new BadRequestException({ error: 'template_invalid', devices: wrong });
+  }
+
   private async refuseTaken(tx: Tx, orgId: string, list: DeviceInput[], except?: string): Promise<void> {
     const keys = list.map((device) => normalizeName(device.name));
     const tags = list.flatMap((device) => (device.tag ? [device.tag.toLowerCase()] : []));
@@ -128,10 +137,10 @@ export class DevicesController {
 
   @Get('devices')
   @Permission('inventory.read')
-  async list(@Session() session: CurrentSession, @Query('q') q?: string, @Query('state') state?: string, @Query('kind') kind?: string, @Query('view') view?: string, @Query('page') pageText?: string): Promise<DevicePage> {
+  async list(@Session() session: CurrentSession, @Query('q') q?: string, @Query('state') state?: string, @Query('template') template?: string, @Query('view') view?: string, @Query('page') pageText?: string): Promise<DevicePage> {
     const [rows, { today, seenBy }] = await Promise.all([this.db.select().from(devices).where(eq(devices.orgId, session.orgId)).orderBy(asc(devices.name)), this.context(session.orgId)]);
     const needle = (q ?? '').trim().toLowerCase();
-    const found = rows.filter((row) => (!state || row.state === state) && (!kind || row.kind === kind) && (!view || isOut(row.state) === (view === 'out'))
+    const found = rows.filter((row) => (!state || row.state === state) && (!template || row.templateId === template) && (!view || isOut(row.state) === (view === 'out'))
       && (!needle || [row.name, row.tag, row.serial, row.maker, row.model, row.place, row.owner, ...row.ips].some((value) => value.toLowerCase().includes(needle))));
     const page = Math.max(1, Math.floor(Number(pageText)) || 1);
     return {
@@ -168,8 +177,9 @@ export class DevicesController {
     const tags = twice(input.devices, (device) => device.tag.toLowerCase());
     if (tags.length) throw taken('tag_in_use', tags);
     const ids = await orTaken(this.db.transaction(async (tx) => {
+      await this.refuseTemplates(tx, orgId, input.devices);
       await this.refuseTaken(tx, orgId, input.devices);
-      const rows = await tx.insert(devices).values(input.devices.map((device) => ({ orgId, key: normalizeName(device.name), ...device, createdBy: email, updatedBy: email }))).returning({ id: devices.id, name: devices.name, state: devices.state });
+      const rows = await tx.insert(devices).values(input.devices.map((device) => ({ orgId, ...columnsOf(device), createdBy: email, updatedBy: email }))).returning({ id: devices.id, name: devices.name, state: devices.state });
       await this.disposal(tx, session, rows.map((row) => ({ id: row.id, name: row.name, from: null, to: row.state })), input.disposalLink);
       await tx.insert(deviceEvents).values(rows.map((row) => ({ orgId, deviceId: row.id, actor: email, action: 'created' as const, changes: [], requestId })));
       await audit(tx, { orgId, actor: email, action: 'inventory.device.created', ...(rows.length === 1 ? { target: rows[0]!.id } : {}), detail: { devices: rows.length }, requestId });
@@ -183,6 +193,7 @@ export class DevicesController {
   async edit(@Param('id', ParseUUIDPipe) id: string, @Body(new Validate(editSchema)) input: z.infer<typeof editSchema>, @Session() session: CurrentSession, @RequestId() requestId: string): Promise<DeviceDetail> {
     await orTaken(this.db.transaction(async (tx) => {
       const [row] = await this.locked(tx, session.orgId, [{ id, version: input.version }]);
+      if (input.device.template !== row!.templateId) await this.refuseTemplates(tx, session.orgId, [input.device]);
       await this.refuseTaken(tx, session.orgId, [input.device], id);
       await this.save(tx, session, [{ row: row!, next: input.device }], input.disposalLink, requestId);
     }));
@@ -218,8 +229,9 @@ export class DevicesController {
     for (const { row, next } of list) {
       const changes: Change[] = [...changesOf(inputOf(row), next), ...(proved.has(row.id) ? [{ field: 'disposalLink' as const, from: null, to: link }] : [])];
       if (!changes.length) continue;
-      const key = normalizeName(next.name);
-      await tx.update(devices).set({ ...next, key, version: row.version + 1, updatedBy: email, updatedAt: new Date() }).where(and(eq(devices.id, row.id), eq(devices.orgId, orgId)));
+      const columns = columnsOf(next);
+      const { key } = columns;
+      await tx.update(devices).set({ ...columns, version: row.version + 1, updatedBy: email, updatedAt: new Date() }).where(and(eq(devices.id, row.id), eq(devices.orgId, orgId)));
       // While the list still comes from the systems, notes and findings go by the name they report, not by the one written here.
       const moved = inUse && key !== row.key ? await moveDevice(tx, orgId, row.key, key, next.name) : null;
       await tx.insert(deviceEvents).values({ orgId, deviceId: row.id, actor: email, action: 'edited', changes, requestId });

@@ -2,8 +2,9 @@ import { organizations } from '@platform/db';
 import { sql } from 'drizzle-orm';
 import { boolean, customType, date, index, integer, jsonb, pgTable, real, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type { Bucket, Status } from './lifecycle.js';
-import type { MatrixKey, NoteStatus, SnapshotInfo, SourceKey, SourceRecord } from './model.js';
+import type { NoteStatus, SnapshotInfo, SourceKey, SourceRecord } from './model.js';
 import type { Category, Change, DeviceInput, DeviceState } from './register.js';
+import type { Definition, FieldInput } from './templates.js';
 
 /** One upload of one system's export. The newest of each source is what the inventory uses. */
 export const snapshots = pgTable('inventory_snapshots', {
@@ -192,6 +193,41 @@ export const coverageNotes = pgTable('inventory_coverage_notes', {
   updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 }, (table) => [uniqueIndex('inventory_coverage_notes_key').on(table.orgId, table.key)]);
 
+/** What a kind of device must be in, carry and comply with. */
+export const templates = pgTable('inventory_templates', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  icon: text('icon').$type<Definition['icon']>().notNull(),
+  kind: text('kind').$type<Definition['kind']>().notNull(),
+  inReport: boolean('in_report').notNull(),
+  systems: jsonb('systems').$type<Definition['systems']>().notNull(),
+  otherSystems: jsonb('other_systems').$type<Definition['otherSystems']>(),
+  mdrEither: boolean('mdr_either').notNull(),
+  whenKnown: boolean('when_known').notNull(),
+  fields: jsonb('fields').$type<Definition['fields']>().notNull(),
+  tools: jsonb('tools').$type<Definition['tools']>().notNull(),
+  norms: jsonb('norms').$type<Definition['norms']>().notNull(),
+  /** A change that waits for another person's yes. */
+  pending: jsonb('pending').$type<{ by: string; at: string; definition: Definition } | null>(),
+  archived: boolean('archived').notNull().default(false),
+  version: integer('version').notNull().default(1),
+  updatedBy: text('updated_by').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+}, (table) => [uniqueIndex('inventory_templates_name').on(table.orgId, sql`lower(${table.name})`)]);
+
+/** A datum a company made for its devices. */
+export const deviceFields = pgTable('inventory_fields', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  type: text('type').$type<FieldInput['type']>().notNull(),
+  options: jsonb('options').$type<string[]>().notNull(),
+  personal: boolean('personal').notNull(),
+  createdBy: text('created_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+}, (table) => [uniqueIndex('inventory_fields_name').on(table.orgId, sql`lower(${table.name})`)]);
+
 /** A device registered here. It is never deleted: one that leaves the company changes its state. */
 export const devices = pgTable('inventory_devices', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -199,7 +235,7 @@ export const devices = pgTable('inventory_devices', {
   /** The normalized name: what the systems, the findings and the notes know it by. */
   key: text('key').notNull(),
   name: text('name').notNull(),
-  kind: text('kind').$type<MatrixKey>().notNull(),
+  templateId: uuid('template_id').notNull().references(() => templates.id),
   tag: text('tag').notNull(),
   serial: text('serial').notNull(),
   maker: text('maker').notNull(),
@@ -221,6 +257,7 @@ export const devices = pgTable('inventory_devices', {
   updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 }, (table) => [
   uniqueIndex('inventory_devices_key').on(table.orgId, table.key),
+  index('inventory_devices_template').on(table.templateId),
   uniqueIndex('inventory_devices_tag').on(table.orgId, sql`lower(${table.tag})`).where(sql`${table.tag} <> ''`),
 ]);
 

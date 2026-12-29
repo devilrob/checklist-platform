@@ -8,7 +8,7 @@ import { type Asset, DEFAULT_SETTINGS, SETTINGS_KEY, type Settings, SOURCES, typ
 import type { SavedNote } from './notes.js';
 import type { NetworkLine } from './report.js';
 import { isNetworkKind, ORIGIN_KEY, type Origin, type Registered } from './register.js';
-import { devices, notes, snapshots } from './schema.js';
+import { devices, notes, snapshots, templates } from './schema.js';
 
 /** The company's time zone: the month of a scan is read in it. */
 export async function zoneOf(db: Pick<Db, 'select'>, orgId: string): Promise<string> {
@@ -72,7 +72,10 @@ export const readOrigin = async (db: Pick<Db, 'select'>, orgId: string): Promise
 /** The register, or null while the list still comes from the systems. */
 async function readRegister(db: Pick<Db, 'select'>, orgId: string): Promise<Registered[] | null> {
   if ((await readOrigin(db, orgId)) !== 'register') return null;
-  return db.select({ id: devices.id, key: devices.key, name: devices.name, kind: devices.kind, state: devices.state, model: devices.model, serial: devices.serial, ips: devices.ips }).from(devices).where(eq(devices.orgId, orgId));
+  return db.select({
+    id: devices.id, key: devices.key, name: devices.name, state: devices.state, model: devices.model, serial: devices.serial, ips: devices.ips,
+    rules: { kind: templates.kind, systems: templates.systems, otherSystems: templates.otherSystems, mdrEither: templates.mdrEither, whenKnown: templates.whenKnown, inReport: templates.inReport },
+  }).from(devices).innerJoin(templates, eq(templates.id, devices.templateId)).where(eq(devices.orgId, orgId));
 }
 
 export interface Inventory {
@@ -92,7 +95,8 @@ export async function loadInventory(db: Pick<Db, 'select'>, orgId: string): Prom
 
 /** The inventory and the list of network equipment, for the report. */
 export async function loadReport(db: Pick<Db, 'select'>, orgId: string) {
-  const { settings, assets, records, register } = await loadInventory(db, orgId);
+  const { settings, assets: all, records, register } = await loadInventory(db, orgId);
+  const assets = all.filter((asset) => asset.counted);
   const network: NetworkLine[] = register
     ? assets.filter((asset) => asset.network && isNetworkKind(asset.matrixKey)).map(({ key, name, ip }) => ({ key, name, ip }))
     : splitLocationLogic(records.find((input) => input.source === 'locationLogic')?.records ?? []).network;

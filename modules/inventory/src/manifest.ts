@@ -11,6 +11,10 @@ export const manifest: ModuleManifest = {
     'inventory.manage': ['admin'],
     /** Registers devices, and changes what is kept about them. */
     'inventory.devices.write': ['admin', 'operator'],
+    /** Says what each kind of device must be in and carry. */
+    'inventory.templates.manage': ['admin'],
+    /** Approves a change of a template that has to comply with SOX, asked for by someone else. */
+    'inventory.templates.approve': ['admin'],
     /** Writes why a device is missing something. */
     'inventory.notes.write': ['admin', 'operator'],
     /** Turns such a note into an approved exception. */

@@ -45,7 +45,7 @@ of them: say first what is asked of the person, show a list, open one item besid
 ## Plan: devices registered here
 
 Written before any code, on 2026-12-29. The owner approved the prototype after nine rounds (the drawings are private to the
-owner; what matters of them is written below). Decision: [ADR 0020](../../docs/adr/0020-inventory-register.md). Status: **part 1 built, without screens; the rest planned**.
+owner; what matters of them is written below). Decision: [ADR 0020](../../docs/adr/0020-inventory-register.md). Status: **parts 1 (the register, without screens) and 2 (templates) built; the rest planned**.
 
 What was asked: create devices in the module itself, for any company, with little to fill in; bring many at once from Excel;
 know what is under warranty; and leave the proof an auditor asks for.
@@ -97,7 +97,7 @@ Every table has `org_id`; every unique index starts with it.
 | Table | Holds | Notes |
 |---|---|---|
 | `inventory_devices` | key, name, template, Tag Ref, serial, state, place, person, area in charge, category, purchase date, warranty years and end, days of notice, other values, addresses, note, version, who and when | Unique: key; Tag Ref when there is one. `key` is `normalizeName(name)`, the one findings and notes use already. `version` refuses a save over someone else's change |
-| `inventory_templates` | name, icon, systems, data and who gives each, extras, standards, class for the matrix, counted in the report, pending change | Never deleted while a device uses it: archived |
+| `inventory_templates` | name, icon, systems, the ones asked for with Linux, ESXi or an appliance, whether either MDR is enough, whether nothing is asked until a system reports the device, data and who gives each, extras, standards, row of the matrix it counts as, counted in the report and the scan coverage, pending change, version | Never deleted while a device uses it: archived. Unique: name, without regard to case |
 | `inventory_fields` | the company's own data: text, number, date or options; personal or not | |
 | `inventory_values` | places, makers, models, areas, suppliers, uses | Unique without regard to case. A place may carry `site_id` |
 | `inventory_people` | name, email | The history keeps the id, not the name, so a person can be erased without breaking it |
@@ -154,17 +154,31 @@ what was not tried against anything real.
 with a `javascript:` link and with a password in the link is refused by the API; rename moves notes and findings; 5,000 devices answer
 in under a second on the test database; the migration leaves the previous version working.
 
-What part 1 leaves for later, on purpose: a device carries a row of today's matrix as its kind until part 2 gives it a template; the person comes with its
-permission in part 3; the document of a disposal is a link until part 4 adds files; places are plain text until part 3 keeps a list of them. The matrix still
-says what each kind must be in, without Location Logic. The answer of `/devices` counts and filters in memory, like `/assets`.
-Kinds no system manages (network, peripheral, unknown) are listed with nothing expected of them unless a system reports them, but they do count in the scan
-coverage, as network equipment does today: part 2 must let the template say so before televisions are brought.
+What part 1 leaves for later, on purpose: the person comes with its permission in part 3; the document of a disposal is a link until part 4 adds files; places
+are plain text until part 3 keeps a list of them. The answer of `/devices` counts and filters in memory, like `/assets`.
 Not tried against anything real: no real company's devices were registered, and the register has only been turned on in tests.
 
 **2. Templates.** Seeds (34 kinds, in English as they are data and can be renamed), icons in `packages/ui`, own fields, systems, standards, approval by another
 person. The matrix in Settings gives way to a link here once `origin` is `register`.
 *Tests:* the templates made from a saved matrix expect exactly what the matrix did, device by device, except Location Logic; nobody approves
 their own change; a template in use cannot be deleted; every icon has a name that a screen reader says.
+
+Built (`templates.ts`, `templates-api.ts`, `web/templates.tsx`). What was decided while building it:
+
+- A device names its template; the row of the matrix it carried in part 1 is gone (migration 0009; neither had been released).
+- A company starts with none and makes the usual ones with one button, so nothing is written by installing a version. They ask for what the matrix asks at that moment;
+  a later change of the matrix does not reach them.
+- The rules that depend on the OS stay, but in sight: for computers and servers, another list of systems with Linux, ESXi or an appliance, and Intune only with
+  Windows 10 and 11. For anything else a tick is a tick, so an iPad can be asked to be in Intune.
+- Network equipment that no system reports had nothing asked of it, whatever the matrix said. A template made from such a row keeps that as *Only once one of the
+  systems reports it*, which can be unticked.
+- One difference with today: network equipment that a system also reports loses its Location Logic type and is judged as *Unknown*. With a template it is judged as what it is.
+- The matrix is not removed after the switch: it stays folded in Settings, for the devices only the systems know, which have no template.
+- A template left out of the report is also left out of the notes and the scan coverage, but a device on which a scan found something is always in the coverage.
+- With SOX the whole template waits, also to take SOX away. A company with one administrator needs a second person with `inventory.templates.approve` to change one.
+- What a template says about data (who gives it, the company's own, once for all, extras) is kept and shown, and nothing fills it in yet: parts 3, 4 and 7 do.
+
+Not tried against anything real: no company's saved matrix was read, only generated ones.
 
 **3. Add, edit and the device panel.** The form, pasted names, values created by writing, people, change of state for many with Undo, notes.
 *Tests:* e2e in English and Spanish, with keyboard and at phone width; duplicates of name and Tag Ref; a person is never shown without the permission;

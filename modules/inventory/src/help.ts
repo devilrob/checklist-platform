@@ -11,6 +11,7 @@ export const help: HelpBook = {
       { title: 'Reports', text: 'In the Reports tab, or in the third step, Generate the report builds the Excel workbook; Generate and send it also emails it. Both read the systems first, so the report is as new as possible. Each report is kept to download again.' },
       { title: 'Vulnerabilities', steps: ['To fix lists what the scanner found, the worst first. Press one to open it.', 'Follow its four steps: someone takes it, it is being fixed, write what was done, and the next scan confirms it. Only the step that comes now asks for something.', 'If it cannot be fixed now, ask there for the risk to be accepted for a time, or mark it as a false alarm.', 'Devices scanned says which devices no valid scan covers, and How it is going shows the progress month by month.'] },
       { title: 'Settings', text: 'One section for each question: where each device must be, how each system is read, how a device is recognised, the notes, the monthly report and the vulnerability terms. Save keeps what you changed in all of them, and each one can go back to the factory values.' },
+      { title: 'Templates', text: 'A template says, for each kind of device, which systems it must be in, what data it has and who gives it, and which standards it meets. Start with the usual ones and change what you need, or create one with a name and an icon. The devices you register here will use their template. With SOX, someone else approves each change.' },
     ],
   },
   es: {
@@ -23,6 +24,7 @@ export const help: HelpBook = {
       { title: 'Reportes', text: 'En la pestaña Reportes, o en el tercer paso, Generar el reporte arma el libro de Excel; Generar y enviar además lo manda por correo. Ambos leen primero los sistemas, así el reporte es lo más reciente posible. Cada reporte se guarda para descargarlo otra vez.' },
       { title: 'Vulnerabilidades', steps: ['Por arreglar lista lo que encontró el escáner, lo peor primero. Pulsa uno para abrirlo.', 'Sigue sus cuatro pasos: alguien lo toma, se está corrigiendo, escribir qué se hizo, y el próximo escaneo lo confirma. Solo pide algo el paso que toca ahora.', 'Si no se puede corregir ahora, pide ahí que se acepte el riesgo por un tiempo, o márcalo como falsa alarma.', 'Equipos escaneados dice qué equipos no tienen un escaneo válido, y Cómo va muestra el avance mes a mes.'] },
       { title: 'Ajustes', text: 'Una sección por cada pregunta: dónde debe estar cada equipo, cómo se lee cada sistema, cómo se reconoce un equipo, las notas, el reporte mensual y los plazos de las vulnerabilidades. Guardar conserva lo que cambiaste en todas, y cada una puede volver a los valores de fábrica.' },
+      { title: 'Plantillas', text: 'Una plantilla dice, para cada tipo de equipo, en qué sistemas debe estar, qué datos lleva y quién los da, y qué normas cumple. Empieza con las habituales y cambia lo que necesites, o crea una con un nombre y un icono. Los equipos que registres aquí usarán su plantilla. Con SOX, otra persona aprueba cada cambio.' },
     ],
   },
 };

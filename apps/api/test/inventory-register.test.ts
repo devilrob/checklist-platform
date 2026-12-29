@@ -32,6 +32,8 @@ beforeAll(async () => {
   operator = await platform.account(admin, 'operator', 'operator@example.com');
   viewer = await platform.account(admin, 'viewer', 'viewer@example.com');
   database = connect(platform.config.DATABASE_URL);
+  await admin.call('POST', '/api/inventory/templates/factory', {});
+  for (const { id, name } of (await admin.call('GET', '/api/inventory/templates')).body.templates) made[name] = id;
 });
 
 afterAll(async () => {
@@ -39,13 +41,15 @@ afterAll(async () => {
   await platform.stop();
 });
 
+/** The templates a company starts with, by name. */
+const made: Record<string, string> = {};
 const LINK = 'https://files.example.com/disposal/42';
-const device = (name: string, more: object = {}) => ({ name, kind: 'laptop', place: 'Office 1', category: '2', ...more });
+const device = (name: string, more: object = {}) => ({ name, template: made.Laptop, place: 'Office 1', category: '2', ...more });
 const add = (list: object[], more: object = {}, client: Client = operator) => client.call('POST', '/api/inventory/devices', { devices: list, ...more });
 const read = async (id: string) => (await admin.call('GET', `/api/inventory/devices/${id}`)).body;
 const edit = async (id: string, changes: object, more: object = {}) => {
   const { device: now } = await read(id);
-  const fields = Object.fromEntries(['name', 'kind', 'tag', 'serial', 'maker', 'model', 'state', 'place', 'owner', 'category', 'boughtOn', 'warrantyYears', 'noticeDays', 'ips', 'note'].map((field) => [field, now[field]]));
+  const fields = Object.fromEntries(['name', 'template', 'tag', 'serial', 'maker', 'model', 'state', 'place', 'owner', 'category', 'boughtOn', 'warrantyYears', 'noticeDays', 'ips', 'note'].map((field) => [field, now[field]]));
   return operator.call('PUT', `/api/inventory/devices/${id}`, { version: now.version, device: { ...fields, ...changes }, ...more });
 };
 const change = (list: { id: string; version: number }[], more: object) => operator.call('POST', '/api/inventory/devices/change', { devices: list, ...more });
@@ -208,7 +212,7 @@ describe('the list made from the register', () => {
     await upload('locationLogic', 'Asset / Device Name,Type\nELSEWHERE-1,Laptop\n');
     const settings = (await admin.call('GET', '/api/inventory/settings')).body;
     await admin.call('PUT', '/api/inventory/settings', { ...settings, notes: { ...settings.notes, required: [...settings.notes.required, 'Missing Location Logic'] } });
-    await add([device('FW-1', { kind: 'network', ips: ['192.0.2.254'] }), device('TV-1', { kind: 'peripheral' })]);
+    await add([device('FW-1', { template: made.Firewall, ips: ['192.0.2.254'] }), device('TV-1', { template: made.Television })]);
 
     const read = async () => (await admin.call('GET', '/api/inventory/notes')).body as { items: { key: string; device: string; problem: string; required: boolean; note: string }[]; blocksReport: boolean };
     const pending = (await read()).items.filter((item) => item.required && !item.note);
@@ -241,8 +245,10 @@ describe('the audit and the walls between companies', () => {
 
   it('never shows or changes the devices of another organization, and lets it use the same names', async () => {
     const [other] = await database.db.insert(organizations).values({ name: 'Other Co' }).returning();
-    const [foreign] = await sql<{ id: string }>(`insert into inventory_devices (org_id, key, name, kind, tag, serial, maker, model, state, place, owner, category, ips, note, created_by, updated_by)
-      values ($1, 'LPT-1', 'LPT-1', 'laptop', 'TAG-1', '', '', '', 'active', 'Elsewhere', '', '1', '[]', '', 'x', 'x') returning id`, [other!.id]);
+    const [template] = await sql<{ id: string }>(`insert into inventory_templates (org_id, name, icon, kind, in_report, systems, mdr_either, when_known, fields, tools, norms, updated_by)
+      values ($1, 'Laptop', 'laptop', 'laptop', true, '[]', false, false, '[]', '[]', '[]', 'x') returning id`, [other!.id]);
+    const [foreign] = await sql<{ id: string }>(`insert into inventory_devices (org_id, key, name, template_id, tag, serial, maker, model, state, place, owner, category, ips, note, created_by, updated_by)
+      values ($1, 'LPT-1', 'LPT-1', $2, 'TAG-1', '', '', '', 'active', 'Elsewhere', '', '1', '[]', '', 'x', 'x') returning id`, [other!.id, template!.id]);
     expect((await admin.call('GET', '/api/inventory/devices?q=elsewhere')).body.total).toBe(0);
     expect((await admin.call('GET', `/api/inventory/devices/${foreign!.id}`)).status).toBe(404);
     expect((await admin.call('PUT', `/api/inventory/devices/${foreign!.id}`, { version: 1, device: device('MINE') })).status).toBe(404);
@@ -254,8 +260,8 @@ describe('the audit and the walls between companies', () => {
 describe('a large company', () => {
   it('answers with 5,000 devices in under a second', async () => {
     const [org] = await sql<{ id: string }>("select id from organizations where name = 'Example Co'");
-    await sql(`insert into inventory_devices (org_id, key, name, kind, tag, serial, maker, model, state, place, owner, category, ips, note, created_by, updated_by)
-      select $1, 'BIG-' || n, 'BIG-' || n, 'laptop', 'BIG-' || n, '', '', '', 'active', 'Office 1', '', '2', '[]', '', 'x', 'x' from generate_series(1, 5000) n`, [org!.id]);
+    await sql(`insert into inventory_devices (org_id, key, name, template_id, tag, serial, maker, model, state, place, owner, category, ips, note, created_by, updated_by)
+      select $1, 'BIG-' || n, 'BIG-' || n, $2, 'BIG-' || n, '', '', '', 'active', 'Office 1', '', '2', '[]', '', 'x', 'x' from generate_series(1, 5000) n`, [org!.id, made.Laptop]);
     for (const url of ['/api/inventory/devices?q=BIG-4', '/api/inventory/assets?q=BIG-4']) {
       await admin.call('GET', url);
       const start = performance.now();
