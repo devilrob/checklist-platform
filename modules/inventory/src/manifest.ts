@@ -9,6 +9,8 @@ export const manifest: ModuleManifest = {
     'inventory.upload': ['admin', 'operator'],
     /** What each kind of device must be present in, host name patterns, staleness and retention. */
     'inventory.manage': ['admin'],
+    /** Registers devices, and changes what is kept about them. */
+    'inventory.devices.write': ['admin', 'operator'],
     /** Writes why a device is missing something. */
     'inventory.notes.write': ['admin', 'operator'],
     /** Turns such a note into an approved exception. */

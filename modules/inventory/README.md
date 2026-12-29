@@ -45,7 +45,7 @@ of them: say first what is asked of the person, show a list, open one item besid
 ## Plan: devices registered here
 
 Written before any code, on 2026-12-29. The owner approved the prototype after nine rounds (the drawings are private to the
-owner; what matters of them is written below). Decision: [ADR 0020](../../docs/adr/0020-inventory-register.md). Status: **planned, nothing built**.
+owner; what matters of them is written below). Decision: [ADR 0020](../../docs/adr/0020-inventory-register.md). Status: **part 1 built, without screens; the rest planned**.
 
 What was asked: create devices in the module itself, for any company, with little to fill in; bring many at once from Excel;
 know what is under warranty; and leave the proof an auditor asks for.
@@ -153,6 +153,13 @@ what was not tried against anything real.
 *Tests:* the current inventory tests pass untouched; two organizations never see each other's; a stale `version` is refused; disposal without a document,
 with a `javascript:` link and with a password in the link is refused by the API; rename moves notes and findings; 5,000 devices answer
 in under a second on the test database; the migration leaves the previous version working.
+
+What part 1 leaves for later, on purpose: a device carries a row of today's matrix as its kind until part 2 gives it a template; the person comes with its
+permission in part 3; the document of a disposal is a link until part 4 adds files; places are plain text until part 3 keeps a list of them. The matrix still
+says what each kind must be in, without Location Logic. The answer of `/devices` counts and filters in memory, like `/assets`.
+Kinds no system manages (network, peripheral, unknown) are listed with nothing expected of them unless a system reports them, but they do count in the scan
+coverage, as network equipment does today: part 2 must let the template say so before televisions are brought.
+Not tried against anything real: no real company's devices were registered, and the register has only been turned on in tests.
 
 **2. Templates.** Seeds (34 kinds, in English as they are data and can be renamed), icons in `packages/ui`, own fields, systems, standards, approval by another
 person. The matrix in Settings gives way to a link here once `origin` is `register`.

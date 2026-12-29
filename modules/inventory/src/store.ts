@@ -6,7 +6,9 @@ import { splitLocationLogic } from './location-logic.js';
 import { CONNECTOR_DEFAULTS, CONNECTOR_SCHEMAS, type ConnectorKey, type ConnectorSettings, type ConnectorStatus, settingKey, statusKey } from './connector-model.js';
 import { type Asset, DEFAULT_SETTINGS, SETTINGS_KEY, type Settings, SOURCES, type SnapshotInfo, type SourceKey, type SourceRecord } from './model.js';
 import type { SavedNote } from './notes.js';
-import { notes, snapshots } from './schema.js';
+import type { NetworkLine } from './report.js';
+import { isNetworkKind, ORIGIN_KEY, type Origin, type Registered } from './register.js';
+import { devices, notes, snapshots } from './schema.js';
 
 /** The company's time zone: the month of a scan is read in it. */
 export async function zoneOf(db: Pick<Db, 'select'>, orgId: string): Promise<string> {
@@ -64,15 +66,37 @@ export async function loadNotes(db: Pick<Db, 'select'>, orgId: string): Promise<
   return new Map(rows.map((row) => [row.noteKey, { noteKey: row.noteKey, assetKey: row.assetKey, device: row.device, problem: row.problem, status: row.status, note: row.note, updatedBy: row.updatedBy, updatedAt: row.updatedAt.toISOString() }]));
 }
 
-/** The inventory and the list of network equipment, for the report. */
-export async function loadReport(db: Pick<Db, 'select'>, orgId: string) {
-  const [settings, records] = await Promise.all([readSettings(db, orgId), currentRecords(db, orgId)]);
-  const { network } = splitLocationLogic(records.find((input) => input.source === 'locationLogic')?.records ?? []);
-  return { settings, assets: consolidate(records, settings), network };
+/** Where the list of devices comes from; the systems, until an administrator turns the register on. */
+export const readOrigin = async (db: Pick<Db, 'select'>, orgId: string): Promise<Origin> => (await readSetting<Origin>(db, orgId, ORIGIN_KEY)) ?? 'systems';
+
+/** The register, or null while the list still comes from the systems. */
+async function readRegister(db: Pick<Db, 'select'>, orgId: string): Promise<Registered[] | null> {
+  if ((await readOrigin(db, orgId)) !== 'register') return null;
+  return db.select({ id: devices.id, key: devices.key, name: devices.name, kind: devices.kind, state: devices.state, model: devices.model, serial: devices.serial, ips: devices.ips }).from(devices).where(eq(devices.orgId, orgId));
 }
 
-/** The devices of the inventory as the newest uploads describe them. */
-export async function loadAssets(db: Pick<Db, 'select'>, orgId: string): Promise<Asset[]> {
-  const [settings, records] = await Promise.all([readSettings(db, orgId), currentRecords(db, orgId)]);
-  return consolidate(records, settings);
+export interface Inventory {
+  settings: Settings;
+  assets: Asset[];
+  /** What each system in use says. */
+  records: { source: SourceKey; records: SourceRecord[] }[];
+  register: Registered[] | null;
 }
+
+/** The devices, as the newest uploads and the register describe them. Every screen and report starts here. */
+export async function loadInventory(db: Pick<Db, 'select'>, orgId: string): Promise<Inventory> {
+  const [settings, all, register] = await Promise.all([readSettings(db, orgId), currentRecords(db, orgId), readRegister(db, orgId)]);
+  const records = register ? all.filter((input) => input.source !== 'locationLogic') : all;
+  return { settings, records, register, assets: consolidate(records, settings, Date.now(), register ?? undefined) };
+}
+
+/** The inventory and the list of network equipment, for the report. */
+export async function loadReport(db: Pick<Db, 'select'>, orgId: string) {
+  const { settings, assets, records, register } = await loadInventory(db, orgId);
+  const network: NetworkLine[] = register
+    ? assets.filter((asset) => asset.network && isNetworkKind(asset.matrixKey)).map(({ key, name, ip }) => ({ key, name, ip }))
+    : splitLocationLogic(records.find((input) => input.source === 'locationLogic')?.records ?? []).network;
+  return { settings, assets, network, registered: register !== null };
+}
+
+export const loadAssets = async (db: Pick<Db, 'select'>, orgId: string): Promise<Asset[]> => (await loadInventory(db, orgId)).assets;

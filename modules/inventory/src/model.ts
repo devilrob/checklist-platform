@@ -285,7 +285,7 @@ export interface Asset {
   /** Every address any source gives it, the chosen one included. */
   ips: string[];
   ipSource: SourceKey | '';
-  ipValidation: 'OK' | 'From AD' | 'From Location Logic' | 'Missing';
+  ipValidation: 'OK' | 'From AD' | 'From Location Logic' | 'From register' | 'Missing';
   assetClass: AssetClass;
   subClass: string;
   matrixKey: MatrixKey;
@@ -298,8 +298,12 @@ export interface Asset {
   user: string;
   model: string;
   serial: string;
-  /** Known only as network equipment of Location Logic: listed on the network sheet, with nothing expected of it. */
+  /** Equipment no system manages, known only by Location Logic or by the register: listed, with nothing expected of it. */
   network: boolean;
+  /** The device in the register, once the list is made from it. */
+  deviceId: string | null;
+  /** The list is made from the register and only the systems know this device. */
+  unregistered: boolean;
 }
 
 /** The kinds of device a person tells apart at a glance; several rows of the matrix can be one of them. */

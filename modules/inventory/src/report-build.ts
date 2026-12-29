@@ -39,11 +39,13 @@ export interface Built {
 export async function buildWorkbook(db: Db, orgId: string, options: { confirmed: boolean } = { confirmed: true }): Promise<Built> {
   const now = new Date();
   const month = await readScanMonth(db, orgId, now);
-  const [{ settings, assets, network }, all, coverage, uploads, reports, saved] = await Promise.all([
+  const [{ settings, assets, network, registered }, all, coverage, current, reports, saved] = await Promise.all([
     loadReport(db, orgId), db.select().from(findings).where(eq(findings.orgId, orgId)), coverageOf(db, orgId), currentSnapshots(db, orgId),
     db.select({ id: scanReports.id }).from(scanReports).where(eq(scanReports.orgId, orgId)).limit(1),
     loadNotes(db, orgId),
   ]);
+  // An old upload of Location Logic says nothing in a report made from the register.
+  const uploads = Object.values(current).filter((upload) => !(registered && upload.source === 'locationLogic'));
   const notes = noteItems(assets, saved, settings.notes);
   const unwritten = missingRequired(notes);
   if (settings.notes.requireBeforeReport && unwritten.length) throw new ReportBlocked(unwritten.length, unwritten.slice(0, 25).map((item) => ({ device: item.asset.name, problem: item.problem })));
@@ -55,12 +57,12 @@ export async function buildWorkbook(db: Db, orgId: string, options: { confirmed:
   const rows = all.filter(month.counts);
   const live = rows.filter((row) => !isClosed(row.status));
   const content = await workbook({
-    assets: suggestSophos(assets, assets), network, findings: rows.map((row) => view(row, settings.vulnerabilities, keys, now.getTime())), coverage: detail, scanners: coverage.scanners, now,
+    assets: suggestSophos(assets, assets), network, registered, findings: rows.map((row) => view(row, settings.vulnerabilities, keys, now.getTime())), coverage: detail, scanners: coverage.scanners, now,
     withFindings: reports.length ? new Set(live.map(ownersIn(assets))) : null,
     findingAddresses: new Set(live.map((row) => row.ip)),
     scanned: { keys: new Set(coverage.rows.filter((row) => row.scannedThisMonth).map((row) => row.key)), addresses: coverage.scannedAddresses },
     scans: { month: month.month, leftOut: coverage.leftOut, earlierOpen: all.filter((row) => !isClosed(row.status)).length - live.length },
-    sheets: settings.workbook, uploads: Object.values(uploads), notes, policy: settings.notes,
+    sheets: settings.workbook, uploads, notes, policy: settings.notes,
   });
-  return { content, now, zone: month.zone, devices: assets.length, findings: rows.length, uploads: Object.values(uploads).map((upload) => ({ source: upload.source, fileName: upload.fileName, at: upload.at, uploadedBy: upload.uploadedBy })) };
+  return { content, now, zone: month.zone, devices: assets.length, findings: rows.length, uploads: uploads.map((upload) => ({ source: upload.source, fileName: upload.fileName, at: upload.at, uploadedBy: upload.uploadedBy })) };
 }

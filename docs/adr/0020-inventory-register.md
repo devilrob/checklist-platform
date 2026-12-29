@@ -1,6 +1,6 @@
 # 0020: The inventory keeps its own devices
 
-2026-12-29. **Accepted** by the owner, who approved the prototype. Nothing is implemented yet; the plan by parts is in
+2026-12-29. **Accepted** by the owner, who approved the prototype. The plan by parts, and how far it is, is in
 [`modules/inventory/README.md`](../../modules/inventory/README.md). Changes part of [0012](0012-inventory-sources.md).
 
 - **A device is a row**, created here by hand, from Excel or from one last read of Location Logic. The systems confirm it and fill in its technical

@@ -1,7 +1,9 @@
 import { organizations } from '@platform/db';
-import { boolean, customType, index, integer, jsonb, pgTable, real, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { boolean, customType, date, index, integer, jsonb, pgTable, real, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type { Bucket, Status } from './lifecycle.js';
-import type { NoteStatus, SnapshotInfo, SourceKey, SourceRecord } from './model.js';
+import type { MatrixKey, NoteStatus, SnapshotInfo, SourceKey, SourceRecord } from './model.js';
+import type { Category, Change, DeviceInput, DeviceState } from './register.js';
 
 /** One upload of one system's export. The newest of each source is what the inventory uses. */
 export const snapshots = pgTable('inventory_snapshots', {
@@ -189,3 +191,58 @@ export const coverageNotes = pgTable('inventory_coverage_notes', {
   updatedBy: text('updated_by').notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 }, (table) => [uniqueIndex('inventory_coverage_notes_key').on(table.orgId, table.key)]);
+
+/** A device registered here. It is never deleted: one that leaves the company changes its state. */
+export const devices = pgTable('inventory_devices', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  /** The normalized name: what the systems, the findings and the notes know it by. */
+  key: text('key').notNull(),
+  name: text('name').notNull(),
+  kind: text('kind').$type<MatrixKey>().notNull(),
+  tag: text('tag').notNull(),
+  serial: text('serial').notNull(),
+  maker: text('maker').notNull(),
+  model: text('model').notNull(),
+  state: text('state').$type<DeviceState>().notNull(),
+  place: text('place').notNull(),
+  owner: text('owner').notNull(),
+  category: text('category').$type<Category>().notNull(),
+  boughtOn: date('bought_on'),
+  warrantyYears: integer('warranty_years'),
+  noticeDays: integer('notice_days').$type<DeviceInput['noticeDays']>(),
+  ips: jsonb('ips').$type<string[]>().notNull(),
+  note: text('note').notNull(),
+  /** Goes up with each save, so one made over someone else's change is refused. */
+  version: integer('version').notNull().default(1),
+  createdBy: text('created_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  updatedBy: text('updated_by').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex('inventory_devices_key').on(table.orgId, table.key),
+  uniqueIndex('inventory_devices_tag').on(table.orgId, sql`lower(${table.tag})`).where(sql`${table.tag} <> ''`),
+]);
+
+/** Every change to a registered device. Only added to: nothing edits or deletes a row. */
+export const deviceEvents = pgTable('inventory_device_events', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  deviceId: uuid('device_id').notNull().references(() => devices.id, { onDelete: 'cascade' }),
+  at: timestamp('at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  actor: text('actor').notNull(),
+  action: text('action').$type<'created' | 'edited'>().notNull(),
+  changes: jsonb('changes').$type<Change[]>().notNull(),
+  requestId: text('request_id').notNull(),
+}, (table) => [index('inventory_device_events_device').on(table.deviceId, table.at)]);
+
+/** What proves something about a device, as a link to where it is kept. Today, that it was sent for disposal. */
+export const devicePapers = pgTable('inventory_papers', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  deviceId: uuid('device_id').notNull().references(() => devices.id, { onDelete: 'cascade' }),
+  kind: text('kind').$type<'disposal'>().notNull(),
+  url: text('url').notNull(),
+  createdBy: text('created_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+}, (table) => [index('inventory_papers_device').on(table.deviceId, table.kind)]);

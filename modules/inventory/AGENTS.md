@@ -9,6 +9,13 @@ API (and Greenbone reports over GMP, see `connectors/greenbone.ts`: only `authen
 
 - Permissions: `inventory.notes.write` (admin, operator), `inventory.notes.approve` (admin), `inventory.read` (admin, operator), `inventory.upload` (admin, operator), `inventory.manage` (admin);
   `inventory.vulns.read|upload|work` (admin, operator) and `inventory.vulns.approve` (admin).
+- Devices registered here (ADR 0020, plan and state of each part in `README.md`): `register.ts` and `warranty.ts` hold the pure rules, `devices-api.ts` the
+  routes (`inventory.devices.write`: admin, operator), `register-store.ts` what follows a device when it is renamed or the register is turned on.
+  Setting `inventory.origin`: `systems` (default: everything as below) or `register`. Read the devices only through `loadInventory` and the functions
+  on top of it in `store.ts`: they know which of the two is in use. With `register`, Location Logic is left out before `consolidate`, a registered
+  device is listed whoever reports it, one out of service is not, and what only the systems know is `unregistered`.
+- Every write to a device goes through `locked` and `save` (version, disposal document, history, audit) in one transaction. `inventory_device_events` is
+  only inserted; a device is never deleted.
 - An upload (`POST snapshots?source=`) is parsed by `readers.ts` and
   `records.ts` and stored whole as a row of `inventory_snapshots`; the newest of each source is the one in
   use. Reading (`assets`) joins them on the fly in `consolidate.ts`: a GET never writes.
