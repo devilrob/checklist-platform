@@ -1,3 +1,4 @@
+import { en as registerEn, es as registerEs } from './register-texts.js';
 import { en as templatesEn, es as templatesEs } from './template-texts.js';
 import { en as vulnerabilitiesEn, es as vulnerabilitiesEs } from './vuln-texts.js';
 
@@ -40,7 +41,7 @@ const en = { unsaved: 'There are changes to save.', noChanges: 'Nothing to save.
   },
   patterns: 'Host name patterns', patternsHelp: 'Used only when neither the type nor the OS says what a device is. One regular expression per line, matched against the upper-case name.',
   patternKinds: { laptop: 'Laptops', workstation: 'Workstations', server: 'Servers', pos: 'Points of sale' },
-  save: 'Save', saved: 'Saved.', vulns: vulnerabilitiesEn, templates: templatesEn,
+  save: 'Save', saved: 'Saved.', vulns: vulnerabilitiesEn, templates: templatesEn, register: registerEn,
   connector: { states: { on: 'On', off: 'Off', failed: 'The last read failed' }, optional: 'More options (they work as they are)',
     pick: 'Press a system to set it up. What is on is read by itself every day at 6:00.',
     title: 'Read {{name}} automatically', enabled: 'Read {{name}} automatically', save: 'Save {{name}}', run: 'Read {{name}} now',
@@ -157,8 +158,9 @@ const en = { unsaved: 'There are changes to save.', noChanges: 'Nothing to save.
     thresholds: { intune: 'Intune coverage target (%)', mdr: 'MDR coverage target (%)', ipReadiness: 'Address coverage target (%)' },
   },
   errors: {
-    changed_since: 'Someone saved a change meanwhile. Open it again to see it.', template_name_in_use: 'There is already a template with that name.', field_name_in_use: 'There is already data with that name.', template_in_use: 'Devices use it: archive it instead.', field_in_use: 'A template uses it.',
+    changed_since: 'Someone saved a change meanwhile. Open it again to see it.', template_name_in_use: 'There is already a template with that name.', field_name_in_use: 'There is already data with that name.', template_in_use: 'Devices use it: archive it instead.', field_in_use: 'A template or a device uses it.',
     template_field_unknown: 'Some of the data no longer exists. Open the template again.', template_field_repeated: 'The same data appears twice.', template_field_required: 'Data that every device has, or that a standard asks for, is missing.', template_source_invalid: 'A system cannot give that data, or the template does not ask for that system.', template_nothing_pending: 'There is no change waiting any more.',
+    name_in_use: 'A device with that name is already registered.', tag_in_use: 'Another device has that Tag Ref.', bought_in_future: 'The purchase date is in the future.', value_invalid: 'Some of the data is not of its type, or its template does not ask for it.', people_hidden: 'Your role does not see people or personal data, so it cannot write them.', person_unknown: 'That person is no longer kept.', person_ambiguous: 'More than one person has that name. Choose the one with the right email.', disposal_document_required: 'The address of the disposal document is missing.',
     template_invalid: 'That template cannot be used: it is archived or no longer exists.',
     failed: 'Something went wrong. Try again.', unknown_source: 'That system is not known.', file_required: 'Choose a file.', file_too_large: 'The file is too large (20 MB at most).',
     unreadable: 'The file could not be read. Use CSV or .xlsx (older .xls files are not supported).', encoding: 'The file text encoding is not supported. Save it as CSV UTF-8.',
@@ -206,7 +208,7 @@ const es: typeof en = { unsaved: 'Hay cambios por guardar.', noChanges: 'No hay 
   },
   patterns: 'Patrones de nombre', patternsHelp: 'Se usan solo cuando ni el tipo ni el SO dicen qué es un equipo. Una expresión regular por línea, sobre el nombre en mayúsculas.',
   patternKinds: { laptop: 'Laptops', workstation: 'Computadoras de mesa', server: 'Servidores', pos: 'Puntos de venta' },
-  save: 'Guardar', saved: 'Guardado.', vulns: vulnerabilitiesEs, templates: templatesEs,
+  save: 'Guardar', saved: 'Guardado.', vulns: vulnerabilitiesEs, templates: templatesEs, register: registerEs,
   connector: { states: { on: 'Encendido', off: 'Apagado', failed: 'Falló la última lectura' }, optional: 'Más opciones (sirven como están)',
     pick: 'Pulsa un sistema para configurarlo. Lo encendido se lee solo cada día a las 6:00.',
     title: 'Leer {{name}} automáticamente', enabled: 'Leer {{name}} automáticamente', save: 'Guardar {{name}}', run: 'Leer {{name}} ahora',
@@ -323,8 +325,9 @@ const es: typeof en = { unsaved: 'Hay cambios por guardar.', noChanges: 'No hay 
     thresholds: { intune: 'Meta de cobertura Intune (%)', mdr: 'Meta de cobertura MDR (%)', ipReadiness: 'Meta de direcciones (%)' },
   },
   errors: {
-    changed_since: 'Alguien guardó un cambio mientras tanto. Ábrela otra vez para verlo.', template_name_in_use: 'Ya hay una plantilla con ese nombre.', field_name_in_use: 'Ya hay un dato con ese nombre.', template_in_use: 'Hay equipos que la usan: archívala.', field_in_use: 'Una plantilla lo usa.',
+    changed_since: 'Alguien guardó un cambio mientras tanto. Ábrela otra vez para verlo.', template_name_in_use: 'Ya hay una plantilla con ese nombre.', field_name_in_use: 'Ya hay un dato con ese nombre.', template_in_use: 'Hay equipos que la usan: archívala.', field_in_use: 'Lo usa una plantilla o un equipo.',
     template_field_unknown: 'Alguno de los datos ya no existe. Abre la plantilla otra vez.', template_field_repeated: 'El mismo dato aparece dos veces.', template_field_required: 'Falta un dato que lleva todo equipo o que pide una norma.', template_source_invalid: 'Un sistema no puede dar ese dato, o la plantilla no pide ese sistema.', template_nothing_pending: 'Ya no hay ningún cambio esperando.',
+    name_in_use: 'Ya hay un equipo registrado con ese nombre.', tag_in_use: 'Otro equipo tiene ese Tag Ref.', bought_in_future: 'La fecha de compra está en el futuro.', value_invalid: 'Algún dato no es de su tipo, o su plantilla no lo pide.', people_hidden: 'Tu rol no ve personas ni datos personales, así que no puede escribirlos.', person_unknown: 'Esa persona ya no se guarda.', person_ambiguous: 'Hay más de una persona con ese nombre. Elige la del correo correcto.', disposal_document_required: 'Falta la dirección del documento de disposal.',
     template_invalid: 'Esa plantilla no se puede usar: está archivada o ya no existe.',
     failed: 'Algo salió mal. Inténtalo otra vez.', unknown_source: 'Ese sistema no existe.', file_required: 'Elige un archivo.', file_too_large: 'El archivo es demasiado grande (20 MB como máximo).',
     unreadable: 'No se pudo leer el archivo. Usa CSV o .xlsx (los .xls antiguos no se admiten).', encoding: 'La codificación del texto no se admite. Guárdalo como CSV UTF-8.',

@@ -3,7 +3,8 @@ import { sql } from 'drizzle-orm';
 import { boolean, customType, date, index, integer, jsonb, pgTable, real, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type { Bucket, Status } from './lifecycle.js';
 import type { NoteStatus, SnapshotInfo, SourceKey, SourceRecord } from './model.js';
-import type { Category, Change, DeviceInput, DeviceState } from './register.js';
+import type { ListName } from './known.js';
+import type { Category, Change, DeviceAction, DeviceInput, DeviceState } from './register.js';
 import type { Definition, FieldInput } from './templates.js';
 
 /** One upload of one system's export. The newest of each source is what the inventory uses. */
@@ -228,6 +229,24 @@ export const deviceFields = pgTable('inventory_fields', {
   createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 }, (table) => [uniqueIndex('inventory_fields_name').on(table.orgId, sql`lower(${table.name})`)]);
 
+/** Who may have a device. The history of one names its person by id, so that a person can be erased without breaking it. */
+export const people = pgTable('inventory_people', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  email: text('email').notNull(),
+  createdBy: text('created_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+}, (table) => [uniqueIndex('inventory_people_who').on(table.orgId, sql`lower(${table.name})`, sql`lower(${table.email})`)]);
+
+/** Places, makers, models… already written once, offered to whoever writes the next. */
+export const listValues = pgTable('inventory_values', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  list: text('list').$type<ListName>().notNull(),
+  value: text('value').notNull(),
+}, (table) => [uniqueIndex('inventory_values_value').on(table.orgId, table.list, sql`lower(${table.value})`)]);
+
 /** A device registered here. It is never deleted: one that leaves the company changes its state. */
 export const devices = pgTable('inventory_devices', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -244,6 +263,9 @@ export const devices = pgTable('inventory_devices', {
   place: text('place').notNull(),
   owner: text('owner').notNull(),
   category: text('category').$type<Category>().notNull(),
+  personId: uuid('person_id').references(() => people.id, { onDelete: 'set null' }),
+  /** The rest of its data, by name of the datum or id of the company's own. */
+  values: jsonb('values').$type<Record<string, string>>().notNull().default({}),
   boughtOn: date('bought_on'),
   warrantyYears: integer('warranty_years'),
   noticeDays: integer('notice_days').$type<DeviceInput['noticeDays']>(),
@@ -268,10 +290,10 @@ export const deviceEvents = pgTable('inventory_device_events', {
   deviceId: uuid('device_id').notNull().references(() => devices.id, { onDelete: 'cascade' }),
   at: timestamp('at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
   actor: text('actor').notNull(),
-  action: text('action').$type<'created' | 'edited'>().notNull(),
+  action: text('action').$type<DeviceAction>().notNull(),
   changes: jsonb('changes').$type<Change[]>().notNull(),
   requestId: text('request_id').notNull(),
-}, (table) => [index('inventory_device_events_device').on(table.deviceId, table.at)]);
+}, (table) => [index('inventory_device_events_device').on(table.deviceId, table.at), index('inventory_device_events_request').on(table.orgId, table.requestId)]);
 
 /** What proves something about a device, as a link to where it is kept. Today, that it was sent for disposal. */
 export const devicePapers = pgTable('inventory_papers', {

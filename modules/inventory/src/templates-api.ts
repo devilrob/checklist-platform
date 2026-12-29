@@ -2,7 +2,7 @@ import { BadRequestException, Body, ConflictException, Controller, Delete, Forbi
 import { audit } from '@platform/core';
 import { type CurrentSession, DB, Permission, RequestId, RequiresModule, Session, Validate } from '@platform/core/nest';
 import type { Db } from '@platform/db';
-import { and, asc, count, eq, ne, sql } from 'drizzle-orm';
+import { and, count, eq, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { manifest } from './manifest.js';
 import { deviceFields, devices, templates } from './schema.js';
@@ -33,8 +33,8 @@ export class TemplatesController {
   async list(@Session() session: CurrentSession): Promise<TemplatesAnswer> {
     const { orgId } = session;
     const [rows, own, used] = await Promise.all([
-      this.db.select().from(templates).where(eq(templates.orgId, orgId)).orderBy(asc(templates.name)),
-      this.db.select().from(deviceFields).where(eq(deviceFields.orgId, orgId)).orderBy(asc(deviceFields.name)),
+      this.db.select().from(templates).where(eq(templates.orgId, orgId)).orderBy(sql`lower(${templates.name})`),
+      this.db.select().from(deviceFields).where(eq(deviceFields.orgId, orgId)).orderBy(sql`lower(${deviceFields.name})`),
       this.db.select({ id: devices.templateId, count: count() }).from(devices).where(eq(devices.orgId, orgId)).groupBy(devices.templateId),
     ]);
     const inUse = new Map(used.map((row) => [row.id, row.count]));
@@ -157,7 +157,7 @@ export class TemplatesController {
     });
   }
 
-  /** Only one no template carries, or waits to carry. */
+  /** Only one no template carries, or waits to carry, and no device has written. */
   @Delete('fields/:id')
   @HttpCode(200)
   @Permission('inventory.templates.manage')
@@ -168,6 +168,8 @@ export class TemplatesController {
       if (!row) throw notFound();
       const rows = await tx.select().from(templates).where(eq(templates.orgId, orgId));
       if (rows.some((entry) => [...entry.fields, ...(entry.pending?.definition.fields ?? [])].some((carried) => carried.field === id))) throw new ConflictException({ error: 'field_in_use' });
+      const [written] = await tx.select({ id: devices.id }).from(devices).where(and(eq(devices.orgId, orgId), sql`${devices.values} ? ${id}`)).limit(1);
+      if (written) throw new ConflictException({ error: 'field_in_use' });
       await tx.delete(deviceFields).where(and(eq(deviceFields.id, id), eq(deviceFields.orgId, orgId)));
       await audit(tx, { orgId, actor: email, action: 'inventory.field.deleted', target: id, detail: { name: row.name }, requestId });
     });

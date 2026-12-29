@@ -45,7 +45,7 @@ of them: say first what is asked of the person, show a list, open one item besid
 ## Plan: devices registered here
 
 Written before any code, on 2026-12-29. The owner approved the prototype after nine rounds (the drawings are private to the
-owner; what matters of them is written below). Decision: [ADR 0020](../../docs/adr/0020-inventory-register.md). Status: **parts 1 (the register, without screens) and 2 (templates) built; the rest planned**.
+owner; what matters of them is written below). Decision: [ADR 0020](../../docs/adr/0020-inventory-register.md). Status: **parts 1 (the register), 2 (templates) and 3 (add, edit, device panel, people) built; the rest planned**.
 
 What was asked: create devices in the module itself, for any company, with little to fill in; bring many at once from Excel;
 know what is under warranty; and leave the proof an auditor asks for.
@@ -99,7 +99,7 @@ Every table has `org_id`; every unique index starts with it.
 | `inventory_devices` | key, name, template, Tag Ref, serial, state, place, person, area in charge, category, purchase date, warranty years and end, days of notice, other values, addresses, note, version, who and when | Unique: key; Tag Ref when there is one. `key` is `normalizeName(name)`, the one findings and notes use already. `version` refuses a save over someone else's change |
 | `inventory_templates` | name, icon, systems, the ones asked for with Linux, ESXi or an appliance, whether either MDR is enough, whether nothing is asked until a system reports the device, data and who gives each, extras, standards, row of the matrix it counts as, counted in the report and the scan coverage, pending change, version | Never deleted while a device uses it: archived. Unique: name, without regard to case |
 | `inventory_fields` | the company's own data: text, number, date or options; personal or not | |
-| `inventory_values` | places, makers, models, areas, suppliers, uses | Unique without regard to case. A place may carry `site_id` |
+| `inventory_values` | places, makers, models, areas, suppliers, uses | Unique without regard to case; the first way it was written stays |
 | `inventory_people` | name, email | The history keeps the id, not the name, so a person can be erased without breaking it |
 | `inventory_links` | part, device | Unique by part |
 | `inventory_files`, `inventory_papers` | content with its hash; document, credential or disposal of a device, as file or link | Same shape as `kb_files`, checked with `refusal()` |
@@ -183,6 +183,14 @@ Not tried against anything real: no company's saved matrix was read, only genera
 **3. Add, edit and the device panel.** The form, pasted names, values created by writing, people, change of state for many with Undo, notes.
 *Tests:* e2e in English and Spanish, with keyboard and at phone width; duplicates of name and Tag Ref; a person is never shown without the permission;
 Undo restores only what that action changed, and is refused if someone edited since.
+
+Built as: `known.ts` (pure: what the systems give, types, merging, what is pasted), `devices-api.ts` (`/devices/look`, `/devices/undo`, `/lists`),
+`web/register.tsx` (list and panel) and `web/register-form.tsx` (the one form that adds and edits). A save sends only the own values that changed, so
+nobody erases what they were not shown. Spare or out of service frees the person, and the screen says so before saving. Undo works for whoever made the
+change, by its request, while every device keeps the version it left; the document of a disposal stays on record after an Undo.
+Once the list comes from the register, `/assets` and its file leave out who has each device for whoever lacks `inventory.people.read`; before, they answer as always.
+Left for later, on purpose: the screen to erase a person (part 6). A place has no `site_id` and values have no screen to rename them: nothing needs them yet.
+Not tried against anything real.
 
 **4. Connections, documents and credentials.** Links seen from both ends, files (25 MB, the platform's limit) with a quota per company, links.
 *Tests:* a monitor moves and never stays on two; a file whose content is not its extension is refused; downloads are attachments; a file of

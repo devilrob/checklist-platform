@@ -937,6 +937,116 @@ test('the templates that say what each kind of device must be in', async ({ page
   expect(errors).toEqual([]);
 });
 
+test('devices registered here: added, given to someone, changed and taken back', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await signIn(page);
+  await page.goto('/inventory');
+  await page.getByRole('link', { name: 'Registered devices' }).click();
+  await expect(page.getByText('No device is registered yet.')).toBeVisible();
+  await page.getByRole('button', { name: 'Add devices' }).click();
+
+  // The usual kinds first, and the rest one press away.
+  await expect(page.getByRole('button', { name: 'Laptop', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: /more kinds$/ }).click();
+  await page.getByLabel('Find a kind').fill('telev');
+  await page.getByRole('button', { name: 'Television' }).click();
+  await page.getByRole('button', { name: 'Laptop', exact: true }).click();
+
+  // Pasted from a sheet: one row for each, without the repeated one.
+  await page.getByLabel('Device names').focus();
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.setData('text', 'LPT-1\tREG-2\nREG-3\nreg-2');
+    document.activeElement!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  const row = (name: string) => page.getByRole('region', { name, exact: true });
+  await expect(row('LPT-1')).toBeVisible();
+  await expect(row('REG-3')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Add 3 devices$/ })).toBeDisabled();
+  // What is written in the first one serves for the ones below, until they say something else.
+  await row('LPT-1').getByLabel('Location').fill('Main office');
+  await expect(row('LPT-1').getByText('"Main office" is new: it will be created.')).toBeVisible();
+  await expect(row('REG-3').getByLabel('Location')).toHaveValue('Main office');
+  await row('REG-3').getByLabel('Location').fill('Store');
+  await row('LPT-1').getByLabel('Tag Ref').fill('TR-009');
+  await page.getByRole('button', { name: 'Continue the Tag Ref numbering' }).click();
+  await expect(row('REG-3').getByLabel('Tag Ref')).toHaveValue('TR-011');
+  await row('LPT-1').getByLabel('Person').fill('Ana Lopez <ana@example.com>');
+  await page.getByLabel('Area in charge').fill('Support');
+  await expect(page.getByText('Missing: Compliance category.')).toBeVisible();
+  await page.getByLabel('Compliance category').selectOption('2');
+  await page.getByLabel('Purchase date').fill('2026-01-31');
+  await page.getByLabel('Warranty', { exact: true }).selectOption('3');
+  await expect(page.getByText('It ends on Jan 31, 2029.')).toBeVisible();
+  await page.getByRole('button', { name: /^Add 3 devices$/ }).click();
+  await expect(page.getByText('3 devices added.')).toBeVisible();
+  await expect(page.getByRole('row', { name: /LPT-1.*Ana Lopez.*Main office.*In use/ })).toBeVisible();
+
+  // The same name again is said while it is being written, not after.
+  await page.getByRole('button', { name: 'Add devices' }).click();
+  await page.getByLabel('Device names').fill('reg-2');
+  await page.keyboard.press('Enter');
+  await expect(row('reg-2').getByText('It is already registered.')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to the list' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Leave' }).click();
+
+  // Many at once: what it brings is said before, and it can be taken back.
+  await page.getByLabel('Select LPT-1').check();
+  await page.getByLabel('Select REG-3').check();
+  const change = page.getByRole('region', { name: 'Change state or location' });
+  await change.getByLabel('State').selectOption('disposal');
+  await expect(change.getByText('nobody will have it assigned')).toBeVisible();
+  await expect(change.getByRole('button', { name: 'Save the change' })).toBeDisabled();
+  await change.getByLabel('State').selectOption('spare');
+  await change.getByRole('button', { name: 'Save the change' }).click();
+  await expect(page.getByText('2 devices changed.')).toBeVisible();
+  await expect(page.getByRole('row', { name: /LPT-1.*—.*Spare/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByRole('row', { name: /LPT-1.*Ana Lopez.*In use/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+
+  // Its panel, by keyboard, and the same form to edit it.
+  await page.getByRole('button', { name: 'LPT-1' }).focus();
+  await page.keyboard.press('Enter');
+  const panel = page.getByRole('complementary').filter({ has: page.getByRole('heading', { name: 'LPT-1' }) });
+  await expect(panel.getByText('Ana Lopez').first()).toBeVisible();
+  await panel.getByText('History').click();
+  await expect(panel.getByText(/^Change undone/)).toBeVisible();
+  await panel.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  await page.getByLabel('Device', { exact: true }).fill('LPT-1B');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('complementary').getByRole('heading', { name: 'LPT-1B' })).toBeVisible();
+
+  // On a phone and in Spanish, nothing is wider than the screen.
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByText('Admin', { exact: false }).first().click();
+  await page.getByRole('button', { name: 'Español' }).click();
+  await page.goto('/inventory/register');
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  await expect(page.getByRole('button', { name: 'Añadir equipos' })).toBeVisible();
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  await page.getByRole('button', { name: 'Añadir equipos' }).click();
+  await page.getByLabel('Nombres de los equipos').fill('REG-4');
+  await page.keyboard.press('Enter');
+  await page.getByLabel('Área responsable').fill('support');
+  await page.getByLabel('Categoría de cumplimiento').selectOption('2');
+  await expect(page.getByText('Falta en REG-4: Ubicación.')).toBeVisible();
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  await page.getByLabel('Ubicación').fill('main office');
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  await page.getByRole('button', { name: 'Añadir 1 equipo' }).click();
+  await expect(page.getByRole('complementary').getByRole('heading', { name: 'REG-4' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Menú' }).click();
+  await page.getByText('Admin', { exact: false }).first().click();
+  await page.getByRole('button', { name: 'English' }).click();
+  expect(errors).toEqual([]);
+});
+
 test('vulnerabilities follow a finding from a report to an owner and show coverage', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));

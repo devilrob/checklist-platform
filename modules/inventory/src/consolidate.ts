@@ -20,7 +20,7 @@ const NAME_ORDER: SourceKey[] = ['ad', 'manageEngine', 'sophos', 'locationLogic'
 const OS_ORDER: SourceKey[] = ['manageEngine', 'sophos', 'ad', 'locationLogic', 'intune', 'defender'];
 const DAY = 86_400_000;
 
-function chooseOs(records: Partial<Record<SourceKey, SourceRecord>>): Pick<Asset, 'os' | 'osSource' | 'osConflict'> {
+export function chooseOs(records: Partial<Record<SourceKey, SourceRecord>>): Pick<Asset, 'os' | 'osSource' | 'osConflict'> {
   const options = OS_ORDER.flatMap((source) => {
     const os = records[source]?.os;
     return os ? [{ source, os }] : [];
@@ -124,7 +124,7 @@ export function consolidate(systems: SourceInput[], settings: Settings, now = Da
       assetClass: kind.assetClass, subClass: kind.subClass, matrixKey: kind.matrixKey, isServer: kind.isServer, evidence: kind.evidence, confidence: kind.confidence,
       expected, missing, staleIn,
       // The directory's column is the description of the account, which is not always a person: the register does not repeat it.
-      user: first('user', register ? NAME_ORDER.filter((source) => source !== 'ad') : NAME_ORDER), model: own?.model || first('model'), serial: own?.serial || first('serial'),
+      user: own?.person || first('user', register ? NAME_ORDER.filter((source) => source !== 'ad') : NAME_ORDER), model: own?.model || first('model'), serial: own?.serial || first('serial'),
       network: networkOnly.has(key) || Boolean(own && !sources.length && !expected.length && !isComputer(own.rules.kind)), counted: own?.rules.inReport ?? true,
       ips: [...new Set([...Object.values(records).flatMap((record) => record?.ips ?? []), ...(own?.ips ?? [])])],
       deviceId: own?.id ?? null, unregistered: Boolean(register && !own),

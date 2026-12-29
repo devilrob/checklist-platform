@@ -200,7 +200,12 @@ class InventoryController {
   }
 
   private async assets(session: CurrentSession): Promise<{ assets: Asset[]; empty: SourceKey[]; records: { source: SourceKey; records: SourceRecord[] }[] }> {
-    const { assets, records, register } = await loadInventory(this.db, session.orgId);
+    const loaded = await loadInventory(this.db, session.orgId);
+    const { register } = loaded;
+    // Once the list is made here, who has each device is for who may see people; before, it answers as it always did.
+    const hide = register !== null && !session.permissions.includes('inventory.people.read');
+    const assets = hide ? loaded.assets.map((asset) => ({ ...asset, user: '' })) : loaded.assets;
+    const records = hide ? loaded.records.map((entry) => ({ ...entry, records: entry.records.map((record) => ({ ...record, user: '' })) })) : loaded.records;
     const present = new Set(records.map((entry) => entry.source));
     return { assets, empty: SOURCES.filter((source) => !present.has(source) && !(register && source === 'locationLogic')), records };
   }

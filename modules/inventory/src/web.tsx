@@ -1,6 +1,7 @@
 import { InventoryPage } from './web/inventory.js';
 import { VulnerabilitiesPage } from './web/vulnerabilities.js';
 import { NotesPage } from './web/notes.js';
+import { RegisterPage } from './web/register.js';
 import { ReportsPage } from './web/reports.js';
 import { SettingsPage } from './web/settings.js';
 import { SourcesPage } from './web/sources.js';
@@ -21,6 +22,7 @@ type Me = { email: string; permissions: string[] };
 
 export const pages = [
   { path: '/inventory', render: (me: Me) => <InventoryPage permissions={me.permissions} /> },
+  { path: '/inventory/register', render: (me: Me) => <RegisterPage permissions={me.permissions} /> },
   { path: '/inventory/notes', render: (me: Me) => <NotesPage permissions={me.permissions} /> },
   { path: '/inventory/vulnerabilities', needs: 'inventory.vulns.read', render: (me: Me) => <VulnerabilitiesPage permissions={me.permissions} /> },
   { path: '/inventory/reports', needs: 'inventory.vulns.read', render: (me: Me) => <ReportsPage permissions={me.permissions} /> },

@@ -76,7 +76,7 @@ export async function startPlatform(options: Parameters<typeof createApp>[1] = {
   }
 
   /** A signed-in account of the given role, past its first password change. */
-  async function account(admin: ReturnType<typeof client>, role: 'operator' | 'viewer', email: string) {
+  async function account(admin: ReturnType<typeof client>, role: 'admin' | 'operator' | 'viewer', email: string) {
     await admin.call('POST', '/api/users', { email, displayName: role, role, password: PASSWORD });
     const person = client();
     await person.signIn(email);

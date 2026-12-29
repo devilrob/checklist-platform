@@ -57,6 +57,7 @@ export function Tabs({ permissions, current }: { permissions: string[]; current:
   const { t } = useTranslation();
   const tabs = [
     { to: '/inventory', label: t('inventory.devices') },
+    { to: '/inventory/register', label: t('inventory.register.title') },
     { to: '/inventory/notes', label: t('inventory.notes.title') },
     permissions.includes('inventory.vulns.read') && { to: '/inventory/vulnerabilities', label: t('inventory.vulns.title') },
     permissions.includes('inventory.vulns.read') && { to: '/inventory/reports', label: t('inventory.runs.title') },

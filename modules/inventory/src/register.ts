@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import type { AssetClass, MatrixKey, SourceKey } from './model.js';
+import type { AssetClass, ExpectedColumn, MatrixKey, SourceKey } from './model.js';
 import { isIPv4, normalizeName } from './normalize.js';
+import type { Given, ListName } from './known.js';
 import type { Rules } from './templates.js';
 import type { WarrantyState } from './warranty.js';
 
@@ -17,6 +18,8 @@ export const OUT_OF_SERVICE = ['retired', 'donated', 'liquidated', 'disposal', '
 export const STATES = [...IN_SERVICE, ...OUT_OF_SERVICE] as const;
 export type DeviceState = (typeof STATES)[number];
 export const isOut = (state: DeviceState): boolean => (OUT_OF_SERVICE as readonly string[]).includes(state);
+/** Nobody has a device in one of these. */
+export const freesPerson = (state: DeviceState): boolean => state === 'spare' || isOut(state);
 
 /** How much the company would lose with it; also its classification for ISO 27001. */
 export const CATEGORIES = ['1', '2', '3', 'none'] as const;
@@ -58,9 +61,16 @@ export const deviceSchema = z.object({
   noticeDays: z.union([z.literal(30), z.literal(60), z.literal(90)]).nullable().default(null),
   ips: z.array(z.string().trim().refine(isIPv4, 'invalid_address')).max(50).transform((list) => [...new Set(list)]).default([]),
   note: text(5000),
+  /** One already known, or a new one by writing it. Not sent: it stays as it was. */
+  person: z.union([z.object({ id: z.uuid() }), z.object({ name: z.string().trim().min(1).max(200), email: z.union([z.literal(''), z.email().max(200)]).default('') })]).nullable().optional(),
+  /** What is sent is written and an empty one is taken away; the rest stays as it was. */
+  values: z.record(z.string().max(100), z.string().trim().max(2000)).default({}),
 }).refine((device) => device.boughtOn || !device.warrantyYears, { path: ['boughtOn'], message: 'purchase_date_required' })
   .refine((device) => device.warrantyYears || !device.noticeDays, { path: ['warrantyYears'], message: 'warranty_required' });
 export type DeviceInput = z.infer<typeof deviceSchema>;
+/** A device as it is kept: its person by id. */
+export type Kept = Omit<DeviceInput, 'person'> & { person: string | null };
+export interface Person { id: string; name: string; email: string }
 
 /** An address a person can open. One that carries a user or a password is refused: it would be kept and shown to everyone. */
 export const linkSchema = z.string().trim().max(2000).refine((value) => {
@@ -69,13 +79,29 @@ export const linkSchema = z.string().trim().max(2000).refine((value) => {
   return (url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password;
 }, 'invalid_link');
 
-export const FIELDS = ['name', 'template', 'tag', 'serial', 'maker', 'model', 'state', 'place', 'owner', 'category', 'boughtOn', 'warrantyYears', 'noticeDays', 'ips', 'note'] as const satisfies readonly (keyof DeviceInput)[];
+export const FIELDS = ['name', 'template', 'tag', 'serial', 'maker', 'model', 'state', 'place', 'owner', 'category', 'boughtOn', 'warrantyYears', 'noticeDays', 'ips', 'note', 'person'] as const satisfies readonly (keyof Kept)[];
 export type DeviceField = (typeof FIELDS)[number];
-export interface Change { field: DeviceField | 'disposalLink'; from: unknown; to: unknown }
+export type DeviceAction = 'created' | 'edited' | 'undone';
+/** `hidden`: personal data that whoever asks may not see. */
+export interface Change { field: DeviceField | 'disposalLink' | `values.${string}`; from: unknown; to: unknown; hidden?: true }
 
 /** What a save really changes, field by field, for the history. */
-export const changesOf = (before: DeviceInput, after: DeviceInput): Change[] =>
-  FIELDS.filter((field) => JSON.stringify(before[field]) !== JSON.stringify(after[field])).map((field) => ({ field, from: before[field], to: after[field] }));
+export const changesOf = (before: Kept, after: Kept): Change[] => [
+  ...FIELDS.filter((field) => JSON.stringify(before[field]) !== JSON.stringify(after[field])).map((field) => ({ field, from: before[field], to: after[field] })),
+  ...[...new Set([...Object.keys(before.values), ...Object.keys(after.values)])].filter((key) => before.values[key] !== after.values[key])
+    .map((key): Change => ({ field: `values.${key}`, from: before.values[key] ?? '', to: after.values[key] ?? '' })),
+];
+
+/** The device with those changes taken back, and nothing else touched. */
+export function undoing(now: Kept, changes: Change[]): Kept {
+  const back = { ...now, values: { ...now.values } };
+  for (const { field, from } of changes) {
+    if (field.startsWith('values.')) back.values[field.slice('values.'.length)] = String(from);
+    else if (field !== 'disposalLink') Object.assign(back, { [field]: from });
+  }
+  back.values = Object.fromEntries(Object.entries(back.values).filter(([, value]) => value !== ''));
+  return back;
+}
 
 /** A registered device as the consolidated list reads it. */
 export interface Registered {
@@ -87,9 +113,12 @@ export interface Registered {
   model: string;
   serial: string;
   ips: string[];
+  /** Who has it, for the lists made from the register. */
+  person: string;
 }
 
-export interface DeviceView extends DeviceInput {
+export interface DeviceView extends Omit<DeviceInput, 'person'> {
+  person: Person | null;
   id: string;
   key: string;
   out: boolean;
@@ -113,6 +142,19 @@ export interface DevicePage {
 
 export interface DeviceDetail {
   device: DeviceView;
+  /** What the systems of its template know of it. */
+  given: Given;
+  /** The systems it should be in and is not. */
+  missing: ExpectedColumn[];
   disposal: { url: string; by: string; at: string }[];
-  history: { at: string; by: string; action: 'created' | 'edited'; changes: Change[]; requestId: string }[];
+  history: { at: string; by: string; action: DeviceAction; changes: Change[]; requestId: string }[];
+  /** The people the history names, for who may see them. */
+  people: Person[];
 }
+
+/** What a save of several devices did, enough to take it back. */
+export interface Done { changed: number; undo: string; devices: { id: string; version: number }[] }
+
+/** What is known of a name before registering it. */
+export interface Look { name: string; taken: boolean; given: Given; missing: ExpectedColumn[]; seen: boolean }
+export interface Lists { lists: Record<ListName, string[]>; people: Person[] }

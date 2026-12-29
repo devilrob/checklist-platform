@@ -1,6 +1,6 @@
 import { readSetting } from '@platform/core';
 import { type Db, organizations } from '@platform/db';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { consolidate } from './consolidate.js';
 import { splitLocationLogic } from './location-logic.js';
 import { CONNECTOR_DEFAULTS, CONNECTOR_SCHEMAS, type ConnectorKey, type ConnectorSettings, type ConnectorStatus, settingKey, statusKey } from './connector-model.js';
@@ -8,7 +8,7 @@ import { type Asset, DEFAULT_SETTINGS, SETTINGS_KEY, type Settings, SOURCES, typ
 import type { SavedNote } from './notes.js';
 import type { NetworkLine } from './report.js';
 import { isNetworkKind, ORIGIN_KEY, type Origin, type Registered } from './register.js';
-import { devices, notes, snapshots, templates } from './schema.js';
+import { devices, notes, people, snapshots, templates } from './schema.js';
 
 /** The company's time zone: the month of a scan is read in it. */
 export async function zoneOf(db: Pick<Db, 'select'>, orgId: string): Promise<string> {
@@ -73,9 +73,9 @@ export const readOrigin = async (db: Pick<Db, 'select'>, orgId: string): Promise
 async function readRegister(db: Pick<Db, 'select'>, orgId: string): Promise<Registered[] | null> {
   if ((await readOrigin(db, orgId)) !== 'register') return null;
   return db.select({
-    id: devices.id, key: devices.key, name: devices.name, state: devices.state, model: devices.model, serial: devices.serial, ips: devices.ips,
+    id: devices.id, key: devices.key, name: devices.name, state: devices.state, model: devices.model, serial: devices.serial, ips: devices.ips, person: sql<string>`coalesce(${people.name}, '')`,
     rules: { kind: templates.kind, systems: templates.systems, otherSystems: templates.otherSystems, mdrEither: templates.mdrEither, whenKnown: templates.whenKnown, inReport: templates.inReport },
-  }).from(devices).innerJoin(templates, eq(templates.id, devices.templateId)).where(eq(devices.orgId, orgId));
+  }).from(devices).innerJoin(templates, eq(templates.id, devices.templateId)).leftJoin(people, eq(people.id, devices.personId)).where(eq(devices.orgId, orgId));
 }
 
 export interface Inventory {
