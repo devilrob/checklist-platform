@@ -1,4 +1,4 @@
-import { api, Badge, Card } from '@platform/ui';
+import { api, Badge, Boxes, Card } from '@platform/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ErrorNotice } from '../forms.js';
@@ -18,7 +18,7 @@ export function HealthCards() {
     <>
       <ErrorNotice error={tree.error} />
       {tree.data && (
-        <div className="grid items-start gap-4 lg:grid-cols-2">
+        <Boxes name="core.health" className="grid items-start gap-4 lg:grid-cols-2">
           {groups.map((group) => (
             <Card key={group.id} title={t(`health.group.${group.id}`)}>
               <ul className="divide-y divide-slate-200 text-sm dark:divide-slate-800">
@@ -31,7 +31,7 @@ export function HealthCards() {
               </ul>
             </Card>
           ))}
-        </div>
+        </Boxes>
       )}
     </>
   );

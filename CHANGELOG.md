@@ -3,6 +3,13 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.39
+
+- **Arrange the application to your taste.** The menu on the left folds to its icons, the edges between two areas are dragged to where you like, and Arrange changes the order of the boxes of a screen. It is kept for each person in their browser.
+- **One list in Devices.** A device registered here appears once, marked "Registered here", with what the systems say of it, and is no longer asked to be in Location Logic. It also counts in the notes and the monthly report, so it may ask for a note before the report can be downloaded.
+- **Data of ManageEngine and Intune.** What is missing is asked for every 15 minutes, no longer only the next morning, and the device says why when a system does not give it. Not yet tried against a real ManageEngine.
+- A device is asked for an address only when its template has one, and shows the picture of its template.
+
 ## 8.0.0-rc.38
 
 - **Home says when there is a new version**, with a button to see what it brings and install it.

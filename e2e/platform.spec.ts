@@ -1173,10 +1173,10 @@ test('devices brought from a sheet: corrected on the screen, imported, exported 
   // The list of the module starts to come from here, and goes back.
   await page.goto('/inventory/settings');
   await page.getByRole('button', { name: 'Source of the list' }).click();
-  await page.getByLabel(/From the devices registered here/).check();
+  await page.getByLabel(/Only from the devices registered here/).check();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
-  await page.getByLabel(/From the systems and Location Logic/).check();
+  await page.getByLabel(/From everywhere, together/).check();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
   expect(errors).toEqual([]);
@@ -1361,6 +1361,72 @@ test('the kinds beside the list say how many there are and narrow it, and what a
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 
+test('each person folds the menu, moves the edges and orders the boxes, and finds them so the next time', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/inventory/register');
+  const menu = page.getByRole('navigation').first();
+  const wide = (await menu.boundingBox())!.width;
+  await page.getByRole('button', { name: 'Show only the icons' }).click();
+  await page.reload();
+  expect((await menu.boundingBox())!.width).toBeLessThan(wide / 2);
+  // Folded, each entry is still found by its name.
+  await page.getByRole('link', { name: 'Accounts and roles', exact: true }).click();
+  await expect(page).toHaveURL(/accounts/);
+  await page.getByRole('button', { name: 'Show the whole menu' }).click();
+  expect((await menu.boundingBox())!.width).toBeCloseTo(wide, 0);
+
+  await page.goto('/inventory/register');
+  await page.getByRole('button', { name: 'SRV-DB', exact: true }).click();
+  const panel = page.getByRole('complementary', { name: 'Device detail' });
+  const before = (await panel.boundingBox())!.width;
+  const edge = page.getByRole('separator').last();
+  const at = (await edge.boundingBox())!;
+  // The page has scrolled to the device: the edge is taken where it is seen.
+  await page.mouse.move(at.x + at.width / 2, 400);
+  await page.mouse.down();
+  await page.mouse.move(at.x + at.width / 2 - 100, 400, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => (await panel.boundingBox())!.width - before).toBeGreaterThan(90);
+  await page.reload();
+  await page.getByRole('button', { name: 'SRV-DB', exact: true }).click();
+  await expect.poll(async () => (await panel.boundingBox())!.width - before).toBeGreaterThan(90);
+  // The arrows of the keyboard move it too, and a double click puts it back.
+  await edge.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await panel.boundingBox())!.width - before).toBeLessThan(90);
+  await edge.dblclick();
+  await expect.poll(async () => Math.abs((await panel.boundingBox())!.width - before)).toBeLessThan(2);
+
+  await page.goto('/configuration/status?tab=updates');
+  const boxes = page.locator('[data-box]');
+  await expect(boxes.nth(1)).toBeVisible();
+  const first = await boxes.first().getAttribute('data-box');
+  await page.getByRole('button', { name: 'Arrange' }).click();
+  await page.getByRole('button', { name: 'Move after 1' }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await page.reload();
+  await expect(boxes.nth(1)).toHaveAttribute('data-box', first!);
+  await page.getByRole('button', { name: 'Arrange' }).click();
+  await page.getByRole('button', { name: 'Drag the box 2' }).dragTo(boxes.first());
+  await expect(boxes.first()).toHaveAttribute('data-box', first!);
+  await page.getByRole('button', { name: 'Move after 1' }).click();
+  await page.getByRole('button', { name: 'As it was at first' }).click();
+  await expect(boxes.first()).toHaveAttribute('data-box', first!);
+});
+
+test('a device registered here is in Devices once, says so and opens its sheet', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/inventory');
+  await page.getByLabel('Search', { exact: true }).fill('SRV-DB');
+  const row = page.getByRole('row', { name: /SRV-DB/ });
+  await expect(row).toHaveCount(1);
+  await expect(row.getByText('Registered here')).toBeVisible();
+  await row.getByRole('button', { name: 'SRV-DB', exact: true }).click();
+  await page.getByRole('link', { name: 'Open its record' }).click();
+  await expect(page).toHaveURL(/inventory\/register\?device=/);
+  await expect(page.getByRole('complementary', { name: 'Device detail' }).getByRole('heading', { name: 'SRV-DB' })).toBeVisible();
+});
+
 test('vulnerabilities follow a finding from a report to an owner and show coverage', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -1417,7 +1483,8 @@ test('vulnerabilities follow a finding from a report to an owner and show covera
   await expect(page.getByText('Scanned, with findings').first()).toBeVisible();
   await page.getByRole('button', { name: 'How it is going' }).click();
   await expect(page.getByRole('img', { name: 'Open findings by severity after each scan' })).toBeVisible();
-  await expect(page.getByRole('link', { name: /Download Excel/ })).toBeVisible();
+  // The devices registered here owe their notes like the others, and the report waits for them.
+  await expect(page.getByText(/required notes are missing, so the report cannot be downloaded yet/)).toBeVisible();
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Vulnerabilities', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'What counts as a finding' })).toBeVisible();

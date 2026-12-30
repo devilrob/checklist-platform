@@ -148,7 +148,10 @@ switch below in `inventory.manage`.
 
 ### The switch
 
-The setting `inventory.origin` (apart from `inventory.settings`, which an earlier version would save without it): `systems` (today, and the default after updating) or `register`. Installing a version changes nothing by itself.
+The setting `inventory.origin` (apart from `inventory.settings`, which an earlier version would save without it): `systems` (the default) or `register`.
+With `systems`, the list joins what the systems and Location Logic know with what is registered here, each device once: a registered one answers to its
+template and is not asked to be in Location Logic, and one out of service is not listed. Asked for by the owner on 2026-12-30; before, what was registered
+did not count until the switch. With `register`, Location Logic is not read and what is not registered is marked.
 An administrator brings the devices, reviews them, and turns it on; turning it off goes back to today's list without losing what was
 registered. Nothing of Location Logic is removed until a later release, so an update can always be rolled back (AGENTS.md).
 

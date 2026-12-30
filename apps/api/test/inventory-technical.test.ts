@@ -1,6 +1,6 @@
 import { useConnections } from '@modules/inventory/connections';
 import { job } from '@modules/inventory/job';
-import { daily } from '@modules/inventory/tasks';
+import { daily, frequent } from '@modules/inventory/tasks';
 import { SecretStore } from '@platform/core';
 import { connect, organizations } from '@platform/db';
 import pg from 'pg';
@@ -169,8 +169,27 @@ describe('the technical data of the registered devices', () => {
     await job.run(context(), { technical: true }, 'test');
     expect((await admin.call('GET', `/api/inventory/devices/${other}`)).body.asking).toEqual([{ system: 'manageEngine', failed: true, reason: expect.stringContaining('secret is missing') }]);
     await admin.call('PUT', `${BASE}/secrets/password`, { value: TOKEN });
-    await job.run(context(), { technical: true }, 'test');
+    // By the clock it is left alone for an hour, and then asked about without anybody doing anything.
+    asked.length = 0;
+    await frequent.run(context());
+    expect(asked).toEqual([]);
+    await sql("update settings set value = jsonb_set(value, '{technicalAt}', to_jsonb('2020-01-01T00:00:00.000Z'::text)) where key like '%manageEngine%' and value ? 'technicalAt'");
+    await frequent.run(context());
+    expect(asked).toEqual(['9']);
     expect((await detail(other)).asking).toEqual([]);
+    // With nobody left to ask about, no system is called.
+    asked.length = 0;
+    await frequent.run(context());
+    expect(asked).toEqual([]);
+    // A list that never says the numbers is read again once, not every quarter hour, and the device says so.
+    const without = "update inventory_snapshots set records = (select jsonb_agg(record - 'ref') from jsonb_array_elements(records) record) where source = 'manageEngine'";
+    const extra = await (async () => { computers = [...computers, { resource_id: 10, resource_name: 'TEC-10' }]; await read(true); return add('TEC-10'); })();
+    await sql(without);
+    asked.length = 0;
+    await frequent.run(context());
+    expect(asked).toEqual([]);
+    expect((await admin.call('GET', `/api/inventory/devices/${extra}`)).body.asking).toEqual([{ system: 'manageEngine', failed: true, reason: 'no_number' }]);
+    await read(true);
     // What only the system says is found too.
     expect((await operator.call('GET', '/api/inventory/devices?q=sn-1&view=in')).body).toMatchObject({ byKind: { [laptop]: expect.any(Number) }, items: expect.arrayContaining([expect.objectContaining({ name: 'TEC-8', serial: '', about: { model: '', serial: 'SN-1' } })]) });
   });

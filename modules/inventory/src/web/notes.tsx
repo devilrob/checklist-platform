@@ -1,4 +1,4 @@
-import { api, Badge, Button, EmptyState, Field, FilterFold, Notice, Page, Pill, Select, SidePanel, Table, TextArea, WITH_PANEL } from '@platform/ui';
+import { api, Badge, Button, EmptyState, Field, FilterFold, Notice, Page, Pill, Select, SidePanel, Table, TextArea, Split } from '@platform/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -100,7 +100,7 @@ export function NotesPage({ permissions }: { permissions: string[] }) {
       <Problem error={notes.error} />
       {data && data.missingRequired > 0 && <Notice tone={data.blocksReport ? 'error' : 'info'}>{t(data.blocksReport ? 'inventory.notes.blocking' : 'inventory.notes.pendingCount', { count: data.missingRequired })}</Notice>}
       {data && (
-        <div className={item ? WITH_PANEL : ''}>
+        <Split name="inventory.notes" open={Boolean(item)}>
           <section aria-label={t('inventory.notes.title')} className="min-w-0 space-y-3 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
             <div role="group" aria-label={t('inventory.notes.show')} className="flex flex-wrap gap-2">
               {SHOWN.map((name) => <Pill key={name} pressed={shown === name} onClick={() => { setPage(1); setShown(name); }}>{t(`inventory.notes.views.${name}`)} ({data.items.filter((entry) => inView(entry, name)).length})</Pill>)}
@@ -143,7 +143,7 @@ export function NotesPage({ permissions }: { permissions: string[] }) {
           </section>
           {/* The key carries when it was saved, so a note changed by someone else replaces what was typed before. */}
           {item && <NotePanel key={`${item.key}|${item.updatedAt}`} item={item} canWrite={canWrite} canApprove={canApprove} more={Boolean(next)} onClose={close} onSaved={(answer) => { setResult(answer); setOpen(next?.key ?? null); }} />}
-        </div>
+        </Split>
       )}
       {data && data.resolved.length > 0 && (
         <details className="text-sm">

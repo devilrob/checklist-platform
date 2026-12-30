@@ -98,7 +98,7 @@ const en = { unsaved: 'There are changes to save.', noChanges: 'Nothing to save.
     reportReady: 'Made {{when}}.', reportSent: 'Made and sent {{when}}.', seeReports: 'See reports',
   },
   views: { title: 'What to show', any: 'Need something', all: 'All' },
-  kindNames: { all: 'All kinds', laptop: 'Laptops', workstation: 'Workstations', server: 'Servers', pos: 'Points of sale', network: 'Network', printer: 'Printers and scanners', unknown: 'Unknown' },
+  kindNames: { all: 'All kinds', laptop: 'Laptops', workstation: 'Workstations', server: 'Servers', pos: 'Points of sale', network: 'Network', printer: 'Other equipment', unknown: 'Unknown' },
   chips: { yes: 'knows it', old: 'knows it, not seen lately', missing: 'missing', no: 'not there, and not needed' },
   wrong: { missing: 'Missing from {{names}}', stale: 'Not seen lately by {{names}}', osConflict: 'Two systems give different operating systems', noIp: 'No address', unknownClass: 'Kind unknown' },
   advice: {
@@ -158,7 +158,9 @@ const en = { unsaved: 'There are changes to save.', noChanges: 'Nothing to save.
     issues: { 'Missing Intune': 'Missing from Intune', 'Missing MDR': 'Missing MDR', 'Missing ManageEngine': 'Missing from ManageEngine', 'Missing AD': 'Missing from Active Directory', 'Missing Location Logic': 'Missing from Location Logic', 'No Valid IP': 'No valid address', 'Missing Systems': 'Missing from several systems' },
     thresholds: { intune: 'Intune coverage target (%)', mdr: 'MDR coverage target (%)', ipReadiness: 'Address coverage target (%)' },
   },
+  here: 'Registered here', hereHelp: 'This device is registered in this application.', openHere: 'Open its record',
   errors: {
+    no_number: 'its list does not say the number this computer is asked by.',
     changed_since: 'Someone saved a change meanwhile. Open it again to see it.', template_name_in_use: 'There is already a template with that name.', field_name_in_use: 'There is already data with that name.', template_in_use: 'Devices use it: archive it instead.', field_in_use: 'A template or a device uses it.',
     template_field_unknown: 'Some of the data no longer exists. Open the template again.', template_field_repeated: 'The same data appears twice.', template_field_required: 'Data that every device has, or that a standard asks for, is missing.', template_required_given: 'What a system gives cannot be required: a new device is not there yet.', template_source_invalid: 'A system cannot give that data, or the template does not ask for that system.', template_nothing_pending: 'There is no change waiting any more.',
     file_type_not_allowed: 'Files of that type cannot be attached.', file_content_mismatch: 'The content of the file is not what its name says.', paper_too_large: 'The file is larger than 25 MB.', storage_quota_exceeded: 'There is no space left for files. An administrator can raise the limit in Settings.', file_gone: 'The file is no longer here. Attach it again.', proof_stays: 'The proof of a disposal cannot be removed.', credentials_hidden: 'Your role does not see credentials, so it cannot write them.', link_loop: 'They are already connected the other way round.', link_not_in_use: 'A spare device, or one out of service, cannot be connected.',
@@ -267,7 +269,7 @@ const es: typeof en = { unsaved: 'Hay cambios por guardar.', noChanges: 'No hay 
     reportReady: 'Creado {{when}}.', reportSent: 'Creado y enviado {{when}}.', seeReports: 'Ver reportes',
   },
   views: { title: 'Qué mostrar', any: 'Necesitan algo', all: 'Todos' },
-  kindNames: { all: 'Todos los tipos', laptop: 'Laptops', workstation: 'De mesa', server: 'Servidores', pos: 'Puntos de venta', network: 'Red', printer: 'Impresoras y escáneres', unknown: 'Desconocidos' },
+  kindNames: { all: 'Todos los tipos', laptop: 'Laptops', workstation: 'De mesa', server: 'Servidores', pos: 'Puntos de venta', network: 'Red', printer: 'Otros equipos', unknown: 'Desconocidos' },
   chips: { yes: 'lo conoce', old: 'lo conoce, pero hace días que no lo ve', missing: 'falta', no: 'no está, y no hace falta' },
   wrong: { missing: 'Falta en {{names}}', stale: 'Hace días que no lo ve {{names}}', osConflict: 'Dos sistemas dan sistemas operativos distintos', noIp: 'Sin dirección', unknownClass: 'Tipo desconocido' },
   advice: {
@@ -327,7 +329,9 @@ const es: typeof en = { unsaved: 'Hay cambios por guardar.', noChanges: 'No hay 
     issues: { 'Missing Intune': 'Falta en Intune', 'Missing MDR': 'Falta MDR', 'Missing ManageEngine': 'Falta en ManageEngine', 'Missing AD': 'Falta en Active Directory', 'Missing Location Logic': 'Falta en Location Logic', 'No Valid IP': 'Sin dirección válida', 'Missing Systems': 'Falta en varios sistemas' },
     thresholds: { intune: 'Meta de cobertura Intune (%)', mdr: 'Meta de cobertura MDR (%)', ipReadiness: 'Meta de direcciones (%)' },
   },
+  here: 'Registrado aquí', hereHelp: 'Este equipo está registrado en esta aplicación.', openHere: 'Abrir su ficha',
   errors: {
+    no_number: 'su lista no trae el número con el que se pregunta por esta computadora.',
     changed_since: 'Alguien guardó un cambio mientras tanto. Ábrela otra vez para verlo.', template_name_in_use: 'Ya hay una plantilla con ese nombre.', field_name_in_use: 'Ya hay un dato con ese nombre.', template_in_use: 'Hay equipos que la usan: archívala.', field_in_use: 'Lo usa una plantilla o un equipo.',
     template_field_unknown: 'Alguno de los datos ya no existe. Abre la plantilla otra vez.', template_field_repeated: 'El mismo dato aparece dos veces.', template_field_required: 'Falta un dato que lleva todo equipo o que pide una norma.', template_required_given: 'Lo que da un sistema no puede ser obligatorio: un equipo nuevo todavía no está allí.', template_source_invalid: 'Un sistema no puede dar ese dato, o la plantilla no pide ese sistema.', template_nothing_pending: 'Ya no hay ningún cambio esperando.',
     file_type_not_allowed: 'No se pueden adjuntar archivos de ese tipo.', file_content_mismatch: 'El contenido del archivo no es lo que dice su nombre.', paper_too_large: 'El archivo supera los 25 MB.', storage_quota_exceeded: 'No queda espacio para archivos. Un administrador puede subir el límite en Ajustes.', file_gone: 'El archivo ya no está. Adjúntalo otra vez.', proof_stays: 'La prueba de un disposal no se puede quitar.', credentials_hidden: 'Tu rol no ve credenciales, así que no puede escribirlas.', link_loop: 'Ya están conectados al revés.', link_not_in_use: 'Un equipo de repuesto o fuera de servicio no se puede conectar.',

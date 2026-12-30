@@ -1,4 +1,4 @@
-import { api, Button, Card, ChoiceTile, Confirm, Field, Icon, Select, TextArea, useToast } from '@platform/ui';
+import { api, Button, Card, ChoiceTile, Confirm, Field, Icon, Select, Split, TextArea, useToast } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ClipboardEvent, type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -178,7 +178,7 @@ export function DeviceForm({ answer, detail, sees, onBack }: { answer: Templates
         <h2 className="text-xl font-semibold break-words">{detail ? t(`${K}.editing`, { name: detail.device.name }) : t(`${K}.add`)}</h2>
         {touched || (!detail && lines.length > 0) ? <Confirm trigger={back} title={t('inventory.templates.leave')} confirm={t('inventory.templates.leaveNow')} cancel={t('inventory.cancel')} onConfirm={() => onBack()} /> : <Button variant="secondary" onClick={() => onBack()}>{back}</Button>}
       </div>
-      <fieldset disabled={busy} className={`min-w-0 ${aside ? 'grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]' : ''}`}>
+      <fieldset disabled={busy} className="min-w-0"><Split name="inventory.register-form" open={aside}>
         <div className="min-w-0 space-y-4">
         {detail ? (
           <div className="max-w-sm"><Select label={t('inventory.kind')} value={chosen} onChange={(event) => { setTouched(true); setChosen(event.target.value); }}>{usable.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}</Select></div>
@@ -253,7 +253,7 @@ export function DeviceForm({ answer, detail, sees, onBack }: { answer: Templates
             </div>
           </Card>
         )}
-      </fieldset>
+      </Split></fieldset>
       <Refused error={save.error ?? look.error} />
       <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <Button busy={busy} disabled={lack !== '' || (detail !== null && !touched)} onClick={() => save.mutate()}>{detail ? t('inventory.save') : t(`${K}.addCount`, { count: lines.length })}</Button>

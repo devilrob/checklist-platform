@@ -1,4 +1,4 @@
-import { api, EmptyState, Icon, Notice, Page, SidePanel, Table, WITH_PANEL } from '@platform/ui';
+import { api, EmptyState, Icon, Notice, Page, SidePanel, Table, Split } from '@platform/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { DayDetail, DaySummary } from '../model.js';
@@ -44,7 +44,7 @@ export function HistoryPage({ permissions }: { permissions: string[] }) {
       <Problem error={days.error} />
       {days.data?.length === 0 && <EmptyState text={t('network.noHistory')} />}
       {days.data && days.data.length > 0 && (
-        <div className={open ? WITH_PANEL : ''}>
+        <Split name="network-watch.history" open={Boolean(open)}>
           <section aria-label={t('network.history')} className="min-w-0 space-y-2 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
             <p className="text-sm opacity-80">{t('network.historyHelp')}</p>
             <Table headings={[t('network.day'), t('network.areas.network'), t('network.areas.power'), t('network.maxTemperature')]}>
@@ -59,7 +59,7 @@ export function HistoryPage({ permissions }: { permissions: string[] }) {
             </Table>
           </section>
           {/^\d{4}-\d{2}-\d{2}$/.test(open) && <DayPanel key={open} day={open} summary={days.data.find((day) => day.day === open)} onClose={() => show('')} />}
-        </div>
+        </Split>
       )}
     </Page>
   );

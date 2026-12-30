@@ -16,6 +16,8 @@ export type ReadOne = (ref: string) => Promise<Answer>;
 /** One computer is asked about again after this long; one that failed, the next day. */
 export const FRESH_MS = 30 * 86_400_000;
 export const RETRY_MS = 20 * 3_600_000;
+/** A system that could not even be asked is tried again after this long. */
+export const DOWN_MS = 3_600_000;
 /** What one read may take of a system: the rest is left for the next day. */
 export const MAX_READ = 200;
 export const MAX_TIME_MS = 2 * 60_000;

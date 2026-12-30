@@ -1,4 +1,4 @@
-import { ACTION_PRIMARY, api, ApiError, Button, Card, Confirm, Field, Notice, Page } from '@platform/ui';
+import { ACTION_PRIMARY, api, ApiError, Boxes, Button, Card, Confirm, Field, Notice, Page, Split } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
@@ -176,8 +176,8 @@ export function ViewPage({ rights }: { rights: Rights }) {
         </section>
       )}
 
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="min-w-0 space-y-4">
+      <Split name="knowledge-base.view" rem={22}>
+        <Boxes name="kb.article" className="min-w-0 space-y-4">
           {TEXTS.map((field) => value[field] && <Card key={field} title={t(`kb.${field}`)}><Rendered>{value[field]}</Rendered></Card>)}
           <Files files={value.files.filter((file) => file.attached)} />
           {published && (
@@ -193,7 +193,7 @@ export function ViewPage({ rights }: { rights: Rights }) {
             </div>
           )}
           {mayChange && <div className="print:hidden"><History id={id} /></div>}
-        </div>
+        </Boxes>
 
         <aside aria-label={t('kb.details')} className="space-y-4">
           <Card title={t('kb.details')}>
@@ -222,7 +222,7 @@ export function ViewPage({ rights }: { rights: Rights }) {
             </div>
           )}
         </aside>
-      </div>
+      </Split>
     </Page>
   );
 }

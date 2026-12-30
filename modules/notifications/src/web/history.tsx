@@ -1,4 +1,4 @@
-import { ACTION_PRIMARY, api, Button, Confirm, EmptyState, Field, FilterFold, Icon, Notice, Page, Pill, Select, SidePanel, Table, WITH_PANEL } from '@platform/ui';
+import { ACTION_PRIMARY, api, Button, Confirm, EmptyState, Field, FilterFold, Icon, Notice, Page, Pill, Select, SidePanel, Table, Split } from '@platform/ui';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
@@ -73,7 +73,7 @@ export function HistoryPage({ me }: { me: { permissions: string[] } }) {
       <Problem error={list.error} />
       {empty && !filtered && <EmptyState text={t('notifications.empty')} action={canSend ? <Link to="/notifications/new" className={ACTION_PRIMARY}>{t('notifications.new')}</Link> : undefined} />}
       {(filtered || (list.data && !empty)) && (
-        <div className={open ? WITH_PANEL : ''}>
+        <Split name="notifications.history" open={Boolean(open)}>
           <section aria-label={t('notifications.history')} className="min-w-0 space-y-3 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
             <Field label={t('notifications.search')} placeholder={t('notifications.searchHint')} type="search" value={filters.q ?? ''} onChange={(event) => set({ q: event.target.value })} />
             <div role="group" aria-label={t('notifications.show')} className="flex flex-wrap gap-2">
@@ -130,7 +130,7 @@ export function HistoryPage({ me }: { me: { permissions: string[] } }) {
             )}
           </section>
           {open && <NoticePanel key={open} id={open} onClose={() => show('')} />}
-        </div>
+        </Split>
       )}
     </Page>
   );

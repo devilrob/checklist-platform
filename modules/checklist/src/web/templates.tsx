@@ -1,4 +1,4 @@
-import { api, Badge, Button, Card, Confirm, EmptyState, Field, Icon, Notice, Page, Pill, Select, Table, WITH_PANEL } from '@platform/ui';
+import { api, Badge, Button, Card, Confirm, EmptyState, Field, Icon, Notice, Page, Pill, Select, Table, Split } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
@@ -78,7 +78,7 @@ function Editor({ initial, id, sources, onSaved, onClose }: { initial: Draft; id
   return (
     <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
       <Button variant="secondary" onClick={() => { if (!changed || window.confirm(t('checklist.leave'))) onClose(); }}>{t('checklist.backToTemplates')}</Button>
-      <div className={WITH_PANEL}>
+      <Split name="checklist.templates">
         <section aria-label={t('checklist.rows')} className="min-w-0 rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
           <header className="border-b border-slate-200 p-4 dark:border-slate-800">
             <h2 className="text-base font-semibold">{t('checklist.rows')}</h2>
@@ -156,7 +156,7 @@ function Editor({ initial, id, sources, onSaved, onClose }: { initial: Draft; id
           </Card>
           {id && <Versions id={id} />}
         </div>
-      </div>
+      </Split>
     </form>
   );
 }

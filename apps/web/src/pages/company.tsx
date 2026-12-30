@@ -1,5 +1,5 @@
 import type { CompanySettings } from '@platform/contracts';
-import { api, Button, Card, Confirm, Field, FileButton, Notice, Page, Select, upload } from '@platform/ui';
+import { api, Boxes, Button, Card, Confirm, Field, FileButton, Notice, Page, Select, upload } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { ErrorNotice, onSubmit } from '../forms.js';
@@ -42,6 +42,7 @@ export function CompanyPage() {
   return (
     <Page wide title={t('nav.company')}>
       <ErrorNotice error={company.error} />
+      <Boxes name="core.company">
       {company.data && (
         <Card>
           {company.data.timezone === 'UTC' && here !== 'UTC' && <Notice tone="info">{t('company.zoneHint', { zone: here })}</Notice>}
@@ -69,6 +70,7 @@ export function CompanyPage() {
           <ul className="grid gap-4 md:grid-cols-3">{(['logo', 'logoDark', 'icon'] as const).map((kind) => <Picture key={kind} kind={kind} branding={branding} />)}</ul>
         </Card>
       )}
+      </Boxes>
     </Page>
   );
 }

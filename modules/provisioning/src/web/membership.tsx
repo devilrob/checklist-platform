@@ -1,4 +1,4 @@
-import { api, Button, Card, Field, Notice, Page, SidePanel, Table, WITH_PANEL } from '@platform/ui';
+import { api, Button, Card, Field, Notice, Page, SidePanel, Table, Split } from '@platform/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
@@ -84,7 +84,7 @@ function PersonGroups({ answer, permissions, reading, onRead, onOther }: { answe
   const off = [!answer.writes.ad && 'Active Directory', !answer.writes.cloud && 'Microsoft 365'].filter(Boolean).join(', ');
   const { mailboxes, account } = answer;
   return (
-    <div className={pending ? WITH_PANEL : ''}>
+    <Split name="provisioning.membership" open={Boolean(pending)}>
       <div className="min-w-0 space-y-4">
         <ModeBanner mode={answer.mode} />
         <Card>
@@ -142,7 +142,7 @@ function PersonGroups({ answer, permissions, reading, onRead, onOther }: { answe
         )}
       </div>
       {pending && <ChangePanel key={`${pending.action}${pending.membership.source}${pending.membership.resourceId}`} pending={pending} answer={answer} onDone={onRead} onClose={close} />}
-    </div>
+    </Split>
   );
 }
 

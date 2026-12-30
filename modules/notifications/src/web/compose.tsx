@@ -1,4 +1,4 @@
-import { api, Button, ChoiceTile, Confirm, Field, Notice, Page, Pill, Select, Step, StepItem, StepList, TextArea, useSettled, useToast } from '@platform/ui';
+import { api, Button, ChoiceTile, Confirm, Field, Notice, Page, Pill, Select, Split, Step, StepItem, StepList, TextArea, useSettled, useToast } from '@platform/ui';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
@@ -70,7 +70,7 @@ function Composer({ config, me }: { config: Config; me: Me }) {
   const [openCopies] = useState(Boolean(cc || bcc));
   const long = specs.filter((spec) => spec.required && spec.kind === 'when');
   return (
-    <div className={type ? 'grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,32rem)]' : 'space-y-4'}>
+    <Split name="notifications.compose" rem={32} open={Boolean(type)}>
       <div className="min-w-0 space-y-4">
         <Missing config={config} live={live} permissions={me.permissions} />
         <Step number={1} title={t('notifications.whatKind')}>
@@ -152,7 +152,7 @@ function Composer({ config, me }: { config: Config; me: Me }) {
           {preview.data && <><p className="text-sm break-words"><span className="opacity-80">{t('notifications.subjectLine')}:</span> <strong>{preview.data.subject}</strong></p><Frame html={preview.data.html} title={t('notifications.preview')} /></>}
         </section>
       )}
-    </div>
+    </Split>
   );
 }
 

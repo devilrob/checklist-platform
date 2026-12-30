@@ -1,5 +1,5 @@
 import type { SystemStatus } from '@platform/contracts';
-import { api, Icon, Notice, Page, TabBar } from '@platform/ui';
+import { api, Boxes, Icon, Notice, Page, TabBar } from '@platform/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -36,17 +36,12 @@ export function StatusPage({ canClean }: { canClean: boolean }) {
           )}
           {data && !data.workerRunning && <Notice tone="error">{t('status.workerDown')}</Notice>}
           {data && !data.backupsEnabled && <Notice tone="error">{t('status.noBackups')}</Notice>}
-          <AlertsCard />
-          <HealthCards />
-          <TechnicalDetails />
+          <Boxes name="core.status"><AlertsCard /><HealthCards /><TechnicalDetails /></Boxes>
         </>
       )}
       {tab === 'email' && <AlertEmail />}
       {tab === 'updates' && (
-        <div className="grid items-start gap-4 xl:grid-cols-2">
-          <div className="space-y-4"><UpdatesCard /><UpdateHistoryCard canClean={canClean} /></div>
-          <SystemCard canAct={canClean} />
-        </div>
+        <Boxes name="core.updates" className="grid items-start gap-4 xl:grid-cols-2"><UpdatesCard /><SystemCard canAct={canClean} /><UpdateHistoryCard canClean={canClean} /></Boxes>
       )}
     </Page>
   );

@@ -1,4 +1,4 @@
-import { api, Badge, Button, EmptyState, Field, Icon, Notice, Page, Pill, SidePanel, Table, WITH_PANEL } from '@platform/ui';
+import { api, Badge, Button, EmptyState, Field, Icon, Notice, Page, Pill, SidePanel, Table, Split } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
@@ -87,7 +87,7 @@ export function ClosetsPage({ permissions }: { permissions: string[] }) {
     <Page wide title={t('inspections.title')} actions={list.length > 0 && <Button onClick={() => show('new')}>{t('inspections.newCloset')}</Button>}>
       <Tabs permissions={permissions} current="/inspections/closets" />
       <Problem error={closets.error} />
-      <div className={editing ? WITH_PANEL : ''}>
+      <Split name="inspections.closets" open={Boolean(editing)}>
         {closets.data && list.length === 0 && <EmptyState text={t('inspections.noClosetsYet')} action={<Button onClick={() => show('new')}>{t('inspections.step.cta')}</Button>} />}
         {list.length > 0 && (
           <section aria-label={t('inspections.closets')} className="min-w-0 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
@@ -108,7 +108,7 @@ export function ClosetsPage({ permissions }: { permissions: string[] }) {
           </section>
         )}
         {editing && <Editor key={open} closet={current} onClose={() => show('')} />}
-      </div>
+      </Split>
     </Page>
   );
 }

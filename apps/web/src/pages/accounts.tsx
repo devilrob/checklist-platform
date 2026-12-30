@@ -1,5 +1,5 @@
 import { type Me, PASSWORD_MIN_LENGTH, ROLES, type Role, type UserRow } from '@platform/contracts';
-import { api, Badge, Button, Card, Confirm, EmptyState, Field, Notice, Page, Pill, SidePanel, TabBar, Table, useToast, WITH_PANEL } from '@platform/ui';
+import { api, Badge, Button, Card, Confirm, EmptyState, Field, Notice, Page, Pill, SidePanel, TabBar, Table, useToast, Split } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -111,7 +111,7 @@ function People() {
   // Somebody who came in through the directory once keeps showing how, even with it off.
   const showsWay = directoryOn || all.some((user) => user.directory);
   return (
-    <div className={open ? WITH_PANEL : ''}>
+    <Split name="core.accounts" open={Boolean(open)}>
         <Card>
           <ErrorNotice error={users.error} />
           <div className="flex flex-wrap items-end gap-3">
@@ -138,7 +138,7 @@ function People() {
         </Card>
         {open === 'new' && <NewAccount directoryOn={directoryOn} onClose={close} onCreated={() => { void queries.invalidateQueries({ queryKey: ['users'] }); toast('success', t('accounts.created')); close(); }} />}
         {current && <AccountPanel key={current.id} user={current} directoryOn={directoryOn} onClose={close} />}
-    </div>
+    </Split>
   );
 }
 

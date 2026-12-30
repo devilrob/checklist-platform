@@ -1,4 +1,4 @@
-import { api, Button, Card, EmptyState, Field, FilterFold, Page, Select, Table } from '@platform/ui';
+import { api, Boxes, Button, Card, EmptyState, Field, FilterFold, Page, Select, Table } from '@platform/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -94,8 +94,8 @@ export function CompliancePage({ permissions }: { permissions: string[] }) {
       {data.data && data.data.expected === 0 && closets.length === 0 && <EmptyState text={t('inspections.noClosets')} />}
       {data.data && (data.data.expected > 0 || closets.length > 0) && (
         <>
-          <div className="grid items-start gap-4 lg:grid-cols-2">
-            <div className="space-y-4">
+          <Boxes name="inspections.compliance" className="grid items-start gap-4 lg:grid-cols-2">
+            <Boxes name="inspections.compliance.calendar" className="space-y-4">
               <Card>
                 <div className="flex items-center justify-between gap-3">
                   <Button variant="secondary" onClick={() => setMonth(shift(shown, -1))}>{t('inspections.previous')}</Button>
@@ -129,7 +129,7 @@ export function CompliancePage({ permissions }: { permissions: string[] }) {
                   </ul>
                 </Card>
               )}
-            </div>
+            </Boxes>
             {closets.length > 0 && (
               <Card title={t('inspections.waitingTitle')}>
                 <Table headings={[t('inspections.closet'), t('inspections.lastInspected'), t('inspections.count30')]}>
@@ -143,7 +143,7 @@ export function CompliancePage({ permissions }: { permissions: string[] }) {
                 </Table>
               </Card>
             )}
-          </div>
+          </Boxes>
           <Period />
         </>
       )}

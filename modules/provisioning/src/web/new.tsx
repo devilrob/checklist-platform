@@ -1,4 +1,4 @@
-import { api, Button, ChoiceTile, Confirm, Field, Notice, Page, Select, Step, useSettled } from '@platform/ui';
+import { api, Button, ChoiceTile, Confirm, Field, Notice, Page, Select, Step, useSettled, Split } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
@@ -104,7 +104,7 @@ function Creator({ config, me }: { config: Config; me: Me }) {
   };
 
   return (
-    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
+    <Split name="provisioning.new" rem={26}>
       <div className="min-w-0 space-y-4">
         <Step number={1} title={t('provisioning.whoIsIt')}>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -215,7 +215,7 @@ function Creator({ config, me }: { config: Config; me: Me }) {
         </Step>
       </div>
       <Chosen chosen={chosen} onRemove={flip} />
-    </div>
+    </Split>
   );
 }
 

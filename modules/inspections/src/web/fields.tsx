@@ -1,4 +1,4 @@
-import { api, Badge, Button, Card, EmptyState, Field as Input, Page, Select, Table, WITH_PANEL } from '@platform/ui';
+import { api, Badge, Button, Card, EmptyState, Field as Input, Page, Select, Table, Split } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
@@ -53,7 +53,7 @@ function Editor({ initial, id, onClose }: { initial: Draft; id: string | null; o
   return (
     <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
       <Button variant="secondary" onClick={() => { if (!changed || window.confirm(t('inspections.leave'))) onClose(); }}>{t('inspections.backToPoints')}</Button>
-      <div className={WITH_PANEL}>
+      <Split name="inspections.fields">
         <section aria-label={t('inspections.values')} className="min-w-0 rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
           <header className="border-b border-slate-200 p-4 dark:border-slate-800">
             <h2 className="text-base font-semibold">{t('inspections.values')}</h2>
@@ -107,7 +107,7 @@ function Editor({ initial, id, onClose }: { initial: Draft; id: string | null; o
             <p className="text-xs opacity-80">{t('inspections.pastKept')}</p>
           </Card>
         </div>
-      </div>
+      </Split>
     </form>
   );
 }

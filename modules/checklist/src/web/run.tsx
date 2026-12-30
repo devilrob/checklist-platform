@@ -1,4 +1,4 @@
-import { api, ApiError, Button, FileButton, Icon, type IconName, Notice, StepItem, StepList, type StepState, TextArea, upload, WITH_PANEL } from '@platform/ui';
+import { api, ApiError, Button, FileButton, Icon, type IconName, Notice, StepItem, StepList, type StepState, TextArea, upload, Split } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
@@ -238,7 +238,7 @@ export function Runner({ template, badge }: { template: Template; badge: ReactNo
   const sending: StepState = left.length ? 'later' : 'now';
   const word = (state: StepState) => t(`checklist.steps.${state}`);
   return (
-    <div className={WITH_PANEL}>
+    <Split name="checklist.run">
       <section aria-label={template.name} className="min-w-0 rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
         <header className="space-y-2 border-b border-slate-200 p-4 dark:border-slate-800">
           <h2 className="flex flex-wrap items-center gap-3 text-lg font-semibold">{template.name} {badge}</h2>
@@ -287,6 +287,6 @@ export function Runner({ template, badge }: { template: Template; badge: ReactNo
           {(restored || saved) && <button type="button" className="underline disabled:opacity-50" disabled={send.isPending} onClick={() => { if (window.confirm(t('checklist.confirmDiscard'))) discard.mutate(); }}>{t('checklist.discard')}</button>}
         </p>
       </aside>
-    </div>
+    </Split>
   );
 }

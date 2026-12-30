@@ -1,4 +1,4 @@
-import { api, Button, Card, Confirm, Notice, StepItem, StepList, type StepState } from '@platform/ui';
+import { api, Button, Card, Confirm, Notice, Split, StepItem, StepList, type StepState } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
@@ -162,14 +162,14 @@ export function RequestWork({ id, me, stacked = false }: { id: string; me: Me; s
       <Problem error={request.error} />
       {row.simulated ? <Notice tone="success">{t(row.status === 'creating' ? 'provisioning.creatingNow' : row.status === 'failed' ? 'provisioning.simulationFailed' : 'provisioning.simulatedResult')}{row.status === 'failed' && row.message && ` ${known(MESSAGE_CODES, row.message) ? t(`provisioning.messages.${row.message}`) : row.message}`}</Notice>
         : !row.imported && <Steps row={row} me={me} stacked={stacked} />}
-      <div className={stacked ? 'space-y-4' : 'grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]'}>
+      <Split name="provisioning.request" open={!stacked}>
         <div className="min-w-0 space-y-4">
           {row.tasks.length > 0 && <CloudTasks row={row} canCreate={me.permissions.includes('provisioning.create')} />}
           {row.plan.adGroups.length > 0 && <AdGroups row={row} />}
           {row.tasks.length === 0 && row.plan.adGroups.length === 0 && !stacked && <p className="text-sm">{t('provisioning.noneAsked')}</p>}
         </div>
         <Facts row={row} />
-      </div>
+      </Split>
     </section>
   );
 }

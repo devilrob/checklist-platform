@@ -74,15 +74,13 @@ export const readOrigin = async (db: Pick<Db, 'select'>, orgId: string): Promise
 export const readStates = async (db: Pick<Db, 'select'>, orgId: string): Promise<States> => new States((await readSetting<StateDef[]>(db, orgId, STATES_KEY)) ?? undefined);
 export const readTargets = async (db: Pick<Db, 'select'>, orgId: string): Promise<Targets> => (await readSetting<Targets>(db, orgId, RECOVERY_KEY)) ?? NO_TARGETS;
 
-/** The register, or null while the list still comes from the systems. */
-async function readRegister(db: Pick<Db, 'select'>, orgId: string): Promise<Registered[] | null> {
-  if ((await readOrigin(db, orgId)) !== 'register') return null;
+async function readRegister(db: Pick<Db, 'select'>, orgId: string): Promise<Registered[]> {
   const states = await readStates(db, orgId);
   const rows = await db.select({
-    id: devices.id, key: devices.key, name: devices.name, state: devices.state, model: devices.model, serial: devices.serial, ips: devices.ips, person: sql<string>`coalesce(${people.name}, '')`,
+    id: devices.id, key: devices.key, name: devices.name, state: devices.state, model: devices.model, serial: devices.serial, ips: devices.ips, person: sql<string>`coalesce(${people.name}, '')`, icon: templates.icon, fields: templates.fields,
     rules: { kind: templates.kind, systems: templates.systems, otherSystems: templates.otherSystems, mdrEither: templates.mdrEither, whenKnown: templates.whenKnown, inReport: templates.inReport },
   }).from(devices).innerJoin(templates, eq(templates.id, devices.templateId)).leftJoin(people, eq(people.id, devices.personId)).where(eq(devices.orgId, orgId));
-  return rows.map(({ state, ...row }) => ({ ...row, out: states.isOut(state) }));
+  return rows.map(({ state, fields, ...row }) => ({ ...row, addressed: fields.some((entry) => entry.field === 'ip'), out: states.isOut(state) }));
 }
 
 export interface Inventory {
@@ -90,24 +88,27 @@ export interface Inventory {
   assets: Asset[];
   /** What each system in use says. */
   records: { source: SourceKey; records: SourceRecord[] }[];
-  register: Registered[] | null;
+  register: Registered[];
+  /** Whether the list is the register, and not the systems with what is registered here. */
+  alone: boolean;
 }
 
 /** The devices, as the newest uploads and the register describe them. Every screen and report starts here. */
 export async function loadInventory(db: Pick<Db, 'select'>, orgId: string): Promise<Inventory> {
-  const [settings, all, register] = await Promise.all([readSettings(db, orgId), currentRecords(db, orgId), readRegister(db, orgId)]);
-  const records = register ? all.filter((input) => input.source !== 'locationLogic') : all;
-  return { settings, records, register, assets: consolidate(records, settings, Date.now(), register ?? undefined) };
+  const [settings, all, register, origin] = await Promise.all([readSettings(db, orgId), currentRecords(db, orgId), readRegister(db, orgId), readOrigin(db, orgId)]);
+  const alone = origin === 'register';
+  const records = alone ? all.filter((input) => input.source !== 'locationLogic') : all;
+  return { settings, records, register, alone, assets: consolidate(records, settings, Date.now(), register, alone) };
 }
 
 /** The inventory and the list of network equipment, for the report. */
 export async function loadReport(db: Pick<Db, 'select'>, orgId: string) {
-  const { settings, assets: all, records, register } = await loadInventory(db, orgId);
+  const { settings, assets: all, records, register, alone } = await loadInventory(db, orgId);
   const assets = all.filter((asset) => asset.counted);
-  const network: NetworkLine[] = register
-    ? assets.filter((asset) => asset.network && isNetworkKind(asset.matrixKey)).map(({ key, name, ip }) => ({ key, name, ip }))
-    : splitLocationLogic(records.find((input) => input.source === 'locationLogic')?.records ?? []).network;
-  return { settings, assets, network, registered: register !== null };
+  const own = assets.filter((asset) => asset.network && asset.deviceId && isNetworkKind(asset.matrixKey)).map(({ key, name, ip }) => ({ key, name, ip }));
+  const mine = new Set(register.map((device) => device.key));
+  const network: NetworkLine[] = alone ? own : [...splitLocationLogic(records.find((input) => input.source === 'locationLogic')?.records ?? []).network.filter((line) => !mine.has(line.key)), ...own];
+  return { settings, assets, network, registered: alone };
 }
 
 export const loadAssets = async (db: Pick<Db, 'select'>, orgId: string): Promise<Asset[]> => (await loadInventory(db, orgId)).assets;

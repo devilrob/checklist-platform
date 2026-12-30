@@ -1,4 +1,4 @@
-import { api, Button, Card, EmptyState, Page } from '@platform/ui';
+import { api, Boxes, Button, Card, EmptyState, Page } from '@platform/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -44,7 +44,7 @@ export function CompliancePage({ permissions }: { permissions: string[] }) {
             <Button variant="secondary" onClick={() => setMonth(shift(shown, 1))}>{t('checklist.next')}</Button>
           </div>
           <p className="text-sm opacity-80">{t('checklist.calendarHelp')}</p>
-          <div className="grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+          <Boxes name="checklist.compliance" className="grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3">
           {data.data.templates.map((template) => (
             <Card key={template.id} title={template.name}>
               <p className="text-sm">{t('checklist.last30', { submitted: template.submitted, expected: template.expected })}</p>
@@ -62,7 +62,7 @@ export function CompliancePage({ permissions }: { permissions: string[] }) {
               <p className="text-xs opacity-80">{(['submitted', 'missed', 'pending'] as const).map((state) => `${MARK[state]} ${t(`checklist.dayState.${state}`)}`).join('   ')}</p>
             </Card>
           ))}
-          </div>
+          </Boxes>
         </>
       )}
     </Page>

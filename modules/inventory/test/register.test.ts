@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { consolidate } from '../src/consolidate.js';
+import { issuesOf } from '../src/issues.js';
 import { DEFAULT_EXPECTATIONS, DEFAULT_SETTINGS, type SourceKey, type SourceRecord } from '../src/model.js';
 import { missingRequired, noteItems } from '../src/notes.js';
 import { changesOf, deviceSchema, linkSchema, type Registered } from '../src/register.js';
@@ -8,7 +9,7 @@ import { todayIn, warrantyEnds, warrantyState } from '../src/warranty.js';
 
 const NOW = Date.parse('2026-12-15T12:00:00Z');
 const record = (name: string, more: Partial<SourceRecord> = {}): SourceRecord => ({ name, display: name, fqdn: '', os: '', osVersion: '', ips: [], lastSeen: '', user: '', type: '', model: '', manufacturer: '', serial: '', assetTag: '', ...more });
-const device = (name: string, kind: TemplateKind, more: Partial<Registered> = {}): Registered => ({ id: `id-${name}`, key: name, name, rules: { kind, inReport: true, ...rulesFrom(DEFAULT_EXPECTATIONS, kind) }, out: false, model: '', serial: '', ips: [], ...more });
+const device = (name: string, kind: TemplateKind, more: Partial<Registered> = {}): Registered => ({ id: `id-${name}`, key: name, name, rules: { kind, inReport: true, ...rulesFrom(DEFAULT_EXPECTATIONS, kind) }, icon: 'box', addressed: true, out: false, model: '', serial: '', ips: [], ...more });
 const run = (inputs: { source: SourceKey; records: SourceRecord[] }[], register: Registered[]) => consolidate(inputs, DEFAULT_SETTINGS, NOW, register);
 
 describe('the warranty', () => {
@@ -110,5 +111,13 @@ describe('the list made from the register', () => {
   it('changes nothing while no register is given', () => {
     const [asset] = consolidate([{ source: 'ad', records: [record('LPT-1', { user: 'Room 4 kiosk' })] }], DEFAULT_SETTINGS, NOW);
     expect(asset).toMatchObject({ unregistered: false, deviceId: null, user: 'Room 4 kiosk' });
+  });
+});
+
+describe('the address', () => {
+  it('is missed only by what has one: a monitor registered here does not lack it', () => {
+    const wrong = (addressed: boolean) => issuesOf(run([], [device('MON-1', 'peripheral', { addressed })])[0]!);
+    expect(wrong(true)).toContain('noIp');
+    expect(wrong(false)).not.toContain('noIp');
   });
 });

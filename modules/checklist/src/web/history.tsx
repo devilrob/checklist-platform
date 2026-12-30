@@ -1,4 +1,4 @@
-import { api, Button, EmptyState, Field, FilterFold, Page, Pill, Select, Table, WITH_PANEL } from '@platform/ui';
+import { api, Button, EmptyState, Field, FilterFold, Page, Pill, Select, Table, Split } from '@platform/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useRef } from 'react';
@@ -44,7 +44,7 @@ export function HistoryPage({ permissions }: { permissions: string[] }) {
       <Problem error={list.error} />
       {empty && !filtered && <EmptyState text={t('checklist.historyEmpty')} />}
       {(filtered || (list.data && !empty)) && (
-        <div className={open ? WITH_PANEL : ''}>
+        <Split name="checklist.history" open={Boolean(open)}>
           <section aria-label={t('checklist.history')} className="min-w-0 space-y-3 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
             <Field label={t('checklist.search')} placeholder={t('checklist.searchHint')} type="search" value={filters.q ?? ''} onChange={(event) => set({ q: event.target.value })} />
             <div role="group" aria-label={t('checklist.result')} className="flex flex-wrap gap-2">
@@ -99,7 +99,7 @@ export function HistoryPage({ permissions }: { permissions: string[] }) {
             )}
           </section>
           {open && <DetailPanel key={open} id={open} permissions={permissions} onClose={() => show('')} />}
-        </div>
+        </Split>
       )}
     </Page>
   );

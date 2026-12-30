@@ -5,7 +5,7 @@ export function issuesOf(asset: Asset): Issue[] {
     if (issue === 'missing') return asset.missing.length > 0;
     if (issue === 'stale') return asset.staleIn.length > 0;
     if (issue === 'osConflict') return asset.osConflict;
-    if (issue === 'noIp') return asset.ipValidation === 'Missing' && asset.assetClass !== 'unknown';
+    if (issue === 'noIp') return asset.ipValidation === 'Missing' && asset.addressed && asset.assetClass !== 'unknown';
     return asset.assetClass === 'unknown';
   });
 }

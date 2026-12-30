@@ -10,4 +10,5 @@
   expectations and start from what each company has saved.
 - **History is only added to.** It names people by id, so a person can be erased and the history stands.
 - **No passwords.** A device keeps links to the company's password manager.
-- **Nothing changes on updating.** An administrator turns the register on after reviewing the devices, and can turn it off.
+- **One list.** What is registered here and what the systems know are joined, each device once, from the first one registered (owner, 2026-12-30;
+  it first waited for the switch). An administrator can then leave only the register, without Location Logic, and go back.

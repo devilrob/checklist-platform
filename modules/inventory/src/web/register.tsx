@@ -1,4 +1,4 @@
-import { api, Badge, Button, Card, download, EmptyState, Field, FilterFold, Icon, Notice, Page, Pill, Select, SidePanel, Table, WITH_ROOMY_PANEL } from '@platform/ui';
+import { api, Badge, Button, Card, download, EmptyState, Field, FilterFold, Icon, Notice, Page, Pill, Select, SidePanel, Table, Split } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { type ReactNode, useDeferredValue, useState } from 'react';
@@ -55,8 +55,8 @@ const Row = ({ label, children, by }: { label: string; children: ReactNode; by?:
   <div className="min-w-0 py-1.5"><dt className="text-sm opacity-80">{label}</dt><dd className="break-words">{children}{by && <span className="text-sm opacity-80"> · {by}</span>}</dd></div>
 );
 
-const DATA_GRID = 'grid gap-x-6 sm:max-xl:grid-cols-2 min-[1700px]:grid-cols-2';
-/** How long a device just saved is looked at again, while the systems are asked about it. */
+const DATA_GRID = 'grid gap-x-6 @md:grid-cols-2';
+/** How long a device just saved is looked at often, while the systems are asked about it. */
 const WATCH_MS = 3 * 60_000;
 
 function DevicePanel({ id, answer, permissions, onClose, onOpen, onEdit, onChange }: { id: string; answer: TemplatesAnswer; permissions: string[]; onClose: () => void; onOpen: (id: string) => void; onEdit: (detail: DeviceDetail) => void; onChange: (device: DeviceView) => void }) {
@@ -64,7 +64,7 @@ function DevicePanel({ id, answer, permissions, onClose, onOpen, onEdit, onChang
   const { label, say, day } = useData(answer);
   const { word } = useStates();
   const detail = useQuery({ queryKey: ['inventory', 'devices', id], queryFn: () => api<DeviceDetail>('GET', `/api/inventory/devices/${id}`),
-    refetchInterval: ({ state: { data } }) => (data?.asking.some((entry) => !entry.failed) && Date.now() - Date.parse(data.device.updatedAt) < WATCH_MS ? 4000 : false),
+    refetchInterval: ({ state: { data } }) => (data?.asking.some((entry) => !entry.failed) ? (Date.now() - Date.parse(data.device.updatedAt) < WATCH_MS ? 4000 : 30_000) : false),
   });
   const device = detail.data?.device;
   const template = answer.templates.find((entry) => entry.id === device?.template);
@@ -187,7 +187,7 @@ export function RegisterPage({ permissions }: { permissions: string[] }) {
   const { label } = useData(answer.data);
   const late = useLate();
   const [page, setPage] = useState(1);
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(() => new URLSearchParams(window.location.search).get('device'));
   const [form, setForm] = useState<{ detail: DeviceDetail | null } | null>(null);
   const [picked, setPicked] = useState<Map<string, DeviceView>>(new Map());
   const [changing, setChanging] = useState<DeviceView | null>(null);
@@ -239,9 +239,9 @@ export function RegisterPage({ permissions }: { permissions: string[] }) {
       <Tabs permissions={permissions} current="/inventory/register" />
       <Refused error={answer.error ?? list.error} />
       {answer.data && !answer.data.templates.length ? <NoTemplates permissions={permissions} /> : (
-        <div className={nothingYet ? '' : `grid grid-cols-[minmax(0,1fr)] items-start gap-4 ${open ? 'min-[1700px]:grid-cols-[13rem_minmax(0,1fr)]' : 'lg:grid-cols-[13rem_minmax(0,1fr)]'}`}>
+        <Split name="inventory.kinds" side="before" rem={13} from={open ? 'wide' : 'lg'} open={!nothingYet}>
           {!nothingYet && <KindRail templates={answer.data?.templates ?? []} counts={list.data?.byKind ?? {}} value={template} tight={open !== null} onPick={(id) => filter(() => setTemplate(id))} />}
-        <div className={open && answer.data ? WITH_ROOMY_PANEL : 'min-w-0'}>
+        <Split name="inventory.register" open={Boolean(open && answer.data)} rem={34}>
           <div className="min-w-0 space-y-4">
             <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
               <div className="min-w-64 flex-1"><Field label={t(`${K}.search`)} hint={t(`${K}.searchHint`)} type="search" value={search} onChange={(event) => filter(() => setSearch(event.target.value))} /></div>
@@ -291,8 +291,8 @@ export function RegisterPage({ permissions }: { permissions: string[] }) {
             )}
           </div>
           {open && answer.data && <DevicePanel key={open} id={open} answer={answer.data} permissions={permissions} onClose={() => setOpen(null)} onOpen={setOpen} onEdit={(detail) => setForm({ detail })} onChange={(device) => { setPicked(new Map()); setDone(null); setChanging(device); }} />}
-        </div>
-        </div>
+        </Split>
+        </Split>
       )}
     </Page>
   );

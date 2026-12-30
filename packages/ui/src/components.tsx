@@ -2,6 +2,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import type { ButtonHTMLAttributes, ComponentProps, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Icon, type IconName } from './icons.js';
+import { Arranging, Boxes, Layout } from './layout.js';
 
 type Variant = 'primary' | 'secondary' | 'danger';
 
@@ -80,13 +81,32 @@ export const PageHelp = createContext<ReactNode>(null);
 /** One layout for every screen: title on the left, its actions on the right, then the content, aligned to the menu. `wide` is for lists that use the whole screen. */
 export function Page({ title, actions, wide = false, children }: { title: string; actions?: ReactNode; wide?: boolean; children: ReactNode }) {
   const help = useContext(PageHelp);
+  const { texts } = useContext(Layout);
+  const [groups, setGroups] = useState(0);
+  const [on, setOn] = useState(false);
+  const [round, setRound] = useState(0);
+  const join = useCallback(() => { setGroups((count) => count + 1); return () => setGroups((count) => count - 1); }, []);
+  const arranging = useMemo(() => ({ on, round, join }), [on, round, join]);
   return (
     <div className={`space-y-4 ${wide ? 'max-w-[110rem]' : 'max-w-6xl'}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">{title}</h1>
-        {(actions || help) && <div className="flex flex-wrap items-center gap-3">{help}{actions}</div>}
+        {(actions || help || groups > 0) && (
+          <div className="flex flex-wrap items-center gap-3">
+            {help}
+            {groups > 0 && <button type="button" aria-pressed={on} className="inline-flex items-center gap-1.5 text-sm underline print:hidden" onClick={() => setOn(!on)}><Icon name="modules" />{texts.arrange}</button>}
+            {actions}
+          </div>
+        )}
       </div>
-      {children}
+      {on && (
+        <div role="status" className="flex flex-wrap items-center gap-3 rounded-lg border border-blue-300 bg-blue-50 px-4 py-3 text-sm text-blue-950 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-50">
+          <p className="min-w-0 flex-1">{texts.help}</p>
+          <Button variant="secondary" className="text-slate-900 dark:text-slate-100" onClick={() => setRound(round + 1)}>{texts.reset}</Button>
+          <Button onClick={() => setOn(false)}>{texts.done}</Button>
+        </div>
+      )}
+      <Arranging.Provider value={arranging}>{children}</Arranging.Provider>
     </div>
   );
 }
@@ -222,8 +242,10 @@ export function TileBoard({ label, unread, headline, items }: { label: string; u
   return (
     <>
       {known.length > 0 && !known.includes('waiting') && headline(known.filter((tone) => tone === 'bad' || tone === 'warn').length)}
-      <section aria-label={label} className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
-        {[...items].sort((one, other) => rank(one.id) - rank(other.id)).map((item) => <TileSlot key={item.id} id={item.id} icon={item.icon} unread={unread} onTone={onTone}>{item.node}</TileSlot>)}
+      <section aria-label={label}>
+        <Boxes name="home.tiles" className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+          {[...items].sort((one, other) => rank(one.id) - rank(other.id)).map((item) => <TileSlot key={item.id} id={item.id} icon={item.icon} unread={unread} onTone={onTone}>{item.node}</TileSlot>)}
+        </Boxes>
       </section>
     </>
   );

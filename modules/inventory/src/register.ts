@@ -6,7 +6,7 @@ import type { PaperView } from './papers.js';
 import type { Recovery, Support, Targets } from './recovery.js';
 import { type DeviceState, FIRST_STATE, type StateView } from './states.js';
 import type { TechnicalSource } from './technical.js';
-import type { Rules } from './templates.js';
+import type { Definition, Rules } from './templates.js';
 import type { WarrantyState } from './warranty.js';
 
 /** The devices registered here: what one carries and the rules every change follows. Pure. */
@@ -111,6 +111,10 @@ export interface Registered {
   key: string;
   name: string;
   rules: Rules;
+  /** The picture of its template. */
+  icon: Definition['icon'];
+  /** Its template has an address among its data: one without it lacks something. */
+  addressed: boolean;
   /** Out of service. */
   out: boolean;
   model: string;

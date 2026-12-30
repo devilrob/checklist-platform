@@ -1,7 +1,7 @@
 export const en = {
   title: 'Registered devices', add: 'Add devices', edit: 'Edit', editing: 'Edit {{name}}', back: 'Back to the list',
   families: { computers: 'Computers', servers: 'Servers', network: 'Network and power', others: 'Other' },
-  asking: '{{system}} is being asked for this. It takes a few minutes at most; if not, it is asked again when it is next read.', askedFailed: '{{system}} did not give it. An administrator can see why in Settings, Systems.', askedWhy: '{{system}} did not give it: {{reason}}',
+  asking: '{{system}} has not been asked for this yet. It is asked by itself every 15 minutes, and what it says appears here.', askedFailed: '{{system}} did not give it. An administrator can see why in Settings, Systems.', askedWhy: '{{system}} did not give it: {{reason}}',
   search: 'Search', searchHint: 'By name, Tag Ref, serial number, location, person or address.', allKinds: 'All', views: { in: 'In service', needs: 'Needs something', out: 'Out of service' }, filters: 'More filters', any: 'Any', notIn: 'Not found in', age: 'Bought', older: '{{count}} years ago or more',
   none: 'No device is registered yet.', noneNote: 'Each one is registered once, with its template, and the systems complete what they know of it.', noTemplates: 'Before registering devices, the templates say which kinds there are.',
   pick: 'Select {{name}}', pickAll: 'Select all on this page', change: 'Change state or location', changeOne: 'Change {{name}}', changeMany_one: 'Change {{count}} device', changeMany_other: 'Change {{count}} devices', changeStatePlace: 'Change state or location', same: 'Leave as it is', saveChange: 'Save the change',
@@ -33,7 +33,7 @@ export const en = {
     done: 'Devices created: {{created}}. Updated: {{updated}}.',
   },
   origin: {
-    title: 'Where the list of devices comes from', help: 'It decides which devices are counted in the inventory, the notes and the reports. It can be turned back at any time and nothing registered is lost.', systems: 'From the systems and Location Logic', systemsHelp: 'As until now.', register: 'From the devices registered here', registerHelp: 'Location Logic is no longer needed: a device registered here is not asked to be there.',
+    title: 'Where the list of devices comes from', help: 'It decides which devices are counted in the inventory, the notes and the reports. It can be turned back at any time and nothing registered is lost.', systems: 'From everywhere, together', systemsHelp: 'The systems, Location Logic and the devices registered here. Each device appears once, and one registered here is not asked to be in Location Logic.', register: 'Only from the devices registered here', registerHelp: 'Location Logic is no longer read. What the systems know and is not registered is marked.',
     registered_one: '{{count}} device is registered.', registered_other: '{{count}} devices are registered.', none: 'No device is registered yet: import them first, or the list would be left without its own devices.', save: 'Save',
   },
   compliance: {
@@ -66,7 +66,7 @@ export const en = {
 export const es: typeof en = {
   title: 'Equipos registrados', add: 'Añadir equipos', edit: 'Editar', editing: 'Editar {{name}}', back: 'Volver a la lista',
   families: { computers: 'Computadoras', servers: 'Servidores', network: 'Red y energía', others: 'Otros' },
-  asking: 'Se está preguntando a {{system}}. Tarda unos minutos como mucho; si no, se pregunta en su próxima lectura.', askedFailed: '{{system}} no lo dio. Un administrador puede ver el motivo en Ajustes, Sistemas.', askedWhy: '{{system}} no lo dio: {{reason}}',
+  asking: 'Todavía no se le ha preguntado a {{system}}. Se le pregunta solo cada 15 minutos, y lo que diga aparece aquí.', askedFailed: '{{system}} no lo dio. Un administrador puede ver el motivo en Ajustes, Sistemas.', askedWhy: '{{system}} no lo dio: {{reason}}',
   search: 'Buscar', searchHint: 'Por nombre, Tag Ref, número de serie, ubicación, empleado o dirección.', allKinds: 'Todos', views: { in: 'En servicio', needs: 'Le falta algo', out: 'Fuera de servicio' }, filters: 'Más filtros', any: 'Cualquiera', notIn: 'Falta en', age: 'Comprado', older: 'Hace {{count}} años o más',
   none: 'Todavía no hay equipos registrados.', noneNote: 'Cada uno se registra una vez, con su plantilla, y los sistemas completan lo que saben de él.', noTemplates: 'Antes de registrar equipos, las plantillas dicen qué tipos hay.',
   pick: 'Elegir {{name}}', pickAll: 'Elegir todos los de esta página', change: 'Cambiar estado o ubicación', changeOne: 'Cambiar {{name}}', changeMany_one: 'Cambiar {{count}} equipo', changeMany_other: 'Cambiar {{count}} equipos', changeStatePlace: 'Cambiar estado o ubicación', same: 'Dejar como está', saveChange: 'Guardar el cambio',
@@ -98,7 +98,7 @@ export const es: typeof en = {
     done: 'Equipos creados: {{created}}. Actualizados: {{updated}}.',
   },
   origin: {
-    title: 'De dónde sale la lista de equipos', help: 'Decide qué equipos se cuentan en el inventario, las notas y los informes. Se puede volver atrás en cualquier momento y no se pierde nada de lo registrado.', systems: 'De los sistemas y Location Logic', systemsHelp: 'Como hasta ahora.', register: 'De los equipos registrados aquí', registerHelp: 'Ya no hace falta Location Logic: a un equipo registrado aquí no se le pide que esté allí.',
+    title: 'De dónde sale la lista de equipos', help: 'Decide qué equipos se cuentan en el inventario, las notas y los informes. Se puede volver atrás en cualquier momento y no se pierde nada de lo registrado.', systems: 'De todas partes, en una sola lista', systemsHelp: 'Los sistemas, Location Logic y los equipos registrados aquí. Cada equipo sale una vez, y a uno registrado aquí no se le pide que esté en Location Logic.', register: 'Solo de los equipos registrados aquí', registerHelp: 'Location Logic ya no se lee. Lo que conocen los sistemas y no está registrado queda marcado.',
     registered_one: 'Hay {{count}} equipo registrado.', registered_other: 'Hay {{count}} equipos registrados.', none: 'Todavía no hay equipos registrados: impórtalos primero, o la lista se quedaría sin equipos propios.', save: 'Guardar',
   },
   compliance: {

@@ -1,4 +1,4 @@
-import { api, Badge, Card, Select, Table } from '@platform/ui';
+import { api, Badge, Boxes, Card, Select, Table } from '@platform/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -116,10 +116,10 @@ export function Analysis() {
     <>
       <Problem error={data.error} />
       {analytics && (
-        <>
+        <Boxes name="inventory.analysis">
           <Executive />
           <Card title={t('inventory.vulns.trend')}>{analytics.trend.length === 0 ? <p>{t('inventory.vulns.noReports')}</p> : <Trend points={analytics.trend} />}</Card>
-          <div className="grid items-start gap-4 xl:grid-cols-2">
+          <Boxes name="inventory.analysis.tables" className="grid items-start gap-4 xl:grid-cols-2">
             <Card title={t('inventory.vulns.aging')}>
               <Bars title={t('inventory.vulns.aging')} items={[
                 { label: t('inventory.vulns.age.upTo30'), value: analytics.aging.upTo30 }, { label: t('inventory.vulns.age.upTo90'), value: analytics.aging.upTo90 },
@@ -142,7 +142,7 @@ export function Analysis() {
                 })}
               </Table>
             </Card>
-          </div>
+          </Boxes>
           <Card title={t('inventory.vulns.reopenTitle')}>
             <p>{analytics.reopen.rate === null ? t('inventory.vulns.reopenNone') : t('inventory.vulns.reopenRate', { reopened: analytics.reopen.reopened, fixed: analytics.reopen.fixed, rate: analytics.reopen.rate })}</p>
             {analytics.reopen.hosts.length > 0 && <p className="text-sm">{t('inventory.vulns.reopenHosts')}: {analytics.reopen.hosts.map((entry) => `${entry.name} (${entry.count})`).join(', ')}</p>}
@@ -150,7 +150,7 @@ export function Analysis() {
           </Card>
           <CoverageTrendCard />
           <RecurringCard />
-        </>
+        </Boxes>
       )}
     </>
   );

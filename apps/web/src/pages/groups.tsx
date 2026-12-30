@@ -1,5 +1,5 @@
 import type { UserRow } from '@platform/contracts';
-import { api, Badge, Button, Card, Confirm, Field, Page, Select, SidePanel, Table, useToast, WITH_PANEL } from '@platform/ui';
+import { api, Badge, Button, Card, Confirm, Field, Page, Select, SidePanel, Table, useToast, Split } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -106,7 +106,7 @@ export function GroupsPage() {
     <Page wide title={t('nav.groups')} actions={<Button onClick={() => { create.reset(); setOpen('new'); }}>{t('groups.new')}</Button>}>
       <p className="max-w-4xl text-sm opacity-80">{t('groups.help')}</p>
       <ErrorNotice error={groups.error ?? catalog.error} />
-      <div className={current || open === 'new' ? WITH_PANEL : ''}>
+      <Split name="core.groups" open={Boolean(current || open === 'new')}>
         <Card>
           <Table headings={[t('groups.name'), t('groups.reaches'), t('groups.members')]}>
             {groups.data?.map((group) => (
@@ -135,7 +135,7 @@ export function GroupsPage() {
             {!current.system && <Confirm trigger={t('groups.delete')} title={t('groups.confirmDelete', { name: current.name })} confirm={t('groups.delete')} cancel={t('common.cancel')} onConfirm={() => remove.mutate(current.id)} />}
           </SidePanel>
         )}
-      </div>
+      </Split>
     </Page>
   );
 }

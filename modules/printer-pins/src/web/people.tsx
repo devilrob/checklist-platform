@@ -1,4 +1,4 @@
-import { ACTION_PRIMARY, api, Button, Confirm, EmptyState, Field, FilterFold, Page, Pill, Select, SidePanel, Table, useSettled, WITH_PANEL } from '@platform/ui';
+import { ACTION_PRIMARY, api, Button, Confirm, EmptyState, Field, FilterFold, Page, Pill, Select, SidePanel, Table, useSettled, Split } from '@platform/ui';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
@@ -103,7 +103,7 @@ export function PeoplePage() {
       {data?.total === 0 && !filtered && settled
         ? <EmptyState text={t('printers.empty')} action={<Link to="/printers/new" className={ACTION_PRIMARY}>{t('printers.new')}</Link>} />
         : (
-          <div className={open ? WITH_PANEL : ''}>
+          <Split name="printer-pins.people" open={Boolean(open)}>
             <div className="min-w-0 space-y-4">
               <Several selection={everyone ? { all: true, filters } : { ids: picked }} count={count} onDone={clear} />
               <section aria-label={t('printers.tabs.people')} className="space-y-3 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
@@ -148,7 +148,7 @@ export function PeoplePage() {
               </section>
             </div>
             {open && <Panel key={open} id={open} onClose={() => show('')} />}
-          </div>
+          </Split>
         )}
     </Page>
   );

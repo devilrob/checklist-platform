@@ -205,13 +205,14 @@ class InventoryController {
 
   private async assets(session: CurrentSession): Promise<{ assets: Asset[]; empty: SourceKey[]; records: { source: SourceKey; records: SourceRecord[] }[] }> {
     const loaded = await loadInventory(this.db, session.orgId);
-    const { register } = loaded;
-    // Once the list is made here, who has each device is for who may see people; before, it answers as it always did.
-    const hide = register !== null && !session.permissions.includes('inventory.people.read');
-    const assets = hide ? loaded.assets.map((asset) => ({ ...asset, user: '' })) : loaded.assets;
+    const { alone } = loaded;
+    // Who has a registered device is for who may see people; what the systems say of the others answers as it always did.
+    const blind = !session.permissions.includes('inventory.people.read');
+    const hide = alone && blind;
+    const assets = blind ? loaded.assets.map((asset) => (alone || asset.deviceId ? { ...asset, user: '' } : asset)) : loaded.assets;
     const records = hide ? loaded.records.map((entry) => ({ ...entry, records: entry.records.map((record) => ({ ...record, user: '' })) })) : loaded.records;
     const present = new Set(records.map((entry) => entry.source));
-    return { assets, empty: SOURCES.filter((source) => !present.has(source) && !(register && source === 'locationLogic')), records };
+    return { assets, empty: SOURCES.filter((source) => !present.has(source) && !(alone && source === 'locationLogic')), records };
   }
 
   /** The devices the screen's filters leave, all of them (not one page). */

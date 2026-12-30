@@ -1,4 +1,4 @@
-import { ChoiceTile, EmptyState, Notice, Page, Pill, SidePanel, WITH_PANEL } from '@platform/ui';
+import { ChoiceTile, EmptyState, Notice, Page, Pill, SidePanel, Split } from '@platform/ui';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -60,7 +60,7 @@ export function ClosetsPage({ permissions }: { permissions: string[] }) {
             <Pill pressed={only} onClick={() => setOnly(true)}>{t('network.withProblems')} ({wrong.length})</Pill>
             <span className="text-sm opacity-80">{t('network.lastCheck', { at: when(latest.at, i18n.language) })}</span>
           </div>
-          <div className={current ? WITH_PANEL : ''}>
+          <Split name="network-watch.closets" open={Boolean(current)}>
             {shown.length === 0 && (overview.data?.old || all.some((closet) => closet.status !== 'ok') ? <Notice tone="info">{t('network.nothingKnown')}</Notice> : <Notice tone="success">{t('network.closetsFine')}</Notice>)}
             {shown.length > 0 && (
               <div role="group" aria-label={t('network.closets')} className="grid min-w-0 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(17rem,1fr))]">
@@ -91,7 +91,7 @@ export function ClosetsPage({ permissions }: { permissions: string[] }) {
                 ))}
               </SidePanel>
             )}
-          </div>
+          </Split>
         </>
       )}
     </Page>
