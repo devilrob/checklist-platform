@@ -27,9 +27,6 @@ export const DEFENDER_ONBOARDING = ['onboarded', 'canBeOnboarded', 'unsupported'
 export const DEFENDER_PLATFORMS = ['windowsClient', 'windowsServer', 'macos', 'linux', 'other'] as const;
 export const DEFENDER_HEALTH = ['Active', 'Inactive', 'ImpairedCommunication', 'NoSensorData', 'NoSensorDataImpairedCommunication'] as const;
 
-/** Asks about each registered computer too, one by one. What was saved before this existed is off. */
-const technical = z.boolean().default(false);
-
 export const CONNECTOR_SCHEMAS = {
   ad: z.object({
     enabled: z.boolean(),
@@ -47,7 +44,7 @@ export const CONNECTOR_SCHEMAS = {
     apiHost: z.string().trim().max(200).regex(/^$|^https:\/\/([a-z0-9-]+\.)*sophos\.com\/?$/i, 'invalid_url'),
     includeComputers: z.boolean(), includeServers: z.boolean(), lastSeenDays: days, healthStatuses: z.array(z.enum(SOPHOS_HEALTH)),
   }),
-  intune: z.object({ enabled: z.boolean(), tenantId: identifier, clientId: identifier, platforms: z.array(z.enum(INTUNE_PLATFORMS)).min(1), technical }),
+  intune: z.object({ enabled: z.boolean(), tenantId: identifier, clientId: identifier, platforms: z.array(z.enum(INTUNE_PLATFORMS)).min(1) }),
   defender: z.object({
     enabled: z.boolean(),
     /** Both empty uses the application and secret saved for Intune. */
@@ -63,7 +60,6 @@ export const CONNECTOR_SCHEMAS = {
     enabled: z.boolean(), baseUrl: origin, verifyTls: z.boolean(),
     /** The certificate of a private authority, in PEM form. */
     trustedCa: z.string().trim().max(MAX_CA_BYTES),
-    technical,
   }),
   greenbone: z.object({
     enabled: z.boolean(),
@@ -89,13 +85,13 @@ export type AdConnector = ConnectorSettings['ad'];
 export const CONNECTOR_DEFAULTS: ConnectorSettings = {
   ad: { enabled: false, server: '', baseDn: '', credentialUsername: '' },
   sophos: { enabled: false, clientId: '', tenantId: '', apiHost: '', includeComputers: true, includeServers: true, lastSeenDays: 0, healthStatuses: [] },
-  intune: { enabled: false, tenantId: '', clientId: '', platforms: ['windows'], technical: false },
+  intune: { enabled: false, tenantId: '', clientId: '', platforms: ['windows'] },
   defender: { enabled: false, tenantId: '', clientId: '', onboardingStatuses: ['onboarded'], osPlatforms: ['windowsClient'], lastSeenDays: 30, healthStatuses: ['Active'], includeRbacGroups: [], includeTags: [], excludeTags: [] },
   locationLogic: {
     enabled: false, baseUrl: 'https://apps.location-logic.com', accountId: '', appName: 'Hardware Asset', operationPath: 'API/select.json',
     typeFilters: ['Ethernet Switch', 'Firewall', 'Laptop', 'PDU', 'POS Windows', 'Server', 'UPS', 'VM Server', 'Desktop'], statusFilters: ['In Active Use'],
   },
-  manageEngine: { enabled: false, baseUrl: '', verifyTls: true, trustedCa: '', technical: false },
+  manageEngine: { enabled: false, baseUrl: '', verifyTls: true, trustedCa: '' },
   greenbone: {
     enabled: false, transport: 'tls', host: '', port: 9390, username: '', verifyTls: true, trustedCa: '',
     sshPort: 22, sshUsername: '', sshAuth: 'password', hostKey: '', cliPath: '/usr/bin/gvm-cli', socketPath: '/run/gvmd/gvmd.sock',
@@ -130,6 +126,8 @@ export interface ConnectorStatus {
   details?: Record<string, number>;
   /** Why the technical data could not be read for some computer; the list itself is good. */
   technicalError?: string;
+  /** It could not even be asked: no computer was. */
+  technicalDown?: boolean;
 }
 export interface ConnectorAnswer<Key extends ConnectorKey = ConnectorKey> {
   settings: ConnectorSettings[Key];

@@ -247,10 +247,12 @@ the snapshots of the systems keep theirs until their own retention.
 The audit of the whole platform is kept a year at least; a shorter time chosen before counts as a year.
 
 **7. Technical data by itself.** Built as: `technical.ts` (pure: what is taken from each answer, which computers are due), `technical-sync.ts`, table
-`inventory_device_facts`, a check in the connection of ManageEngine and of Intune, off until an administrator ticks it.
+`inventory_device_facts`. A template that names ManageEngine or Intune as who gives a datum is what turns it on: until rc.37 there was also a box in the connection, off, and
+nothing said why the data did not come. Registering or editing a device, an import and a change of a template ask for what is new at once (`ask-technical.ts`), and the device says
+whether it is being asked for or why it did not come.
 ManageEngine is asked for `GET /api/1.4/inventory/compdetailssummary?resid=` (processor, memory, disk, serial, maker, model, end of warranty) and Intune for the managed device
 with `$select` (memory; its list always answers 0), one computer at a time. Only registered devices in service whose template expects some of it are asked about, again
-after 30 days, and at most 200 or two minutes a day for each system; three failures in a row stop it until the next day. A failure keeps the last value and its date.
+after 30 days, and at most 200 or two minutes a day for each system; three failures in a row stop it until the next day, or until a person presses Read now. A failure keeps the last value and its date.
 What Intune's list already says (maker, model, disk, Wi-Fi address) needs no extra call. A value belongs to the number the system gives the machine: when it is enrolled again, the old one is
 forgotten. What a person typed always wins. None of this changes what a device is taken for in the matrix or in the report. The end of warranty that ManageEngine gives is shown,
 and does not start the notice: for that, the purchase date and the years are written. Of an answer only those data are kept, never the rest (it carries Windows keys).

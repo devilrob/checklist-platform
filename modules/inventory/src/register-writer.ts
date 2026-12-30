@@ -276,7 +276,7 @@ export abstract class RegisterWriter {
       const { given, missing } = this.known(template, row.key, known.get(row.key) ?? {}, intuneLoaded, eyes);
       const out = eyes.states.isOut(row.state);
       const asked = { frees: eyes.states.frees(row.state), shows: (field: string) => mayShow(eyes, field) };
-      return { row, facts: { device, cells, out, recovery: recoveryOf(row.id, graph), warranty: out ? 'none' as const : warrantyState(warrantyEnds(row.boughtOn, row.warrantyYears), row.noticeDays, today), missing: out ? [] : missing, lacking: out ? [] : lackingIn(template, cells, given, asked) } };
+      return { row, facts: { device, cells, given, out, recovery: recoveryOf(row.id, graph), warranty: out ? 'none' as const : warrantyState(warrantyEnds(row.boughtOn, row.warrantyYears), row.noticeDays, today), missing: out ? [] : missing, lacking: out ? [] : lackingIn(template, cells, given, asked) } };
     });
     return { all: found, found: found.filter(({ facts }) => passes(facts, filter, today)), eyes, graph, templates: defined, today, seenBy };
   }

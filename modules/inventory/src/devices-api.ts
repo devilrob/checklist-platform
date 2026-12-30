@@ -1,18 +1,22 @@
 import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
 import { audit, writeSetting } from '@platform/core';
-import { type CurrentSession, DB, Permission, RequestId, RequiresModule, Session, Validate } from '@platform/core/nest';
+import { type CurrentSession, DB, JOBS, Permission, RequestId, RequiresModule, Session, Validate } from '@platform/core/nest';
 import type { Db } from '@platform/db';
+import type { Jobs } from '@platform/jobs';
 import { and, asc, count, desc, eq, inArray, type SQL, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { LISTS } from './known.js';
+import { askTechnical } from './ask-technical.js';
+import { LISTS, type Records } from './known.js';
 import { manifest } from './manifest.js';
 import { PAGE_SIZE } from './model.js';
 import { normalizeName } from './normalize.js';
 import { type Change, type DeviceDetail, type DevicePage, deviceSchema, type Done, type Lists, type Look, type Near, ORIGIN_KEY, type Origin, ORIGINS, undoing } from './register.js';
 import { affectedBy, recoveryOf } from './recovery.js';
 import { carryNotes } from './register-store.js';
-import { deviceEvents, deviceFiles, devicePapers, devices, listValues, people, templates } from './schema.js';
-import { readOrigin, readStates, readTargets, zoneOf } from './store.js';
+import { deviceEvents, deviceFacts, deviceFiles, devicePapers, devices, listValues, people, templates } from './schema.js';
+import { readConnector, readConnectorStatus, readOrigin, readStates, readTargets, zoneOf } from './store.js';
+import { expects, TECHNICAL_SOURCES } from './technical.js';
+import type { Definition } from './templates.js';
 import { definitionOf } from './templates-api.js';
 import { todayIn } from './warranty.js';
 import { filterSchema, passes, VIEWS } from './device-list.js';
@@ -41,7 +45,7 @@ const originSchema = z.object({ origin: z.enum(ORIGINS) });
 @Controller('api/inventory')
 @RequiresModule(manifest.id)
 export class DevicesController extends RegisterWriter {
-  constructor(@Inject(DB) db: Db) {
+  constructor(@Inject(DB) db: Db, @Inject(JOBS) private readonly jobs: Jobs) {
     super(db);
   }
 
@@ -77,8 +81,11 @@ export class DevicesController extends RegisterWriter {
     const { all, found, today, seenBy, eyes } = await this.find(session, filter);
     // Each view says how many it holds, whatever the other filters leave.
     const counts = Object.fromEntries(VIEWS.map((view) => [view, all.filter(({ facts }) => passes(facts, { ...filter, view }, today)).length])) as DevicePage['views'];
+    const byKind: Record<string, number> = {};
+    for (const { row, facts } of all) if (passes(facts, { ...filter, template: '' }, today)) byKind[row.templateId] = (byKind[row.templateId] ?? 0) + 1;
     return {
-      items: found.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(({ row, facts }) => ({ ...viewOf(row, today, seenBy, eyes), missing: facts.missing, lacking: facts.lacking, recovery: facts.recovery })), total: found.length, registered: all.length, page, pageSize: PAGE_SIZE,
+      items: found.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(({ row, facts }) => ({ ...viewOf(row, today, seenBy, eyes), about: { model: row.model || (facts.given.model?.value ?? ''), serial: row.serial || (facts.given.serial?.value ?? '') }, missing: facts.missing, lacking: facts.lacking, recovery: facts.recovery })), total: found.length, registered: all.length, page, pageSize: PAGE_SIZE,
+      byKind,
       byState: Object.fromEntries(eyes.states.list.map(({ id }) => [id, all.filter(({ row }) => row.state === id).length])), views: counts,
     };
   }
@@ -106,13 +113,32 @@ export class DevicesController extends RegisterWriter {
     const linked = history.flatMap((event) => event.changes.filter((change) => change.field === 'partOf' || change.field === 'dependsOn').flatMap((change) => [change.from, change.to].flat())).concat(row.partOf).filter((value): value is string => typeof value === 'string');
     const near = linked.length ? await this.near(orgId, inArray(devices.id, [...new Set(linked)])) : [];
     const told = this.known(definitionOf(template!), row.key, known.get(row.key) ?? {}, intuneLoaded, eyes);
+    const asking = eyes.states.isOut(row.state) ? [] : await this.asking(session, row, definitionOf(template!), known.get(row.key) ?? {});
     return {
-      device: viewOf(row, today, seenBy, eyes), given: told.given, missing: eyes.states.isOut(row.state) ? [] : told.missing, people: [...eyes.people.values()].filter((person) => named.has(person.id)),
+      device: viewOf(row, today, seenBy, eyes), given: told.given, asking, missing: eyes.states.isOut(row.state) ? [] : told.missing, people: [...eyes.people.values()].filter((person) => named.has(person.id)),
       papers: papers.filter((paper) => opens || paper.kind !== 'credential').map((paper) => ({ ...paper, at: paper.at.toISOString() })), hiddenCredentials: opens ? 0 : papers.filter((paper) => paper.kind === 'credential').length,
       partOf: near.find((other) => other.id === row.partOf) ?? null, parts, near,
       dependsOn: row.dependsOn && row.dependsOn.flatMap((other) => { const node = graph.get(other); return node ? [{ ...plain(node), rto: recoveryOf(other, graph).rto, rpo: recoveryOf(other, graph).rpo }] : []; }),
       affected: affectedBy(id, graph).map(plain), recovery: recoveryOf(id, graph), history,
     };
+  }
+
+  /** The systems its template expects technical data from that have not given it, and why. */
+  private async asking(session: CurrentSession, row: typeof devices.$inferSelect, template: Definition, records: Records): Promise<DeviceDetail['asking']> {
+    const { orgId } = session;
+    const facts = await this.db.select().from(deviceFacts).where(and(eq(deviceFacts.deviceId, row.id), eq(deviceFacts.orgId, orgId)));
+    const list: DeviceDetail['asking'] = [];
+    for (const system of TECHNICAL_SOURCES) {
+      const record = records[system];
+      if (!record || !expects(template, system) || !(await readConnector(this.db, orgId, system)).enabled) continue;
+      const fact = facts.find((entry) => entry.source === system && entry.ref === record.ref);
+      if (fact?.readAt) continue;
+      // What the system answered is for whoever can mend the connection.
+      const status = await readConnectorStatus(this.db, orgId, system);
+      const failed = fact !== undefined || status?.technicalDown === true;
+      list.push({ system, failed, reason: failed && session.permissions.includes('inventory.manage') ? status?.technicalError ?? '' : '' });
+    }
+    return list;
   }
 
   private near(orgId: string, which: SQL): Promise<Near[]> {
@@ -157,7 +183,9 @@ export class DevicesController extends RegisterWriter {
   @Post('devices')
   @Permission('inventory.devices.write')
   async create(@Body(new Validate(createSchema)) input: z.infer<typeof createSchema>, @Session() session: CurrentSession, @RequestId() requestId: string): Promise<{ ids: string[] }> {
-    return { ids: (await orTaken(this.db.transaction((tx) => this.register(tx, session, input, requestId)))).map(({ id }) => id) };
+    const made = await orTaken(this.db.transaction((tx) => this.register(tx, session, input, requestId)));
+    await askTechnical(this.jobs, session.orgId, requestId);
+    return { ids: made.map(({ id }) => id) };
   }
 
   @Put('devices/:id')
@@ -170,6 +198,7 @@ export class DevicesController extends RegisterWriter {
       const next = await this.keep(tx, session, input.device, inputOf(row!), await this.eyes(tx, session), todayIn(await zoneOf(tx, session.orgId)));
       await this.save(tx, session, [{ row: row!, next }], proofOf(input), requestId);
     }));
+    await askTechnical(this.jobs, session.orgId, requestId);
     return this.detail(id, session);
   }
 

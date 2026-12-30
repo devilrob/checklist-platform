@@ -3,6 +3,13 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.38
+
+- **Home says when there is a new version**, with a button to see what it brings and install it.
+- **Registered devices by kind.** The kinds are beside the list, by family and with how many there are of each. The list also shows the model and the serial number, and finds a device by the ones a system gives.
+- **Less scrolling.** The device, the form to add devices and the templates use the whole width of the screen, and Save is always in sight.
+- **ManageEngine fills in model, processor, memory and disk by itself** when the template says that it gives them. The box to turn it on is gone, also for Intune. A device just added is asked about at once, and if something does not come the device says why. Not yet tried against a real ManageEngine server.
+
 ## 8.0.0-rc.37
 
 - **Inventory: your own devices.** Add them one by one, pasted from a list or from Excel, with a template for each kind that says what data it has and in which systems it must be. Each device keeps its history, its documents, what is connected to it and where its credentials are kept (never the password). Nothing changes on updating: an administrator turns it on in Settings, Source of the list, and can turn it off. From then on, a registered device does not have to be in Location Logic.

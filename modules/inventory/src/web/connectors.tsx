@@ -21,8 +21,8 @@ const tls = (form: Values) => form.transport !== 'ssh';
 const FIELDS: Record<ConnectorKey, FieldSpec[]> = {
   ad: [text('server', true), text('baseDn', true), text('credentialUsername', true)],
   locationLogic: [text('baseUrl'), text('accountId'), text('appName'), text('operationPath'), { name: 'typeFilters', kind: 'lines', hint: true }, { name: 'statusFilters', kind: 'lines', hint: true }],
-  manageEngine: [text('baseUrl', true), { name: 'verifyTls', kind: 'check' }, { name: 'technical', kind: 'check' }, { name: 'trustedCa', kind: 'area', hint: true }],
-  intune: [text('tenantId'), text('clientId'), { name: 'technical', kind: 'check' }, { name: 'platforms', kind: 'choices', choices: INTUNE_PLATFORMS }],
+  manageEngine: [text('baseUrl', true), { name: 'verifyTls', kind: 'check' }, { name: 'trustedCa', kind: 'area', hint: true }],
+  intune: [text('tenantId'), text('clientId'), { name: 'platforms', kind: 'choices', choices: INTUNE_PLATFORMS }],
   sophos: [
     text('clientId'), text('tenantId', true), text('apiHost', true), { name: 'includeComputers', kind: 'check' }, { name: 'includeServers', kind: 'check' },
     { name: 'lastSeenDays', kind: 'days' }, { name: 'healthStatuses', kind: 'choices', choices: SOPHOS_HEALTH },

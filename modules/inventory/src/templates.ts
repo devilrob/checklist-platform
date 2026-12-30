@@ -69,6 +69,10 @@ export interface OwnField extends FieldInput { id: string; inUse: number }
 /** What a template can count as. "Unknown" is for what nobody has said. */
 export const TEMPLATE_KINDS = ['laptop', 'workstation', 'pos', 'physical_server', 'virtual_server', 'esxi_appliance', 'network', 'ups_pdu', 'peripheral'] as const satisfies readonly MatrixKey[];
 export type TemplateKind = (typeof TEMPLATE_KINDS)[number];
+/** The kinds as a person looks for them. */
+export const FAMILIES = { computers: ['laptop', 'workstation', 'pos'], servers: ['physical_server', 'virtual_server', 'esxi_appliance'], network: ['network', 'ups_pdu'], others: ['peripheral'] } as const satisfies Record<string, readonly TemplateKind[]>;
+export type Family = keyof typeof FAMILIES;
+export const FAMILY_NAMES = Object.keys(FAMILIES) as Family[];
 
 const systems = z.array(z.enum(SYSTEMS)).max(SYSTEMS.length).transform((list) => SYSTEMS.filter((system) => list.includes(system)));
 export const definitionSchema = z.object({

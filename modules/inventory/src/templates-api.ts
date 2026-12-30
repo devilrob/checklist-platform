@@ -1,9 +1,11 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Put } from '@nestjs/common';
 import { audit } from '@platform/core';
-import { type CurrentSession, DB, Permission, RequestId, RequiresModule, Session, Validate } from '@platform/core/nest';
+import { type CurrentSession, DB, JOBS, Permission, RequestId, RequiresModule, Session, Validate } from '@platform/core/nest';
 import type { Db } from '@platform/db';
+import type { Jobs } from '@platform/jobs';
 import { and, count, eq, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { askTechnical } from './ask-technical.js';
 import { manifest } from './manifest.js';
 import { isHeading } from './sheet.js';
 import { deviceFields, devices, templates } from './schema.js';
@@ -27,7 +29,7 @@ export const definitionOf = (row: Row): Definition => ({
 @Controller('api/inventory/templates')
 @RequiresModule(manifest.id)
 export class TemplatesController {
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(@Inject(DB) private readonly db: Db, @Inject(JOBS) private readonly jobs: Jobs) {}
 
   @Get()
   @Permission('inventory.read')
@@ -80,7 +82,7 @@ export class TemplatesController {
   @Permission('inventory.templates.manage')
   async save(@Param('id', ParseUUIDPipe) id: string, @Body(new Validate(saveSchema)) input: z.infer<typeof saveSchema>, @Session() session: CurrentSession, @RequestId() requestId: string): Promise<{ waiting: boolean }> {
     const { orgId, email } = session;
-    return this.db.transaction(async (tx) => {
+    const saved = await this.db.transaction(async (tx) => {
       const row = await this.locked(tx, orgId, id, input.version);
       await this.check(tx, orgId, id, input.definition);
       const parts = partsChanged(definitionOf(row), input.definition);
@@ -93,6 +95,8 @@ export class TemplatesController {
       await audit(tx, { orgId, actor: email, action: waiting ? 'inventory.template.proposed' : parts.length ? 'inventory.template.changed' : 'inventory.template.withdrawn', target: id, detail: { parts }, requestId });
       return { waiting };
     });
+    if (!saved.waiting) await askTechnical(this.jobs, orgId, requestId);
+    return saved;
   }
 
   /** Who asked for a change never approves it. */
@@ -112,6 +116,7 @@ export class TemplatesController {
       await tx.update(templates).set({ ...(input.approve ? { ...definition, updatedBy: by, updatedAt: new Date() } : {}), pending: null, version: row.version + 1 }).where(and(eq(templates.id, id), eq(templates.orgId, orgId)));
       await audit(tx, { orgId, actor: email, action: input.approve ? 'inventory.template.approved' : 'inventory.template.rejected', target: id, detail: { parts, askedBy: by }, requestId });
     });
+    if (input.approve) await askTechnical(this.jobs, orgId, requestId);
     return { ok: true };
   }
 

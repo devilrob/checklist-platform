@@ -22,7 +22,7 @@ export const filterSchema = z.object({
 });
 export type DeviceFilter = z.infer<typeof filterSchema>;
 
-export interface Facts { device: Kept; cells: Cells; warranty: WarrantyState; missing: ExpectedColumn[]; lacking: string[]; out: boolean; recovery: Recovery }
+export interface Facts { device: Kept; cells: Cells; /** What the systems say of it. */ given: Given; warranty: WarrantyState; missing: ExpectedColumn[]; lacking: string[]; out: boolean; recovery: Recovery }
 
 /**
  * The data that a standard of its template asks for and that neither a person wrote nor a system gives, what the template marks as required, and
@@ -37,7 +37,7 @@ export const needsSomething = (facts: Facts): boolean => !facts.out && (facts.mi
 
 /** `today` is a day of the company's calendar. */
 export function passes(facts: Facts, filter: DeviceFilter, today: string): boolean {
-  const { device, cells } = facts;
+  const { device, cells, given } = facts;
   if (filter.view && (filter.view === 'needs' ? !needsSomething(facts) : facts.out !== (filter.view === 'out'))) return false;
   if (filter.template && device.template !== filter.template) return false;
   if (filter.state && device.state !== filter.state) return false;
@@ -47,5 +47,5 @@ export function passes(facts: Facts, filter: DeviceFilter, today: string): boole
   if (filter.missing && !facts.missing.includes(filter.missing)) return false;
   if (filter.age && !(device.boughtOn && device.boughtOn <= `${Number(today.slice(0, 4)) - Number(filter.age)}${today.slice(4)}`)) return false;
   const needle = filter.q.toLowerCase();
-  return !needle || ['name', 'tag', 'serial', 'maker', 'model', 'place', 'owner', 'person', 'ip'].some((column) => cells[column]?.toLowerCase().includes(needle));
+  return !needle || ['name', 'tag', 'serial', 'maker', 'model', 'place', 'owner', 'person', 'ip'].some((column) => (cells[column] || given[column]?.value)?.toLowerCase().includes(needle));
 }

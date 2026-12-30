@@ -164,16 +164,19 @@ function Editor({ template, own, permissions, me, onBack }: { template: Template
     </div>
   );
   return (
-    <div className="max-w-3xl space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
+    <div className="space-y-4">
+      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <Icon name={form.icon} className="h-9 w-9" />
         <h2 className="min-w-0 flex-1 text-xl font-semibold break-words">{template.name}</h2>
         {template.archived && <Badge>{t(`${K}.archived`)}</Badge>}
+        {writes && <Button busy={save.isPending} disabled={!changed || !form.name.trim() || making} onClick={() => save.mutate(undefined)}>{t('inventory.save')}</Button>}
         {changed ? <Confirm trigger={t(`${K}.back`)} title={t(`${K}.leave`)} confirm={t(`${K}.leaveNow`)} cancel={t('inventory.cancel')} onConfirm={onBack} /> : <Button variant="secondary" onClick={onBack}>{t(`${K}.back`)}</Button>}
       </div>
       {template.pending && <Pending template={template} own={own} permissions={permissions} me={me} />}
-      <Card>
-        <fieldset disabled={!writes || save.isPending} className="space-y-6">
+      <Problem error={save.error ?? archive.error ?? remove.error} />
+      <fieldset disabled={!writes || save.isPending} className="grid min-w-0 items-start gap-4 xl:max-[1699px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] min-[1700px]:grid-cols-[30rem_minmax(0,1fr)]">
+        <Card>
+          <div className="space-y-6">
           <div className="flex flex-wrap items-end gap-3">
             <div className="min-w-60 flex-1"><Field label={t(`${K}.name`)} maxLength={100} value={form.name} onChange={(event) => change({ name: event.target.value })} /></div>
             <Button variant="secondary" aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>{t(`${K}.changeIcon`)}</Button>
@@ -192,34 +195,6 @@ function Editor({ template, own, permissions, me, onBack }: { template: Template
               : form.systems.length > 0 && <Check label={t(`${K}.whenKnown`)} checked={form.whenKnown} onChange={(whenKnown) => change({ whenKnown })} />}
           </Group>
 
-          <Group title={t(`${K}.fields`)}>
-            <ul className="space-y-2">
-              {form.fields.map((entry) => (
-                <li key={entry.field} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="min-w-0 flex-1 text-sm break-words">{label(entry.field)}</span>
-                  <select
-                    aria-label={t(`${K}.givenBy`, { field: label(entry.field) })} value={entry.from} className="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
-                    onChange={(event) => change({ fields: form.fields.map((other) => (other === entry ? sourced(other, event.target.value as Carried['from']) : other)) })}
-                  >
-                    {(['each', 'once', ...giversOf(entry.field).filter((system) => form.systems.includes(system))] as Carried['from'][]).filter((from) => from !== 'once' || !(ONE_EACH as string[]).includes(entry.field)).map((from) => <option key={from} value={from}>{giver(from)}</option>)}
-                  </select>
-                  <span className="w-44 text-sm">
-                    {isTime(entry.field) ? <span className="opacity-80">{t(`${K}.byCategory`)}</span>
-                      : entry.from !== 'each' && entry.from !== 'once' ? <span className="opacity-80">{t(`${K}.systemGives`)}</span>
-                      : <Check label={t(`${K}.required`)} name={t(`${K}.requiredOf`, { field: label(entry.field) })} disabled={(ALWAYS as string[]).includes(entry.field)} checked={entry.required === true || (ALWAYS as string[]).includes(entry.field)} onChange={(on) => mark(entry.field, on)} />}
-                  </span>
-                  <button type="button" disabled={needed.has(entry.field)} aria-label={t(`${K}.takeAway`, { field: label(entry.field) })} title={needed.has(entry.field) ? t(`${K}.needed`) : undefined} onClick={() => change({ fields: form.fields.filter((other) => other !== entry) })} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md hover:bg-slate-100 disabled:opacity-30 dark:hover:bg-slate-800"><Icon name="cross" /></button>
-                </li>
-              ))}
-            </ul>
-            {making ? <NewField onClose={() => setMaking(false)} onMade={(id) => { carry(id); setMaking(false); }} /> : (
-              <div className="flex flex-wrap items-end gap-3">
-                <div className="min-w-60 flex-1"><Select label={t(`${K}.add`)} value="" onChange={(event) => { save.reset(); carry(event.target.value); }}><option value="" disabled>{t(`${K}.choose`)}</option>{spare.map((field) => <option key={field} value={field}>{label(field)}</option>)}</Select></div>
-                <Button variant="secondary" onClick={() => setMaking(true)}>{t(`${K}.newField`)}</Button>
-              </div>
-            )}
-          </Group>
-
           <Group title={t(`${K}.extras`)}>
             <div className="flex flex-wrap gap-x-5 gap-y-2">{TOOLS.map((tool) => <Check key={tool} label={t(`${K}.tools.${tool}`)} checked={form.tools.includes(tool)} onChange={(on) => change({ tools: flip(TOOLS, form.tools, tool, on) })} />)}</div>
           </Group>
@@ -233,16 +208,43 @@ function Editor({ template, own, permissions, me, onBack }: { template: Template
             <Select label={t(`${K}.countsAs`)} value={form.kind} onChange={(event) => { const kind = event.target.value as Definition['kind']; change({ kind, ...(isComputer(kind) ? { whenKnown: false } : { otherSystems: null }) }); }}>{TEMPLATE_KINDS.map((kind) => <option key={kind} value={kind}>{t(`inventory.kinds.${kind}`)}</option>)}</Select>
             <Check label={t(`${K}.inReport`)} checked={form.inReport} onChange={(inReport) => change({ inReport })} />
           </Group>
-        </fieldset>
-        <Problem error={save.error ?? archive.error ?? remove.error} />
-        {writes && (
-          <div className="flex flex-wrap items-center gap-3 border-t border-slate-200 pt-4 dark:border-slate-800">
-            <Button busy={save.isPending} disabled={!changed || !form.name.trim() || making} onClick={() => save.mutate(undefined)}>{t('inventory.save')}</Button>
-            <Button variant="secondary" disabled={archive.isPending || changed} onClick={() => archive.mutate(!template.archived)}>{t(template.archived ? `${K}.restore` : `${K}.archive`)}</Button>
-            {template.inUse === 0 && <Confirm trigger={t(`${K}.delete`)} title={t(`${K}.deleteTitle`, { name: template.name })} confirm={t(`${K}.delete`)} cancel={t('inventory.cancel')} busy={remove.isPending} onConfirm={() => remove.mutate(undefined)} />}
+          {writes && (
+            <div className="flex flex-wrap items-center gap-3 border-t border-slate-200 pt-4 dark:border-slate-800">
+              <Button variant="secondary" disabled={archive.isPending || changed} onClick={() => archive.mutate(!template.archived)}>{t(template.archived ? `${K}.restore` : `${K}.archive`)}</Button>
+              {template.inUse === 0 && <Confirm trigger={t(`${K}.delete`)} title={t(`${K}.deleteTitle`, { name: template.name })} confirm={t(`${K}.delete`)} cancel={t('inventory.cancel')} busy={remove.isPending} onConfirm={() => remove.mutate(undefined)} />}
+            </div>
+          )}
           </div>
-        )}
-      </Card>
+        </Card>
+        <Card>
+          <Group title={t(`${K}.fields`)}>
+            <ul className="min-[1700px]:columns-2 min-[1700px]:gap-8">
+              {form.fields.map((entry) => (
+                <li key={entry.field} className="flex flex-wrap items-center gap-x-3 gap-y-1 break-inside-avoid border-b border-slate-200 py-1 dark:border-slate-800">
+                  <span className="min-w-0 flex-1 text-sm break-words">{label(entry.field)}</span>
+                  <select
+                    aria-label={t(`${K}.givenBy`, { field: label(entry.field) })} value={entry.from} className="w-52 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900"
+                    onChange={(event) => change({ fields: form.fields.map((other) => (other === entry ? sourced(other, event.target.value as Carried['from']) : other)) })}
+                  >
+                    {(['each', 'once', ...giversOf(entry.field).filter((system) => form.systems.includes(system))] as Carried['from'][]).filter((from) => from !== 'once' || !(ONE_EACH as string[]).includes(entry.field)).map((from) => <option key={from} value={from}>{giver(from)}</option>)}
+                  </select>
+                  <span className="w-28 text-sm">
+                    {isTime(entry.field) ? <span className="opacity-80">{t(`${K}.byCategory`)}</span>
+                      : (entry.from === 'each' || entry.from === 'once') && <Check label={t(`${K}.required`)} name={t(`${K}.requiredOf`, { field: label(entry.field) })} disabled={(ALWAYS as string[]).includes(entry.field)} checked={entry.required === true || (ALWAYS as string[]).includes(entry.field)} onChange={(on) => mark(entry.field, on)} />}
+                  </span>
+                  <button type="button" disabled={needed.has(entry.field)} aria-label={t(`${K}.takeAway`, { field: label(entry.field) })} title={needed.has(entry.field) ? t(`${K}.needed`) : undefined} onClick={() => change({ fields: form.fields.filter((other) => other !== entry) })} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md hover:bg-slate-100 disabled:opacity-30 max-md:h-11 max-md:w-11 dark:hover:bg-slate-800"><Icon name="cross" /></button>
+                </li>
+              ))}
+            </ul>
+            {making ? <NewField onClose={() => setMaking(false)} onMade={(id) => { carry(id); setMaking(false); }} /> : (
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="min-w-60 flex-1"><Select label={t(`${K}.add`)} value="" onChange={(event) => { save.reset(); carry(event.target.value); }}><option value="" disabled>{t(`${K}.choose`)}</option>{spare.map((field) => <option key={field} value={field}>{label(field)}</option>)}</Select></div>
+                <Button variant="secondary" onClick={() => setMaking(true)}>{t(`${K}.newField`)}</Button>
+              </div>
+            )}
+          </Group>
+        </Card>
+      </fieldset>
     </div>
   );
 }

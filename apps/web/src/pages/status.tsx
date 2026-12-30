@@ -17,7 +17,7 @@ export function StatusPage({ canClean }: { canClean: boolean }) {
   const status = useQuery({ queryKey: ['status'], queryFn: () => api<SystemStatus>('GET', '/api/system/status') });
   const health = useHealth().data;
   const data = status.data;
-  const [tab, setTab] = useState<(typeof TABS)[number]>('summary');
+  const [tab, setTab] = useState<(typeof TABS)[number]>(() => TABS.find((key) => key === new URLSearchParams(window.location.search).get('tab')) ?? 'summary');
   const well = data && health && data.workerRunning && data.backupsEnabled && health.state === 'healthy';
   return (
     <Page wide title={t('nav.status')}>

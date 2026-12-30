@@ -75,9 +75,9 @@ it('keeps what the list of Intune says of the hardware apart from what a device 
   expect(parseRows('ad', [{ Name: 'PC-1' }]).records[0]).not.toHaveProperty('ref');
 });
 
-it('stays off for a connection saved before it existed', () => {
+it('reads a connection saved when the technical data had a box of its own', () => {
   const saved = { enabled: true, baseUrl: 'https://me.example.test', verifyTls: true, trustedCa: '' };
-  expect(CONNECTOR_SCHEMAS.manageEngine.parse(saved)).toMatchObject({ enabled: true, technical: false });
+  expect(CONNECTOR_SCHEMAS.manageEngine.parse({ ...saved, technical: false })).toEqual(saved);
 });
 
 describe('which value is shown', () => {

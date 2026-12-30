@@ -1,9 +1,11 @@
 import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode, Inject, PayloadTooLargeException, Post, Query, Req, Res } from '@nestjs/common';
 import { audit, type SecretStore } from '@platform/core';
-import { type CurrentSession, DB, Permission, RequestId, RequiresModule, SECRETS, Session, Validate } from '@platform/core/nest';
+import { type CurrentSession, DB, JOBS, Permission, RequestId, RequiresModule, SECRETS, Session, Validate } from '@platform/core/nest';
 import type { Db } from '@platform/db';
+import type { Jobs } from '@platform/jobs';
 import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
+import { askTechnical } from './ask-technical.js';
 import { filterSchema } from './device-list.js';
 import { exportSheet, exampleSheet, toCsv } from './device-sheets.js';
 import { manifest } from './manifest.js';
@@ -30,7 +32,7 @@ const importSchema = z.object({ rows: rowsSchema, update: z.boolean() });
 @Controller('api/inventory/devices')
 @RequiresModule(manifest.id)
 export class ImportController extends RegisterWriter {
-  constructor(@Inject(DB) db: Db, @Inject(SECRETS) private readonly secrets: SecretStore) {
+  constructor(@Inject(DB) db: Db, @Inject(JOBS) private readonly jobs: Jobs, @Inject(SECRETS) private readonly secrets: SecretStore) {
     super(db);
   }
 
@@ -130,7 +132,7 @@ export class ImportController extends RegisterWriter {
   @Permission('inventory.devices.write')
   async bring(@Body(new Validate(importSchema)) input: z.infer<typeof importSchema>, @Session() session: CurrentSession, @RequestId() requestId: string): Promise<Imported> {
     const { orgId } = session;
-    return orTaken(this.db.transaction(async (tx) => {
+    const brought = await orTaken(this.db.transaction(async (tx) => {
       const eyes = await this.eyes(tx, session);
       const known = await this.whatIsKnown(tx, session, eyes);
       const judged = input.rows.map((row) => judgeRow(row, known));
@@ -160,6 +162,8 @@ export class ImportController extends RegisterWriter {
       await audit(tx, { orgId, actor: session.email, action: 'inventory.devices.imported', detail: { created: fresh.length, updated }, requestId });
       return { created: fresh.length, updated, same: judged.length - fresh.length - updated, undo: requestId, devices: touched };
     }));
+    await askTechnical(this.jobs, orgId, requestId);
+    return brought;
   }
 
   private async whatIsKnown(db: Pick<Tx, 'select'>, { orgId }: CurrentSession, eyes: Eyes): Promise<Known> {
