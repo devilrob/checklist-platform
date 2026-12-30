@@ -91,11 +91,6 @@ export function FileButton({ label, onFiles, ...props }: { label: string; onFile
   );
 }
 
-/** Room for a `SidePanel` beside a list while one is open. */
-export const WITH_PANEL = 'grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]';
-/** The same, with a wider panel where the screen has room for it. */
-export const WITH_ROOMY_PANEL = 'grid items-start gap-4 xl:max-[1699px]:grid-cols-[minmax(0,1fr)_24rem] min-[1700px]:grid-cols-[minmax(0,1fr)_34rem]';
-
 /** One item of a list, beside it on a wide screen and over it on a narrow one. Opening takes the person there; Escape closes. */
 export function SidePanel({ label, icon, title, subtitle, close, onClose, children }: { label: string; icon?: IconName; title: string; subtitle?: string; close: string; onClose: () => void; children: ReactNode }) {
   const panel = useRef<HTMLElement>(null);
@@ -109,7 +104,7 @@ export function SidePanel({ label, icon, title, subtitle, close, onClose, childr
   return (
     <aside
       ref={panel} tabIndex={-1} aria-label={label} onKeyDown={(event) => { if (event.key === 'Escape') onClose(); }}
-      className="space-y-4 overflow-y-auto border-slate-200 bg-white p-5 max-xl:fixed max-xl:inset-y-0 max-xl:right-0 max-xl:z-40 max-xl:w-[min(28rem,100vw)] max-xl:border-l max-xl:shadow-xl xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:rounded-lg xl:border dark:border-slate-800 dark:bg-slate-900"
+      className="@container space-y-4 overflow-y-auto border-slate-200 bg-white p-5 max-xl:fixed max-xl:inset-y-0 max-xl:right-0 max-xl:z-40 max-xl:w-[min(28rem,100vw)] max-xl:border-l max-xl:shadow-xl xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:rounded-lg xl:border dark:border-slate-800 dark:bg-slate-900"
     >
       <div className="flex items-start gap-3">
         {icon && <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-slate-200 dark:bg-slate-800"><Icon name={icon} className="h-7 w-7" /></span>}

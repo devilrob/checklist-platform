@@ -1,4 +1,4 @@
-import { api, Button, Card, Field, Notice, Page, TextArea } from '@platform/ui';
+import { api, Boxes, Button, Card, Field, Notice, Page, TextArea } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
@@ -139,10 +139,10 @@ export function SettingsPage({ permissions }: { permissions: string[] }) {
     <Page wide title={t('network.title')}>
       <Tabs permissions={permissions} current="/network/settings" />
       <Problem error={connection.error ?? rules.error} />
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <Boxes name="network.settings" className="grid items-start gap-4 lg:grid-cols-2">
         {connection.isSuccess && <ConnectionForm initial={connection.data} permissions={permissions} />}
         {rules.data && <RulesForm initial={rules.data} />}
-      </div>
+      </Boxes>
     </Page>
   );
 }

@@ -14,7 +14,7 @@ import { SOURCES, type SourceKey } from './model.js';
 import { type Row, Refused } from './readers.js';
 import { parseRows } from './records.js';
 import { scanReports, snapshots } from './schema.js';
-import { currentRecords, readConnector } from './store.js';
+import { currentRecords, readConnector, readConnectorStatus } from './store.js';
 import { type ReadOne, TECHNICAL, TECHNICAL_SOURCES, type TechnicalSource } from './technical.js';
 import { readTechnical } from './technical-sync.js';
 
@@ -92,15 +92,15 @@ export async function syncWhole(context: SyncContext, source: SourceKey, request
   if (technical) await readTechnical(context, technical, () => openTechnical(context, technical), requestId, again);
 }
 
-/** Only the hardware of the registered computers nobody has asked about yet. */
-export async function syncTechnical(context: SyncContext, requestId: string): Promise<void> {
+/** Only the hardware of the registered computers nobody has asked about yet. By the clock, a list is read again for its numbers once and no more. */
+export async function syncTechnical(context: SyncContext, requestId: string, byClock = false): Promise<void> {
   const { db, orgId } = context;
   const lists = await currentRecords(db, orgId);
   for (const source of TECHNICAL_SOURCES) {
     const records = lists.find((entry) => entry.source === source)?.records ?? [];
     // A list read by an earlier version does not say the number of each computer, and without it there is nothing to ask by.
-    if (records.length && records.every((record) => !record.ref)) await syncSource(context, source, requestId);
-    await readTechnical(context, source, () => openTechnical(context, source), requestId);
+    if (records.length && records.every((record) => !record.ref) && !(byClock && (await readConnectorStatus(db, orgId, source))?.numbered)) await syncSource(context, source, requestId);
+    await readTechnical(context, source, () => openTechnical(context, source), requestId, false, byClock);
   }
 }
 
@@ -139,7 +139,7 @@ export async function syncSource(context: SyncContext, source: SourceKey, reques
   const { db, orgId } = context;
   if (!(await readConnector(db, orgId, source)).enabled) return;
   const details: Record<string, number> = {};
-  const status = (value: Omit<ConnectorStatus, 'details'>) => writeSetting(db, orgId, statusKey(source), { ...value, details });
+  const status = (value: Omit<ConnectorStatus, 'details'>) => writeSetting(db, orgId, statusKey(source), { ...value, details, numbered: true });
   try {
     const rows = await rowsOf(source, context, { note: (key, count) => { details[key] = count; } });
     if (!rows.length) throw new Refused('no_devices');

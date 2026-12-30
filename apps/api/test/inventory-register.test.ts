@@ -1,5 +1,6 @@
 import { connect, organizations } from '@platform/db';
 import ExcelJS from 'exceljs';
+import { readFile } from 'node:fs/promises';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PASSWORD, startPlatform } from './harness.js';
@@ -144,27 +145,36 @@ describe('state and place', () => {
 });
 
 describe('the list made from the register', () => {
+  let renamed = '';
   const scan = (id: string, name: string) => `<report id="r-${id}"><report id="r-${id}"><scan_run_status>Done</scan_run_status><scan_start>${new Date(Date.now() - 7_200_000).toISOString()}</scan_start><scan_end>${new Date(Date.now() - 3_600_000).toISOString()}</scan_end>
     <task id="t-${id}"><name>Task</name></task><host><ip>192.0.2.50</ip><end>${new Date().toISOString()}</end><detail><name>hostname</name><value>${name}</value></detail></host>
     <results max="100" start="1"><result id="x-${id}"><name>Old TLS</name><host>192.0.2.50<hostname>${name}</hostname></host><port>443/tcp</port><nvt oid="1.2.3"><cves/></nvt><severity>7.5</severity><qod><value>98</value></qod></result></results></report></report>`;
 
-  it('changes nothing until an administrator turns it on, whatever is registered', async () => {
+  it('joins what is registered here with what the systems know, each device once', async () => {
     await upload('ad', 'Name,Operating System,IPv4 Address\nLPT-1,Windows 11 Pro,192.0.2.1\nREN-1,Windows 11 Pro,192.0.2.50\nSTRAY-1,Windows 11 Pro,192.0.2.9\n');
     await upload('manageEngine', 'Computer Name,Operating System\nLPT-1,Windows 11 Pro\nREN-1,Windows 11 Pro\n');
     const list = await assets();
-    expect(list.items.map((asset) => asset.key).sort()).toEqual(['LPT-1', 'REN-1', 'STRAY-1']);
-    expect(list.items.every((asset) => asset.deviceId === null && !asset.unregistered && asset.missing.includes('locationLogic'))).toBe(true);
+    const keys = list.items.map((asset) => asset.key);
+    expect(new Set(keys).size).toBe(keys.length);
+    // Registered and reported, registered only, and reported only. One out of service is not there.
+    expect(keys).toEqual(expect.arrayContaining(['LPT-1', 'NEW-1', 'STRAY-1', 'REN-1']));
+    expect(keys.some((key) => ['OUT-1', 'OLD-1'].includes(key))).toBe(false);
+    const of = (key: string) => list.items.find((asset) => asset.key === key)!;
+    expect(of('LPT-1')).toMatchObject({ deviceId: expect.any(String), unregistered: false });
+    expect(of('LPT-1').missing).not.toContain('locationLogic');
+    expect(of('STRAY-1')).toMatchObject({ deviceId: null, unregistered: false, missing: expect.arrayContaining(['locationLogic']) });
     expect((await operator.call('GET', '/api/inventory/origin')).body).toEqual({ origin: 'systems' });
   });
 
   it('keeps the notes already written when it is turned on, and gives them back when it is turned off', async () => {
     const notes = async () => (await admin.call('GET', '/api/inventory/notes')).body.items as { key: string; device: string; problem: string; note: string }[];
-    const before = (await notes()).find((item) => item.device === 'LPT-1')!;
-    expect(before.problem).toBe('LL, MDR');
+    const before = (await notes()).find((item) => item.device === 'STRAY-1')!;
+    const rest = before.problem.split(', ').filter((label) => label !== 'LL').join(', ');
+    expect(before.problem).toContain('LL, ');
     expect((await admin.call('POST', '/api/inventory/notes', { entries: [{ key: before.key, status: 'Approved Exception', note: 'Kiosk that runs without an agent until March.' }] })).body.changed).toBe(1);
 
     expect((await origin('register')).status).toBe(200);
-    expect((await notes()).find((item) => item.device === 'LPT-1')).toMatchObject({ problem: 'MDR', status: 'Approved Exception', note: 'Kiosk that runs without an agent until March.' });
+    expect((await notes()).find((item) => item.device === 'STRAY-1')).toMatchObject({ problem: rest, status: 'Approved Exception', note: 'Kiosk that runs without an agent until March.' });
     const list = await assets();
     expect(list.empty).not.toContain('locationLogic');
     expect(list.items.some((asset) => asset.expected.includes('locationLogic'))).toBe(false);
@@ -173,21 +183,40 @@ describe('the list made from the register', () => {
     expect(list.items.some((asset) => ['OUT-1', 'OLD-1'].includes(asset.key))).toBe(false);
 
     expect((await origin('systems')).status).toBe(200);
-    expect((await notes()).find((item) => item.device === 'LPT-1')).toMatchObject({ problem: 'LL, MDR', note: 'Kiosk that runs without an agent until March.' });
-    expect((await assets()).items).toHaveLength(3);
+    expect((await notes()).find((item) => item.device === 'STRAY-1')).toMatchObject({ problem: before.problem, note: 'Kiosk that runs without an agent until March.' });
   });
 
-  it('takes the notes, the findings and the scans of a device to its new name, once the register is in use', async () => {
+  it('keeps the note of a device when it is registered, now without Location Logic among what it lacks', async () => {
+    const notes = async () => (await admin.call('GET', '/api/inventory/notes')).body.items as { key: string; device: string; problem: string; note: string }[];
+    const before = (await notes()).find((item) => item.device === 'REN-1')!;
+    await admin.call('POST', '/api/inventory/notes', { entries: [{ key: before.key, status: 'Needs Review', note: 'Being looked at since the move of the office.' }] });
     const { body } = await add([device('REN-1')]);
-    const id = body.ids[0];
+    const after = (await notes()).find((item) => item.device === 'REN-1')!;
+    expect(before.problem).toContain('LL');
+    expect(after).toMatchObject({ problem: before.problem.split(', ').filter((label) => label !== 'LL').join(', '), note: 'Being looked at since the move of the office.' });
+    renamed = body.ids[0];
+  });
+
+  it('gives the devices registered before the update the notes they had, once', async () => {
+    const [kept] = await sql<{ id: string; note_key: string; problem: string }>("select id, note_key, problem from inventory_notes where asset_key = 'REN-1' and problem not like '%LL%'");
+    await sql(`delete from inventory_notes where id = '${kept!.id}'`);
+    const migration = await readFile(new URL('../../../modules/inventory/migrations/0015_notes_of_registered.sql', import.meta.url), 'utf8');
+    await sql(migration);
+    await sql(migration);
+    expect(await sql("select note_key, problem from inventory_notes where asset_key = 'REN-1' and problem not like '%LL%'")).toEqual([{ note_key: kept!.note_key, problem: kept!.problem }]);
+    // One only the systems know stays as it was.
+    expect(await sql("select 1 from inventory_notes where asset_key = 'STRAY-1' and problem like 'LL%'")).toHaveLength(1);
+  });
+
+  it('takes the notes, the findings and the scans of a device to its new name', async () => {
+    const id = renamed;
     expect((await admin.upload('/api/inventory/vulnerabilities/reports', 'scan.xml', Buffer.from(scan('1', 'REN-1')))).status).toBe(201);
     const keys = async () => ({
       findings: (await sql<{ asset_key: string }>('select asset_key from inventory_findings')).map((row) => row.asset_key),
       hosts: (await sql<{ key: string }>("select h ->> 'key' as key from inventory_scan_reports, jsonb_array_elements(hosts) h")).map((row) => row.key),
     });
-    // With the systems in charge, the name written here is only a draft.
     await edit(id, { name: 'REN-DRAFT' });
-    expect(await keys()).toEqual({ findings: ['REN-1'], hosts: ['REN-1'] });
+    expect(await keys()).toEqual({ findings: ['REN-DRAFT'], hosts: ['REN-DRAFT'] });
     await edit(id, { name: 'REN-1' });
 
     await origin('register');
@@ -233,6 +262,19 @@ describe('the list made from the register', () => {
     expect(rows.find((row) => row[0] === 'STRAY-1')![registered]).toBe('');
     expect(rows.some((row) => ['FW-1', 'TV-1'].includes(row[0]!))).toBe(false);
     expect(sheet('Network Infrastructure').find((row) => row[0] === 'FW-1')!.slice(1, 3)).toEqual(['Yes', '192.0.2.254']);
+  });
+
+  it('loses no registered device from the report when Location Logic takes it for network equipment', async () => {
+    await upload('locationLogic', 'Asset / Device Name,Type\nPC-9,Laptop\nLPT-1,Switch\nTV-1,Switch\nSW-9,Switch\n');
+    await origin('systems');
+    const settings = (await admin.call('GET', '/api/inventory/settings')).body;
+    expect((await admin.call('PUT', '/api/inventory/settings', { ...settings, notes: { ...settings.notes, requireBeforeReport: false } })).status).toBe(200);
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load((await admin.download('/api/inventory/export.xlsx?confirm=1')).content as unknown as ArrayBuffer);
+    const names = (sheet: string) => { const found: string[] = []; book.getWorksheet(sheet)!.eachRow((row) => found.push(String(row.getCell(1).value))); return found; };
+    expect(names('WS VM SRV LPT POS Devices').filter((name) => name === 'LPT-1')).toHaveLength(1);
+    // The template of the television says that it is not in the report.
+    expect(names('Network Infrastructure').filter((name) => ['LPT-1', 'TV-1', 'FW-1', 'SW-9'].includes(name)).sort()).toEqual(['FW-1', 'SW-9']);
   });
 });
 

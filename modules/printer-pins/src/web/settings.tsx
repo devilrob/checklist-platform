@@ -1,4 +1,4 @@
-import { api, Button, Card, Confirm, Field, FileButton, Notice, Page, SectionNav, Table, TextArea, upload } from '@platform/ui';
+import { api, Boxes, Button, Card, Confirm, Field, FileButton, Notice, Page, SectionNav, Table, TextArea, upload } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
@@ -96,7 +96,7 @@ function Email({ draft, published }: { draft: Template; published: Template }) {
   const drawn = render(value, SAMPLE);
   const empty = !value.subject.trim() || !value.body.trim();
   return (
-    <div className="grid items-start gap-4 xl:grid-cols-2">
+    <Boxes name="printers.template" className="grid items-start gap-4 xl:grid-cols-2">
       <Card title={t('printers.template')}>
         <Field label={t('printers.subject')} value={value.subject} maxLength={300} onChange={(event) => edit({ subject: event.target.value })} />
         <TextArea label={t('printers.body')} rows={12} maxLength={10_000} value={value.body} onChange={(event) => edit({ body: event.target.value })} />
@@ -120,7 +120,7 @@ function Email({ draft, published }: { draft: Template; published: Template }) {
         <p className="text-sm opacity-80">{t('printers.sampleHint')}</p>
         <Letter to={SAMPLE.email} subject={drawn.subject} body={drawn.body} />
       </Card>
-    </div>
+    </Boxes>
   );
 }
 

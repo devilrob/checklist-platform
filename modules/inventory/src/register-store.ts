@@ -1,6 +1,6 @@
 import { writeSetting } from '@platform/core';
 import type { Db } from '@platform/db';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { EXCEPTION_CATEGORIES } from './exception-policy.js';
 import { coverageNoteKey } from './coverage-notes.js';
 import { stableKey } from './lifecycle.js';
@@ -16,10 +16,10 @@ const LL = SYSTEMS.find((system) => system.column === 'locationLogic')!.label;
 /**
  * A note belongs to a device and its set of gaps, and a registered device is never missing from Location Logic. So that a note
  * already written keeps answering, each one that names Location Logic among other gaps is copied to the set without it. The one
- * there was stays: going back to the systems finds it as it was.
+ * there was stays: going back to the systems finds it as it was. `keys`: only of these devices, the ones just registered.
  */
-export async function carryNotes(tx: Tx, orgId: string): Promise<number> {
-  const rows = await tx.select().from(notes).where(eq(notes.orgId, orgId));
+export async function carryNotes(tx: Tx, orgId: string, keys?: string[]): Promise<number> {
+  const rows = await tx.select().from(notes).where(and(eq(notes.orgId, orgId), keys && inArray(notes.assetKey, keys)));
   const copies = rows.flatMap((row) => {
     const labels = row.problem.split(', ');
     const rest = labels.filter((label) => label !== LL);

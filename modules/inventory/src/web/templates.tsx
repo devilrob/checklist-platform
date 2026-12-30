@@ -1,4 +1,4 @@
-import { api, Badge, Button, Card, Confirm, EmptyState, Field, Icon, Page, Select, SidePanel, useToast, WITH_PANEL } from '@platform/ui';
+import { api, Badge, Button, Card, Confirm, EmptyState, Field, Icon, Page, Select, SidePanel, useToast, Split } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -174,7 +174,7 @@ function Editor({ template, own, permissions, me, onBack }: { template: Template
       </div>
       {template.pending && <Pending template={template} own={own} permissions={permissions} me={me} />}
       <Problem error={save.error ?? archive.error ?? remove.error} />
-      <fieldset disabled={!writes || save.isPending} className="grid min-w-0 items-start gap-4 xl:max-[1699px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] min-[1700px]:grid-cols-[30rem_minmax(0,1fr)]">
+      <fieldset disabled={!writes || save.isPending} className="min-w-0"><Split name="inventory.template" side="before" rem={30}>
         <Card>
           <div className="space-y-6">
           <div className="flex flex-wrap items-end gap-3">
@@ -218,7 +218,7 @@ function Editor({ template, own, permissions, me, onBack }: { template: Template
         </Card>
         <Card>
           <Group title={t(`${K}.fields`)}>
-            <ul className="min-[1700px]:columns-2 min-[1700px]:gap-8">
+            <div className="@container"><ul className="gap-8 @min-[60rem]:columns-2">
               {form.fields.map((entry) => (
                 <li key={entry.field} className="flex flex-wrap items-center gap-x-3 gap-y-1 break-inside-avoid border-b border-slate-200 py-1 dark:border-slate-800">
                   <span className="min-w-0 flex-1 text-sm break-words">{label(entry.field)}</span>
@@ -235,7 +235,7 @@ function Editor({ template, own, permissions, me, onBack }: { template: Template
                   <button type="button" disabled={needed.has(entry.field)} aria-label={t(`${K}.takeAway`, { field: label(entry.field) })} title={needed.has(entry.field) ? t(`${K}.needed`) : undefined} onClick={() => change({ fields: form.fields.filter((other) => other !== entry) })} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md hover:bg-slate-100 disabled:opacity-30 max-md:h-11 max-md:w-11 dark:hover:bg-slate-800"><Icon name="cross" /></button>
                 </li>
               ))}
-            </ul>
+            </ul></div>
             {making ? <NewField onClose={() => setMaking(false)} onMade={(id) => { carry(id); setMaking(false); }} /> : (
               <div className="flex flex-wrap items-end gap-3">
                 <div className="min-w-60 flex-1"><Select label={t(`${K}.add`)} value="" onChange={(event) => { save.reset(); carry(event.target.value); }}><option value="" disabled>{t(`${K}.choose`)}</option>{spare.map((field) => <option key={field} value={field}>{label(field)}</option>)}</Select></div>
@@ -244,7 +244,7 @@ function Editor({ template, own, permissions, me, onBack }: { template: Template
             )}
           </Group>
         </Card>
-      </fieldset>
+      </Split></fieldset>
     </div>
   );
 }
@@ -283,7 +283,7 @@ export function TemplatesPage({ permissions, email }: { permissions: string[]; e
       {current ? <Editor key={`${current.id}:${current.version}`} template={current} own={own} permissions={permissions} me={email} onBack={() => setOpen(null)} />
         : answer.data && !all.length ? <EmptyState text={t(`${K}.empty`)} action={writes ? <Button busy={factory.isPending} onClick={() => factory.mutate(undefined)}>{t(`${K}.factory`)}</Button> : undefined} note={t(`${K}.emptyNote`)} />
         : answer.data && (
-          <div className={adding ? WITH_PANEL : ''}>
+          <Split name="inventory.templates" open={Boolean(adding)}>
             <div className="space-y-4">
               <div className="flex flex-wrap items-end gap-4">
                 <div className="w-full max-w-sm"><Field label={t(`${K}.search`)} type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></div>
@@ -307,7 +307,7 @@ export function TemplatesPage({ permissions, email }: { permissions: string[]; e
               {writes && <OwnData own={own} />}
             </div>
             {adding && <NewTemplate onClose={() => setAdding(false)} onCreated={(id) => { setAdding(false); setOpen(id); }} />}
-          </div>
+          </Split>
         )}
     </Page>
   );

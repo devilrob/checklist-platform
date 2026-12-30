@@ -135,8 +135,8 @@ export class DevicesController extends RegisterWriter {
       if (fact?.readAt) continue;
       // What the system answered is for whoever can mend the connection.
       const status = await readConnectorStatus(this.db, orgId, system);
-      const failed = fact !== undefined || status?.technicalDown === true;
-      list.push({ system, failed, reason: failed && session.permissions.includes('inventory.manage') ? status?.technicalError ?? '' : '' });
+      const why = status?.state === 'failed' ? status.error : fact || status?.technicalDown ? status?.technicalError ?? '' : !record.ref && status?.numbered ? 'no_number' : null;
+      list.push({ system, failed: why !== null, reason: session.permissions.includes('inventory.manage') ? why ?? '' : '' });
     }
     return list;
   }

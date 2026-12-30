@@ -128,6 +128,10 @@ export interface ConnectorStatus {
   technicalError?: string;
   /** It could not even be asked: no computer was. */
   technicalDown?: boolean;
+  /** Read by a version that keeps the number each computer is asked by. */
+  numbered?: boolean;
+  /** When the hardware was last asked about. */
+  technicalAt?: string;
 }
 export interface ConnectorAnswer<Key extends ConnectorKey = ConnectorKey> {
   settings: ConnectorSettings[Key];

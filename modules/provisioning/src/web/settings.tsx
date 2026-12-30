@@ -1,4 +1,4 @@
-import { api, Button, Card, Confirm, Field, Notice, Page, SectionNav, Select, TextArea } from '@platform/ui';
+import { api, Boxes, Button, Card, Confirm, Field, Notice, Page, SectionNav, Select, TextArea } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { type ReactNode, useRef, useState } from 'react';
@@ -37,7 +37,7 @@ function Form({ initial, section }: { initial: Loaded; section: Section }) {
   return (
     <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); if (!goingLive) save.mutate(); }}>
       {section === 'changes' && (
-        <>
+        <Boxes name="provisioning.changes">
           <Card title={t('provisioning.modeTitle')}>
             <Select label={t('provisioning.mode')} value={form.mode} onChange={(event) => change({ mode: event.target.value as Settings['mode'] })}>
               <option value="simulated">{t('provisioning.modes.simulated')}</option>
@@ -58,10 +58,10 @@ function Form({ initial, section }: { initial: Loaded; section: Section }) {
           <Card title={t('provisioning.whoMayChange')}>
             <Field label={t('provisioning.operatorPattern')} hint={t('provisioning.operatorPatternHint')} placeholder="*admin" value={form.operatorPattern} onChange={(event) => change({ operatorPattern: event.target.value })} />
           </Card>
-        </>
+        </Boxes>
       )}
       {section === 'directory' && (
-        <>
+        <Boxes name="provisioning.directory">
           <Card title={t('provisioning.neededFirst')}>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label={t('provisioning.upnSuffix')} placeholder="example.com" value={form.upnSuffix} onChange={(event) => change({ upnSuffix: event.target.value })} />
@@ -82,7 +82,7 @@ function Form({ initial, section }: { initial: Loaded; section: Section }) {
             <TextArea label={t('provisioning.protectedGroups')} rows={3} value={form.protectedGroups} onChange={(event) => change({ protectedGroups: event.target.value })} />
             <p className="text-sm opacity-80">{t('provisioning.protectedHelp')}</p>
           </Card>
-        </>
+        </Boxes>
       )}
       {section === 'cloud' && (
         <Card title={t('provisioning.cloud')}>

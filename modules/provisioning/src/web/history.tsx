@@ -1,4 +1,4 @@
-import { ACTION_PRIMARY, api, Button, EmptyState, Field, Page, Pill, Select, SidePanel, Table, WITH_PANEL } from '@platform/ui';
+import { ACTION_PRIMARY, api, Button, EmptyState, Field, Page, Pill, Select, SidePanel, Table, Split } from '@platform/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { type ReactNode, useRef } from 'react';
@@ -38,7 +38,7 @@ function Requests({ me, filters, set }: Part) {
   const { data } = list;
   if (data?.total === 0 && !q && !state) return <EmptyState text={t('provisioning.empty')} action={me.permissions.includes('provisioning.create') ? <Link to="/provisioning/new" className={ACTION_PRIMARY}>{t('provisioning.new')}</Link> : undefined} />;
   return (
-    <div className={open ? WITH_PANEL : ''}>
+    <Split name="provisioning.history" open={Boolean(open)}>
       <Box label={t('provisioning.views.requests')}>
         <Field label={t('provisioning.searchRequests')} type="search" maxLength={100} value={q ?? ''} onChange={(event) => set({ q: event.target.value })} />
         <div role="group" aria-label={t('provisioning.showOnly')} className="flex flex-wrap gap-2">
@@ -68,7 +68,7 @@ function Requests({ me, filters, set }: Part) {
         {data && <Pager page={Number(page)} total={data.total} pageSize={data.pageSize} onPage={(next) => set({ page: String(next) })} />}
       </Box>
       {open && <RequestPanel key={open} id={open} me={me} onClose={() => show('')} />}
-    </div>
+    </Split>
   );
 }
 

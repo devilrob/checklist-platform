@@ -1,5 +1,5 @@
 import type { MailTestResult, SmtpSettings } from '@platform/contracts';
-import { api, Badge, Button, Confirm, Field, Notice, Page, Pill, Step, useToast } from '@platform/ui';
+import { api, Badge, Button, Confirm, Field, Notice, Page, Pill, Split, Step, useToast } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -72,7 +72,7 @@ export function MailPage() {
       {data && (
         <>
           <p className="flex flex-wrap items-center gap-3 text-sm"><Badge tone={state === 'works' ? 'ok' : state === 'broken' ? 'bad' : 'warn'}>{t(`mail.state.${state}`)}</Badge>{t(`mail.stateHelp.${state}`)}</p>
-          <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <Split name="core.mail">
             <Step number={1} title={t('mail.connect')}><Server key={data.smtp ? 'saved' : 'new'} data={data} onSaved={() => { void refresh(); toast('success', t('common.saved')); }} /></Step>
             <Step number={2} title={t('mail.test')}>
               <form className="space-y-3" onSubmit={onSubmit((values) => test.mutate(values))}>
@@ -86,7 +86,7 @@ export function MailPage() {
                 <Button type="submit" variant="secondary" disabled={!data.smtp} busy={test.isPending || result?.status === 'queued'}>{t('mail.test')}</Button>
               </form>
             </Step>
-          </div>
+          </Split>
         </>
       )}
     </Page>

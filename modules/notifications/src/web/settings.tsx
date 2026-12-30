@@ -1,4 +1,4 @@
-import { api, Button, Card, Field, Notice, Page, TextArea } from '@platform/ui';
+import { api, Boxes, Button, Card, Field, Notice, Page, TextArea } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,7 +17,7 @@ function Form({ initial }: { initial: Settings }) {
   const lists = [form.to, form.cc, form.bcc];
   return (
     <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
-      <div className="grid items-start gap-4 xl:grid-cols-2">
+      <Boxes name="notifications.settings" className="grid items-start gap-4 xl:grid-cols-2">
         <Card title={t('notifications.defaultRecipients')}>
           <TextArea label={t('notifications.fields.to')} rows={3} value={form.to} onChange={(event) => change({ to: event.target.value })} />
           <p className="text-sm opacity-80">{t('notifications.oneEach')}</p>
@@ -28,7 +28,7 @@ function Form({ initial }: { initial: Settings }) {
           <BadAddresses values={lists} />
           <Field label={t('notifications.fields.replyTo')} hint={t('notifications.replyToHint')} type="email" value={form.replyTo} onChange={(event) => change({ replyTo: event.target.value })} />
         </Card>
-        <div className="space-y-4">
+        <Boxes name="notifications.settings.more" className="space-y-4">
           <Card title={t('notifications.publicLink')}>
             <Field label={t('notifications.fields.publicBaseUrl')} hint={t('notifications.publicUrlHint')} type="url" placeholder="https://status.example.com" value={form.publicBaseUrl} onChange={(event) => change({ publicBaseUrl: event.target.value })} />
           </Card>
@@ -36,8 +36,8 @@ function Form({ initial }: { initial: Settings }) {
             <TextArea label={t('notifications.fields.serviceDeskContact')} rows={3} maxLength={1000} value={form.serviceDeskContact} onChange={(event) => change({ serviceDeskContact: event.target.value })} />
             <Field label={t('notifications.fields.retentionMonths')} hint={t('notifications.retentionHint')} type="number" required min={6} max={120} value={form.retentionMonths} onChange={(event) => change({ retentionMonths: event.target.value })} />
           </Card>
-        </div>
-      </div>
+        </Boxes>
+      </Boxes>
       <Problem error={save.error} />
       {save.isSuccess && <Notice tone="success">{t('notifications.saved')}</Notice>}
       <Button type="submit" busy={save.isPending} disabled={badAddresses(...lists).length > 0}>{t('notifications.save')}</Button>

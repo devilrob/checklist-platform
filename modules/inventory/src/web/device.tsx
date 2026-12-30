@@ -6,7 +6,7 @@ import type { TraceRow } from '../trace.js';
 import { Problem, when } from './common.js';
 import { NoteForm } from './note-form.js';
 
-export const KIND_ICONS: Record<Kind, IconName> = { laptop: 'laptop', workstation: 'workstation', server: 'server', pos: 'register', network: 'switch', printer: 'printer', unknown: 'help' };
+export const KIND_ICONS: Record<Kind, IconName> = { laptop: 'laptop', workstation: 'workstation', server: 'server', pos: 'register', network: 'switch', printer: 'box', unknown: 'help' };
 
 const SOURCE_FIELDS = ['fqdn', 'os', 'osVersion', 'ips', 'lastSeen', 'user', 'type', 'model', 'manufacturer', 'serial', 'assetTag'] as const;
 const first = (value: unknown) => (Array.isArray(value) ? value.join(', ') : String(value ?? ''));
@@ -37,7 +37,7 @@ export function DevicePanel({ assetKey, canWrite, canApprove, onClose }: { asset
   ] as const).filter(([, text]) => text) : [];
   return (
     <SidePanel
-      label={`${t('inventory.detail')}: ${asset?.name ?? assetKey}`} icon={asset && KIND_ICONS[kindOf(asset)]} title={asset?.name ?? assetKey}
+      label={`${t('inventory.detail')}: ${asset?.name ?? assetKey}`} icon={asset && (asset.icon ?? KIND_ICONS[kindOf(asset)])} title={asset?.name ?? assetKey}
       subtitle={asset && t(`inventory.kinds.${asset.matrixKey}`)} close={t('inventory.close')} onClose={onClose}
     >
       <Problem error={detail.error} />
@@ -50,6 +50,7 @@ export function DevicePanel({ assetKey, canWrite, canApprove, onClose }: { asset
             </ul>
           )}
           {asset.possibleSophos && <p className="text-sm">{t('inventory.possibleSophos', { name: asset.possibleSophos })}</p>}
+          {asset.deviceId && <p className="text-sm">{t('inventory.hereHelp')} <a className="underline" href={`/inventory/register?device=${asset.deviceId}`}>{t('inventory.openHere')}</a></p>}
           {item && canWrite && <NoteForm key={item.key} item={item} canApprove={canApprove} />}
           {item && !canWrite && item.note && <p className="text-sm">{t('inventory.notes.note')}: {item.note}</p>}
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">

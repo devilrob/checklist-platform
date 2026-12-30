@@ -1,6 +1,7 @@
 import { DEFAULT_EXCEPTION_POLICY, exceptionPolicySchema } from './exception-policy.js';
 import { z } from 'zod';
 import type { ConnectorStatus } from './connector-model.js';
+import type { Definition } from './templates.js';
 import type { Technical } from './technical.js';
 import type { CoverageAction, HealthState, ScopeKey } from './scanner-health.js';
 
@@ -317,6 +318,10 @@ export interface Asset {
   counted: boolean;
   /** The device in the register, once the list is made from it. */
   deviceId: string | null;
+  /** The picture of its template, when it is in the register. */
+  icon: Definition['icon'] | null;
+  /** Something that has an address: a monitor registered here has none, and does not lack it. */
+  addressed: boolean;
   /** The list is made from the register and only the systems know this device. */
   unregistered: boolean;
 }

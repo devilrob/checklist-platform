@@ -1,4 +1,4 @@
-import { api, Badge, Button, ChoiceTile, EmptyState, Field, FilterFold, Notice, Page, Pill, Select, Table, WITH_PANEL } from '@platform/ui';
+import { api, Badge, Button, ChoiceTile, EmptyState, Field, FilterFold, Notice, Page, Pill, Select, Table, Split } from '@platform/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -50,7 +50,7 @@ function Findings({ permissions }: { permissions: string[] }) {
           </ChoiceTile>
         ))}
       </div>
-      <div className={open ? WITH_PANEL : ''}>
+      <Split name="inventory.vulnerabilities" open={Boolean(open)}>
         <section aria-label={t('inventory.vulns.findings')} className="min-w-0 space-y-3 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
           <Field type="search" label={t('inventory.vulns.search')} placeholder={t('inventory.vulns.searchHint')} value={filters.q} onChange={(event) => change({ q: event.target.value })} />
           <div role="group" aria-label={t('inventory.views.title')} className="flex flex-wrap gap-2">
@@ -98,7 +98,7 @@ function Findings({ permissions }: { permissions: string[] }) {
           <Pager page={page} pages={pages} onPage={setPage} />
         </section>
         {open && <FindingPanel key={open} id={open} permissions={permissions} onClose={() => { setOpen(null); opener.current?.focus(); }} />}
-      </div>
+      </Split>
     </>
   );
 }

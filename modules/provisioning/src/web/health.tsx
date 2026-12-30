@@ -1,4 +1,4 @@
-import { api, Badge, Button, Card, Notice } from '@platform/ui';
+import { api, Badge, Boxes, Button, Card, Notice } from '@platform/ui';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -35,7 +35,7 @@ export function Connections() {
     <>
       <Problem error={health.error} />
       {data && (
-        <>
+        <Boxes name="provisioning.health">
           <ModeBanner mode={data.mode} />
           <Card title={t('provisioning.connections')}>
             <ul className="space-y-1">
@@ -95,7 +95,7 @@ export function Connections() {
               )}
             </Card>
           )}
-        </>
+        </Boxes>
       )}
     </>
   );

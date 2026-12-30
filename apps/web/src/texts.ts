@@ -6,6 +6,7 @@ export const en = {
     audit: 'Audit', company: 'Company', mail: 'Mail', accounts: 'Accounts and roles', groups: 'Groups', security: 'Security', footer: '© {{year}} {{company}} · Version {{version}}', backups: 'Backups', modules: 'Modules', status: 'System status',
     signOut: 'Sign out', theme: 'Light or dark', language: 'Español',
   },
+  layout: { fold: 'Show only the icons', unfold: 'Show the whole menu', resize: 'Move this edge. Double click to put it back.', arrange: 'Arrange', done: 'Done', reset: 'As it was at first', help: 'Drag each box by its handle, or use its arrows. The order is kept in this browser.', earlier: 'Move before', later: 'Move after', move: 'Drag the box' },
   auth: {
     signIn: 'Sign in', email: 'Email', password: 'Password', current: 'Current password', next: 'New password',
     hint: 'At least 12 characters.', change: 'Change password', mustChange: 'Choose your own password to continue.', userOrEmail: 'Username or email', directoryHelp: 'Use the same username and password as on your computer.', show: 'Show what I type',
@@ -162,6 +163,7 @@ export const es: typeof en = {
     audit: 'Auditoría', company: 'Compañía', mail: 'Correo', accounts: 'Cuentas y roles', groups: 'Grupos', security: 'Seguridad', footer: '© {{year}} {{company}} · Versión {{version}}', backups: 'Copias', modules: 'Módulos', status: 'Estado del sistema',
     signOut: 'Cerrar sesión', theme: 'Claro u oscuro', language: 'English',
   },
+  layout: { fold: 'Mostrar solo los iconos', unfold: 'Mostrar el menú completo', resize: 'Mover este borde. Con doble clic vuelve a su sitio.', arrange: 'Organizar', done: 'Listo', reset: 'Como estaba al principio', help: 'Arrastra cada recuadro por su agarre, o usa sus flechas. El orden se guarda en este navegador.', earlier: 'Mover antes', later: 'Mover después', move: 'Arrastrar el recuadro' },
   auth: {
     signIn: 'Entrar', email: 'Correo', password: 'Contraseña', current: 'Contraseña actual', next: 'Contraseña nueva',
     hint: 'Mínimo 12 caracteres.', change: 'Cambiar contraseña', mustChange: 'Elige tu propia contraseña para continuar.', userOrEmail: 'Usuario o correo', directoryHelp: 'Usa el mismo usuario y la misma contraseña de tu computadora.', show: 'Mostrar lo que escribo',

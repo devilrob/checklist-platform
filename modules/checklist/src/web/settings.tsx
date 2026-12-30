@@ -1,4 +1,4 @@
-import { api, Button, Card, Field, Notice, Page, TextArea } from '@platform/ui';
+import { api, Boxes, Button, Card, Field, Notice, Page, TextArea } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -45,10 +45,10 @@ export function SettingsPage({ permissions }: { permissions: string[] }) {
     <Page wide title={t('checklist.title')}>
       <Tabs permissions={permissions} current="/checklist/settings" />
       <Problem error={settings.error} />
-      <div className="grid items-start gap-4 lg:grid-cols-2">
+      <Boxes name="checklist.settings" className="grid items-start gap-4 lg:grid-cols-2">
         {settings.data && <Form initial={settings.data} />}
         <Archive />
-      </div>
+      </Boxes>
     </Page>
   );
 }

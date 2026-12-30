@@ -1,4 +1,4 @@
-import { api, ApiError, Button, ChoiceTile, Field, FileButton, type IconName, Notice, Page, Select, Step, TextArea, upload, useSettled } from '@platform/ui';
+import { api, ApiError, Button, ChoiceTile, Field, FileButton, type IconName, Notice, Page, Select, Step, TextArea, upload, useSettled, Split } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useBlocker, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { type FormEvent, useRef, useState } from 'react';
@@ -225,7 +225,7 @@ function Form({ id, initial, status, start, version, rights, templateId }: { id:
   const destinations: Destination[] = fixed ? [] : [...(rights.publish ? ['published' as const] : []), 'ready', 'draft', 'template'];
 
   return (
-    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,32rem)]">
+    <Split name="knowledge-base.editor" rem={32}>
       <form onSubmit={submit} className="min-w-0 space-y-4">
         <Step number={1} title={t('kb.steps.about')}>
           {!!templates.data?.items.length && (
@@ -288,7 +288,7 @@ function Form({ id, initial, status, start, version, rights, templateId }: { id:
         </Step>
       </form>
       <Preview value={value} />
-    </div>
+    </Split>
   );
 }
 

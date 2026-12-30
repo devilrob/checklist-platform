@@ -1,4 +1,4 @@
-import { api, Button, Card, Confirm, Field, Notice, Select, Table, TextArea, useToast } from '@platform/ui';
+import { api, Boxes, Button, Card, Confirm, Field, Notice, Select, Table, TextArea, useToast } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -15,13 +15,13 @@ const KEY = ['inventory', 'compliance'];
 export function ComplianceSettings({ permissions }: { permissions: string[] }) {
   const view = useQuery({ queryKey: KEY, queryFn: () => api<ComplianceView>('GET', '/api/inventory/compliance') });
   return (
-    <div className="space-y-6">
+    <Boxes name="inventory.compliance" className="space-y-6">
       <Refused error={view.error} />
       {view.data && <ReviewCard view={view.data} />}
       {view.data && <KeepCard key={view.data.keepYears} view={view.data} />}
       <TargetsCard />
       {permissions.includes('inventory.people.read') && <PeopleCard />}
-    </div>
+    </Boxes>
   );
 }
 

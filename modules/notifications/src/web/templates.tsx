@@ -1,4 +1,4 @@
-import { api, Badge, Button, Confirm, Field, Icon, Notice, Page, Pill, TextArea, useSettled } from '@platform/ui';
+import { api, Badge, Button, Confirm, Field, Icon, Notice, Page, Pill, TextArea, useSettled, Split } from '@platform/ui';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -49,7 +49,7 @@ function Editor({ type, initial, start, onDone }: { type: IncidentType; initial:
     requestAnimationFrame(() => { area?.focus(); area?.setSelectionRange(at + token.length, at + token.length); });
   };
   return (
-    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,34rem)]">
+    <Split name="notifications.templates" rem={34}>
       <form className="min-w-0 space-y-4 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
         <h2 className="flex items-center gap-3 text-base font-semibold"><Icon name={KIND_ICON[type]} className="h-6 w-6" />{initial ? initial.name : t('notifications.newOf', { kind: t(`notifications.types.${type}`) })}</h2>
         <Field label={t('notifications.templateName')} required maxLength={120} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
@@ -92,7 +92,7 @@ function Editor({ type, initial, start, onDone }: { type: IncidentType; initial:
         <Problem error={preview.error} />
         {preview.data && <><p className="text-sm break-words"><span className="opacity-80">{t('notifications.subjectLine')}:</span> <strong>{preview.data.subject}</strong></p><Frame html={preview.data.html} title={t('notifications.preview')} /></>}
       </section>
-    </div>
+    </Split>
   );
 }
 

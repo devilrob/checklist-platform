@@ -1,4 +1,4 @@
-import { ACTION_PRIMARY, api, Button, ChoiceTile, EmptyState, Icon, Notice, Page, Table, WITH_PANEL } from '@platform/ui';
+import { ACTION_PRIMARY, api, Button, ChoiceTile, EmptyState, Icon, Notice, Page, Table, Split } from '@platform/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -32,7 +32,7 @@ function Board({ data, latest, permissions }: { data: Overview; latest: NonNulla
         <ChoiceTile icon="switch" pressed={area === 'network'} onClick={() => setArea('network')}><strong className="block">{t('network.areas.network')}</strong><span className="text-sm">{fine.network}</span></ChoiceTile>
         <ChoiceTile icon="power" pressed={area === 'power'} onClick={() => setArea('power')}><strong className="block">{t('network.areas.power')}</strong><span className="text-sm">{fine.power}</span></ChoiceTile>
       </div>
-      <div className={open ? WITH_PANEL : ''}>
+      <Split name="network-watch.now" open={Boolean(open)}>
         <div className="min-w-0 space-y-3">
           {rows.length === 0 && (verified && noSensor === 0
             ? <Notice tone="success">{t('network.allFine')}</Notice>
@@ -65,7 +65,7 @@ function Board({ data, latest, permissions }: { data: Overview; latest: NonNulla
           {power.unrecognized > 0 && area !== 'network' && <p className="text-sm opacity-80">{t('network.unrecognized', { count: power.unrecognized })}</p>}
         </div>
         {open && <DevicePanel key={open} id={open} permissions={permissions} onClose={() => show('')} />}
-      </div>
+      </Split>
     </>
   );
 }

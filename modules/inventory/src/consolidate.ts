@@ -48,11 +48,13 @@ function chooseIp(records: Partial<Record<SourceKey, SourceRecord>>, own?: Regis
  * One row per device, joined on the exact normalized name. A name that merely looks alike is another device:
  * nothing is merged by similarity.
  *
- * With a register, it says which devices there are: each one in service is listed whoever reports it, one out of service is not,
- * and what only the systems know stays listed as not registered. Location Logic then says nothing: being registered is enough.
+ * A registered device is listed once, whoever reports it, with what was written here first and its template saying where it must be; one out
+ * of service is not listed. What only the systems know is listed too. With `alone`, the register is the source of the list: Location Logic
+ * then says nothing, and what is not registered is marked.
  */
-export function consolidate(systems: SourceInput[], settings: Settings, now = Date.now(), register?: Registered[]): Asset[] {
-  const inputs = register ? systems.filter((input) => input.source !== 'locationLogic') : systems;
+export function consolidate(systems: SourceInput[], settings: Settings, now = Date.now(), register?: Registered[], alone = true): Asset[] {
+  const only = register !== undefined && alone;
+  const inputs = only ? systems.filter((input) => input.source !== 'locationLogic') : systems;
   const registered = new Map(register?.map((device) => [device.key, device]));
   const byName = new Map<string, Partial<Record<SourceKey, SourceRecord>>>();
   const join = (source: SourceKey, record: SourceRecord) => {
@@ -111,7 +113,7 @@ export function consolidate(systems: SourceInput[], settings: Settings, now = Da
     const row = settings.expectations[kind.matrixKey];
     const adRow = settings.expectations[adRowOf(kind.matrixKey, { type, os: os.os, name: key })];
     const asked = EXPECTED_COLUMNS.filter((column) => {
-      if (networkOnly.has(key) || (register && column === 'locationLogic')) return false;
+      if (networkOnly.has(key) || (only && column === 'locationLogic')) return false;
       if (!(column === 'ad' ? adRow : row)[column]) return false;
       // Intune is expected only of a device confirmed to run a Windows client: without an OS, it is not.
       return !(column === 'intune' && !(intuneLoaded && isWindowsClient(os.os)));
@@ -124,10 +126,11 @@ export function consolidate(systems: SourceInput[], settings: Settings, now = Da
       assetClass: kind.assetClass, subClass: kind.subClass, matrixKey: kind.matrixKey, isServer: kind.isServer, evidence: kind.evidence, confidence: kind.confidence,
       expected, missing, staleIn,
       // The directory's column is the description of the account, which is not always a person: the register does not repeat it.
-      user: own?.person || first('user', register ? NAME_ORDER.filter((source) => source !== 'ad') : NAME_ORDER), model: own?.model || first('model'), serial: own?.serial || first('serial'),
-      network: networkOnly.has(key) || Boolean(own && !sources.length && !expected.length && !isComputer(own.rules.kind)), counted: own?.rules.inReport ?? true,
+      user: own?.person || first('user', only ? NAME_ORDER.filter((source) => source !== 'ad') : NAME_ORDER), model: own?.model || first('model'), serial: own?.serial || first('serial'),
+      // What is registered answers to its template also here: a computer that Location Logic takes for network equipment is a computer.
+      network: own ? (!sources.length || networkOnly.has(key)) && !expected.length && !isComputer(own.rules.kind) : networkOnly.has(key), counted: own?.rules.inReport ?? true,
       ips: [...new Set([...Object.values(records).flatMap((record) => record?.ips ?? []), ...(own?.ips ?? [])])],
-      deviceId: own?.id ?? null, unregistered: Boolean(register && !own),
+      deviceId: own?.id ?? null, icon: own?.icon ?? null, addressed: own?.addressed ?? true, unregistered: only && !own,
     });
   }
   // The most complete devices first, then by name: a stable order, so a page does not shuffle between reads.

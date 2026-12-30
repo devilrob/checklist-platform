@@ -1,4 +1,4 @@
-import { ACTION_PRIMARY, ACTION_SECONDARY, api, Badge, Button, ChoiceTile, EmptyState, Field, FilterFold, Icon, Notice, Page, Pill, Select, Table, WITH_PANEL } from '@platform/ui';
+import { ACTION_PRIMARY, ACTION_SECONDARY, api, Badge, Boxes, Button, ChoiceTile, EmptyState, Field, FilterFold, Icon, Notice, Page, Pill, Select, Split, Table } from '@platform/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
@@ -57,12 +57,12 @@ export function InventoryPage({ permissions }: { permissions: string[] }) {
   return (
     <Page wide title={t('inventory.title')}>
       <Tabs permissions={permissions} current="/inventory" />
-      <Steps permissions={permissions} onNote={show} />
       <Problem error={assets.error} />
+      <Boxes name="inventory.devices">
+      <Steps permissions={permissions} onNote={show} />
       {data && data.summary.devices === 0 && <EmptyState text={t('inventory.noDevices')} action={<Link className={ACTION_PRIMARY} to="/inventory/sources">{t('inventory.verdict.see')}</Link>} />}
+      {data && data.summary.devices > 0 && data.empty.length > 0 && <Notice tone="info">{t('inventory.emptySources', { names: data.empty.map((source) => t(`inventory.sources.${source}`)).join(', ') })}</Notice>}
       {data && data.summary.devices > 0 && (
-        <>
-          {data.empty.length > 0 && <Notice tone="info">{t('inventory.emptySources', { names: data.empty.map((source) => t(`inventory.sources.${source}`)).join(', ') })}</Notice>}
           <div role="group" aria-label={t('inventory.kind')} className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))]">
             {kinds.map((kind) => (
               <ChoiceTile key={kind} icon={kind ? KIND_ICONS[kind] : 'modules'} pressed={filters.kind === kind} onClick={() => change({ kind })}>
@@ -70,7 +70,9 @@ export function InventoryPage({ permissions }: { permissions: string[] }) {
               </ChoiceTile>
             ))}
           </div>
-          <div className={open ? WITH_PANEL : ''}>
+      )}
+      {data && data.summary.devices > 0 && (
+          <Split name="inventory.inventory" open={Boolean(open)}>
             <section aria-label={t('inventory.devices')} className="min-w-0 space-y-3 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
               <div className="flex flex-wrap items-end gap-3">
                 <div className="min-w-56 flex-1"><Field type="search" label={t('inventory.search')} placeholder={t('inventory.searchHint')} value={filters.q} onChange={(event) => change({ q: event.target.value, ...(event.target.value ? { issue: '' } : {}) })} /></div>
@@ -105,9 +107,10 @@ export function InventoryPage({ permissions }: { permissions: string[] }) {
                           <tr key={asset.key} className={asset.key === open ? 'bg-blue-50 dark:bg-blue-950/50' : undefined}>
                             <td>
                               <span className="flex items-center gap-3">
-                                <span title={t(`inventory.kinds.${asset.matrixKey}`)}><Icon name={KIND_ICONS[kindOf(asset)]} className="h-6 w-6" /><span className="sr-only">{t(`inventory.kinds.${asset.matrixKey}`)}</span></span>
+                                <span title={t(`inventory.kinds.${asset.matrixKey}`)}><Icon name={asset.icon ?? KIND_ICONS[kindOf(asset)]} className="h-6 w-6" /><span className="sr-only">{t(`inventory.kinds.${asset.matrixKey}`)}</span></span>
                                 <span className="min-w-0">
                                   <button type="button" className="font-semibold text-blue-700 underline dark:text-blue-300" aria-expanded={asset.key === open} onClick={() => show(asset.key)}>{asset.name}</button>
+                                  {asset.deviceId && <> <Badge tone="neutral">{t('inventory.here')}</Badge></>}
                                   {asset.user && <span className="block text-xs opacity-80">{asset.user}</span>}
                                 </span>
                               </span>
@@ -128,9 +131,9 @@ export function InventoryPage({ permissions }: { permissions: string[] }) {
               )}
             </section>
             {open && <DevicePanel key={open} assetKey={open} canWrite={permissions.includes('inventory.notes.write')} canApprove={permissions.includes('inventory.notes.approve')} onClose={close} />}
-          </div>
-        </>
+          </Split>
       )}
+      </Boxes>
     </Page>
   );
 }

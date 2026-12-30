@@ -11,10 +11,10 @@ import { normalizeName } from './normalize.js';
 import { type Change, changesOf, type DeviceInput, type DeviceView, type Done, type Kept, linkSchema, type Person } from './register.js';
 import { type Graph, hoursOf, type Node, recoveryOf } from './recovery.js';
 import { heldFile } from './papers-api.js';
-import { moveDevice } from './register-store.js';
+import { carryNotes, moveDevice } from './register-store.js';
 import { deviceEvents, deviceFacts, deviceFields, devicePapers, devices, listValues, people, templates } from './schema.js';
 import type { DeviceState, States } from './states.js';
-import { currentRecords, readOrigin, readStates, zoneOf } from './store.js';
+import { currentRecords, readStates, zoneOf } from './store.js';
 import { type Definition, type FieldInput, judge } from './templates.js';
 import { definitionOf } from './templates-api.js';
 import { todayIn, warrantyEnds, warrantyState } from './warranty.js';
@@ -231,7 +231,6 @@ export abstract class RegisterWriter {
     const proved = action === 'undone' ? new Set<string>() : await this.disposal(tx, session, states, list.map(({ row, next, proof }) => ({ id: row.id, name: row.name, from: row.state, to: next.state, proof: proof ?? shared })));
     const all = action === 'undone' ? list : await this.disconnected(tx, orgId, states, list);
     const asked = new Set(list.map(({ row }) => row.id));
-    const inUse = (await readOrigin(tx, orgId)) === 'register';
     const saved: Done['devices'] = [];
     for (const { row, next, proof = shared } of all) {
       const changes: Change[] = [...changesOf(inputOf(row), next), ...(proved.has(row.id) ? [{ field: 'disposalLink' as const, from: null, to: proof && 'url' in proof ? proof.url : proof?.name }] : [])];
@@ -239,8 +238,7 @@ export abstract class RegisterWriter {
       const columns = columnsOf(next);
       const { key } = columns;
       await tx.update(devices).set({ ...columns, version: row.version + 1, updatedBy: email, updatedAt: new Date() }).where(and(eq(devices.id, row.id), eq(devices.orgId, orgId)));
-      // While the list still comes from the systems, notes and findings go by the name they report, not by the one written here.
-      const moved = inUse && key !== row.key ? await moveDevice(tx, orgId, row.key, key, next.name) : null;
+      const moved = key !== row.key ? await moveDevice(tx, orgId, row.key, key, next.name) : null;
       await tx.insert(deviceEvents).values({ orgId, deviceId: row.id, actor: email, action, changes, requestId });
       await audit(tx, { orgId, actor: email, action: action === 'undone' ? 'inventory.device.restored' : 'inventory.device.changed', target: row.id, detail: { fields: changes.map((change) => change.field), ...(moved ? { moved } : {}) }, requestId });
       saved.push({ id: row.id, version: row.version + 1 });
@@ -307,7 +305,8 @@ export abstract class RegisterWriter {
     const today = todayIn(await zoneOf(tx, orgId));
     const kept: Kept[] = [];
     for (const device of input.devices) kept.push(await this.keep(tx, session, device, null, eyes, today));
-    const rows = await tx.insert(devices).values(kept.map((device) => ({ orgId, ...columnsOf(device), createdBy: email, updatedBy: email }))).returning({ id: devices.id, name: devices.name, state: devices.state, version: devices.version });
+    const rows = await tx.insert(devices).values(kept.map((device) => ({ orgId, ...columnsOf(device), createdBy: email, updatedBy: email }))).returning({ id: devices.id, key: devices.key, name: devices.name, state: devices.state, version: devices.version });
+    await carryNotes(tx, orgId, rows.map((row) => row.key));
     const states = await this.heldStates(tx, orgId);
     const proofs = new Map(input.devices.map((device) => [normalizeName(device.name), proofOf(device) ?? proofOf(input)]));
     await this.disposal(tx, session, states, rows.map((row) => ({ id: row.id, name: row.name, from: null, to: row.state, proof: proofs.get(normalizeName(row.name)) })));

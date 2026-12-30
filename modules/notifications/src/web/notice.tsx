@@ -1,4 +1,4 @@
-import { ACTION_SECONDARY, api, Button, Confirm, Field, Icon, Notice, Pill, TextArea, useToast } from '@platform/ui';
+import { ACTION_SECONDARY, api, Button, Confirm, Field, Icon, Notice, Pill, Split, TextArea, useToast } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
@@ -217,7 +217,7 @@ export function NoticeWork({ id, me }: { id: string; me: { id: string; permissio
   const item = notice.data;
   if (!item) return <Problem error={notice.error} />;
   return (
-    <section aria-label={item.title} className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
+    <section aria-label={item.title}><Split name="notifications.notice">
       <div className="min-w-0 space-y-4">
         <div className={BOX}>
           <div className="flex items-start gap-3">
@@ -248,6 +248,6 @@ export function NoticeWork({ id, me }: { id: string; me: { id: string; permissio
         <Box title={t('notifications.content')}><Facts item={item} /></Box>
         <More item={item} me={me} canSend={canSend} refresh={refresh} />
       </div>
-    </section>
+    </Split></section>
   );
 }

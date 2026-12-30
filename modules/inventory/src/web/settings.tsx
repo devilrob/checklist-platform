@@ -1,4 +1,4 @@
-import { ACTION_SECONDARY, api, Button, Card, Confirm, Field, FileButton, FilterFold, Notice, Page, SectionNav, Select, Table, TextArea, useToast } from '@platform/ui';
+import { ACTION_SECONDARY, api, Boxes, Button, Card, Confirm, Field, FileButton, FilterFold, Notice, Page, SectionNav, Select, Table, TextArea, useToast } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { Link } from '@tanstack/react-router';
@@ -102,13 +102,13 @@ function Form({ initial, section, onReset }: { initial: Settings; section: FormS
       );
       // Once the list is made from the register, a device answers to its template; the matrix is left for the ones nobody has registered.
       return origin.data?.origin !== 'register' ? table : (
-        <>
+        <Boxes name="inventory.settings.report">
           <Card title={t('inventory.templates.title')}>
             <p className="text-sm">{t('inventory.templates.link')}</p>
             <Link className={ACTION_SECONDARY} to="/inventory/templates">{t('inventory.templates.open')}</Link>
           </Card>
           <FilterFold label={t('inventory.templates.unregistered')} active={0}>{table}</FilterFold>
-        </>
+        </Boxes>
       );
     },
     kinds: () => (
@@ -141,7 +141,7 @@ function Form({ initial, section, onReset }: { initial: Settings; section: FormS
       </Card>
     ),
     report: () => (
-      <>
+      <Boxes name="inventory.settings.vulnerabilities">
         <Card title={t('inventory.runs.settingsTitle')}>
           <p className="text-sm opacity-80">{t('inventory.runs.settingsHelp')}</p>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -173,7 +173,7 @@ function Form({ initial, section, onReset }: { initial: Settings; section: FormS
           {form.report.link && <Field label={t('inventory.runs.publicBaseUrl')} type="url" value={form.report.publicBaseUrl} onChange={(event) => report({ publicBaseUrl: event.target.value })} />}
         </Card>
         <MailTools changed={changed} />
-      </>
+      </Boxes>
     ),
     vulnerabilities: () => (
       <>

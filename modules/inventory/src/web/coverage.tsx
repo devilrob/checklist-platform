@@ -1,4 +1,4 @@
-import { api, Badge, Button, ChoiceTile, EmptyState, Field, FilterFold, type IconName, Notice, Pill, Select, SidePanel, Table, WITH_PANEL } from '@platform/ui';
+import { api, Badge, Button, ChoiceTile, EmptyState, Field, FilterFold, type IconName, Notice, Pill, Select, SidePanel, Table, Split } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -48,7 +48,7 @@ export function Coverage({ canWrite }: { canWrite: boolean }) {
         ))}
       </div>
       {data.summary.unknown > 0 && <p className="text-sm">{t('inventory.vulns.unknownHelp')}</p>}
-      <div className={device ? WITH_PANEL : ''}>
+      <Split name="inventory.coverage" open={Boolean(device)}>
         <section aria-label={t('inventory.vulns.coverage')} className="min-w-0 space-y-3 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
           <Field type="search" label={t('inventory.vulns.search')} value={filters.q} onChange={(event) => change({ q: event.target.value })} />
           {data.byScope.length > 0 && (
@@ -83,7 +83,7 @@ export function Coverage({ canWrite }: { canWrite: boolean }) {
           <Pager page={page} pages={pages} onPage={setPage} />
         </section>
         {device && <DevicePanel key={device} deviceKey={device} onClose={() => { setDevice(null); opener.current?.focus(); }} />}
-      </div>
+      </Split>
       <details className="rounded-lg border border-slate-200 bg-white p-4 text-sm dark:border-slate-800 dark:bg-slate-900">
         <summary className="cursor-pointer font-medium">{t('inventory.vulns.scanDetails')}</summary>
         <div className="space-y-4 pt-3">

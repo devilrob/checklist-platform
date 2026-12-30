@@ -5,7 +5,7 @@ import { pausedMs } from './lifecycle.js';
 import { manifest } from './manifest.js';
 import { reportOf, type Settings, SOURCES } from './model.js';
 import { readScanMonth } from './scan-month.js';
-import { syncAll } from './sync.js';
+import { syncAll, syncTechnical } from './sync.js';
 import { findingEvents, findings, reportRuns, snapshots } from './schema.js';
 import { readSettings } from './store.js';
 
@@ -55,6 +55,9 @@ export const daily: ScheduledTask = {
     await keepReports(context, settings);
   },
 };
+
+/** Every quarter hour: the hardware of the registered computers nobody has asked about, as after an update. With none, no system is called. */
+export const frequent: ScheduledTask = { moduleId: manifest.id, run: (context) => syncTechnical(context, 'scheduled', true) };
 
 const KEEP_RUNS = 12;
 

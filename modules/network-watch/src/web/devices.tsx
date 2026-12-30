@@ -1,4 +1,4 @@
-import { EmptyState, Field, Icon, Page, Pill, Table, WITH_PANEL } from '@platform/ui';
+import { EmptyState, Field, Icon, Page, Pill, Table, Split } from '@platform/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge, CheckNotices, type Item, itemsOf, KIND_ICON, Problem, standingOf, Tabs, useDevices, useIssueText, useOverview, when } from './common.js';
@@ -29,7 +29,7 @@ export function DevicesPage({ permissions }: { permissions: string[] }) {
       {overview.data && <CheckNotices overview={overview.data} permissions={permissions} />}
       {list.data && items.length === 0 && <EmptyState text={t('network.noDevices')} />}
       {items.length > 0 && (
-        <div className={open ? WITH_PANEL : ''}>
+        <Split name="network-watch.devices" open={Boolean(open)}>
           <section aria-label={t('network.devices')} className="min-w-0 space-y-3 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
             <Field label={t('network.search')} placeholder={t('network.searchHint')} type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
             <div role="group" aria-label={t('network.show')} className="flex flex-wrap gap-2">
@@ -65,7 +65,7 @@ export function DevicesPage({ permissions }: { permissions: string[] }) {
             )}
           </section>
           {open && <DevicePanel key={open} id={open} permissions={permissions} onClose={() => show('')} />}
-        </div>
+        </Split>
       )}
     </Page>
   );
