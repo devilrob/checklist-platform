@@ -45,7 +45,7 @@ of them: say first what is asked of the person, show a list, open one item besid
 ## Plan: devices registered here
 
 Written before any code, on 2026-12-29. The owner approved the prototype after nine rounds (the drawings are private to the
-owner; what matters of them is written below). Decision: [ADR 0020](../../docs/adr/0020-inventory-register.md). Status: **parts 1 (the register), 2 (templates), 3 (add, edit, device panel, people) and 4 (connections, documents, credentials) built; the rest planned**.
+owner; what matters of them is written below). Decision: [ADR 0020](../../docs/adr/0020-inventory-register.md). Status: **parts 1 (the register), 2 (templates), 3 (add, edit, device panel, people), 4 (connections, documents, credentials) and 5 (list, Excel, bringing the devices, the switch) built; the rest planned**.
 
 What was asked: create devices in the module itself, for any company, with little to fill in; bring many at once from Excel;
 know what is under warranty; and leave the proof an auditor asks for.
@@ -208,6 +208,16 @@ company's templates and values, import with preview, one-time read of Location L
 without its link is refused by row; importing twice creates nothing; notes still match after the switch; a registered
 device that Location Logic does not have, with *Missing Location Logic* among the required notes, does not hold the report back, and the same device
 missing from Intune does.
+
+Built as: `sheet.ts` (pure: headings in both languages, what each row would do, proposed names), `device-list.ts` (pure: filters and views), `device-sheets.ts` (files),
+`import-api.ts` (`/devices/export`, `/devices/import/example|file|location-logic|check`, `/devices/import`), `register-writer.ts` (the one way to write a device, shared with
+the form), `web/register-import.tsx`, `web/register-origin.tsx`. No table and no migration.
+The preview is kept nowhere: the browser holds the rows and sends them back, 250 at a time, and the server judges them again when they are brought in. Each request is all
+or nothing; if one is refused, the ones before it are in, and Undo takes back everything that came in. Undo deletes a device that an import registered, only while
+nobody has changed it, attached anything to it or connected anything to it. 5,000 rows a sheet at most.
+What many rows have wrong in common is corrected once. The rows that stay wrong stay out, and the screen says how many.
+Location Logic is read without the filters of the daily read, and its serial number is never taken for a Tag Ref. Its words for a kind that no template has are corrected on the screen.
+Not tried against anything real: the field names of a full answer of Location Logic are the ones of its exports, and a column that is not recognised is named on the screen.
 
 **6. Warranty and compliance.** In the daily task, one alert for the devices entering their notice that month (`raiseAlert`, key `inventory.warranty.<month>`),
 closed when none is left; review of the register every so often with who did it; retention of out-of-service devices; erasing a person; audit

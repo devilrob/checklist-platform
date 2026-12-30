@@ -135,8 +135,13 @@ export interface DeviceView extends Omit<DeviceInput, 'person'> {
   updatedAt: string;
 }
 
+/** In the list, with what it needs: the systems it should be in, and the data its standards ask for. */
+export interface DeviceLine extends DeviceView { missing: ExpectedColumn[]; lacking: string[] }
 export interface DevicePage {
-  items: DeviceView[];
+  items: DeviceLine[];
+  /** All there are, whatever the filters. */
+  registered: number;
+  views: Record<'in' | 'needs' | 'out', number>;
   total: number;
   page: number;
   pageSize: number;

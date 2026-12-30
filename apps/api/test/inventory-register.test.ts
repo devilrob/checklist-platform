@@ -130,7 +130,7 @@ describe('state and place', () => {
     expect(await change([{ id: first, version: 1 }, { id: second, version: 1 }], { state: 'spare' })).toMatchObject({ status: 409, body: { devices: ['SP-2'] } });
     expect((await read(first)).device.state).toBe('active');
     expect((await change([{ id: first, version: 1 }], {})).status).toBe(400);
-    expect((await change([{ id: first, version: 1 }, { id: second, version: 2 }], { state: 'spare', place: 'Store room' })).body).toMatchObject({ changed: 2, devices: [{ id: first, version: 2 }, { id: second, version: 3 }] });
+    expect((await change([{ id: first, version: 1 }, { id: second, version: 2 }], { state: 'spare', place: 'Store room' })).body).toMatchObject({ changed: 2, devices: expect.arrayContaining([{ id: first, version: 2 }, { id: second, version: 3 }]) });
     expect((await operator.call('GET', '/api/inventory/devices?state=spare&q=store')).body).toMatchObject({ total: 2, byState: { spare: 2 } });
   });
 

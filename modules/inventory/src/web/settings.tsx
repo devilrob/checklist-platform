@@ -10,13 +10,14 @@ import type { Origin } from '../register.js';
 import { Check, Problem, Tabs } from './common.js';
 import { Connectors } from './connectors.js';
 import { ExceptionRules } from './exceptions.js';
+import { OriginChoice } from './register-origin.js';
 import { FileSpace } from './register-papers.js';
 
 const PATTERN_KINDS = ['laptop', 'workstation', 'server', 'pos'] as const;
 /** The sections of one form: what is typed in one stays while another is looked at, and Save keeps them all. */
 const FORM_SECTIONS = ['expected', 'kinds', 'notes', 'report', 'vulnerabilities', 'other'] as const;
 type FormSection = (typeof FORM_SECTIONS)[number];
-const SECTIONS = ['expected', 'systems', 'kinds', 'notes', 'report', 'vulnerabilities', 'uncovered', 'files', 'other'] as const;
+const SECTIONS = ['expected', 'systems', 'kinds', 'notes', 'report', 'vulnerabilities', 'uncovered', 'origin', 'files', 'other'] as const;
 type Section = (typeof SECTIONS)[number];
 type ResetPart = 'classification' | 'expectations' | 'notes' | 'vulnerabilities';
 
@@ -347,6 +348,7 @@ export function SettingsPage({ permissions }: { permissions: string[] }) {
           {section === 'kinds' && <Try onLoaded={again} />}
           {section === 'systems' && <Connectors />}
           {section === 'uncovered' && <ExceptionRules />}
+          {section === 'origin' && <OriginChoice />}
           {section === 'files' && <FileSpace />}
         </div>
       </div>

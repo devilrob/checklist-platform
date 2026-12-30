@@ -1113,6 +1113,75 @@ test('what goes with a device: others connected to it, its documents and its cre
   expect(errors).toEqual([]);
 });
 
+test('devices brought from a sheet: corrected on the screen, imported, exported and taken back', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await signIn(page);
+  await page.goto('/inventory/register');
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  const example = page.waitForEvent('download');
+  await page.getByRole('link', { name: 'Download the example' }).click();
+  expect((await example).suggestedFilename()).toBe('devices-example.xlsx');
+
+  const sheet = 'Name,Kind,Tag Ref,Location,Compliance category,Area in charge\nIMP-1,Notebook,IMP-T1,Warehouse,2,Support\nIMP-2,Notebook,IMP-T2,Warehouse,2,Support\nIMP-3,Laptop,IMP-T2,Warehouse,2,Support\n';
+  await page.getByLabel('Choose the file').setInputFiles({ name: 'devices.csv', mimeType: 'text/csv', buffer: Buffer.from(sheet) });
+  await expect(page.getByText('3 devices read.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Import', exact: true })).toBeDisabled();
+  // The kind that does not exist is corrected once for both, and the repeated tag in its own row.
+  await page.getByLabel('Kind: Notebook').selectOption('Laptop');
+  await page.getByLabel('Tag Ref: IMP-3').fill('IMP-T3');
+  await page.getByRole('button', { name: 'Check again' }).click();
+  await expect(page.getByRole('heading', { name: 'To correct' })).toHaveCount(0);
+  await expect(page.getByText('This location will be created: Warehouse')).toBeVisible();
+  await page.getByRole('button', { name: 'Import 3 devices' }).click();
+  await expect(page.getByText('Devices created: 3. Updated: 0.')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to the list' }).click();
+
+  await page.getByText('More filters').click();
+  await page.getByLabel('Location', { exact: true }).selectOption('Warehouse');
+  await expect(page.getByRole('button', { name: 'IMP-1', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^reg-2$/i })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Export' }).click();
+  await expect(page.getByRole('heading', { name: 'Export 3 devices, the ones on the list' })).toBeVisible();
+  await expect(page.getByLabel(/Include people/)).not.toBeChecked();
+  await page.getByLabel('File', { exact: true }).selectOption('csv');
+  const saved = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download', exact: true }).click();
+  const file = await saved;
+  expect(file.suggestedFilename()).toMatch(/^devices-.*\.csv$/);
+
+  // The same file brings nothing new.
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await page.getByLabel('Choose the file').setInputFiles(await file.path().then(async (path) => ({ name: 'devices.csv', mimeType: 'text/csv', buffer: await readFile(path) })));
+  await expect(page.getByText('3 are already registered with the same data.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Import', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: 'Start over' }).click();
+
+  // Brought by mistake: one press takes it out.
+  await page.getByLabel('Choose the file').setInputFiles({ name: 'devices.csv', mimeType: 'text/csv', buffer: Buffer.from('Name,Kind,Location,Compliance category,Area in charge\nIMP-9,Laptop,Warehouse,2,Support\n') });
+  await page.getByRole('button', { name: 'Import 1 device' }).click();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back to the list' }).click();
+  await expect(page.getByRole('button', { name: 'IMP-1', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'IMP-9', exact: true })).toHaveCount(0);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  // The list of the module starts to come from here, and goes back.
+  await page.goto('/inventory/settings');
+  await page.getByRole('button', { name: 'Source of the list' }).click();
+  await page.getByLabel(/From the devices registered here/).check();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  await page.getByLabel(/From the systems and Location Logic/).check();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
 test('vulnerabilities follow a finding from a report to an owner and show coverage', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));

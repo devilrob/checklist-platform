@@ -14,6 +14,8 @@ API (and Greenbone reports over GMP, see `connectors/greenbone.ts`: only `authen
   Setting `inventory.origin`: `systems` (default: everything as below) or `register`. Read the devices only through `loadInventory` and the functions
   on top of it in `store.ts`: they know which of the two is in use. With `register`, Location Logic is left out before `consolidate`, a registered
   device is listed whoever reports it, one out of service is not, and what only the systems know is `unregistered`.
+- Every write of a device goes through `RegisterWriter` (`register-writer.ts`): the form, a change of many, an import. A new way in extends it and never inserts by itself.
+- What a sheet means is decided in `sheet.ts` alone. An empty cell never erases, and a sheet exported here has to come back with nothing to change: a new datum needs its case in `test/sheet.test.ts`.
 - Papers of a device (`papers.ts`, `papers-api.ts`): the address of a credential goes only to `inventory.credentials.read`, and neither the history, the audit nor an
   error carries it. Files are always sent as attachments, through their device. `part_of` is written only through `save()`, which frees what a put away device had.
 - Data of a device: columns for the usual (`COLUMNS` in `known.ts`), the rest in `values` by name of the datum or id of the company's own. People go by id: never

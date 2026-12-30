@@ -5,7 +5,7 @@ import { connections } from './connections.js';
 import { type ConnectionTest, type ConnectorKey, type ConnectorSettings, type ConnectorStatus, secretName, statusKey } from './connector-model.js';
 import { type GmpSecrets, readGreenbone, testGreenbone } from './connectors/greenbone.js';
 import { ConnectorError, type ReadContext } from './connectors/http.js';
-import { locationLogic } from './connectors/location-logic.js';
+import { locationLogic, locationLogicAssets } from './connectors/location-logic.js';
 import { manageEngine } from './connectors/manage-engine.js';
 import { defender, intune, lookupDefender } from './connectors/microsoft.js';
 import { sophos } from './connectors/sophos.js';
@@ -70,6 +70,15 @@ async function rowsOf(source: SourceKey, context: SyncContext, read: ReadContext
       const { settings, secret } = await defenderApp(context);
       return defender(settings, secret, http, read);
     }
+  }
+}
+
+/** Every asset of Location Logic with all it says of each, to bring them here. Nothing is kept. */
+export async function readAssets(context: SyncContext): Promise<{ rows: Row[] } | { reason: string }> {
+  try {
+    return { rows: await locationLogicAssets(await readConnector(context.db, context.orgId, 'locationLogic'), await needed(context, 'locationLogic'), connections().http) };
+  } catch (error) {
+    return { reason: reasonOf(error) };
   }
 }
 

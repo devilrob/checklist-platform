@@ -1,8 +1,9 @@
-import { api, ApiError, Field, Notice } from '@platform/ui';
-import { useQuery } from '@tanstack/react-query';
+import { api, ApiError, Button, Field, Notice } from '@platform/ui';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LISTS, SHAPES } from '../known.js';
-import type { Lists } from '../register.js';
+import type { Done, Lists } from '../register.js';
 import { type Datum, DATA, type TemplatesAnswer } from '../templates.js';
 
 const K = 'inventory.register';
@@ -43,6 +44,35 @@ export function Suggest({ label, options, value, onChange, placeholder, hint, re
     <div>
       <Field label={label} list={id} autoComplete="off" required={required} placeholder={placeholder} value={value} onChange={(event) => onChange(event.target.value)} hint={isNew ? t(`${K}.willMake`, { value: value.trim() }) : hint} />
       <datalist id={id}>{options.map((option) => <option key={option} value={option} />)}</datalist>
+    </div>
+  );
+}
+
+/** What was done, in one request or in several. */
+export interface Undoable { text: string; parts: Pick<Done, 'undo' | 'devices'>[] }
+
+/** What was just done, and the way back while nobody has touched it since. */
+export function Undo({ done, onBack }: { done: Undoable; onBack: () => void }) {
+  const { t } = useTranslation();
+  const queries = useQueryClient();
+  const [left, setLeft] = useState(done.parts);
+  const undo = useMutation({
+    mutationFn: async () => {
+      for (let at = left.length; at > 0; at -= 1) {
+        await api('POST', '/api/inventory/devices/undo', { undo: left[at - 1]!.undo, devices: left[at - 1]!.devices });
+        setLeft(left.slice(0, at - 1));
+      }
+    },
+    onSuccess: onBack,
+    onSettled: () => queries.invalidateQueries({ queryKey: ['inventory'] }),
+  });
+  return (
+    <div className="space-y-2">
+      <div role="status" className="flex flex-wrap items-center gap-3 rounded-md border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-900 dark:border-green-800 dark:bg-green-950 dark:text-green-100">
+        <span className="flex-1">{done.text}</span>
+        {done.parts.some((part) => part.devices.length) && <Button variant="secondary" className="text-slate-900 dark:text-slate-100" busy={undo.isPending} onClick={() => undo.mutate()}>{t(`${K}.undo`)}</Button>}
+      </div>
+      <Refused error={undo.error} />
     </div>
   );
 }
