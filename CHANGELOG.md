@@ -3,6 +3,15 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.37
+
+- **Inventory: your own devices.** Add them one by one, pasted from a list or from Excel, with a template for each kind that says what data it has and in which systems it must be. Each device keeps its history, its documents, what is connected to it and where its credentials are kept (never the password). Nothing changes on updating: an administrator turns it on in Settings, Source of the list, and can turn it off. From then on, a registered device does not have to be in Location Logic.
+- **States and required data.** Each company names its states and says which ask for a document, and marks in each template the data that a new device cannot go without. Bring the devices of Location Logic first, and then mark what is required.
+- **Recovery of critical servers.** Those of category 1, 2 or 3 say their RTO and RPO and what they depend on. The application says when the times cannot be kept and which devices stop if one fails.
+- **Compliance.** Alerts for warranties about to end and for the review of the register, how long devices out of service are kept, and erasing a person.
+- **Processor, memory and disk** can be read from ManageEngine and Intune. Off until an administrator ticks it. Not yet tried against real servers: press Test first.
+- **Inventory connections.** Saving one now shows that it was saved.
+
 ## 8.0.0-rc.36
 
 - **Checklist templates.** A long link no longer runs over the panel beside it: the line says only the site it goes to, and the whole address is in its field. In every screen, long words now break inside their box.
