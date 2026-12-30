@@ -1,11 +1,12 @@
 import { organizations } from '@platform/db';
 import { sql } from 'drizzle-orm';
-import { type AnyPgColumn, boolean, check, customType, date, index, integer, jsonb, pgTable, real, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { type AnyPgColumn, boolean, check, customType, date, index, integer, jsonb, pgTable, primaryKey, real, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type { Bucket, Status } from './lifecycle.js';
 import type { NoteStatus, SnapshotInfo, SourceKey, SourceRecord } from './model.js';
 import type { ListName } from './known.js';
 import type { PaperKind } from './papers.js';
 import type { Category, Change, DeviceAction, DeviceInput, DeviceState } from './register.js';
+import type { Technical, TechnicalSource } from './technical.js';
 import type { Definition, FieldInput } from './templates.js';
 
 /** One upload of one system's export. The newest of each source is what the inventory uses. */
@@ -321,6 +322,18 @@ export const devicePapers = pgTable('inventory_papers', {
   createdBy: text('created_by').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 }, (table) => [index('inventory_papers_device').on(table.deviceId, table.kind), index('inventory_papers_file').on(table.fileId), check('inventory_papers_one', sql`(${table.url} is null) <> (${table.fileId} is null)`)]);
+
+/** What ManageEngine and Intune said of a device when asked about it alone. One answer each, replaced by the next good one. */
+export const deviceFacts = pgTable('inventory_device_facts', {
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  deviceId: uuid('device_id').notNull().references(() => devices.id, { onDelete: 'cascade' }),
+  source: text('source').$type<TechnicalSource>().notNull(),
+  /** The number that system knows it by: when it changes, what was kept is of another machine. */
+  ref: text('ref').notNull(),
+  data: jsonb('data').$type<Technical>().notNull(),
+  readAt: timestamp('read_at', { withTimezone: true, mode: 'date' }),
+  triedAt: timestamp('tried_at', { withTimezone: true, mode: 'date' }).notNull(),
+}, (table) => [primaryKey({ columns: [table.deviceId, table.source] }), index('inventory_device_facts_org').on(table.orgId)]);
 
 /** That someone went over the register, and what it held. Only added to: it is the proof an auditor asks for. */
 export const reviews = pgTable('inventory_reviews', {

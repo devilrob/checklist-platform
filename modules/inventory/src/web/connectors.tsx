@@ -21,8 +21,8 @@ const tls = (form: Values) => form.transport !== 'ssh';
 const FIELDS: Record<ConnectorKey, FieldSpec[]> = {
   ad: [text('server', true), text('baseDn', true), text('credentialUsername', true)],
   locationLogic: [text('baseUrl'), text('accountId'), text('appName'), text('operationPath'), { name: 'typeFilters', kind: 'lines', hint: true }, { name: 'statusFilters', kind: 'lines', hint: true }],
-  manageEngine: [text('baseUrl', true), { name: 'verifyTls', kind: 'check' }, { name: 'trustedCa', kind: 'area', hint: true }],
-  intune: [text('tenantId'), text('clientId'), { name: 'platforms', kind: 'choices', choices: INTUNE_PLATFORMS }],
+  manageEngine: [text('baseUrl', true), { name: 'verifyTls', kind: 'check' }, { name: 'technical', kind: 'check' }, { name: 'trustedCa', kind: 'area', hint: true }],
+  intune: [text('tenantId'), text('clientId'), { name: 'technical', kind: 'check' }, { name: 'platforms', kind: 'choices', choices: INTUNE_PLATFORMS }],
   sophos: [
     text('clientId'), text('tenantId', true), text('apiHost', true), { name: 'includeComputers', kind: 'check' }, { name: 'includeServers', kind: 'check' },
     { name: 'lastSeenDays', kind: 'days' }, { name: 'healthStatuses', kind: 'choices', choices: SOPHOS_HEALTH },
@@ -108,6 +108,7 @@ function Form({ source, answer }: { source: ConnectorKey; answer: ConnectorAnswe
     return `${t(`inventory.connector.detail.${kind}`, { defaultValue: kind })}${rest ? ` ${rest}` : ''}: ${count}`;
   };
 
+  const tried = test.data?.technical;
   const control = (field: FieldSpec) => {
     if (field.show && !field.show(form)) return null;
     const value = form[field.name];
@@ -186,6 +187,13 @@ function Form({ source, answer }: { source: ConnectorKey; answer: ConnectorAnswe
       {test.data && (test.data.ok
         ? <Notice tone="success">{t(source === 'greenbone' ? 'inventory.connector.testOkScanner' : 'inventory.connector.testOk', { count: test.data.count, version: test.data.version, sample: test.data.sample.join(', ') })}</Notice>
         : <Notice tone="error">{t('inventory.connector.testFailed', { reason: t(`inventory.errors.${test.data.error}`, { defaultValue: test.data.error }) })}</Notice>)}
+      {tried && (
+        <Notice tone={tried.error || !tried.found.length ? 'error' : 'info'}>
+          <p>{tried.error ? t('inventory.connector.technicalFailed', { device: tried.device, reason: tried.error }) : t(tried.found.length ? 'inventory.connector.technicalFound' : 'inventory.connector.technicalNothing', { device: tried.device, found: tried.found.map((datum) => t(`inventory.templates.data.${datum}`)).join(', ') })}</p>
+          {tried.names.length > 0 && <details className="text-sm"><summary className="cursor-pointer font-medium">{t('inventory.connector.technicalNames')}</summary><p className="break-words pt-1">{tried.names.join(', ')}</p></details>}
+        </Notice>
+      )}
+      {status?.technicalError && <Notice tone="error">{t('inventory.connector.technicalStatus', { reason: t(`inventory.errors.${status.technicalError}`, { defaultValue: status.technicalError }) })}</Notice>}
       {status?.state === 'queued' && <Notice tone="info">{t('inventory.connector.queued')}</Notice>}
       {status?.state === 'ok' && <p className="text-sm">{t(source === 'greenbone' ? 'inventory.connector.okReports' : 'inventory.connector.ok', { count: status.count, when: when(status.at, i18n.language) })}</p>}
       {status?.state === 'failed' && <Notice tone="error">{t('inventory.connector.failed', { when: when(status.at, i18n.language), reason: t(`inventory.errors.${status.error}`, { defaultValue: status.error }) })}</Notice>}

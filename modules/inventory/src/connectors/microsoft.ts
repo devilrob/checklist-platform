@@ -1,4 +1,5 @@
 import type { ConnectorSettings } from '../connector-model.js';
+import { fromBytes, fromManagedDevice, INTUNE_FIELDS, type ReadOne } from '../technical.js';
 import { ConnectorError, type Http, json, type Json, object, pick, type Reader } from './http.js';
 
 /** Intune (Microsoft Graph) and Defender for Endpoint: one application sign-in, two different APIs. */
@@ -64,7 +65,7 @@ const intunePlatform = (os: string) => {
 
 export const intune: Reader<ConnectorSettings['intune']> = async (settings, secret, http, context) => {
   const headers = await signIn(settings, secret, GRAPH, 'Intune', http);
-  const fields = 'id,deviceName,managedDeviceName,azureADDeviceId,userPrincipalName,emailAddress,operatingSystem,osVersion,lastSyncDateTime,serialNumber,manufacturer,model';
+  const fields = 'id,deviceName,managedDeviceName,azureADDeviceId,userPrincipalName,emailAddress,operatingSystem,osVersion,lastSyncDateTime,serialNumber,manufacturer,model,totalStorageSpaceInBytes,wiFiMacAddress';
   const list = await pages(http, `${GRAPH}/v1.0/deviceManagement/managedDevices?$select=${fields}&$top=999`, headers, 'Intune', refusal('Intune', 'DeviceManagementManagedDevices.Read.All'), context?.firstPageOnly);
   const all = list.flatMap((page) => page.items);
   const kept = all.filter((device) => settings.platforms.includes(intunePlatform(pick(device, 'operatingSystem')) as never));
@@ -73,8 +74,15 @@ export const intune: Reader<ConnectorSettings['intune']> = async (settings, secr
   return kept.map((device) => ({
     'Device name': pick(device, 'deviceName', 'managedDeviceName'), OS: pick(device, 'operatingSystem'), 'OS version': pick(device, 'osVersion'),
     'Primary user UPN': pick(device, 'userPrincipalName', 'emailAddress'), 'Last check-in': pick(device, 'lastSyncDateTime'), 'Serial number': pick(device, 'serialNumber'),
+    'Device ID': pick(device, 'id'), Manufacturer: pick(device, 'manufacturer'), Model: pick(device, 'model'), 'Wi-Fi MAC': pick(device, 'wiFiMacAddress'), Storage: fromBytes(pick(device, 'totalStorageSpaceInBytes')),
   }));
 };
+
+/** Asks Intune about one device at a time: its memory is not in the list. */
+export async function intuneDevices(settings: ConnectorSettings['intune'], secret: string, http: Http): Promise<ReadOne> {
+  const headers = await signIn(settings, secret, GRAPH, 'Intune', http);
+  return async (ref) => fromManagedDevice(object(await json(http, { url: `${GRAPH}/v1.0/deviceManagement/managedDevices/${encodeURIComponent(ref)}?$select=${INTUNE_FIELDS}`, headers }, 'Intune', refusal('Intune', 'DeviceManagementManagedDevices.Read.All'))));
+}
 
 // Defender names a Linux machine by its distribution as often as "Linux".
 const LINUX = /linux|^(ubuntu|debian|centos|fedora|redhat|rhel|suse|opensuse|sles|rocky|alma|mariner)/i;

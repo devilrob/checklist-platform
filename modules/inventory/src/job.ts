@@ -2,7 +2,7 @@ import type { ModuleJob } from '@platform/core';
 import { manifest } from './manifest.js';
 import { CONNECTORS } from './connector-model.js';
 import { runReport, sendRun } from './report-run.js';
-import { syncGreenbone, syncSource } from './sync.js';
+import { syncGreenbone, syncWhole } from './sync.js';
 
 /** Work asked for from the screen. */
 export const job: ModuleJob = {
@@ -19,6 +19,6 @@ export const job: ModuleJob = {
     }
     const connector = CONNECTORS.find((name) => name === data.connector);
     if (connector === 'greenbone') await syncGreenbone(context, requestId);
-    else if (connector) await syncSource(context, connector, requestId);
+    else if (connector) await syncWhole(context, connector, requestId);
   },
 };

@@ -45,7 +45,7 @@ of them: say first what is asked of the person, show a list, open one item besid
 ## Plan: devices registered here
 
 Written before any code, on 2026-12-29. The owner approved the prototype after nine rounds (the drawings are private to the
-owner; what matters of them is written below). Decision: [ADR 0020](../../docs/adr/0020-inventory-register.md). Status: **parts 1 (the register), 2 (templates), 3 (add, edit, device panel, people), 4 (connections, documents, credentials), 5 (list, Excel, bringing the devices, the switch) and 6 (warranty and compliance) built; 7 planned**.
+owner; what matters of them is written below). Decision: [ADR 0020](../../docs/adr/0020-inventory-register.md). Status: **parts 1 (the register), 2 (templates), 3 (add, edit, device panel, people), 4 (connections, documents, credentials), 5 (list, Excel, bringing the devices, the switch), 6 (warranty and compliance) and 7 (technical data) built**.
 
 What was asked: create devices in the module itself, for any company, with little to fill in; bring many at once from Excel;
 know what is under warranty; and leave the proof an auditor asks for.
@@ -103,6 +103,7 @@ Every table has `org_id`; every unique index starts with it.
 | `inventory_people` | name, email | The history keeps the id, not the name, so a person can be erased without breaking it |
 | `inventory_files`, `inventory_papers` | content with its hash; document, credential or disposal of a device, as file or link | Same shape as `kb_files`, checked with `refusal()` |
 | `inventory_device_events` | when, who, what changed (from, to), request | Only inserted; erasing a person empties the personal data in it |
+| `inventory_device_facts` | device, system, its number there, data, when it was read and tried | The last good answer of each system, replaced by the next |
 | `inventory_reviews` | when, who, what the register held, note | Only inserted |
 
 ### Permissions
@@ -237,10 +238,16 @@ one thing that changes a row of the history. Free text (notes, area) is not touc
 the snapshots of the systems keep theirs until their own retention.
 The audit of the whole platform is kept a year at least; a shorter time chosen before counts as a year.
 
-**7. Technical data by itself.** Processor, memory, disk, serial and maker from ManageEngine; memory and disk from Intune. ManageEngine documents one
-call per computer, so it is read little by little and only when the last value is old. **First step:** the owner runs one read-only call and shares
-its field names, because the documentation was read but the answer of a real server was not.
-*Tests:* fake answers only; a system that fails keeps the last value and its date.
+**7. Technical data by itself.** Built as: `technical.ts` (pure: what is taken from each answer, which computers are due), `technical-sync.ts`, table
+`inventory_device_facts`, a check in the connection of ManageEngine and of Intune, off until an administrator ticks it.
+ManageEngine is asked for `GET /api/1.4/inventory/compdetailssummary?resid=` (processor, memory, disk, serial, maker, model, end of warranty) and Intune for the managed device
+with `$select` (memory; its list always answers 0), one computer at a time. Only registered devices in service whose template expects some of it are asked about, again
+after 30 days, and at most 200 or two minutes a day for each system; three failures in a row stop it until the next day. A failure keeps the last value and its date.
+What Intune's list already says (maker, model, disk, Wi-Fi address) needs no extra call. A value belongs to the number the system gives the machine: when it is enrolled again, the old one is
+forgotten. What a person typed always wins. None of this changes what a device is taken for in the matrix or in the report. The end of warranty that ManageEngine gives is shown,
+and does not start the notice: for that, the purchase date and the years are written. Of an answer only those data are kept, never the rest (it carries Windows keys).
+**Not checked against a real server.** The names are the ones of the public documentation, which gives no units: memory is taken as megabytes and disk as gigabytes, as its example suggests.
+*Test connection* asks about one computer and says what was understood; if anything is missing it lists the names of the fields received, never their values. Do that first.
 
 A later release removes what the switch replaced: the matrix, the Location Logic column and, if no company uses it, its connector.
 

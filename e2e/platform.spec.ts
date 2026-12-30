@@ -1212,6 +1212,23 @@ test('the register is reviewed, says how long it keeps what left, and forgets a 
   expect(errors).toEqual([]);
 });
 
+test('a connection says whether it also reads the technical data', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/inventory/settings');
+  const card = page.getByLabel('Also read the memory, disk and processor of each registered device');
+  await page.getByRole('button', { name: 'Systems', exact: true }).click();
+  await page.getByRole('button', { name: /^ManageEngine/ }).click();
+  await expect(card).not.toBeChecked();
+  await page.getByLabel('Address (https)').fill('https://endpoints.example.com:8383');
+  await card.check();
+  await page.getByRole('button', { name: 'Save ManageEngine' }).click();
+  await expect(page.getByText('Saved.')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Systems', exact: true }).click();
+  await page.getByRole('button', { name: /^ManageEngine/ }).click();
+  await expect(card).toBeChecked();
+});
+
 test('vulnerabilities follow a finding from a report to an owner and show coverage', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));

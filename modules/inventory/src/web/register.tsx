@@ -64,10 +64,10 @@ function DevicePanel({ id, answer, permissions, onClose, onOpen, onEdit, onChang
   if (detail.data && device && template) {
     const typed: Record<string, string> = { tag: device.tag, serial: device.serial, maker: device.maker, model: device.model, owner: device.owner, category: t(`${K}.categories.${device.category}`), ip: device.ips.join(', '), person: device.person?.name ?? '', ...device.values };
     for (const { field } of template.fields) {
-      if (['place', 'state', 'boughtOn', 'warranty'].includes(field) || (!sees && (field === 'person' || answer.fields.find((own) => own.id === field)?.personal))) continue;
+      if (['place', 'state', 'boughtOn'].includes(field) || (field === 'warranty' && (device.warrantyEnds || !detail.data.given.warranty)) || (!sees && (field === 'person' || answer.fields.find((own) => own.id === field)?.personal))) continue;
       const given = detail.data.given[field];
       if (typed[field]) rows.push({ field, value: field in device.values ? say(field, typed[field]) : typed[field] });
-      else if (given && !(field === 'person' && freesPerson(device.state))) rows.push({ field, value: given.value, by: t(`inventory.sources.${given.system}`) });
+      else if (given && !(field === 'person' && freesPerson(device.state))) rows.push({ field, value: field === 'warranty' ? day(given.value) : given.value, by: [t(`inventory.sources.${given.system}`), given.at && when(given.at, i18n.language)].filter(Boolean).join(', ') });
       else if (!(field === 'person' && freesPerson(device.state))) empty.push(label(field));
     }
     // An address is worth showing also when the template does not ask for it.

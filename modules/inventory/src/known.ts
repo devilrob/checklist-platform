@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { SourceKey, SourceRecord } from './model.js';
 import { isIPv4 } from './normalize.js';
+import type { TechnicalDatum } from './technical.js';
 import { type Datum, DATA, type Definition, type FieldInput, giversOf, type System } from './templates.js';
 
 /** The data of a device beyond what every one has: what the systems know of it, and what may be written. Pure. */
@@ -23,16 +24,18 @@ const READ: Partial<Record<Datum, (record: SourceRecord) => string>> = {
 };
 
 export type Records = Partial<Record<SourceKey, SourceRecord>>;
-export type Given = Record<string, { value: string; system: System }>;
+export type Given = Record<string, { value: string; system: System; /** When it was asked, for what is not read every day. */ at?: string }>;
 /** What the systems of a template know of a device: from the one chosen or, when it has nothing, from another of them, which is named. */
 export function givenBy(template: Pick<Definition, 'fields' | 'systems'>, records: Records): Given {
   const given: Given = {};
   for (const { field, from } of template.fields) {
-    const read = READ[field as Datum];
-    if (!read || from === 'each' || from === 'once') continue;
+    if (from === 'each' || from === 'once') continue;
     for (const system of [from, ...template.systems.filter((other) => other !== from && giversOf(field).includes(other))]) {
-      const value = records[system] ? read(records[system]).trim() : '';
-      if (value) { given[field] = { value, system }; break; }
+      const record = records[system];
+      if (!record) continue;
+      const [listed, asked, told] = [READ[field as Datum]?.(record).trim(), record.facts?.data[field as TechnicalDatum], record.technical?.[field as TechnicalDatum]];
+      const value = listed || asked || told;
+      if (value) { given[field] = { value, system, ...(!listed && asked ? { at: record.facts!.at } : {}) }; break; }
     }
   }
   return given;

@@ -1,6 +1,7 @@
 import { DEFAULT_EXCEPTION_POLICY, exceptionPolicySchema } from './exception-policy.js';
 import { z } from 'zod';
 import type { ConnectorStatus } from './connector-model.js';
+import type { Technical } from './technical.js';
 import type { CoverageAction, HealthState, ScopeKey } from './scanner-health.js';
 
 /** The systems a device can be known by. Defender and Sophos are the two accepted MDR providers. */
@@ -26,9 +27,15 @@ export interface SourceRecord {
   assetTag: string;
   /** Location Logic only: the other rows the file had under this name. */
   also?: { type: string; ip: string }[];
+  /** The number the system knows it by, to ask about it alone. */
+  ref?: string;
+  /** What the list itself says of its hardware. */
+  technical?: Technical;
+  /** What it said when asked about it alone, and when. */
+  facts?: { data: Technical; at: string };
 }
 
-export type Field = keyof Omit<SourceRecord, 'name' | 'display' | 'ips' | 'also'> | 'host' | 'ip';
+export type Field = keyof Omit<SourceRecord, 'name' | 'display' | 'ips' | 'also' | 'ref' | 'technical' | 'facts'> | 'host' | 'ip';
 
 /**
  * Column headers each source's exports use (lower case). `host` is required. The first alias found wins,
@@ -53,6 +60,12 @@ export const SOURCE_COLUMNS: Record<SourceKey, Partial<Record<Field, string[]>>>
   },
   sophos: { host: ['name'], os: ['operating system', 'os'], ip: ['ip address', 'ipv4 address', 'ip'], lastSeen: ['last active'] },
   defender: { host: ['device name'], os: ['os platform'], lastSeen: ['last seen'] },
+};
+
+/** Columns kept apart from the rest: they say what a computer is made of, never what it is taken for. */
+export const TECHNICAL_COLUMNS: Partial<Record<SourceKey, { ref: string[]; technical: Partial<Record<keyof Technical, string[]>> }>> = {
+  manageEngine: { ref: ['resource id'], technical: { mac: ['mac address'] } },
+  intune: { ref: ['device id'], technical: { maker: ['manufacturer'], model: ['model'], mac: ['wi-fi mac'], disk: ['storage'] } },
 };
 
 export type MatrixKey = 'laptop' | 'workstation' | 'pos' | 'physical_server' | 'virtual_server' | 'network' | 'peripheral' | 'ups_pdu' | 'esxi_appliance' | 'unknown';

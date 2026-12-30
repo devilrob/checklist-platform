@@ -11,7 +11,7 @@ import { normalizeName } from './normalize.js';
 import { type Change, changesOf, type DeviceInput, type DeviceState, type DeviceView, type Done, freesPerson, isOut, type Kept, linkSchema, type Person } from './register.js';
 import { heldFile } from './papers-api.js';
 import { moveDevice } from './register-store.js';
-import { deviceEvents, deviceFields, devicePapers, devices, listValues, people, templates } from './schema.js';
+import { deviceEvents, deviceFacts, deviceFields, devicePapers, devices, listValues, people, templates } from './schema.js';
 import { currentRecords, readOrigin, zoneOf } from './store.js';
 import { type Definition, type FieldInput, judge } from './templates.js';
 import { definitionOf } from './templates-api.js';
@@ -69,7 +69,10 @@ export abstract class RegisterWriter {
   constructor(protected readonly db: Db) {}
 
   protected async context(orgId: string) {
-    const [zone, sources] = await Promise.all([zoneOf(this.db, orgId), currentRecords(this.db, orgId)]);
+    const [zone, sources, facts] = await Promise.all([
+      zoneOf(this.db, orgId), currentRecords(this.db, orgId),
+      this.db.select({ key: devices.key, source: deviceFacts.source, ref: deviceFacts.ref, data: deviceFacts.data, at: deviceFacts.readAt }).from(deviceFacts).innerJoin(devices, eq(devices.id, deviceFacts.deviceId)).where(eq(deviceFacts.orgId, orgId)),
+    ]);
     const seenBy = new Map<string, SourceKey[]>();
     const known = new Map<string, Records>();
     for (const { source, records } of sources) {
@@ -79,6 +82,10 @@ export abstract class RegisterWriter {
         seenBy.set(record.name, [...(seenBy.get(record.name) ?? []), source]);
         known.set(record.name, { ...known.get(record.name), [source]: record });
       }
+    }
+    for (const { key, source, ref, data, at } of facts) {
+      const record = known.get(key)?.[source];
+      if (at && record?.ref === ref) known.set(key, { ...known.get(key), [source]: { ...record, facts: { data, at: at.toISOString() } } });
     }
     return { today: todayIn(zone), seenBy, known, intuneLoaded: sources.some((entry) => entry.source === 'intune') };
   }

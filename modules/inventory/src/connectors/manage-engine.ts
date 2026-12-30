@@ -1,5 +1,6 @@
 import type { ConnectorSettings } from '../connector-model.js';
 import { normalizeName } from '../normalize.js';
+import { type Answer, fromSummary } from '../technical.js';
 import { ConnectorError, type Http, json, type Json, object, type Reader } from './http.js';
 
 const PAGE = 1000;
@@ -72,6 +73,8 @@ export const manageEngine: Reader<ConnectorSettings['manageEngine']> = async (se
   return [...merged.values()].map(({ som, scan }) => {
     const fqdn = first(scan, 'computer_fqdn', 'fqdn') || first(som, 'computer_fqdn', 'fqdn', 'full_name');
     return {
+      'Resource ID': first(scan, 'resource_id', 'resourceId') || first(som, 'resource_id', 'resourceId'),
+      'MAC Address': first(som, 'mac_address').split(',')[0]!.trim(),
       'Computer Name': first(scan, 'resource_name', 'computer_name', 'name') || first(som, 'resource_name', 'name', 'full_name', 'computer_name'),
       'Computer FQDN': fqdn.includes('.') ? fqdn : '',
       'Operating System': first(scan, 'software_name', 'os_name', 'operating_system') || first(som, 'os_name', 'software_name', 'operating_system'),
@@ -82,3 +85,14 @@ export const manageEngine: Reader<ConnectorSettings['manageEngine']> = async (se
     };
   });
 };
+
+/** What Endpoint Central knows of the hardware of one computer. */
+export async function manageEngineComputer(settings: ConnectorSettings['manageEngine'], token: string, http: Http, ref: string): Promise<Answer> {
+  const payload = await json(http, {
+    url: `${new URL(settings.baseUrl).origin}/api/1.4/inventory/compdetailssummary?resid=${encodeURIComponent(ref)}`, headers: { authorization: token, accept: 'application/json' }, verifyTls: settings.verifyTls, ca: settings.trustedCa,
+  }, 'ManageEngine', (status, answer) => `ManageEngine refused the summary of a computer (HTTP ${status})${reason(answer, token) ? `: ${reason(answer, token)}` : ''}.`);
+  const status = field(payload, 'status');
+  if (status !== undefined && String(status).toLowerCase() !== 'success') throw new ConnectorError(`ManageEngine refused the summary of a computer${reason(payload, token) ? `: ${reason(payload, token)}` : ''}.`);
+  const container = field(payload, 'message_response') ?? payload;
+  return fromSummary(object(field(container, 'compdetailssummary') ?? container));
+}
