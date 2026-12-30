@@ -140,6 +140,10 @@ describe('the documents of a device', () => {
     expect((await admin.call('PUT', '/api/inventory/files/quota', { quotaMb: 0 })).status).toBe(400);
     expect((await admin.call('PUT', '/api/inventory/files/quota', { quotaMb: 1 })).body).toMatchObject({ quotaMb: 1 });
     expect(await send('more.txt', Buffer.alloc(200 * 1024, 'b'))).toMatchObject({ status: 413, body: { error: 'storage_quota_exceeded' } });
+    // Two at once do not each take the room that is left for one.
+    const both = await Promise.all(['c', 'd'].map((letter) => send(`${letter}.txt`, Buffer.alloc(100 * 1024, letter))));
+    expect(both.map((answer) => answer.status).sort()).toEqual([201, 413]);
+    await sql('DELETE FROM inventory_files WHERE id NOT IN (SELECT file_id FROM inventory_papers WHERE file_id IS NOT NULL)');
     // The same file again, for another device, takes no more room.
     expect((await send('again.txt', Buffer.alloc(900 * 1024, 'a'))).status).toBe(201);
     await admin.call('PUT', '/api/inventory/files/quota', { quotaMb: 2048 });

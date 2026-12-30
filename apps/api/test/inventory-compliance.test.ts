@@ -152,13 +152,17 @@ describe('erasing a person', () => {
     const now = (await detail(before)).device;
     const edited = await operator.call('PUT', `${URL_}/${before}`, { version: now.version, device: { name: 'ERA-2', template: laptop, place: 'Office 1', category: '2', state: 'active', person: { name: 'Luis Perez', email: '' }, values: { [field.id]: '555-0199' } } });
     expect(edited.status, JSON.stringify(edited.body)).toBe(200);
+    // Given back, and in nobody's hands since.
+    const idle = await add('ERA-4', { person: { name: 'Ana Lopez', email: 'ana@example.com' }, values: { [field.id]: '555-0102' } });
+    await change(idle, { state: 'spare' });
+    const untouched = await add('ERA-5', { values: { [field.id]: '555-0300' } });
     await add('ERA-3', { note: 'Was on the desk of Ana Lopez.' });
 
     const people = (await admin.call('GET', '/api/inventory/people')).body as { id: string; name: string; devices: number }[];
     const ana = people.find((person) => person.name === 'Ana Lopez')!;
     expect(ana.devices).toBe(1);
     expect((await operator.call('DELETE', `/api/inventory/people/${ana.id}`)).status).toBe(403);
-    expect((await admin.call('DELETE', `/api/inventory/people/${ana.id}`)).body).toEqual({ freed: 1, mentioned: ['ERA-3'] });
+    expect((await admin.call('DELETE', `/api/inventory/people/${ana.id}`)).body).toEqual({ freed: 1, mentioned: ['ERA-2', 'ERA-3'] });
     expect((await admin.call('DELETE', `/api/inventory/people/${ana.id}`)).status).toBe(404);
 
     const after = await detail(held);
@@ -167,10 +171,11 @@ describe('erasing a person', () => {
     expect((await detail(before)).device).toMatchObject({ person: { name: 'Luis Perez' }, values: { [field.id]: '555-0199' } });
     await sql("update inventory_devices set note = '' where name = 'ERA-3'");
     const everything = JSON.stringify([await sql('select * from inventory_devices'), await sql('select * from inventory_people'), await sql('select * from inventory_device_events'), await sql('select * from audit_events'), (await operator.call('GET', '/api/inventory/lists')).body]);
-    for (const trace of ['Ana Lopez', 'ana@example.com', '555-0100', '555-0101']) expect(everything).not.toContain(trace);
+    for (const trace of ['Ana Lopez', 'ana@example.com', '555-0100', '555-0101', '555-0102']) expect(everything).not.toContain(trace);
     const file = (await operator.download(`${URL_}/export`, { filter: {}, format: 'csv', people: true, language: 'en' })).content.toString();
     expect(file).not.toMatch(/Ana Lopez|555-010/);
     expect(file).toContain('Luis Perez');
+    expect((await detail(untouched)).device.values).toEqual({ [field.id]: '555-0300' });
   });
 
   it('never reaches another organization', async () => {

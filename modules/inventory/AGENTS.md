@@ -24,7 +24,7 @@ API (and Greenbone reports over GMP, see `connectors/greenbone.ts`: only `authen
   a name in the history, the audit or an error. Anything personal passes through `eyes`/`mayShow` in `devices-api.ts` before leaving, changes and lists included.
 - Templates (`templates.ts` pure rules, `templates-api.ts`, `web/templates.tsx`; `inventory.templates.manage` and `.approve`: admin): a registered device is judged by its
   template (`judge`), one only the systems know by the matrix. `asset.counted` false: leave it out of reports, notes and coverage rows, never out of the list or of
-  the matching of scans. Location Logic is not a system of a template. A change of one with SOX, before or after, waits in `pending` for someone else (`needsApproval`).
+  the matching of scans. One with open findings keeps its coverage row: what a scan found is never hidden. Location Logic is not a system of a template. A change of one with SOX, before or after, waits in `pending` for someone else (`needsApproval`).
   A new icon goes in `packages/ui/src/icons.tsx`, in `ICONS` with the words that suggest it, and in both languages of `web/template-texts.ts`.
 - Every write to a device goes through `locked` and `save` (version, document of the state, history, audit) in one transaction. `inventory_device_events` is
   only inserted, except for the personal data that erasing a person empties. A device is deleted only by undoing its import and by the retention (`dropOldDevices`).

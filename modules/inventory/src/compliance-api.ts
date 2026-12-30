@@ -2,7 +2,7 @@ import { Body, Controller, Delete, ForbiddenException, Get, HttpCode, Inject, No
 import { audit, resolveAlert, writeSetting } from '@platform/core';
 import { type CurrentSession, DB, Permission, RequestId, RequiresModule, Session, Validate } from '@platform/core/nest';
 import type { Db } from '@platform/db';
-import { and, count, desc, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { type Compliance, COMPLIANCE_KEY, complianceSchema, type ComplianceView, type Erased, KEEP_YEARS, keptSince, type PersonRow } from './compliance.js';
 import { leftService, nextReview, readCompliance, REVIEW_ALERT } from './compliance-store.js';
@@ -87,14 +87,18 @@ export class ComplianceController extends RegisterWriter {
       if (!person) throw new NotFoundException({ error: 'not_found' });
       const { own } = await this.eyes(tx, session);
       const personal = (field: string) => field.startsWith('values.') && isPersonal(field.slice('values.'.length), own);
-      const held = await tx.select().from(devices).where(and(eq(devices.orgId, orgId), eq(devices.personId, id))).orderBy(devices.id).for('update');
-      await this.save(tx, session, held.map((row) => {
+      const names = (side: 'from' | 'to') => sql`${deviceEvents.changes} @> ${JSON.stringify([{ field: 'person', [side]: id }])}::jsonb`;
+      const past = () => tx.selectDistinct({ id: deviceEvents.deviceId }).from(deviceEvents).where(and(eq(deviceEvents.orgId, orgId), or(names('from'), names('to'))));
+      // One they gave back, which nobody has now, may still say something of theirs.
+      const rowsOf = (rows: { id: string }[]) => rows.map((row) => row.id);
+      const theirs = await tx.select().from(devices).where(and(eq(devices.orgId, orgId), or(eq(devices.personId, id), and(isNull(devices.personId), inArray(devices.id, rowsOf(await past())))))).orderBy(devices.id).for('update');
+      const held = theirs.filter((row) => row.personId === id);
+      await this.save(tx, session, theirs.filter((row) => row.personId === id || Object.keys(row.values).some((field) => personal(`values.${field}`))).map((row) => {
         const before = inputOf(row);
         return { row, next: { ...before, person: null, values: Object.fromEntries(Object.entries(before.values).filter(([field]) => !personal(`values.${field}`))) } };
       }), undefined, requestId);
 
-      const names = (side: 'from' | 'to') => sql`${deviceEvents.changes} @> ${JSON.stringify([{ field: 'person', [side]: id }])}::jsonb`;
-      const had = (await tx.selectDistinct({ id: deviceEvents.deviceId }).from(deviceEvents).where(and(eq(deviceEvents.orgId, orgId), or(names('from'), names('to'))))).map((row) => row.id);
+      const had = rowsOf(await past());
       if (had.length) {
         for (const event of await tx.select().from(deviceEvents).where(and(eq(deviceEvents.orgId, orgId), inArray(deviceEvents.deviceId, had)))) {
           if (!event.changes.some((change) => personal(change.field))) continue;
@@ -104,9 +108,11 @@ export class ComplianceController extends RegisterWriter {
       await tx.delete(people).where(and(eq(people.id, id), eq(people.orgId, orgId)));
       await audit(tx, { orgId, actor: email, action: 'inventory.person.erased', target: id, detail: { devices: held.length }, requestId });
 
+      // Handed on to someone else, whose the personal data in it is only a person can tell.
+      const inherited = new Set(had);
       const words = [person.name, person.email].filter(Boolean).map((word) => word.toLowerCase());
       const rows = await tx.select().from(devices).where(eq(devices.orgId, orgId)).orderBy(sql`lower(${devices.name})`);
-      const mentioned = rows.filter((row) => { const written = [row.name, row.note, row.owner, row.place, ...Object.values(row.values)].join('\n').toLowerCase(); return words.some((word) => written.includes(word)); });
+      const mentioned = rows.filter((row) => { const written = [row.name, row.note, row.owner, row.place, ...Object.values(row.values)].join('\n').toLowerCase(); return words.some((word) => written.includes(word)) || (inherited.has(row.id) && Object.keys(row.values).some((field) => personal(`values.${field}`))); });
       return { freed: held.length, mentioned: mentioned.slice(0, MENTIONED).map((row) => row.name) };
     });
   }

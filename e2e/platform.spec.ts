@@ -1291,6 +1291,21 @@ test('the states of the company, what a template requires, and how soon a server
   await expect(recovery.getByText('If it fails, these stop too')).toBeVisible();
   await expect(recovery.getByRole('button', { name: 'SRV-APP' })).toBeVisible();
 
+  // With the category of each one and the times written once for all, there is still where to write them.
+  const kinds = await (await page.request.get('/api/inventory/templates')).json() as { templates: { name: string; fields: { field: string; from: string }[] }[] };
+  await page.route('**/api/inventory/templates', (route) => route.fulfill({ json: { ...kinds, templates: kinds.templates.map((kind) => (kind.name === 'Server' ? { ...kind, fields: kind.fields.map((entry) => (entry.field === 'rto' || entry.field === 'rpo' ? { ...entry, from: 'once' } : entry)) } : kind)) } }));
+  await page.reload();
+  await page.getByRole('button', { name: 'Add devices' }).click();
+  await page.getByRole('button', { name: 'Server', exact: true }).click();
+  await page.getByLabel('Device names').fill('SRV-X');
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel(/^RTO/)).toHaveCount(0);
+  await page.getByRole('region', { name: 'SRV-X' }).getByLabel('Compliance category').selectOption('2');
+  await expect(page.getByLabel(/^RTO/)).toBeVisible();
+  await page.unroute('**/api/inventory/templates');
+  await page.goto('/inventory/register');
+  await page.getByRole('button', { name: 'SRV-DB', exact: true }).click();
+
   // The state of the company, with its document; and nothing wider than a phone.
   await panel.getByRole('button', { name: 'Change state or location' }).click();
   const change = page.getByRole('region', { name: 'Change state or location' });
