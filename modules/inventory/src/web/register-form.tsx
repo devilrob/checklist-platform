@@ -245,7 +245,7 @@ export function DeviceForm({ answer, detail, sees, onBack }: { answer: Templates
         {lines.length > 0 && once.length > 0 && (
           <Card title={t(lines.length === 1 ? `${K}.sharedOne` : `${K}.shared`)}>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {once.filter((field) => field !== 'warranty' && (!isTime(field) || isCritical(shared.category))).map((field) => <div key={field}>{control(field, shared[field] ?? '', (value) => writeShared(field, value))}</div>)}
+              {once.filter((field) => field !== 'warranty' && (!isTime(field) || lines.some((_line, at) => isCritical(valueOf(at, 'category'))))).map((field) => <div key={field}>{control(field, shared[field] ?? '', (value) => writeShared(field, value))}</div>)}
               {once.includes('warranty') && <><div>{control('warranty', shared.warranty ?? '', (value) => writeShared('warranty', value))}</div>{warranty((field) => shared[field] ?? '', writeShared)}</>}
             </div>
           </Card>

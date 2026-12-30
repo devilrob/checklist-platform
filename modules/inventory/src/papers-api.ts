@@ -39,15 +39,19 @@ export class PapersController {
     if (reason) throw new BadRequestException({ error: reason });
     await dropUnusedFiles(this.db, orgId);
     const sha256 = createHash('sha256').update(content).digest('hex');
-    const [there] = await this.db.select({ id: deviceFiles.id }).from(deviceFiles).where(and(eq(deviceFiles.orgId, orgId), eq(deviceFiles.sha256, sha256)));
-    const { used, quotaMb } = await this.quota(session);
-    // What is already kept takes no more room.
-    if (!there && used + content.length > quotaMb * 1024 * 1024) throw new PayloadTooLargeException({ error: 'storage_quota_exceeded' });
-    // The same content is kept once; asking for it again gives it another day to be used.
-    const [kept] = await this.db.insert(deviceFiles).values({ orgId, sha256, size: content.length, content, uploadedBy: email })
-      .onConflictDoUpdate({ target: [deviceFiles.orgId, deviceFiles.sha256], set: { uploadedAt: new Date() } }).returning({ id: deviceFiles.id });
-    await audit(this.db, { orgId, actor: email, action: 'inventory.file.uploaded', target: kept!.id, detail: { size: content.length }, requestId });
-    return { fileId: kept!.id, name, size: content.length };
+    return this.db.transaction(async (tx) => {
+      // Two at once would each see room for itself alone.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`inventory-files:${orgId}`}))`);
+      const [there] = await tx.select({ id: deviceFiles.id }).from(deviceFiles).where(and(eq(deviceFiles.orgId, orgId), eq(deviceFiles.sha256, sha256)));
+      const { used, quotaMb } = await this.quota(session, tx);
+      // What is already kept takes no more room.
+      if (!there && used + content.length > quotaMb * 1024 * 1024) throw new PayloadTooLargeException({ error: 'storage_quota_exceeded' });
+      // The same content is kept once; asking for it again gives it another day to be used.
+      const [kept] = await tx.insert(deviceFiles).values({ orgId, sha256, size: content.length, content, uploadedBy: email })
+        .onConflictDoUpdate({ target: [deviceFiles.orgId, deviceFiles.sha256], set: { uploadedAt: new Date() } }).returning({ id: deviceFiles.id });
+      await audit(tx, { orgId, actor: email, action: 'inventory.file.uploaded', target: kept!.id, detail: { size: content.length }, requestId });
+      return { fileId: kept!.id, name, size: content.length };
+    });
   }
 
   private unused() {
@@ -56,10 +60,14 @@ export class PapersController {
 
   @Get('files/quota')
   @Permission('inventory.devices.write')
-  async quota(@Session() session: CurrentSession): Promise<Quota> {
+  readQuota(@Session() session: CurrentSession): Promise<Quota> {
+    return this.quota(session, this.db);
+  }
+
+  private async quota(session: CurrentSession, db: Pick<Db, 'select'>): Promise<Quota> {
     const [[used], chosen] = await Promise.all([
-      this.db.select({ bytes: sql<number>`coalesce(sum(${deviceFiles.size}), 0)::float8` }).from(deviceFiles).where(eq(deviceFiles.orgId, session.orgId)),
-      readSetting<number>(this.db, session.orgId, QUOTA_KEY),
+      db.select({ bytes: sql<number>`coalesce(sum(${deviceFiles.size}), 0)::float8` }).from(deviceFiles).where(eq(deviceFiles.orgId, session.orgId)),
+      readSetting<number>(db, session.orgId, QUOTA_KEY),
     ]);
     return { used: used?.bytes ?? 0, quotaMb: chosen ?? DEFAULT_QUOTA_MB };
   }
@@ -69,7 +77,7 @@ export class PapersController {
   async setQuota(@Body(new Validate(quotaSchema)) input: { quotaMb: number }, @Session() session: CurrentSession, @RequestId() requestId: string): Promise<Quota> {
     await writeSetting(this.db, session.orgId, QUOTA_KEY, input.quotaMb);
     await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'inventory.quota.changed', target: QUOTA_KEY, detail: input, requestId });
-    return this.quota(session);
+    return this.quota(session, this.db);
   }
 
   @Post('devices/:id/papers')

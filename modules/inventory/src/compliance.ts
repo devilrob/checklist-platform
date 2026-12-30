@@ -21,7 +21,7 @@ export interface ComplianceView extends Compliance {
   leaving: Record<string, number>;
 }
 export interface PersonRow { id: string; name: string; email: string; devices: number }
-/** `mentioned`: devices where the name is still written by hand, which only a person can judge. */
+/** `mentioned`: devices where the name, or personal data of who had them before, may still be written, which only a person can judge. */
 export interface Erased { freed: number; mentioned: string[] }
 
 /** The same day some months later, or the last one of a shorter month. */
