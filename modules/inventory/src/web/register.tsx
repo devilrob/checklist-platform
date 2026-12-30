@@ -3,11 +3,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { type ReactNode, useDeferredValue, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type Change, type DeviceDetail, type DevicePage, type DeviceState, type DeviceView, type Done, freesPerson, linkSchema, STATES } from '../register.js';
+import { proofOf } from '../papers.js';
+import { type Change, type DeviceDetail, type DevicePage, type DeviceState, type DeviceView, type Done, freesPerson, STATES } from '../register.js';
 import type { TemplatesAnswer, TemplateView } from '../templates.js';
 import { Check, Pager, Tabs, when } from './common.js';
 import { Refused, Suggest, useData, useLists, useTemplates } from './register-common.js';
 import { DeviceForm } from './register-form.js';
+import { Connections, Papers, ProofField } from './register-papers.js';
 
 const K = 'inventory.register';
 
@@ -20,11 +22,10 @@ function ChangeBox({ devices, onClose, onDone }: { devices: DeviceView[]; onClos
   const [place, setPlace] = useState('');
   const [link, setLink] = useState('');
   const save = useMutation({
-    mutationFn: () => api<Done>('POST', '/api/inventory/devices/change', { devices: devices.map(({ id, version }) => ({ id, version })), ...(state ? { state } : {}), ...(place.trim() ? { place: place.trim() } : {}), ...(state === 'disposal' ? { disposalLink: link.trim() } : {}) }),
+    mutationFn: () => api<Done>('POST', '/api/inventory/devices/change', { devices: devices.map(({ id, version }) => ({ id, version })), ...(state ? { state } : {}), ...(place.trim() ? { place: place.trim() } : {}), ...(state === 'disposal' ? proofOf(link) : {}) }),
     onSuccess: async (done) => { await queries.invalidateQueries({ queryKey: ['inventory'] }); onDone(done); },
   });
-  const badLink = state === 'disposal' && !linkSchema.safeParse(link).success;
-  const loses = state !== '' && freesPerson(state) && devices.some((device) => device.person);
+  const badLink = state === 'disposal' && !proofOf(link);
   return (
     <section aria-label={t(`${K}.change`)} className="space-y-4 rounded-lg border border-blue-700 bg-white p-4 dark:bg-slate-900">
       <h2 className="font-semibold">{devices.length === 1 ? t(`${K}.changeOne`, { name: devices[0]!.name }) : t(`${K}.changeMany`, { count: devices.length })}</h2>
@@ -32,8 +33,8 @@ function ChangeBox({ devices, onClose, onDone }: { devices: DeviceView[]; onClos
         <Select label={t('inventory.templates.data.state')} value={state} onChange={(event) => setState(event.target.value as DeviceState | '')}><option value="">{t(`${K}.same`)}</option>{STATES.map((entry) => <option key={entry} value={entry}>{t(`${K}.states.${entry}`)}</option>)}</Select>
         <Suggest label={t('inventory.templates.data.place')} options={lists.lists.place} placeholder={t(`${K}.same`)} value={place} onChange={setPlace} />
       </div>
-      {state === 'disposal' && <Field label={t(`${K}.disposal`)} hint={t(`${K}.disposalHint`)} type="url" required aria-invalid={badLink && link !== ''} value={link} onChange={(event) => setLink(event.target.value)} />}
-      {loses && <p className="text-sm">{t(`${K}.frees`)}</p>}
+      {state === 'disposal' && <ProofField required value={link} onChange={setLink} />}
+      {state !== '' && freesPerson(state) && <p className="text-sm">{t(`${K}.frees`)}</p>}
       <Refused error={save.error} />
       <div className="flex gap-2">
         <Button busy={save.isPending} disabled={(!state && !place.trim()) || badLink} onClick={() => save.mutate()}>{t(`${K}.saveChange`)}</Button>
@@ -63,7 +64,7 @@ const Row = ({ label, children, by }: { label: string; children: ReactNode; by?:
   <div className="py-1.5"><dt className="text-sm opacity-80">{label}</dt><dd className="break-words">{children}{by && <span className="text-sm opacity-80"> · {by}</span>}</dd></div>
 );
 
-function DevicePanel({ id, answer, permissions, onClose, onEdit, onChange }: { id: string; answer: TemplatesAnswer; permissions: string[]; onClose: () => void; onEdit: (detail: DeviceDetail) => void; onChange: (device: DeviceView) => void }) {
+function DevicePanel({ id, answer, permissions, onClose, onOpen, onEdit, onChange }: { id: string; answer: TemplatesAnswer; permissions: string[]; onClose: () => void; onOpen: (id: string) => void; onEdit: (detail: DeviceDetail) => void; onChange: (device: DeviceView) => void }) {
   const { t, i18n } = useTranslation();
   const { label, say, day } = useData(answer);
   const detail = useQuery({ queryKey: ['inventory', 'devices', id], queryFn: () => api<DeviceDetail>('GET', `/api/inventory/devices/${id}`) });
@@ -88,13 +89,14 @@ function DevicePanel({ id, answer, permissions, onClose, onEdit, onChange }: { i
   const people = new Map(detail.data?.people.map((person) => [person.id, person.name]));
   const told = (change: Change, value: unknown): string => {
     if (value === null || value === '' || (Array.isArray(value) && !value.length)) return t(`${K}.nothing`);
+    if (change.field === 'partOf') return detail.data?.near.find((other) => other.id === value)?.name ?? t(`${K}.gone`);
     if (change.field === 'person') return people.get(String(value)) ?? t(`${K}.erased`);
     if (change.field === 'template') return answer.templates.find((entry) => entry.id === value)?.name ?? t(`${K}.gone`);
     if (change.field === 'state') return t(`${K}.states.${String(value)}`);
     if (change.field === 'category') return t(`${K}.categories.${String(value)}`);
     return change.field === 'boughtOn' ? day(String(value)) : change.field.startsWith('values.') ? say(change.field.slice(7), String(value)) : Array.isArray(value) ? value.join(', ') : String(value);
   };
-  const named = (field: Change['field']) => (field.startsWith('values.') ? label(field.slice(7)) : ['name', 'template', 'warrantyYears', 'noticeDays', 'ips', 'note', 'disposalLink'].includes(field) ? t(`${K}.fields.${field}`) : label(field));
+  const named = (field: Change['field']) => (field.startsWith('values.') ? label(field.slice(7)) : ['name', 'template', 'warrantyYears', 'noticeDays', 'ips', 'note', 'disposalLink', 'partOf', 'document', 'credential'].includes(field) ? t(`${K}.fields.${field}`) : label(field));
   return (
     <SidePanel label={t('inventory.detail')} icon={template?.icon} title={device?.name ?? '…'} subtitle={template?.name} close={t('inventory.close')} onClose={onClose}>
       <Refused error={detail.error} />
@@ -120,7 +122,8 @@ function DevicePanel({ id, answer, permissions, onClose, onEdit, onChange }: { i
               </dl>
             </>
           )}
-          {detail.data.disposal.length > 0 && <><h3 className="font-semibold">{t(`${K}.disposal`)}</h3><ul className="space-y-1 text-sm">{detail.data.disposal.map((paper) => <li key={paper.at}><a className="break-all underline" href={paper.url} target="_blank" rel="noreferrer">{paper.url}</a> · {when(paper.at, i18n.language)}</li>)}</ul></>}
+          {template && <Connections detail={detail.data} template={template} writes={writes} onOpen={onOpen} />}
+          {template && <Papers detail={detail.data} template={template} permissions={permissions} />}
           {device.note && <><h3 className="font-semibold">{t(`${K}.fields.note`)}</h3><p className="text-sm break-words whitespace-pre-wrap">{device.note}</p></>}
           <details>
             <summary className="cursor-pointer font-semibold">{t(`${K}.history`)}</summary>
@@ -128,7 +131,7 @@ function DevicePanel({ id, answer, permissions, onClose, onEdit, onChange }: { i
               {detail.data.history.map((event) => (
                 <li key={event.requestId + event.at}>
                   <p className="font-medium">{t(`${K}.actions.${event.action}`)} · {event.by} · {when(event.at, i18n.language)}</p>
-                  {event.changes.map((change) => <p key={change.field} className="break-words">{named(change.field)}: {change.hidden ? t(`${K}.hidden`) : `${told(change, change.from)} → ${told(change, change.to)}`}</p>)}
+                  {event.changes.map((change) => <p key={change.field} className="break-words">{named(change.field)}: {change.hidden ? t(change.field === 'credential' ? `${K}.hiddenChange` : `${K}.hidden`) : `${told(change, change.from)} → ${told(change, change.to)}`}</p>)}
                 </li>
               ))}
             </ul>
@@ -221,7 +224,7 @@ export function RegisterPage({ permissions }: { permissions: string[] }) {
               </Card>
             )}
           </div>
-          {open && answer.data && <DevicePanel key={open} id={open} answer={answer.data} permissions={permissions} onClose={() => setOpen(null)} onEdit={(detail) => setForm({ detail })} onChange={(device) => { setPicked(new Map()); setDone(null); setChanging(device); }} />}
+          {open && answer.data && <DevicePanel key={open} id={open} answer={answer.data} permissions={permissions} onClose={() => setOpen(null)} onOpen={setOpen} onEdit={(detail) => setForm({ detail })} onChange={(device) => { setPicked(new Map()); setDone(null); setChanging(device); }} />}
         </div>
       )}
     </Page>

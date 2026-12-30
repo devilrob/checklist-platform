@@ -3,10 +3,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ClipboardEvent, type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { addressesIn, isColumn, LISTS, type ListName, namesIn, personOf, personText, SHAPES, tagsAfter } from '../known.js';
-import { CATEGORIES, type DeviceDetail, type DeviceState, freesPerson, linkSchema, type Look, type Person, STATES } from '../register.js';
+import { proofOf } from '../papers.js';
+import { CATEGORIES, type DeviceDetail, type DeviceState, freesPerson, type Look, type Person, STATES } from '../register.js';
 import { type Datum, NORM_DATA, type TemplatesAnswer, type TemplateView } from '../templates.js';
 import { warrantyEnds } from '../warranty.js';
 import { Refused, Suggest, useData, useLists } from './register-common.js';
+import { ProofField } from './register-papers.js';
 
 const K = 'inventory.register';
 /** The kinds offered first while no device says which are the usual ones. */
@@ -85,7 +87,7 @@ export function DeviceForm({ answer, detail, sees, onBack }: { answer: Templates
       if (seen(line.name)?.taken) return t(`${K}.lack.taken`, { name: line.name });
       if (addressesIn(valueOf(at, 'ip')).wrong.length) return t(`${K}.lack.address`, { name: line.name });
       const proof = valueOf(at, 'link');
-      if (valueOf(at, 'state') === 'disposal' && (!detail || detail.device.state !== 'disposal' || proof) && !linkSchema.safeParse(proof).success) return t(`${K}.lack.disposal`, { name: line.name });
+      if (valueOf(at, 'state') === 'disposal' && (!detail || detail.device.state !== 'disposal' || proof) && !proofOf(proof)) return t(`${K}.lack.disposal`, { name: line.name });
       if (valueOf(at, 'boughtOn') > new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)) return t('inventory.errors.bought_in_future');
     }
     return '';
@@ -106,7 +108,7 @@ export function DeviceForm({ answer, detail, sees, onBack }: { answer: Templates
   const save = useMutation({
     mutationFn: async (): Promise<string[]> => {
       const all = lines.map((_, at) => deviceOf(at));
-      const proof = (at: number) => { const link = valueOf(at, 'state') === 'disposal' && valueOf(at, 'link').trim(); return link ? { disposalLink: link } : {}; };
+      const proof = (at: number) => (valueOf(at, 'state') === 'disposal' ? proofOf(valueOf(at, 'link')) : null);
       if (!detail) return (await api<{ ids: string[] }>('POST', '/api/inventory/devices', { devices: all.map((device, at) => ({ ...device, ...proof(at) })) })).ids;
       await api('PUT', `/api/inventory/devices/${detail.device.id}`, { version: detail.device.version, device: all[0], ...proof(0) });
       return [detail.device.id];
@@ -208,8 +210,8 @@ export function DeviceForm({ answer, detail, sees, onBack }: { answer: Templates
               <div className="grid gap-4 sm:grid-cols-2">
                 {FRONT.filter((field) => each.includes(field)).map((field) => <div key={field}>{control(field, valueOf(at, field), set(field), field === 'person' ? { placeholder: given.person?.value } : {})}</div>)}
               </div>
-              {freesPerson(state) && valueOf(at, 'person') && <p className="text-sm">{t(`${K}.frees`)}</p>}
-              {state === 'disposal' && <Field label={t(`${K}.disposal`)} hint={t(`${K}.disposalHint`)} type="url" required={detail?.device.state !== 'disposal'} value={valueOf(at, 'link')} onChange={(event) => write(at, 'link', event.target.value)} />}
+              {freesPerson(state) && (valueOf(at, 'person') || detail?.partOf || detail?.parts.length) && <p className="text-sm">{t(`${K}.frees`)}</p>}
+              {state === 'disposal' && <ProofField required={detail?.device.state !== 'disposal'} value={valueOf(at, 'link')} onChange={(value) => write(at, 'link', value)} />}
               {detail ? extra : <details><summary className="cursor-pointer py-2 text-sm font-medium">{t(`${K}.moreData`)}</summary>{extra}</details>}
             </section>
           );

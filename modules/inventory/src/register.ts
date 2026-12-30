@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { AssetClass, ExpectedColumn, MatrixKey, SourceKey } from './model.js';
 import { isIPv4, normalizeName } from './normalize.js';
 import type { Given, ListName } from './known.js';
+import type { PaperView } from './papers.js';
 import type { Rules } from './templates.js';
 import type { WarrantyState } from './warranty.js';
 
@@ -69,7 +70,9 @@ export const deviceSchema = z.object({
   .refine((device) => device.warrantyYears || !device.noticeDays, { path: ['warrantyYears'], message: 'warranty_required' });
 export type DeviceInput = z.infer<typeof deviceSchema>;
 /** A device as it is kept: its person by id. */
-export type Kept = Omit<DeviceInput, 'person'> & { person: string | null };
+export type Kept = Omit<DeviceInput, 'person'> & { person: string | null; partOf: string | null };
+/** Another device, as much of it as is needed to name it and go to it. */
+export interface Near { id: string; name: string; template: string }
 export interface Person { id: string; name: string; email: string }
 
 /** An address a person can open. One that carries a user or a password is refused: it would be kept and shown to everyone. */
@@ -79,11 +82,11 @@ export const linkSchema = z.string().trim().max(2000).refine((value) => {
   return (url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password;
 }, 'invalid_link');
 
-export const FIELDS = ['name', 'template', 'tag', 'serial', 'maker', 'model', 'state', 'place', 'owner', 'category', 'boughtOn', 'warrantyYears', 'noticeDays', 'ips', 'note', 'person'] as const satisfies readonly (keyof Kept)[];
+export const FIELDS = ['name', 'template', 'tag', 'serial', 'maker', 'model', 'state', 'place', 'owner', 'category', 'boughtOn', 'warrantyYears', 'noticeDays', 'ips', 'note', 'person', 'partOf'] as const satisfies readonly (keyof Kept)[];
 export type DeviceField = (typeof FIELDS)[number];
 export type DeviceAction = 'created' | 'edited' | 'undone';
 /** `hidden`: personal data that whoever asks may not see. */
-export interface Change { field: DeviceField | 'disposalLink' | `values.${string}`; from: unknown; to: unknown; hidden?: true }
+export interface Change { field: DeviceField | 'disposalLink' | 'document' | 'credential' | `values.${string}`; from: unknown; to: unknown; hidden?: true }
 
 /** What a save really changes, field by field, for the history. */
 export const changesOf = (before: Kept, after: Kept): Change[] => [
@@ -97,7 +100,7 @@ export function undoing(now: Kept, changes: Change[]): Kept {
   const back = { ...now, values: { ...now.values } };
   for (const { field, from } of changes) {
     if (field.startsWith('values.')) back.values[field.slice('values.'.length)] = String(from);
-    else if (field !== 'disposalLink') Object.assign(back, { [field]: from });
+    else if ((FIELDS as readonly string[]).includes(field)) Object.assign(back, { [field]: from });
   }
   back.values = Object.fromEntries(Object.entries(back.values).filter(([, value]) => value !== ''));
   return back;
@@ -146,7 +149,14 @@ export interface DeviceDetail {
   given: Given;
   /** The systems it should be in and is not. */
   missing: ExpectedColumn[];
-  disposal: { url: string; by: string; at: string }[];
+  papers: PaperView[];
+  /** Where credentials are kept, that whoever asks may not see. */
+  hiddenCredentials: number;
+  /** The device it is connected to, and the ones connected to it. */
+  partOf: Near | null;
+  parts: Near[];
+  /** The devices the history names. */
+  near: Near[];
   history: { at: string; by: string; action: DeviceAction; changes: Change[]; requestId: string }[];
   /** The people the history names, for who may see them. */
   people: Person[];

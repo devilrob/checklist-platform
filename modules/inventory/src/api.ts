@@ -23,6 +23,7 @@ import { readScanMonth } from './scan-month.js';
 import { scannerStatus } from './scanner-status.js';
 import { snapshots } from './schema.js';
 import { currentSnapshots, infoOf, loadInventory, readConnector, readConnectorStatus, readSettings, withoutRecords } from './store.js';
+import { PapersController } from './papers-api.js';
 import { TemplatesController } from './templates-api.js';
 
 import { InsightsController } from './insights-api.js';
@@ -290,5 +291,5 @@ class InventoryController {
   }
 }
 
-@Module({ controllers: [InventoryController, DevicesController, TemplatesController, VulnerabilitiesController, InsightsController, NotesController, ConnectorsController, SyncAllController, ReportRunsController, ExceptionPolicyController] })
+@Module({ controllers: [InventoryController, DevicesController, PapersController, TemplatesController, VulnerabilitiesController, InsightsController, NotesController, ConnectorsController, SyncAllController, ReportRunsController, ExceptionPolicyController] })
 export class InventoryModule {}

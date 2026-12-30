@@ -45,7 +45,7 @@ of them: say first what is asked of the person, show a list, open one item besid
 ## Plan: devices registered here
 
 Written before any code, on 2026-12-29. The owner approved the prototype after nine rounds (the drawings are private to the
-owner; what matters of them is written below). Decision: [ADR 0020](../../docs/adr/0020-inventory-register.md). Status: **parts 1 (the register), 2 (templates) and 3 (add, edit, device panel, people) built; the rest planned**.
+owner; what matters of them is written below). Decision: [ADR 0020](../../docs/adr/0020-inventory-register.md). Status: **parts 1 (the register), 2 (templates), 3 (add, edit, device panel, people) and 4 (connections, documents, credentials) built; the rest planned**.
 
 What was asked: create devices in the module itself, for any company, with little to fill in; bring many at once from Excel;
 know what is under warranty; and leave the proof an auditor asks for.
@@ -101,7 +101,6 @@ Every table has `org_id`; every unique index starts with it.
 | `inventory_fields` | the company's own data: text, number, date or options; personal or not | |
 | `inventory_values` | places, makers, models, areas, suppliers, uses | Unique without regard to case; the first way it was written stays |
 | `inventory_people` | name, email | The history keeps the id, not the name, so a person can be erased without breaking it |
-| `inventory_links` | part, device | Unique by part |
 | `inventory_files`, `inventory_papers` | content with its hash; document, credential or disposal of a device, as file or link | Same shape as `kb_files`, checked with `refusal()` |
 | `inventory_device_events` | when, who, what changed (from, to), request | Only inserted: there is no route that edits or deletes one |
 
@@ -195,6 +194,13 @@ Not tried against anything real.
 **4. Connections, documents and credentials.** Links seen from both ends, files (25 MB, the platform's limit) with a quota per company, links.
 *Tests:* a monitor moves and never stays on two; a file whose content is not its extension is refused; downloads are attachments; a file of
 another organization answers 404; a credential link is not shown, exported or audited in clear without its permission.
+
+Built as: `papers.ts` (pure), `papers-api.ts` (`/files`, `/files/quota`, `/devices/:id/papers`), `/devices/:id/links` in `devices-api.ts`, `web/register-papers.tsx`.
+A connection is `part_of` on the device that goes with the other, not a table of its own: it cannot be on two, and the history and Undo work as for any other
+datum. The peripheral is the part; between two of the same sort, the one that was added. Putting a device away frees both ends, in the same save.
+The quota is 2,048 MB until an administrator changes it in Settings, Attached files. A file that no device ended up with is deleted with the first upload a day later.
+A paper can be added or removed while someone else edits the device: it does not change its version. The proof of a disposal is never removed.
+Not tried against anything real: no password manager was opened.
 
 **5. List, Excel and bringing the devices.** New list and filters, export, example file made from the
 company's templates and values, import with preview, one-time read of Location Logic through the same preview, the switch.

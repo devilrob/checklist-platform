@@ -1,8 +1,8 @@
-import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
 import { audit, writeSetting } from '@platform/core';
 import { type CurrentSession, DB, Permission, RequestId, RequiresModule, Session, Validate } from '@platform/core/nest';
 import type { Db } from '@platform/db';
-import { and, asc, desc, eq, inArray, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, ne, or, type SQL, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { chooseOs } from './consolidate.js';
 import { givenBy, isPersonal, type ListName, LISTS, mergeValues, type Records, wrongValues } from './known.js';
@@ -10,11 +10,12 @@ import { manifest } from './manifest.js';
 import { PAGE_SIZE, type SourceKey } from './model.js';
 import { normalizeName } from './normalize.js';
 import {
-  type Change, changesOf, type DeviceDetail, type DeviceInput, type DevicePage, deviceSchema, type DeviceState, type DeviceView, type Done, freesPerson, isOut, type Kept, linkSchema, type Lists, type Look, ORIGIN_KEY, type Origin,
+  type Change, changesOf, type DeviceDetail, type DeviceInput, type DevicePage, deviceSchema, type DeviceState, type DeviceView, type Done, freesPerson, isOut, type Kept, linkSchema, type Lists, type Look, type Near, ORIGIN_KEY, type Origin,
   ORIGINS, type Person, STATES, undoing,
 } from './register.js';
+import { heldFile } from './papers-api.js';
 import { carryNotes, moveDevice } from './register-store.js';
-import { deviceEvents, deviceFields, devicePapers, devices, listValues, people, templates } from './schema.js';
+import { deviceEvents, deviceFields, deviceFiles, devicePapers, devices, listValues, people, templates } from './schema.js';
 import { currentRecords, readOrigin, zoneOf } from './store.js';
 import { type Definition, type FieldInput, judge } from './templates.js';
 import { definitionOf } from './templates-api.js';
@@ -25,16 +26,20 @@ type Tx = Pick<Db, 'select' | 'insert' | 'update' | 'execute'>;
 
 const MAX_AT_ONCE = 500;
 const version = z.number().int().min(1);
+/** What proves a disposal: an address, or a file uploaded just before. */
+const proof = { disposalLink: linkSchema.optional(), disposalFile: z.object({ fileId: z.uuid(), name: z.string().trim().min(1).max(255) }).optional() };
+type Proof = { url: string } | { fileId: string; name: string };
+const proofOf = (input: { disposalLink?: string; disposalFile?: { fileId: string; name: string } }): Proof | undefined => input.disposalFile ?? (input.disposalLink ? { url: input.disposalLink } : undefined);
 const createSchema = z.object({
   /** Each with its own disposal document, or the one of all of them. */
-  devices: z.array(deviceSchema.extend({ disposalLink: linkSchema.optional() })).min(1).max(MAX_AT_ONCE), disposalLink: linkSchema.optional(),
+  devices: z.array(deviceSchema.extend(proof)).min(1).max(MAX_AT_ONCE), ...proof,
 });
-const editSchema = z.object({ version, device: deviceSchema, disposalLink: linkSchema.optional() });
+const editSchema = z.object({ version, device: deviceSchema, ...proof });
 const changeSchema = z.object({
   devices: z.array(z.object({ id: z.uuid(), version })).min(1).max(MAX_AT_ONCE),
   state: z.enum(STATES).optional(),
   place: deviceSchema.shape.place.optional(),
-  disposalLink: linkSchema.optional(),
+  ...proof,
 }).refine((value) => value.state || value.place, 'nothing_to_change');
 const lookSchema = z.object({ template: z.uuid(), names: z.array(deviceSchema.shape.name).min(1).max(MAX_AT_ONCE) });
 const undoSchema = z.object({ undo: z.string().min(1).max(200), devices: z.array(z.object({ id: z.uuid(), version })).min(1).max(MAX_AT_ONCE) });
@@ -42,7 +47,7 @@ const originSchema = z.object({ origin: z.enum(ORIGINS) });
 
 const inputOf = (row: Row): Kept => ({
   name: row.name, template: row.templateId, tag: row.tag, serial: row.serial, maker: row.maker, model: row.model, state: row.state, place: row.place, owner: row.owner, category: row.category,
-  boughtOn: row.boughtOn, warrantyYears: row.warrantyYears, noticeDays: row.noticeDays, ips: row.ips, note: row.note, person: row.personId, values: row.values,
+  boughtOn: row.boughtOn, warrantyYears: row.warrantyYears, noticeDays: row.noticeDays, ips: row.ips, note: row.note, person: row.personId, partOf: row.partOf, values: row.values,
 });
 const columnsOf = ({ template, person, ...rest }: Kept) => ({ ...rest, templateId: template, personId: person, key: normalizeName(rest.name) });
 /** What whoever asks may see of the people and the personal data. */
@@ -130,7 +135,7 @@ export class DevicesController {
       if (!eyes.people.has(input.person.id)) throw refuse('person_unknown');
       person = input.person.id;
     } else if (input.person) person = await this.personNamed(tx, session, input.person, eyes, refuse);
-    const next: Kept = { ...input, person: freesPerson(input.state) ? null : person, values: mergeValues(before?.values ?? {}, input.values) };
+    const next: Kept = { ...input, person: freesPerson(input.state) ? null : person, partOf: before?.partOf ?? null, values: mergeValues(before?.values ?? {}, input.values) };
 
     for (const list of LISTS) {
       if (list === 'use' || list === 'supplier') { if (next.values[list]) next.values[list] = await this.spelled(tx, orgId, list, next.values[list]); } else if (next[list]) next[list] = await this.spelled(tx, orgId, list, next[list]);
@@ -157,12 +162,13 @@ export class DevicesController {
   }
 
   /** Sent for disposal needs its proof, whoever asks and from wherever. */
-  private async disposal(tx: Tx, session: CurrentSession, rows: { id: string; name: string; from: DeviceState | null; to: DeviceState; link: string | undefined }[]): Promise<Set<string>> {
-    const sent = rows.filter((row) => row.to === 'disposal' && (row.link || row.from !== 'disposal'));
+  private async disposal(tx: Tx, session: CurrentSession, rows: { id: string; name: string; from: DeviceState | null; to: DeviceState; proof: Proof | undefined }[]): Promise<Set<string>> {
+    const sent = rows.filter((row) => row.to === 'disposal' && (row.proof || row.from !== 'disposal'));
     if (!sent.length) return new Set();
-    const bare = sent.filter((row) => !row.link).map((row) => row.name);
+    const bare = sent.filter((row) => !row.proof).map((row) => row.name);
     if (bare.length) throw new BadRequestException({ error: 'disposal_document_required', devices: bare });
-    await tx.insert(devicePapers).values(sent.map((row) => ({ orgId: session.orgId, deviceId: row.id, kind: 'disposal' as const, url: row.link!, createdBy: session.email })));
+    for (const fileId of new Set(sent.flatMap((row) => (row.proof && 'fileId' in row.proof ? [row.proof.fileId] : [])))) await heldFile(tx, session.orgId, fileId);
+    await tx.insert(devicePapers).values(sent.map((row) => ({ orgId: session.orgId, deviceId: row.id, kind: 'disposal' as const, ...row.proof!, createdBy: session.email })));
     return new Set(sent.map((row) => row.id));
   }
 
@@ -234,20 +240,63 @@ export class DevicesController {
     const orgId = session.orgId;
     const [row] = await this.db.select().from(devices).where(and(eq(devices.id, id), eq(devices.orgId, orgId)));
     if (!row) throw new NotFoundException({ error: 'not_found' });
-    const [{ today, seenBy, known, intuneLoaded }, eyes, [template], papers, events] = await Promise.all([
+    const [{ today, seenBy, known, intuneLoaded }, eyes, [template], papers, parts, events] = await Promise.all([
       this.context(orgId), this.eyes(this.db, session), this.db.select().from(templates).where(and(eq(templates.id, row.templateId), eq(templates.orgId, orgId))),
-      this.db.select().from(devicePapers).where(and(eq(devicePapers.deviceId, id), eq(devicePapers.orgId, orgId))).orderBy(desc(devicePapers.createdAt)),
+      this.db.select({ id: devicePapers.id, kind: devicePapers.kind, name: devicePapers.name, url: devicePapers.url, size: deviceFiles.size, by: devicePapers.createdBy, at: devicePapers.createdAt }).from(devicePapers).leftJoin(deviceFiles, eq(deviceFiles.id, devicePapers.fileId))
+        .where(and(eq(devicePapers.deviceId, id), eq(devicePapers.orgId, orgId))).orderBy(desc(devicePapers.createdAt)),
+      this.near(orgId, eq(devices.partOf, id)),
       this.db.select().from(deviceEvents).where(and(eq(deviceEvents.deviceId, id), eq(deviceEvents.orgId, orgId))).orderBy(desc(deviceEvents.at)),
     ]);
-    const shown = (change: Change): Change => (mayShow(eyes, change.field.replace('values.', '')) ? change : { ...change, from: null, to: null, hidden: true });
+    const opens = session.permissions.includes('inventory.credentials.read');
+    const shown = (change: Change): Change => ((change.field === 'credential' ? opens : mayShow(eyes, change.field.replace('values.', ''))) ? change : { ...change, from: null, to: null, hidden: true });
     const history = events.map((event) => ({ at: event.at.toISOString(), by: event.actor, action: event.action, changes: event.changes.map(shown), requestId: event.requestId }));
     const named = new Set(history.flatMap((event) => event.changes.filter((change) => change.field === 'person').flatMap((change) => [change.from, change.to])));
+    const linked = history.flatMap((event) => event.changes.filter((change) => change.field === 'partOf').flatMap((change) => [change.from, change.to])).concat(row.partOf).filter((value): value is string => typeof value === 'string');
+    const near = linked.length ? await this.near(orgId, inArray(devices.id, [...new Set(linked)])) : [];
     const told = this.known(definitionOf(template!), row.key, known.get(row.key) ?? {}, intuneLoaded, eyes);
     return {
       device: viewOf(row, today, seenBy, eyes), given: told.given, missing: isOut(row.state) ? [] : told.missing, people: [...eyes.people.values()].filter((person) => named.has(person.id)),
-      disposal: papers.map((paper) => ({ url: paper.url, by: paper.createdBy, at: paper.createdAt.toISOString() })),
+      papers: papers.filter((paper) => opens || paper.kind !== 'credential').map((paper) => ({ ...paper, at: paper.at.toISOString() })), hiddenCredentials: opens ? 0 : papers.filter((paper) => paper.kind === 'credential').length,
+      partOf: near.find((other) => other.id === row.partOf) ?? null, parts, near,
       history,
     };
+  }
+
+  private near(orgId: string, which: SQL): Promise<Near[]> {
+    return this.db.select({ id: devices.id, name: devices.name, template: devices.templateId }).from(devices).where(and(eq(devices.orgId, orgId), which)).orderBy(sql`lower(${devices.name})`);
+  }
+
+  /** Connects two devices. The one that goes with the other, as a monitor with its laptop, leaves the one it was on. */
+  @Post('devices/:id/links')
+  @HttpCode(200)
+  @Permission('inventory.devices.write')
+  async link(@Param('id', ParseUUIDPipe) id: string, @Body(new Validate(z.object({ other: z.uuid() }))) input: { other: string }, @Session() session: CurrentSession, @RequestId() requestId: string): Promise<Done> {
+    const { orgId } = session;
+    if (id === input.other) throw new BadRequestException({ error: 'link_loop' });
+    return this.db.transaction(async (tx) => {
+      const rows = await tx.select({ device: devices, kind: templates.kind }).from(devices).innerJoin(templates, eq(templates.id, devices.templateId)).where(and(eq(devices.orgId, orgId), inArray(devices.id, [id, input.other]))).orderBy(asc(devices.id)).for('update', { of: devices });
+      const [here, other] = [rows.find((row) => row.device.id === id), rows.find((row) => row.device.id === input.other)];
+      if (!here || !other) throw new NotFoundException({ error: 'not_found' });
+      const idle = rows.filter((row) => freesPerson(row.device.state)).map((row) => row.device.name);
+      if (idle.length) throw new BadRequestException({ error: 'link_not_in_use', devices: idle });
+      const [part, whole] = here.kind === 'peripheral' && other.kind !== 'peripheral' ? [here.device, other.device] : [other.device, here.device];
+      for (let up = whole.partOf, seen = 0; up && seen < 20; seen += 1) {
+        if (up === part.id) throw new BadRequestException({ error: 'link_loop' });
+        up = (await tx.select({ partOf: devices.partOf }).from(devices).where(and(eq(devices.id, up), eq(devices.orgId, orgId))))[0]?.partOf ?? null;
+      }
+      return this.save(tx, session, [{ row: part, next: { ...inputOf(part), partOf: whole.id } }], undefined, requestId);
+    });
+  }
+
+  @Delete('devices/:id/links/:other')
+  @Permission('inventory.devices.write')
+  async unlink(@Param('id', ParseUUIDPipe) id: string, @Param('other', ParseUUIDPipe) otherId: string, @Session() session: CurrentSession, @RequestId() requestId: string): Promise<Done> {
+    return this.db.transaction(async (tx) => {
+      const rows = await tx.select().from(devices).where(and(eq(devices.orgId, session.orgId), inArray(devices.id, [id, otherId]))).orderBy(asc(devices.id)).for('update');
+      const part = rows.find((row) => row.partOf === (row.id === id ? otherId : id));
+      if (!part) throw new NotFoundException({ error: 'not_found' });
+      return this.save(tx, session, [{ row: part, next: { ...inputOf(part), partOf: null } }], undefined, requestId);
+    });
   }
 
   /** One device or many: all of them, or none and which ones are in the way. */
@@ -267,8 +316,8 @@ export class DevicesController {
       const kept: Kept[] = [];
       for (const device of input.devices) kept.push(await this.keep(tx, session, device, null, eyes, today));
       const rows = await tx.insert(devices).values(kept.map((device) => ({ orgId, ...columnsOf(device), createdBy: email, updatedBy: email }))).returning({ id: devices.id, name: devices.name, state: devices.state });
-      const links = new Map(input.devices.map((device) => [normalizeName(device.name), device.disposalLink ?? input.disposalLink]));
-      await this.disposal(tx, session, rows.map((row) => ({ id: row.id, name: row.name, from: null, to: row.state, link: links.get(normalizeName(row.name)) })));
+      const proofs = new Map(input.devices.map((device) => [normalizeName(device.name), proofOf(device) ?? proofOf(input)]));
+      await this.disposal(tx, session, rows.map((row) => ({ id: row.id, name: row.name, from: null, to: row.state, proof: proofs.get(normalizeName(row.name)) })));
       await tx.insert(deviceEvents).values(rows.map((row) => ({ orgId, deviceId: row.id, actor: email, action: 'created' as const, changes: [], requestId })));
       await audit(tx, { orgId, actor: email, action: 'inventory.device.created', ...(rows.length === 1 ? { target: rows[0]!.id } : {}), detail: { devices: rows.length }, requestId });
       return rows.map((row) => row.id);
@@ -284,7 +333,7 @@ export class DevicesController {
       if (input.device.template !== row!.templateId) await this.refuseTemplates(tx, session.orgId, [input.device]);
       await this.refuseTaken(tx, session.orgId, [input.device], id);
       const next = await this.keep(tx, session, input.device, inputOf(row!), await this.eyes(tx, session), todayIn(await zoneOf(tx, session.orgId)));
-      await this.save(tx, session, [{ row: row!, next }], input.disposalLink, requestId);
+      await this.save(tx, session, [{ row: row!, next }], proofOf(input), requestId);
     }));
     return this.detail(id, session);
   }
@@ -300,7 +349,7 @@ export class DevicesController {
       return this.save(tx, session, rows.map((row) => {
         const state = input.state ?? row.state;
         return { row, next: { ...inputOf(row), state, place: place ?? row.place, person: freesPerson(state) ? null : row.personId } };
-      }), input.disposalLink, requestId);
+      }), proofOf(input), requestId);
     });
   }
 
@@ -316,9 +365,14 @@ export class DevicesController {
       const done = new Map(events.map((event) => [event.deviceId, event.changes]));
       if (done.size !== rows.length) throw new NotFoundException({ error: 'not_found' });
       const alive = new Set((await tx.select({ id: people.id }).from(people).where(eq(people.orgId, orgId))).map((person) => person.id));
+      const back = new Map(rows.map((row) => [row.id, undoing(inputOf(row), done.get(row.id)!)]));
+      const wholes = [...back.values()].flatMap((next) => (next.partOf ? [next.partOf] : []));
+      const usable = new Map((wholes.length ? await tx.select({ id: devices.id, state: devices.state }).from(devices).where(and(eq(devices.orgId, orgId), inArray(devices.id, wholes))) : []).map((row) => [row.id, back.get(row.id)?.state ?? row.state]));
       return this.save(tx, session, rows.map((row) => {
-        const next = undoing(inputOf(row), done.get(row.id)!);
-        return { row, next: { ...next, person: next.person && alive.has(next.person) ? next.person : null } };
+        const next = back.get(row.id)!;
+        const whole = next.partOf ? usable.get(next.partOf) : undefined;
+        // What it was given to or connected to may be gone since: then it stays free.
+        return { row, next: { ...next, person: next.person && alive.has(next.person) ? next.person : null, partOf: whole && !freesPerson(whole) ? next.partOf : null } };
       }), undefined, requestId, 'undone');
     }));
   }
@@ -358,14 +412,16 @@ export class DevicesController {
     return rows;
   }
 
-  private async save(tx: Tx, session: CurrentSession, list: { row: Row; next: Kept }[], link: string | undefined, requestId: string, action: 'edited' | 'undone' = 'edited'): Promise<Done> {
+  private async save(tx: Tx, session: CurrentSession, list: { row: Row; next: Kept }[], proof: Proof | undefined, requestId: string, action: 'edited' | 'undone' = 'edited'): Promise<Done> {
     const { orgId, email } = session;
     // Taking back a change that left a disposal needs no new document: the one that was there still says it.
-    const proved = action === 'undone' ? new Set<string>() : await this.disposal(tx, session, list.map(({ row, next }) => ({ id: row.id, name: row.name, from: row.state, to: next.state, link })));
+    const proved = action === 'undone' ? new Set<string>() : await this.disposal(tx, session, list.map(({ row, next }) => ({ id: row.id, name: row.name, from: row.state, to: next.state, proof })));
+    const all = action === 'undone' ? list : await this.disconnected(tx, orgId, list);
+    const asked = new Set(list.map(({ row }) => row.id));
     const inUse = (await readOrigin(tx, orgId)) === 'register';
     const saved: Done['devices'] = [];
-    for (const { row, next } of list) {
-      const changes: Change[] = [...changesOf(inputOf(row), next), ...(proved.has(row.id) ? [{ field: 'disposalLink' as const, from: null, to: link }] : [])];
+    for (const { row, next } of all) {
+      const changes: Change[] = [...changesOf(inputOf(row), next), ...(proved.has(row.id) ? [{ field: 'disposalLink' as const, from: null, to: proof && 'url' in proof ? proof.url : proof?.name }] : [])];
       if (!changes.length) continue;
       const columns = columnsOf(next);
       const { key } = columns;
@@ -376,6 +432,18 @@ export class DevicesController {
       await audit(tx, { orgId, actor: email, action: action === 'undone' ? 'inventory.device.restored' : 'inventory.device.changed', target: row.id, detail: { fields: changes.map((change) => change.field), ...(moved ? { moved } : {}) }, requestId });
       saved.push({ id: row.id, version: row.version + 1 });
     }
-    return { changed: saved.length, undo: requestId, devices: saved };
+    return { changed: saved.filter((entry) => asked.has(entry.id)).length, undo: requestId, devices: saved };
+  }
+
+  /** A device that is put away leaves the one it was on, and frees the ones it had. */
+  private async disconnected(tx: Tx, orgId: string, list: { row: Row; next: Kept }[]): Promise<{ row: Row; next: Kept }[]> {
+    const idle = new Set(list.filter(({ next }) => freesPerson(next.state)).map(({ row }) => row.id));
+    if (!idle.size) return list;
+    const loose = await tx.select().from(devices).where(and(eq(devices.orgId, orgId), inArray(devices.partOf, [...idle]))).orderBy(asc(devices.id)).for('update');
+    const here = new Set(list.map(({ row }) => row.id));
+    return [
+      ...list.map(({ row, next }) => ({ row, next: idle.has(row.id) || (next.partOf && idle.has(next.partOf)) ? { ...next, partOf: null } : next })),
+      ...loose.filter((row) => !here.has(row.id)).map((row) => ({ row, next: { ...inputOf(row), partOf: null } })),
+    ];
   }
 }

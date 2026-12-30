@@ -117,7 +117,7 @@ describe('state and place', () => {
     expect((await read(body.ids[0])).device).toMatchObject({ state: 'active', version: 1 });
     expect(await change(both, { state: 'disposal', disposalLink: LINK })).toMatchObject({ status: 200, body: { changed: 2 } });
     const found = await read(body.ids[0]);
-    expect(found.disposal).toMatchObject([{ url: LINK, by: 'operator@example.com' }]);
+    expect(found.papers).toMatchObject([{ kind: 'disposal', url: LINK, by: 'operator@example.com' }]);
     expect(found.history[0].changes).toEqual([{ field: 'state', from: 'active', to: 'disposal' }, { field: 'disposalLink', from: null, to: LINK }]);
     // What was already sent can still be corrected without proving it again.
     expect((await edit(body.ids[0], { note: 'Collected' })).status).toBe(200);

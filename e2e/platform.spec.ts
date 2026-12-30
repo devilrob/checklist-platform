@@ -1047,6 +1047,72 @@ test('devices registered here: added, given to someone, changed and taken back',
   expect(errors).toEqual([]);
 });
 
+test('what goes with a device: others connected to it, its documents and its credentials', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await signIn(page);
+  await page.goto('/inventory/register');
+  // A monitor, to be connected to the laptop of the test before.
+  await page.getByRole('button', { name: 'Add devices' }).click();
+  await page.getByRole('button', { name: 'Monitor', exact: true }).click();
+  await page.getByLabel('Device names').fill('MON-1');
+  await page.keyboard.press('Enter');
+  const row = page.getByRole('region', { name: 'MON-1' });
+  await row.getByLabel('Location').fill('Main office');
+  await page.getByLabel('Compliance category').selectOption('3');
+  if (await page.getByLabel('Area in charge').count()) await page.getByLabel('Area in charge').fill('Support');
+  await page.getByRole('button', { name: 'Add 1 device' }).click();
+  const panel = page.getByRole('complementary');
+  await expect(panel.getByRole('heading', { name: 'MON-1' })).toBeVisible();
+  await panel.getByLabel('Connect a device').fill('REG-2');
+  await panel.getByRole('button', { name: 'Connect', exact: true }).click();
+  // From the other end it is seen too.
+  await panel.getByRole('button', { name: /^reg-2$/i }).click();
+  await expect(panel.getByRole('heading', { name: /^reg-2$/i })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'MON-1', exact: true })).toBeVisible();
+
+  const documents = panel.getByRole('region', { name: 'Documents' });
+  await documents.getByLabel('Attach files').setInputFiles({ name: 'invoice.pdf', mimeType: 'application/pdf', buffer: Buffer.from('not a document') });
+  await expect(documents.getByText('The content of the file is not what its name says.')).toBeVisible();
+  await documents.getByLabel('Attach files').setInputFiles({ name: 'invoice.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7 invoice') });
+  const download = page.waitForEvent('download');
+  await documents.getByRole('link', { name: 'invoice.pdf' }).click();
+  expect((await download).suggestedFilename()).toBe('invoice.pdf');
+
+  // An address with the password in it is refused before it is sent.
+  const credentials = panel.getByRole('region', { name: 'Credentials' });
+  await credentials.getByText('Add where a credential is kept').click();
+  await credentials.getByLabel('What it is').fill('Local administrator');
+  await credentials.getByLabel('Address in the password manager').fill('https://vault.example.com/?password=abc');
+  await expect(credentials.getByText('This address carries a password or a key.')).toBeVisible();
+  await expect(credentials.getByRole('button', { name: 'Add', exact: true })).toBeDisabled();
+  await credentials.getByLabel('Address in the password manager').fill('https://vault.example.com/item/42');
+  await credentials.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(credentials.getByRole('link', { name: 'Local administrator' })).toHaveAttribute('href', 'https://vault.example.com/item/42');
+
+  // Sent for disposal with the file itself, which frees the monitor; Undo connects it again.
+  await panel.getByRole('button', { name: 'Change state or location' }).click();
+  const change = page.getByRole('region', { name: 'Change state or location' });
+  await change.getByLabel('State').selectOption('disposal');
+  await change.getByLabel('Or attach the file').setInputFiles({ name: 'act.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7 act') });
+  await expect(change.getByText('act.pdf')).toBeVisible();
+  await change.getByRole('button', { name: 'Save the change' }).click();
+  await expect(page.getByText('1 device changed.')).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'MON-1', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(panel.getByRole('button', { name: 'MON-1', exact: true })).toBeVisible();
+  await expect(panel.getByRole('region', { name: 'Disposal document' }).getByRole('link', { name: 'act.pdf' })).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(documents.getByRole('link', { name: 'invoice.pdf' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/inventory/settings');
+  await page.getByRole('button', { name: 'Attached files' }).click();
+  await expect(page.getByText(/of 2,048 MB/)).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('vulnerabilities follow a finding from a report to an owner and show coverage', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));

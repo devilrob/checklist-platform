@@ -1,9 +1,10 @@
 import { organizations } from '@platform/db';
 import { sql } from 'drizzle-orm';
-import { boolean, customType, date, index, integer, jsonb, pgTable, real, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { type AnyPgColumn, boolean, check, customType, date, index, integer, jsonb, pgTable, real, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type { Bucket, Status } from './lifecycle.js';
 import type { NoteStatus, SnapshotInfo, SourceKey, SourceRecord } from './model.js';
 import type { ListName } from './known.js';
+import type { PaperKind } from './papers.js';
 import type { Category, Change, DeviceAction, DeviceInput, DeviceState } from './register.js';
 import type { Definition, FieldInput } from './templates.js';
 
@@ -264,6 +265,8 @@ export const devices = pgTable('inventory_devices', {
   owner: text('owner').notNull(),
   category: text('category').$type<Category>().notNull(),
   personId: uuid('person_id').references(() => people.id, { onDelete: 'set null' }),
+  /** The device it is connected to, as a monitor to its laptop. One at a time. */
+  partOf: uuid('part_of').references((): AnyPgColumn => devices.id, { onDelete: 'set null' }),
   /** The rest of its data, by name of the datum or id of the company's own. */
   values: jsonb('values').$type<Record<string, string>>().notNull().default({}),
   boughtOn: date('bought_on'),
@@ -295,13 +298,26 @@ export const deviceEvents = pgTable('inventory_device_events', {
   requestId: text('request_id').notNull(),
 }, (table) => [index('inventory_device_events_device').on(table.deviceId, table.at), index('inventory_device_events_request').on(table.orgId, table.requestId)]);
 
-/** What proves something about a device, as a link to where it is kept. Today, that it was sent for disposal. */
+/** A file attached to a device. The same content is kept once in each company. */
+export const deviceFiles = pgTable('inventory_files', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  sha256: text('sha256').notNull(),
+  size: integer('size').notNull(),
+  content: bytes('content').notNull(),
+  uploadedBy: text('uploaded_by').notNull(),
+  uploadedAt: timestamp('uploaded_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+}, (table) => [uniqueIndex('inventory_files_content').on(table.orgId, table.sha256)]);
+
+/** What goes with a device: its documents, where its credentials are kept, and the proof that it was sent for disposal. An address or a file, never both. */
 export const devicePapers = pgTable('inventory_papers', {
   id: uuid('id').primaryKey().defaultRandom(),
   orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
   deviceId: uuid('device_id').notNull().references(() => devices.id, { onDelete: 'cascade' }),
-  kind: text('kind').$type<'disposal'>().notNull(),
-  url: text('url').notNull(),
+  kind: text('kind').$type<PaperKind>().notNull(),
+  name: text('name').notNull().default(''),
+  url: text('url'),
+  fileId: uuid('file_id').references(() => deviceFiles.id, { onDelete: 'restrict' }),
   createdBy: text('created_by').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-}, (table) => [index('inventory_papers_device').on(table.deviceId, table.kind)]);
+}, (table) => [index('inventory_papers_device').on(table.deviceId, table.kind), index('inventory_papers_file').on(table.fileId), check('inventory_papers_one', sql`(${table.url} is null) <> (${table.fileId} is null)`)]);

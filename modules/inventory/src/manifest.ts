@@ -13,6 +13,8 @@ export const manifest: ModuleManifest = {
     'inventory.devices.write': ['admin', 'operator'],
     /** Sees who has each device, and the data marked as personal. */
     'inventory.people.read': ['admin', 'operator'],
+    /** Sees where the credentials of a device are kept, and writes it. */
+    'inventory.credentials.read': ['admin'],
     /** Says what each kind of device must be in and carry. */
     'inventory.templates.manage': ['admin'],
     /** Approves a change of a template that has to comply with SOX, asked for by someone else. */
