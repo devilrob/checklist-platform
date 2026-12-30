@@ -1,4 +1,4 @@
-import { api, Badge, Button, Card, download, EmptyState, Field, FilterFold, Icon, Notice, Page, Pill, Select, SidePanel, Table, WITH_PANEL } from '@platform/ui';
+import { api, Badge, Button, Card, download, EmptyState, Field, FilterFold, Icon, Notice, Page, Pill, Select, SidePanel, Table, WITH_ROOMY_PANEL } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { type ReactNode, useDeferredValue, useState } from 'react';
@@ -11,6 +11,7 @@ import type { TemplatesAnswer, TemplateView } from '../templates.js';
 import { Check, Pager, Tabs, when } from './common.js';
 import { Refused, Suggest, Undo, useData, useLists, useStates, useTemplates } from './register-common.js';
 import { RecoveryView, useLate } from './recovery.js';
+import { KindRail } from './register-kinds.js';
 import { DeviceForm } from './register-form.js';
 import { RegisterImport } from './register-import.js';
 import { Connections, Papers, ProofField } from './register-papers.js';
@@ -51,14 +52,20 @@ function ChangeBox({ devices, onClose, onDone }: { devices: DeviceView[]; onClos
 }
 
 const Row = ({ label, children, by }: { label: string; children: ReactNode; by?: string }) => (
-  <div className="py-1.5"><dt className="text-sm opacity-80">{label}</dt><dd className="break-words">{children}{by && <span className="text-sm opacity-80"> · {by}</span>}</dd></div>
+  <div className="min-w-0 py-1.5"><dt className="text-sm opacity-80">{label}</dt><dd className="break-words">{children}{by && <span className="text-sm opacity-80"> · {by}</span>}</dd></div>
 );
+
+const DATA_GRID = 'grid gap-x-6 sm:max-xl:grid-cols-2 min-[1700px]:grid-cols-2';
+/** How long a device just saved is looked at again, while the systems are asked about it. */
+const WATCH_MS = 3 * 60_000;
 
 function DevicePanel({ id, answer, permissions, onClose, onOpen, onEdit, onChange }: { id: string; answer: TemplatesAnswer; permissions: string[]; onClose: () => void; onOpen: (id: string) => void; onEdit: (detail: DeviceDetail) => void; onChange: (device: DeviceView) => void }) {
   const { t, i18n } = useTranslation();
   const { label, say, day } = useData(answer);
   const { word } = useStates();
-  const detail = useQuery({ queryKey: ['inventory', 'devices', id], queryFn: () => api<DeviceDetail>('GET', `/api/inventory/devices/${id}`) });
+  const detail = useQuery({ queryKey: ['inventory', 'devices', id], queryFn: () => api<DeviceDetail>('GET', `/api/inventory/devices/${id}`),
+    refetchInterval: ({ state: { data } }) => (data?.asking.some((entry) => !entry.failed) && Date.now() - Date.parse(data.device.updatedAt) < WATCH_MS ? 4000 : false),
+  });
   const device = detail.data?.device;
   const template = answer.templates.find((entry) => entry.id === device?.template);
   const writes = permissions.includes('inventory.devices.write');
@@ -98,19 +105,20 @@ function DevicePanel({ id, answer, permissions, onClose, onOpen, onEdit, onChang
           <p className="text-sm opacity-80">{t(`${K}.last`, { person: device.updatedBy, when: when(device.updatedAt, i18n.language) })}</p>
           {detail.data.missing.length > 0 && <Notice tone="info">{t(`${K}.missing`, { systems: detail.data.missing.map((column) => t(`inventory.columns.${column}`)).join(', ') })}</Notice>}
           {device.stillIn.length > 0 && <Notice tone="info">{t(`${K}.stillIn`, { systems: device.stillIn.map((source) => t(`inventory.sources.${source}`)).join(', ') })}</Notice>}
-          <dl>
+          <dl className={DATA_GRID}>
             <Row label={label('place')}>{device.place}</Row>
             <Row label={label('state')}>{word(device.state)}</Row>
           </dl>
           {writes && <div className="flex flex-wrap gap-2"><Button variant="secondary" onClick={() => onChange(device)}>{t(`${K}.changeStatePlace`)}</Button><Button variant="secondary" onClick={() => onEdit(detail.data)}>{t(`${K}.edit`)}</Button></div>}
           <RecoveryView detail={detail.data} onOpen={onOpen} />
           <h3 className="font-semibold">{t(`${K}.data`)}</h3>
-          <dl>{rows.map((row) => <Row key={row.field} label={label(row.field)} by={row.by}>{row.value}</Row>)}</dl>
+          <dl className={DATA_GRID}>{rows.map((row) => <Row key={row.field} label={label(row.field)} by={row.by}>{row.value}</Row>)}</dl>
           {empty.length > 0 && <p className="text-sm opacity-80">{t(`${K}.empty`, { fields: empty.join(', ') })}</p>}
+          {empty.length > 0 && detail.data.asking.map(({ system, failed, reason }) => <Notice key={system} tone={failed ? 'error' : 'info'}>{t(!failed ? `${K}.asking` : reason ? `${K}.askedWhy` : `${K}.askedFailed`, { system: t(`inventory.sources.${system}`), reason: t(`inventory.errors.${reason}`, { defaultValue: reason }) })}</Notice>)}
           {device.boughtOn && (
             <>
               <h3 className="font-semibold">{t(`${K}.purchase`)}</h3>
-              <dl>
+              <dl className={DATA_GRID}>
                 <Row label={label('boughtOn')}>{day(device.boughtOn)}</Row>
                 {device.warrantyEnds && <Row label={label('warranty')}>{t(`${K}.until`, { count: device.warrantyYears ?? 0, date: day(device.warrantyEnds) })} {device.warranty === 'over' ? <Badge tone="neutral">{t(`${K}.over`)}</Badge> : device.warranty === 'soon' && <Badge tone="warn">{t(`${K}.soon`)}</Badge>}</Row>}
               </dl>
@@ -231,14 +239,15 @@ export function RegisterPage({ permissions }: { permissions: string[] }) {
       <Tabs permissions={permissions} current="/inventory/register" />
       <Refused error={answer.error ?? list.error} />
       {answer.data && !answer.data.templates.length ? <NoTemplates permissions={permissions} /> : (
-        <div className={open && answer.data ? WITH_PANEL : ''}>
+        <div className={nothingYet ? '' : `grid grid-cols-[minmax(0,1fr)] items-start gap-4 ${open ? 'min-[1700px]:grid-cols-[13rem_minmax(0,1fr)]' : 'lg:grid-cols-[13rem_minmax(0,1fr)]'}`}>
+          {!nothingYet && <KindRail templates={answer.data?.templates ?? []} counts={list.data?.byKind ?? {}} value={template} tight={open !== null} onPick={(id) => filter(() => setTemplate(id))} />}
+        <div className={open && answer.data ? WITH_ROOMY_PANEL : 'min-w-0'}>
           <div className="min-w-0 space-y-4">
-            <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_16rem]">
-              <Field label={t(`${K}.search`)} hint={t(`${K}.searchHint`)} type="search" value={search} onChange={(event) => filter(() => setSearch(event.target.value))} />
-              <Select label={t('inventory.kind')} value={template} onChange={(event) => filter(() => setTemplate(event.target.value))}><option value="">{t(`${K}.allKinds`)}</option>{answer.data?.templates.filter((entry) => entry.inUse > 0 || entry.id === template).map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}</Select>
-            </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
+              <div className="min-w-64 flex-1"><Field label={t(`${K}.search`)} hint={t(`${K}.searchHint`)} type="search" value={search} onChange={(event) => filter(() => setSearch(event.target.value))} /></div>
+              <div className="flex flex-wrap gap-2 sm:pt-6">
               {VIEWS.map((name) => <Pill key={name} pressed={view === name} onClick={() => filter(() => setView(name))}>{t(`${K}.views.${name}`)}{list.data ? ` (${list.data.views[name]})` : ''}</Pill>)}
+              </div>
             </div>
             <FilterFold label={t(`${K}.filters`)} active={Object.values(more).filter(Boolean).length}>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -256,7 +265,7 @@ export function RegisterPage({ permissions }: { permissions: string[] }) {
             {nothingYet ? <EmptyState text={t(`${K}.none`)} note={t(`${K}.noneNote`)} action={writes ? <Button variant="secondary" onClick={() => setImporting(true)}>{t(`${K}.import.open`)}</Button> : undefined} /> : list.data?.total === 0 ? <p>{t('inventory.none')}</p> : list.data && (
               <Card>
                 {writes && <Check label={t(`${K}.pickAll`)} checked={items.length > 0 && items.every((device) => picked.has(device.id))} onChange={(on) => { setPicked(on ? new Map(items.map((device) => [device.id, device])) : new Map()); setChanging(null); setDone(null); }} />}
-                <Table headings={[...(writes ? [''] : []), t('inventory.name'), ...(sees ? [t('inventory.templates.data.person')] : []), t('inventory.templates.data.place'), t('inventory.templates.data.state'), t('inventory.templates.data.warranty')]}>
+                <Table headings={[...(writes ? [''] : []), t('inventory.name'), ...(open ? [] : [t('inventory.templates.data.model')]), ...(sees ? [t('inventory.templates.data.person')] : []), t('inventory.templates.data.place'), t('inventory.templates.data.state'), t('inventory.templates.data.warranty')]}>
                   {items.map((device) => {
                     const kind = templates.get(device.template);
                     return (
@@ -268,6 +277,7 @@ export function RegisterPage({ permissions }: { permissions: string[] }) {
                             <span className="min-w-0"><button type="button" className="text-left font-medium break-words text-blue-700 underline dark:text-blue-300" onClick={() => setOpen(device.id)}>{device.name}</button><span className="block text-sm opacity-80">{[kind?.name, device.tag].filter(Boolean).join(' · ')}</span></span>
                           </span>
                         </td>
+                        {!open && <td>{device.about.model || '—'}{device.about.serial && <span className="block text-sm opacity-80">{device.about.serial}</span>}</td>}
                         {sees && <td>{device.person?.name ?? '—'}</td>}
                         <td>{device.place}{view === 'needs' && needs(device).map((text) => <span key={text} className="block text-sm">{text}</span>)}</td>
                         <td>{word(device.state)}</td>
@@ -281,6 +291,7 @@ export function RegisterPage({ permissions }: { permissions: string[] }) {
             )}
           </div>
           {open && answer.data && <DevicePanel key={open} id={open} answer={answer.data} permissions={permissions} onClose={() => setOpen(null)} onOpen={setOpen} onEdit={(detail) => setForm({ detail })} onChange={(device) => { setPicked(new Map()); setDone(null); setChanging(device); }} />}
+        </div>
         </div>
       )}
     </Page>

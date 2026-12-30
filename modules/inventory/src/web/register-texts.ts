@@ -1,5 +1,7 @@
 export const en = {
   title: 'Registered devices', add: 'Add devices', edit: 'Edit', editing: 'Edit {{name}}', back: 'Back to the list',
+  families: { computers: 'Computers', servers: 'Servers', network: 'Network and power', others: 'Other' },
+  asking: '{{system}} is being asked for this. It takes a few minutes at most; if not, it is asked again when it is next read.', askedFailed: '{{system}} did not give it. An administrator can see why in Settings, Systems.', askedWhy: '{{system}} did not give it: {{reason}}',
   search: 'Search', searchHint: 'By name, Tag Ref, serial number, location, person or address.', allKinds: 'All', views: { in: 'In service', needs: 'Needs something', out: 'Out of service' }, filters: 'More filters', any: 'Any', notIn: 'Not found in', age: 'Bought', older: '{{count}} years ago or more',
   none: 'No device is registered yet.', noneNote: 'Each one is registered once, with its template, and the systems complete what they know of it.', noTemplates: 'Before registering devices, the templates say which kinds there are.',
   pick: 'Select {{name}}', pickAll: 'Select all on this page', change: 'Change state or location', changeOne: 'Change {{name}}', changeMany_one: 'Change {{count}} device', changeMany_other: 'Change {{count}} devices', changeStatePlace: 'Change state or location', same: 'Leave as it is', saveChange: 'Save the change',
@@ -63,6 +65,8 @@ export const en = {
 
 export const es: typeof en = {
   title: 'Equipos registrados', add: 'Añadir equipos', edit: 'Editar', editing: 'Editar {{name}}', back: 'Volver a la lista',
+  families: { computers: 'Computadoras', servers: 'Servidores', network: 'Red y energía', others: 'Otros' },
+  asking: 'Se está preguntando a {{system}}. Tarda unos minutos como mucho; si no, se pregunta en su próxima lectura.', askedFailed: '{{system}} no lo dio. Un administrador puede ver el motivo en Ajustes, Sistemas.', askedWhy: '{{system}} no lo dio: {{reason}}',
   search: 'Buscar', searchHint: 'Por nombre, Tag Ref, número de serie, ubicación, empleado o dirección.', allKinds: 'Todos', views: { in: 'En servicio', needs: 'Le falta algo', out: 'Fuera de servicio' }, filters: 'Más filtros', any: 'Cualquiera', notIn: 'Falta en', age: 'Comprado', older: 'Hace {{count}} años o más',
   none: 'Todavía no hay equipos registrados.', noneNote: 'Cada uno se registra una vez, con su plantilla, y los sistemas completan lo que saben de él.', noTemplates: 'Antes de registrar equipos, las plantillas dicen qué tipos hay.',
   pick: 'Elegir {{name}}', pickAll: 'Elegir todos los de esta página', change: 'Cambiar estado o ubicación', changeOne: 'Cambiar {{name}}', changeMany_one: 'Cambiar {{count}} equipo', changeMany_other: 'Cambiar {{count}} equipos', changeStatePlace: 'Cambiar estado o ubicación', same: 'Dejar como está', saveChange: 'Guardar el cambio',

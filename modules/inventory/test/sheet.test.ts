@@ -182,11 +182,11 @@ it('splits the rows in requests the server takes', () => {
 });
 
 describe('the list', () => {
-  const facts = (more: Partial<Facts> = {}, device: Partial<Kept> = {}): Facts => ({ device: { ...kept, state: 'active', ...device }, cells: { name: 'PC-1', person: 'Ana Lopez <ana@example.com>', ip: '192.0.2.1, 192.0.2.2' }, warranty: 'ok', missing: [], lacking: [], out: false, recovery: quiet, ...more });
+  const facts = (more: Partial<Facts> = {}, device: Partial<Kept> = {}): Facts => ({ device: { ...kept, state: 'active', ...device }, cells: { name: 'PC-1', person: 'Ana Lopez <ana@example.com>', ip: '192.0.2.1, 192.0.2.2' }, given: { serial: { value: 'SN-9', system: 'intune' } }, warranty: 'ok', missing: [], lacking: [], out: false, recovery: quiet, ...more });
   const shown = (value: Facts, filter: Record<string, string>) => passes(value, filterSchema.parse(filter), '2026-12-29');
 
   it('is searched by name, person and address, and filtered by what was chosen', () => {
-    for (const q of ['pc-', 'ANA@', '2.2']) expect(shown(facts(), { q })).toBe(true);
+    for (const q of ['pc-', 'ANA@', '2.2', 'sn-9']) expect(shown(facts(), { q })).toBe(true);
     expect(shown(facts(), { q: 'other' })).toBe(false);
     expect(shown(facts(), { place: 'office 1', maker: 'MAKER', warranty: 'ok', template: LAPTOP, state: 'active' })).toBe(true);
     expect(shown(facts(), { place: 'Office 2' })).toBe(false);

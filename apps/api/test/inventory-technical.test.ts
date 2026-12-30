@@ -1,5 +1,6 @@
 import { useConnections } from '@modules/inventory/connections';
 import { job } from '@modules/inventory/job';
+import { daily } from '@modules/inventory/tasks';
 import { SecretStore } from '@platform/core';
 import { connect, organizations } from '@platform/db';
 import pg from 'pg';
@@ -36,13 +37,17 @@ const good = (memory: string) => ({ body: { status: 'success', message_response:
   computer_hardware_summary: { device_manufacturer: 'Dell', device_model: 'Latitude', processor: 'Example CPU', memory, serial_number: 'SN-1' }, computer_disk_summary: { total_size: '476' }, computer_os_summary: { os_cd_key: 'KEEP-OUT' },
 } } } });
 
-const read = async () => {
+const context = () => ({ db: database.db, orgId: org, secrets: new SecretStore(database.db, platform.config.APP_MASTER_KEY), sendMail: async () => true });
+/** As every morning, or as when a person asks for it, which insists on what failed. */
+const read = async (byHand = false) => {
   asked.length = 0;
-  await job.run({ db: database.db, orgId: org, secrets: new SecretStore(database.db, platform.config.APP_MASTER_KEY), sendMail: async () => true }, { connector: 'manageEngine' }, 'test');
+  if (byHand) await job.run(context(), { connector: 'manageEngine' }, 'test');
+  else await daily.run(context());
   return (await admin.call('GET', BASE)).body.status;
 };
 const add = async (name: string) => { const answer = await operator.call('POST', '/api/inventory/devices', { devices: [{ name, template: laptop, place: 'Office 1', category: '2' }] }); expect(answer.status, JSON.stringify(answer.body)).toBe(201); return answer.body.ids[0] as string; };
-const given = async (id: string) => (await operator.call('GET', `/api/inventory/devices/${id}`)).body.given;
+const detail = async (id: string) => (await operator.call('GET', `/api/inventory/devices/${id}`)).body;
+const given = async (id: string) => (await detail(id)).given;
 const settings = async (more: object) => { const saved = (await admin.call('GET', BASE)).body.settings; expect((await admin.call('PUT', BASE, { ...saved, ...more })).status).toBe(200); };
 
 let first = '';
@@ -93,15 +98,14 @@ afterAll(async () => {
 });
 
 describe('the technical data of the registered devices', () => {
-  it('is not asked for until an administrator says so', async () => {
+  it('is not asked for while its list has not been read', async () => {
     summary = () => good('16289');
-    expect(await read()).toMatchObject({ state: 'ok', count: 3 });
+    await job.run(context(), { technical: true }, 'test');
     expect(asked).toEqual([]);
-    expect(await given(first)).toEqual({});
+    expect(await detail(first)).toMatchObject({ given: {}, asking: [] });
   });
 
   it('is read for what is registered, only once while it is recent, and says when', async () => {
-    await settings({ technical: true });
     expect(await read()).toMatchObject({ state: 'ok', details: { technical: 1, technicalLeft: 0 } });
     expect(asked).toEqual(['1']);
     expect(await given(first)).toMatchObject({ cpu: { value: 'Example CPU', system: 'manageEngine' }, ram: { value: '16 GB' }, disk: { value: '476 GB' }, maker: { value: 'Dell' }, serial: { value: 'SN-1', at: expect.stringMatching(/^20/) } });
@@ -121,9 +125,11 @@ describe('the technical data of the registered devices', () => {
     const after = await given(first);
     expect(after.ram.value).toBe('16 GB');
     expect(Date.parse(after.ram.at)).toBeLessThan(Date.parse(before.ram.at));
-    // It is not insisted on the same day; the next one it is read, and the new value replaces the old.
+    // It is not insisted on the same day unless a person asks; the next one it is read, and the new value replaces the old.
     await read();
     expect(asked).toEqual([]);
+    await read(true);
+    expect(asked).toEqual(['1']);
     await sql("update inventory_device_facts set tried_at = now() - interval '1 day'");
     summary = () => good('32768');
     expect(await read()).not.toHaveProperty('technicalError', expect.stringMatching(/./));
@@ -136,6 +142,27 @@ describe('the technical data of the registered devices', () => {
     summary = () => ({ status: 503, body: {} });
     expect(await read()).toMatchObject({ details: { technical: 0, technicalLeft: 4 } });
     expect(asked).toHaveLength(3);
+  });
+
+  it('says in the device that it is being asked for or why it did not come, the reason only to who can mend it', async () => {
+    computers = [...computers, { resource_id: 8, resource_name: 'TEC-8' }];
+    summary = () => good('16289');
+    await read(true);
+    const id = await add('TEC-8');
+    expect((await detail(id)).asking).toEqual([{ system: 'manageEngine', failed: false, reason: '' }]);
+    // A list read by an earlier version says no number: it is read again, and the device is asked about at once.
+    summary = () => ({ status: 403, body: { error_code: 1010, error_description: 'Not authorised' } });
+    await sql("update inventory_snapshots set records = (select jsonb_agg(record - 'ref') from jsonb_array_elements(records) record) where source = 'manageEngine'");
+    asked.length = 0;
+    await job.run(context(), { technical: true }, 'test');
+    expect(asked).toContain('8');
+    expect((await detail(id)).asking).toEqual([{ system: 'manageEngine', failed: true, reason: '' }]);
+    expect((await admin.call('GET', `/api/inventory/devices/${id}`)).body.asking).toEqual([{ system: 'manageEngine', failed: true, reason: expect.stringContaining('1010') }]);
+    summary = () => good('16289');
+    await read(true);
+    expect(await detail(id)).toMatchObject({ asking: [], given: { cpu: { value: 'Example CPU' } } });
+    // What only the system says is found too.
+    expect((await operator.call('GET', '/api/inventory/devices?q=sn-1&view=in')).body).toMatchObject({ byKind: { [laptop]: expect.any(Number) }, items: expect.arrayContaining([expect.objectContaining({ name: 'TEC-8', serial: '', about: { model: '', serial: 'SN-1' } })]) });
   });
 
   it('forgets what was said of another machine with the same name', async () => {

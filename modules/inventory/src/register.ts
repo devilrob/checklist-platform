@@ -5,6 +5,7 @@ import type { Given, ListName } from './known.js';
 import type { PaperView } from './papers.js';
 import type { Recovery, Support, Targets } from './recovery.js';
 import { type DeviceState, FIRST_STATE, type StateView } from './states.js';
+import type { TechnicalSource } from './technical.js';
 import type { Rules } from './templates.js';
 import type { WarrantyState } from './warranty.js';
 
@@ -137,7 +138,8 @@ export interface DeviceView extends Omit<DeviceInput, 'person'> {
 }
 
 /** In the list, with what it needs: the systems it should be in, and the data its standards ask for. */
-export interface DeviceLine extends DeviceView { missing: ExpectedColumn[]; lacking: string[]; recovery: Recovery }
+/** `about`: typed or, failing that, what a system says. */
+export interface DeviceLine extends DeviceView { about: { model: string; serial: string }; missing: ExpectedColumn[]; lacking: string[]; recovery: Recovery }
 export interface DevicePage {
   items: DeviceLine[];
   /** All there are, whatever the filters. */
@@ -147,12 +149,16 @@ export interface DevicePage {
   page: number;
   pageSize: number;
   byState: Record<DeviceState, number>;
+  /** How many of each template the other filters leave. */
+  byKind: Record<string, number>;
 }
 
 export interface DeviceDetail {
   device: DeviceView;
   /** What the systems of its template know of it. */
   given: Given;
+  /** The systems it is in that have not yet said what it is made of; `reason` only for who manages the connections. */
+  asking: { system: TechnicalSource; failed: boolean; reason: string }[];
   /** The systems it should be in and is not. */
   missing: ExpectedColumn[];
   papers: PaperView[];

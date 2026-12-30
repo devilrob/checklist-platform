@@ -1321,21 +1321,44 @@ test('the states of the company, what a template requires, and how soon a server
   expect(errors).toEqual([]);
 });
 
-test('a connection says whether it also reads the technical data', async ({ page }) => {
+test('the address of a connection is saved', async ({ page }) => {
   await signIn(page);
   await page.goto('/inventory/settings');
-  const card = page.getByLabel('Also read the memory, disk and processor of each registered device');
   await page.getByRole('button', { name: 'Systems', exact: true }).click();
   await page.getByRole('button', { name: /^ManageEngine/ }).click();
-  await expect(card).not.toBeChecked();
   await page.getByLabel('Address (https)').fill('https://endpoints.example.com:8383');
-  await card.check();
   await page.getByRole('button', { name: 'Save ManageEngine' }).click();
   await expect(page.getByText('Saved.')).toBeVisible();
   await page.reload();
   await page.getByRole('button', { name: 'Systems', exact: true }).click();
   await page.getByRole('button', { name: /^ManageEngine/ }).click();
-  await expect(card).toBeChecked();
+  await expect(page.getByLabel('Address (https)')).toHaveValue('https://endpoints.example.com:8383');
+});
+
+test('Home says when there is a version to install, and only then', async ({ page }) => {
+  await signIn(page);
+  await expect(page.getByText(/is ready to install/)).toHaveCount(0);
+  const now = await (await page.request.get('/api/system/updates')).json() as object;
+  await page.route('**/api/system/updates', (route) => route.fulfill({ json: { ...now, available: { version: '99.0.0', notes: 'What is new.' } } }));
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Version 99.0.0 is ready to install' })).toBeVisible();
+  await page.getByRole('link', { name: 'See what is new' }).click();
+  await expect(page.getByText('What is new.')).toBeVisible();
+});
+
+test('the kinds beside the list say how many there are and narrow it, and what a system has not given is explained', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/inventory/register');
+  const kinds = page.getByRole('navigation', { name: 'Kind' });
+  await kinds.getByRole('button', { name: /^Server/ }).click();
+  await expect(kinds.getByRole('button', { name: /^Server/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'SRV-DB', exact: true })).toBeVisible();
+  await expect(page.getByRole('cell', { name: /Laptop/ })).toHaveCount(0);
+  await page.route(/\/api\/inventory\/devices\/[0-9a-f-]{36}$/, async (route) => { const answer = await route.fetch(); await route.fulfill({ json: { ...await answer.json() as object, asking: [{ system: 'manageEngine', failed: true, reason: 'ManageEngine refused the summary of a computer (HTTP 403).' }] } }); });
+  await page.getByRole('button', { name: 'SRV-DB', exact: true }).click();
+  await expect(page.getByText('ManageEngine did not give it: ManageEngine refused the summary of a computer (HTTP 403).')).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 
 test('vulnerabilities follow a finding from a report to an owner and show coverage', async ({ page }) => {

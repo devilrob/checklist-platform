@@ -69,13 +69,13 @@ export const expects = (template: Pick<Definition, 'fields' | 'systems'>, source
 
 export interface Candidate { id: string; key: string; out: boolean; template: Pick<Definition, 'fields' | 'systems'>; fact: { ref: string; readAt: Date | null; triedAt: Date } | null }
 /** The computers to ask about now, the ones that have waited longest first. */
-export function dueOf(candidates: Candidate[], refs: ReadonlyMap<string, string>, source: TechnicalSource, now: Date): { id: string; ref: string }[] {
+export function dueOf(candidates: Candidate[], refs: ReadonlyMap<string, string>, source: TechnicalSource, now: Date, again = false): { id: string; ref: string }[] {
   return candidates.flatMap(({ id, key, out, template, fact }) => {
     const ref = refs.get(key);
     if (!ref || out || !expects(template, source)) return [];
     // Enrolled again under another number: what was known is of the old one.
     if (!fact || fact.ref !== ref) return [{ id, ref, waited: Infinity }];
     const [sinceRead, sinceTried] = [fact.readAt ? now.getTime() - fact.readAt.getTime() : Infinity, now.getTime() - fact.triedAt.getTime()];
-    return sinceRead > FRESH_MS && sinceTried > RETRY_MS ? [{ id, ref, waited: sinceTried }] : [];
+    return sinceRead > FRESH_MS && (again || sinceTried > RETRY_MS) ? [{ id, ref, waited: sinceTried }] : [];
   }).sort((one, other) => (one.waited === other.waited ? 0 : other.waited - one.waited)).map(({ id, ref }) => ({ id, ref }));
 }

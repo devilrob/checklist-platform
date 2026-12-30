@@ -93,6 +93,8 @@ export function FileButton({ label, onFiles, ...props }: { label: string; onFile
 
 /** Room for a `SidePanel` beside a list while one is open. */
 export const WITH_PANEL = 'grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]';
+/** The same, with a wider panel where the screen has room for it. */
+export const WITH_ROOMY_PANEL = 'grid items-start gap-4 xl:max-[1699px]:grid-cols-[minmax(0,1fr)_24rem] min-[1700px]:grid-cols-[minmax(0,1fr)_34rem]';
 
 /** One item of a list, beside it on a wide screen and over it on a narrow one. Opening takes the person there; Escape closes. */
 export function SidePanel({ label, icon, title, subtitle, close, onClose, children }: { label: string; icon?: IconName; title: string; subtitle?: string; close: string; onClose: () => void; children: ReactNode }) {

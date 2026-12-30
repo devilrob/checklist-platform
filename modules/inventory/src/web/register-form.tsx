@@ -171,21 +171,23 @@ export function DeviceForm({ answer, detail, sees, onBack }: { answer: Templates
   const tags = lines.length > 1 && each.includes('tag') && lines.slice(1).some((line) => !line.hand.tag) ? tagsAfter(lines[0]!.hand.tag ?? '', lines.length - 1) : null;
   const busy = save.isPending;
   const back = t(`${K}.back`);
+  const aside = lines.length > 0 && once.length > 0;
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-semibold break-words">{detail ? t(`${K}.editing`, { name: detail.device.name }) : t(`${K}.add`)}</h2>
         {touched || (!detail && lines.length > 0) ? <Confirm trigger={back} title={t('inventory.templates.leave')} confirm={t('inventory.templates.leaveNow')} cancel={t('inventory.cancel')} onConfirm={() => onBack()} /> : <Button variant="secondary" onClick={() => onBack()}>{back}</Button>}
       </div>
-      <fieldset disabled={busy} className="space-y-6">
+      <fieldset disabled={busy} className={`min-w-0 ${aside ? 'grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]' : ''}`}>
+        <div className="min-w-0 space-y-4">
         {detail ? (
           <div className="max-w-sm"><Select label={t('inventory.kind')} value={chosen} onChange={(event) => { setTouched(true); setChosen(event.target.value); }}>{usable.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}</Select></div>
         ) : (
           <section aria-label={t(`${K}.what`)} className="space-y-3">
             <h3 className="font-semibold">{t(`${K}.what`)}</h3>
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{front.map(tile)}</div>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">{front.map(tile)}</div>
             {ordered.length > front.length && <Button variant="secondary" aria-expanded={more} onClick={() => setMore(!more)}>{t(`${K}.moreKinds`, { count: ordered.length - front.length })}</Button>}
-            {more && <div className="space-y-3"><div className="max-w-sm"><Field label={t(`${K}.findKind`)} type="search" value={find} onChange={(event) => setFind(event.target.value)} /></div><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{others.map(tile)}</div>{!others.length && <p>{t('inventory.templates.none')}</p>}</div>}
+            {more && <div className="space-y-3"><div className="max-w-sm"><Field label={t(`${K}.findKind`)} type="search" value={find} onChange={(event) => setFind(event.target.value)} /></div><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">{others.map(tile)}</div>{!others.length && <p>{t('inventory.templates.none')}</p>}</div>}
           </section>
         )}
         {!detail && (
@@ -206,20 +208,20 @@ export function DeviceForm({ answer, detail, sees, onBack }: { answer: Templates
           const set = (field: string) => (value: string) => write(at, field, value);
           const state = valueOf(at, 'state');
           const extra = (
-            <div className="grid gap-4 pt-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-4 pt-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
               {rest.filter((field) => field !== 'warranty' && field !== 'boughtOn').map((field) => (given[field] && !line.hand[field]
                 ? <div key={field} className="text-sm"><p className="font-medium">{label(field)}</p><p className="py-2 break-words">{given[field].value} <span className="opacity-80">· {t(`inventory.sources.${given[field].system}`)}</span></p></div>
                 : <div key={field}>{control(field, valueOf(at, field), set(field))}</div>))}
               {!rest.includes('ip') && !once.includes('ip') && template?.tools.includes('ips') && <div>{control('ip', valueOf(at, 'ip'), set('ip'))}</div>}
               {rest.includes('boughtOn') && <div>{control('boughtOn', valueOf(at, 'boughtOn'), set('boughtOn'))}</div>}
               {rest.includes('warranty') && <><div>{control('warranty', valueOf(at, 'warranty'), set('warranty'))}</div>{warranty((field) => valueOf(at, field), (field, value) => write(at, field, value))}</>}
-              {template?.tools.includes('note') && <div className="sm:col-span-2 lg:col-span-3"><TextArea label={t(`${K}.fields.note`)} rows={2} maxLength={5000} value={line.hand.note ?? ''} onChange={(event) => write(at, 'note', event.target.value)} /></div>}
+              {template?.tools.includes('note') && <div className="sm:col-span-2 lg:col-span-3 2xl:col-span-4"><TextArea label={t(`${K}.fields.note`)} rows={2} maxLength={5000} value={line.hand.note ?? ''} onChange={(event) => write(at, 'note', event.target.value)} /></div>}
             </div>
           );
           return (
             <section key={detail ? detail.device.id : line.name} aria-label={line.name} className="space-y-3 rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
               {detail
-                ? <Field label={t('inventory.name')} maxLength={200} required autoComplete="off" value={line.name} onChange={(event) => { setTouched(true); setLines([{ ...line, name: event.target.value }]); }} />
+                ? <div className="max-w-xl"><Field label={t('inventory.name')} maxLength={200} required autoComplete="off" value={line.name} onChange={(event) => { setTouched(true); setLines([{ ...line, name: event.target.value }]); }} /></div>
                 : (
                   <div className="flex items-start gap-3">
                     {template && <Icon name={template.icon} className="h-6 w-6" />}
@@ -231,7 +233,7 @@ export function DeviceForm({ answer, detail, sees, onBack }: { answer: Templates
                     <button type="button" aria-label={t(`${K}.takeOut`, { name: line.name })} onClick={() => drop(at)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md hover:bg-slate-100 dark:hover:bg-slate-800"><Icon name="cross" /></button>
                   </div>
                 )}
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
                 {front.map((field) => <div key={field}>{control(field, valueOf(at, field), set(field), field === 'person' ? { placeholder: given.person?.value } : {})}</div>)}
               </div>
               {depends && <DependsField self={detail?.device.id} value={line.depends ?? null} onChange={(next) => setDepends(at, next)} own={{ rto: hoursOf(valueOf(at, 'rto')), rpo: hoursOf(valueOf(at, 'rpo')) }} />}
@@ -242,9 +244,10 @@ export function DeviceForm({ answer, detail, sees, onBack }: { answer: Templates
           );
         })}
         {tags && <Button variant="secondary" onClick={() => setLines((list) => list.map((line, at) => (at && !line.hand.tag ? { ...line, hand: { ...line.hand, tag: tags[at - 1]! } } : line)))}>{t(`${K}.follow`)}</Button>}
-        {lines.length > 0 && once.length > 0 && (
+        </div>
+        {aside && (
           <Card title={t(lines.length === 1 ? `${K}.sharedOne` : `${K}.shared`)}>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-2">
               {once.filter((field) => field !== 'warranty' && (!isTime(field) || lines.some((_line, at) => isCritical(valueOf(at, 'category'))))).map((field) => <div key={field}>{control(field, shared[field] ?? '', (value) => writeShared(field, value))}</div>)}
               {once.includes('warranty') && <><div>{control('warranty', shared.warranty ?? '', (value) => writeShared('warranty', value))}</div>{warranty((field) => shared[field] ?? '', writeShared)}</>}
             </div>
@@ -252,7 +255,7 @@ export function DeviceForm({ answer, detail, sees, onBack }: { answer: Templates
         )}
       </fieldset>
       <Refused error={save.error ?? look.error} />
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <Button busy={busy} disabled={lack !== '' || (detail !== null && !touched)} onClick={() => save.mutate()}>{detail ? t('inventory.save') : t(`${K}.addCount`, { count: lines.length })}</Button>
         {lack && lines.length > 0 && <p className="text-sm">{lack}</p>}
       </div>

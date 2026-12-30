@@ -14,7 +14,7 @@ import { SOURCES, type SourceKey } from './model.js';
 import { type Row, Refused } from './readers.js';
 import { parseRows } from './records.js';
 import { scanReports, snapshots } from './schema.js';
-import { readConnector } from './store.js';
+import { currentRecords, readConnector } from './store.js';
 import { type ReadOne, TECHNICAL, TECHNICAL_SOURCES, type TechnicalSource } from './technical.js';
 import { readTechnical } from './technical-sync.js';
 
@@ -85,11 +85,23 @@ async function openTechnical(context: SyncContext, source: TechnicalSource): Pro
 }
 const technicalOf = (source: ConnectorKey) => TECHNICAL_SOURCES.find((name) => name === source);
 
-/** Reads one source and, when asked to, the hardware of the registered computers in it. */
-export async function syncWhole(context: SyncContext, source: SourceKey, requestId: string): Promise<void> {
+/** Reads one source and the hardware of the registered computers in it. `again` insists on the ones that failed lately. */
+export async function syncWhole(context: SyncContext, source: SourceKey, requestId: string, again = false): Promise<void> {
   await syncSource(context, source, requestId);
   const technical = technicalOf(source);
-  if (technical) await readTechnical(context, technical, () => openTechnical(context, technical), requestId);
+  if (technical) await readTechnical(context, technical, () => openTechnical(context, technical), requestId, again);
+}
+
+/** Only the hardware of the registered computers nobody has asked about yet. */
+export async function syncTechnical(context: SyncContext, requestId: string): Promise<void> {
+  const { db, orgId } = context;
+  const lists = await currentRecords(db, orgId);
+  for (const source of TECHNICAL_SOURCES) {
+    const records = lists.find((entry) => entry.source === source)?.records ?? [];
+    // A list read by an earlier version does not say the number of each computer, and without it there is nothing to ask by.
+    if (records.length && records.every((record) => !record.ref)) await syncSource(context, source, requestId);
+    await readTechnical(context, source, () => openTechnical(context, source), requestId);
+  }
 }
 
 /** One computer, to see what the system says and under which names. */
@@ -194,7 +206,7 @@ export async function testConnector(context: SyncContext, source: ConnectorKey):
     if (source === 'ad') throw new ConnectorError('Active Directory is read by the server itself: use Read now.');
     const rows = await rowsOf(source, context, { firstPageOnly: true, note: (key, count) => { result.details[key] = count; } });
     const technical = technicalOf(source);
-    const tried = technical && (await readConnector(context.db, context.orgId, technical)).technical ? await tryTechnical(context, technical, rows) : undefined;
+    const tried = technical ? await tryTechnical(context, technical, rows) : undefined;
     return { ...result, ...(tried ? { technical: tried } : {}), ok: true, count: rows.length, sample: rows.slice(0, 10).map((row) => String(row['Computer Name'] ?? Object.values(row)[0] ?? '')) };
   } catch (error) {
     return { ...result, error: reasonOf(error) };
