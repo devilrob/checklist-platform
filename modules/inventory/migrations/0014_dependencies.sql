@@ -1,0 +1,1 @@
+ALTER TABLE "inventory_devices" ADD COLUMN "depends_on" jsonb;

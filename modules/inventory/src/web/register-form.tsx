@@ -2,12 +2,15 @@ import { api, Button, Card, ChoiceTile, Confirm, Field, Icon, Select, TextArea, 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ClipboardEvent, type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { addressesIn, isColumn, LISTS, type ListName, namesIn, personOf, personText, SHAPES, tagsAfter } from '../known.js';
+import { addressesIn, isColumn, LISTS, type ListName, namesIn, personOf, personText, SHAPES, tagsAfter, unwritten } from '../known.js';
 import { proofOf } from '../papers.js';
-import { CATEGORIES, type DeviceDetail, type DeviceState, freesPerson, type Look, type Person, STATES } from '../register.js';
-import { type Datum, NORM_DATA, type TemplatesAnswer, type TemplateView } from '../templates.js';
+import { CATEGORIES, type DeviceDetail, type Look, type Person } from '../register.js';
+import { hoursOf, isCritical, isTime, type Support, targetOf } from '../recovery.js';
+import { FIRST_STATE } from '../states.js';
+import { type Datum, type TemplatesAnswer, type TemplateView } from '../templates.js';
 import { warrantyEnds } from '../warranty.js';
-import { Refused, Suggest, useData, useLists } from './register-common.js';
+import { DependsField } from './recovery.js';
+import { Refused, Suggest, useData, useLists, useStates } from './register-common.js';
 import { ProofField } from './register-papers.js';
 
 const K = 'inventory.register';
@@ -19,7 +22,8 @@ const FRONT = ['tag', 'person', 'place', 'state'];
 /** Taken from the device above until one of its own is written. */
 type Taken = 'place' | 'state' | 'link';
 type Hand = Record<string, string>;
-interface Line { name: string; hand: Hand }
+/** `depends` is there once somebody has said. */
+interface Line { name: string; hand: Hand; depends?: Support[] | null }
 
 const handOf = ({ device }: DeviceDetail): Hand => ({
   ...device.values, tag: device.tag, serial: device.serial, maker: device.maker, model: device.model, owner: device.owner, category: device.category, person: device.person ? personText(device.person) : '', ip: device.ips.join(', '),
@@ -40,12 +44,13 @@ export function DeviceForm({ answer, detail, sees, onBack }: { answer: Templates
   const queries = useQueryClient();
   const { own, label, day } = useData(answer);
   const lists = useLists();
+  const { rules, options: stateOptions } = useStates();
   const usable = answer.templates.filter((template) => !template.archived || template.id === detail?.device.template);
   const rank = (template: TemplateView) => { const at = USUAL.indexOf(template.name); return at < 0 ? USUAL.length : at; };
   const [ordered] = useState(() => [...usable].sort((a, b) => b.inUse - a.inUse || rank(a) - rank(b) || a.name.localeCompare(b.name)).map((template) => template.id));
   const [chosen, setChosen] = useState(detail?.device.template ?? ordered[0] ?? '');
   const template = usable.find((entry) => entry.id === chosen);
-  const [lines, setLines] = useState<Line[]>(detail ? [{ name: detail.device.name, hand: handOf(detail) }] : []);
+  const [lines, setLines] = useState<Line[]>(detail ? [{ name: detail.device.name, hand: handOf(detail), depends: detail.dependsOn }] : []);
   const [shared, setShared] = useState<Hand>({});
   const [typed, setTyped] = useState('');
   const [more, setMore] = useState(false);
@@ -63,31 +68,43 @@ export function DeviceForm({ answer, detail, sees, onBack }: { answer: Templates
   const carried = (template?.fields ?? []).filter((entry) => sees || !personal(entry.field));
   const once = detail ? [] : carried.filter((entry) => entry.from === 'once').map((entry) => entry.field);
   const each = carried.filter((entry) => !once.includes(entry.field)).map((entry) => entry.field);
-  const asked = new Set((template?.norms ?? []).flatMap((norm) => NORM_DATA[norm] as string[]));
 
   const above = (at: number, field: Taken): string => {
     for (let index = at; index >= 0; index -= 1) { const value = lines[index]!.hand[field]; if (value !== undefined) return value; }
-    return field === 'state' ? 'active' : '';
+    return field === 'state' ? FIRST_STATE : '';
   };
-  const valueOf = (at: number, field: string): string => (once.includes(field) ? shared[field] ?? '' : field === 'place' || field === 'state' || field === 'link' ? above(at, field) : lines[at]!.hand[field] ?? '');
-  const write = (at: number, field: string, value: string) => { setTouched(true); save.reset(); setLines((list) => list.map((line, index) => (index === at ? { ...line, hand: { ...line.hand, [field]: value } } : line))); };
+  const written = (at: number, field: string): string => (once.includes(field) ? shared[field] ?? '' : field === 'place' || field === 'state' || field === 'link' ? above(at, field) : lines[at]!.hand[field] ?? '');
+  /** Until somebody writes how soon it has to be back, what its category usually asks. */
+  const valueOf = (at: number, field: string): string => (!isTime(field) ? written(at, field) : !isCritical(written(at, 'category')) ? '' : (once.includes(field) ? shared : lines[at]!.hand)[field] ?? targetOf(lists.targets, written(at, 'category'), field));
+  /** Times that were only the usual ones of a category do not follow the device to another. */
+  const withoutUsual = (hand: Hand): Hand => Object.fromEntries(Object.entries(hand).filter(([field, value]) => !isTime(field) || value !== targetOf(lists.targets, hand.category ?? '', field)));
+  const write = (at: number, field: string, value: string) => { setTouched(true); save.reset(); setLines((list) => list.map((line, index) => (index === at ? { ...line, hand: { ...(field === 'category' ? withoutUsual(line.hand) : line.hand), [field]: value } } : line))); };
+  const setDepends = (at: number, depends: Support[] | null) => { setTouched(true); save.reset(); setLines((list) => list.map((line, index) => (index === at ? { ...line, depends } : line))); };
   const writeShared = (field: string, value: string) => { setTouched(true); save.reset(); setShared((all) => ({ ...all, [field]: value })); };
   /** The next one inherits what it was showing. */
   const drop = (at: number) => { save.reset(); setLines((list) => list.map((line, index) => (index === at + 1 ? { ...line, hand: { place: above(at + 1, 'place'), state: above(at + 1, 'state'), link: above(at + 1, 'link'), ...line.hand } } : line)).filter((_, index) => index !== at)); };
   const addNames = (text: string) => { save.reset(); setLines((list) => [...list, ...namesIn(text).filter((name) => !list.some((line) => line.name.toLowerCase() === name.toLowerCase())).map((name) => ({ name, hand: {} }))]); setTyped(''); };
   const onPaste = (event: ClipboardEvent) => { const text = event.clipboardData.getData('text'); if (/[\r\n\t]/.test(text.trim())) { event.preventDefault(); addNames(`${typed} ${text}`.trimStart()); } };
 
+  /** The data without which this one is not saved. One registered before a datum was required is not held back by it. */
+  const required = (at: number): string[] => (template ? unwritten(template, Object.fromEntries(template.fields.map(({ field }) => [field, valueOf(at, field).trim()])), { frees: rules.frees(valueOf(at, 'state')), shows: (field) => sees || !personal(field) }) : []);
+  const [already] = useState(() => new Set(detail ? required(0) : []));
+
   /** What still has to be written before saving, in words. */
   const lack = ((): string => {
     if (!lines.length) return t(`${K}.lack.names`);
-    for (const field of once) if ((asked.has(field) || field === 'place') && !(shared[field] ?? '').trim()) return t(`${K}.lack.shared`, { field: label(field) });
+    // What the template requires is the one rule; what only a standard asks for shows later among what the device needs.
+    const always = (field: string) => field === 'place' || field === 'category' || (field !== 'person' && !isTime(field) && template?.fields.some((entry) => entry.field === field && entry.required));
+    for (const field of once) if (always(field) && !(shared[field] ?? '').trim()) return t(`${K}.lack.shared`, { field: label(field) });
     for (const [at, line] of lines.entries()) {
       if (!line.name.trim()) return t(`${K}.lack.name`);
       for (const field of ['place', 'category']) if (!valueOf(at, field).trim()) return t(`${K}.lack.one`, { field: label(field), name: line.name });
+      const wanted = required(at).find((field) => !(already.has(field) && chosen === detail?.device.template));
+      if (wanted) return t(`${K}.lack.one`, { field: label(wanted), name: line.name });
       if (seen(line.name)?.taken) return t(`${K}.lack.taken`, { name: line.name });
       if (addressesIn(valueOf(at, 'ip')).wrong.length) return t(`${K}.lack.address`, { name: line.name });
       const proof = valueOf(at, 'link');
-      if (valueOf(at, 'state') === 'disposal' && (!detail || detail.device.state !== 'disposal' || proof) && !proofOf(proof)) return t(`${K}.lack.disposal`, { name: line.name });
+      if (rules.asksDocument(valueOf(at, 'state')) && (!detail || detail.device.state !== valueOf(at, 'state') || proof) && !proofOf(proof)) return t(`${K}.lack.disposal`, { name: line.name });
       if (valueOf(at, 'boughtOn') > new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)) return t('inventory.errors.bought_in_future');
     }
     return '';
@@ -101,6 +118,7 @@ export function DeviceForm({ answer, detail, sees, onBack }: { answer: Templates
     const values = Object.fromEntries([...each, ...once].filter((field) => !isColumn(field) && (get(field) !== (before?.values[field] ?? ''))).map((field) => [field, get(field)]));
     return {
       name: lines[at]!.name.trim(), template: chosen, tag: get('tag'), serial: get('serial'), maker: get('maker'), model: get('model'), state: get('state'), place: get('place'), owner: get('owner'), category: get('category'),
+      ...(template?.tools.includes('depends') && lines[at]!.depends !== undefined ? { dependsOn: lines[at]!.depends?.map((other) => other.id) ?? null } : {}),
       boughtOn, warrantyYears: years, noticeDays: years && Number(get('notice')) ? Number(get('notice')) : null, ips: addressesIn(get('ip')).ips, note: get('note'), values,
       ...(sees && (each.includes('person') || once.includes('person')) ? { person: personFrom(get('person'), lists.people) } : {}),
     };
@@ -108,7 +126,7 @@ export function DeviceForm({ answer, detail, sees, onBack }: { answer: Templates
   const save = useMutation({
     mutationFn: async (): Promise<string[]> => {
       const all = lines.map((_, at) => deviceOf(at));
-      const proof = (at: number) => (valueOf(at, 'state') === 'disposal' ? proofOf(valueOf(at, 'link')) : null);
+      const proof = (at: number) => (rules.asksDocument(valueOf(at, 'state')) ? proofOf(valueOf(at, 'link')) : null);
       if (!detail) return (await api<{ ids: string[] }>('POST', '/api/inventory/devices', { devices: all.map((device, at) => ({ ...device, ...proof(at) })) })).ids;
       await api('PUT', `/api/inventory/devices/${detail.device.id}`, { version: detail.device.version, device: all[0], ...proof(0) });
       return [detail.device.id];
@@ -120,19 +138,20 @@ export function DeviceForm({ answer, detail, sees, onBack }: { answer: Templates
     },
   });
 
+  const marked = new Set((template?.fields ?? []).filter((entry) => entry.required || isTime(entry.field)).map((entry) => entry.field));
   const control = (field: string, value: string, set: (value: string) => void, options: { placeholder?: string } = {}) => {
     const shape = own.get(field) ?? SHAPES[field as Datum];
     const name = label(field);
-    const need = field === 'place' || field === 'category' || (once.includes(field) && asked.has(field));
-    if (field === 'state') return <Select label={name} value={value} onChange={(event) => set(event.target.value)}>{STATES.map((state) => <option key={state} value={state}>{t(`${K}.states.${state}`)}</option>)}</Select>;
+    const need = field === 'place' || field === 'category' || marked.has(field);
+    if (field === 'state') return <Select label={name} value={value} onChange={(event) => set(event.target.value)}>{stateOptions(detail?.device.state)}</Select>;
     if (field === 'category') return <Select label={name} required value={value} onChange={(event) => set(event.target.value)}><option value="" disabled>{t('inventory.templates.choose')}</option>{CATEGORIES.map((category) => <option key={category} value={category}>{t(`${K}.categories.${category}`)}</option>)}</Select>;
-    if (field === 'warranty') return <Select label={name} value={value} onChange={(event) => set(event.target.value)}><option value="">{t(`${K}.noWarranty`)}</option>{[...new Set([1, 2, 3, 4, 5, Number(value) || 1])].sort((a, b) => a - b).map((years) => <option key={years} value={years}>{t(`${K}.years`, { count: years })}</option>)}</Select>;
-    if (field === 'boughtOn') return <Field label={name} type="date" min="1980-01-01" value={value} onChange={(event) => set(event.target.value)} />;
-    if (field === 'person') return <Suggest label={name} options={lists.people.map(personText)} placeholder={options.placeholder} value={value} onChange={set} />;
-    if (field === 'ip') return <Field label={name} hint={template?.tools.includes('ips') ? t(`${K}.several`) : undefined} autoComplete="off" value={value} onChange={(event) => set(event.target.value)} />;
+    if (field === 'warranty') return <Select label={name} required={need} value={value} onChange={(event) => set(event.target.value)}><option value="">{t(`${K}.noWarranty`)}</option>{[...new Set([1, 2, 3, 4, 5, Number(value) || 1])].sort((a, b) => a - b).map((years) => <option key={years} value={years}>{t(`${K}.years`, { count: years })}</option>)}</Select>;
+    if (field === 'boughtOn') return <Field label={name} type="date" min="1980-01-01" required={need} value={value} onChange={(event) => set(event.target.value)} />;
+    if (field === 'person') return <Suggest label={name} options={lists.people.map(personText)} required={need} placeholder={options.placeholder} value={value} onChange={set} />;
+    if (field === 'ip') return <Field label={name} hint={template?.tools.includes('ips') ? t(`${K}.several`) : undefined} required={need} autoComplete="off" value={value} onChange={(event) => set(event.target.value)} />;
     if ((LISTS as readonly string[]).includes(field)) return <Suggest label={name} options={lists.lists[field as ListName]} required={need} value={value} onChange={set} hint={field === 'place' ? t(`${K}.placeHint`) : undefined} />;
-    if (shape?.type === 'choice') return <Select label={name} value={value} onChange={(event) => set(event.target.value)}><option value="">{t(`${K}.nothing`)}</option>{shape.options.map((option) => <option key={option} value={option}>{own.has(field) ? option : t(`${K}.choices.${field}.${option}`)}</option>)}</Select>;
-    return <Field label={name} type={shape?.type === 'date' ? 'date' : 'text'} inputMode={shape?.type === 'number' ? 'decimal' : undefined} autoComplete="off" maxLength={200} value={value} onChange={(event) => set(event.target.value)} />;
+    if (shape?.type === 'choice') return <Select label={name} required={need} value={value} onChange={(event) => set(event.target.value)}><option value="">{t(`${K}.nothing`)}</option>{shape.options.map((option) => <option key={option} value={option}>{own.has(field) ? option : t(`${K}.choices.${field}.${option}`)}</option>)}</Select>;
+    return <Field label={name} type={shape?.type === 'date' ? 'date' : 'text'} inputMode={shape?.type === 'number' ? 'decimal' : undefined} required={need} autoComplete="off" maxLength={200} value={value} onChange={(event) => set(event.target.value)} />;
   };
   /** The days of notice follow the warranty, and its end is worked out, never typed. */
   const warranty = (get: (field: string) => string, set: (field: string, value: string) => void) => {
@@ -177,10 +196,15 @@ export function DeviceForm({ answer, detail, sees, onBack }: { answer: Templates
         )}
         {lines.map((line, at) => {
           const given = detail ? detail.given : seen(line.name)?.given ?? {};
-          const rest = each.filter((field) => !FRONT.includes(field) && field !== 'notice');
+          // What cannot be left for later is in sight, and so is the category of what has to say how soon it is back.
+          const critical = isCritical(valueOf(at, 'category'));
+          const timed = template?.fields.some((entry) => isTime(entry.field)) ?? false;
+          const front = [...FRONT.filter((field) => each.includes(field)), ...each.filter((field) => !FRONT.includes(field) && field !== 'warranty' && field !== 'boughtOn' && (isTime(field) ? critical : marked.has(field) || (timed && field === 'category')))];
+          const rest = each.filter((field) => !front.includes(field) && field !== 'notice' && !isTime(field));
+          const depends = template?.tools.includes('depends') && (critical || Boolean(line.depends));
           const missing = seen(line.name)?.missing ?? [];
           const set = (field: string) => (value: string) => write(at, field, value);
-          const state = valueOf(at, 'state') as DeviceState;
+          const state = valueOf(at, 'state');
           const extra = (
             <div className="grid gap-4 pt-3 sm:grid-cols-2 lg:grid-cols-3">
               {rest.filter((field) => field !== 'warranty' && field !== 'boughtOn').map((field) => (given[field] && !line.hand[field]
@@ -208,10 +232,11 @@ export function DeviceForm({ answer, detail, sees, onBack }: { answer: Templates
                   </div>
                 )}
               <div className="grid gap-4 sm:grid-cols-2">
-                {FRONT.filter((field) => each.includes(field)).map((field) => <div key={field}>{control(field, valueOf(at, field), set(field), field === 'person' ? { placeholder: given.person?.value } : {})}</div>)}
+                {front.map((field) => <div key={field}>{control(field, valueOf(at, field), set(field), field === 'person' ? { placeholder: given.person?.value } : {})}</div>)}
               </div>
-              {freesPerson(state) && (valueOf(at, 'person') || detail?.partOf || detail?.parts.length) && <p className="text-sm">{t(`${K}.frees`)}</p>}
-              {state === 'disposal' && <ProofField required={detail?.device.state !== 'disposal'} value={valueOf(at, 'link')} onChange={(value) => write(at, 'link', value)} />}
+              {depends && <DependsField self={detail?.device.id} value={line.depends ?? null} onChange={(next) => setDepends(at, next)} own={{ rto: hoursOf(valueOf(at, 'rto')), rpo: hoursOf(valueOf(at, 'rpo')) }} />}
+              {rules.frees(state) && (valueOf(at, 'person') || detail?.partOf || detail?.parts.length) && <p className="text-sm">{t(`${K}.frees`)}</p>}
+              {rules.asksDocument(state) && <ProofField required={detail?.device.state !== state} value={valueOf(at, 'link')} onChange={(value) => write(at, 'link', value)} />}
               {detail ? extra : <details><summary className="cursor-pointer py-2 text-sm font-medium">{t(`${K}.moreData`)}</summary>{extra}</details>}
             </section>
           );
@@ -220,7 +245,7 @@ export function DeviceForm({ answer, detail, sees, onBack }: { answer: Templates
         {lines.length > 0 && once.length > 0 && (
           <Card title={t(lines.length === 1 ? `${K}.sharedOne` : `${K}.shared`)}>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {once.filter((field) => field !== 'warranty').map((field) => <div key={field}>{control(field, shared[field] ?? '', (value) => writeShared(field, value))}</div>)}
+              {once.filter((field) => field !== 'warranty' && (!isTime(field) || isCritical(shared.category))).map((field) => <div key={field}>{control(field, shared[field] ?? '', (value) => writeShared(field, value))}</div>)}
               {once.includes('warranty') && <><div>{control('warranty', shared.warranty ?? '', (value) => writeShared('warranty', value))}</div>{warranty((field) => shared[field] ?? '', writeShared)}</>}
             </div>
           </Card>

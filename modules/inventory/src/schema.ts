@@ -5,7 +5,8 @@ import type { Bucket, Status } from './lifecycle.js';
 import type { NoteStatus, SnapshotInfo, SourceKey, SourceRecord } from './model.js';
 import type { ListName } from './known.js';
 import type { PaperKind } from './papers.js';
-import type { Category, Change, DeviceAction, DeviceInput, DeviceState } from './register.js';
+import type { Category, Change, DeviceAction, DeviceInput } from './register.js';
+import type { DeviceState } from './states.js';
 import type { Technical, TechnicalSource } from './technical.js';
 import type { Definition, FieldInput } from './templates.js';
 
@@ -268,6 +269,8 @@ export const devices = pgTable('inventory_devices', {
   personId: uuid('person_id').references(() => people.id, { onDelete: 'set null' }),
   /** The device it is connected to, as a monitor to its laptop. One at a time. */
   partOf: uuid('part_of').references((): AnyPgColumn => devices.id, { onDelete: 'set null' }),
+  /** The devices it needs to work. Empty: none; null: nobody has said. One deleted since is passed over. */
+  dependsOn: jsonb('depends_on').$type<string[]>(),
   /** The rest of its data, by name of the datum or id of the company's own. */
   values: jsonb('values').$type<Record<string, string>>().notNull().default({}),
   boughtOn: date('bought_on'),

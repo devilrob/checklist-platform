@@ -73,14 +73,22 @@ Logic stops being a system a device is expected in: it is read once more, to bri
 
 ### Rules
 
-- **State.** Active, Spare, On loan, Needs repair, Out for repair, Retired, Donated, Liquidated, Sent for disposal, Historical. The last five are
-  *out of service*: nothing is expected of the device, no warranty notice, and it leaves the default view, but not the database until the time the company chose to keep it is over.
+- **State.** Each company names its own in Settings, States, and starts with Active, Spare, On loan, Needs repair, Out for repair, Retired, Donated, Sent
+  for disposal and Historical (Liquidated was the same as disposal, and a sheet that says it is read so). Each one means *in service*, *kept, with nobody* or *out of service*:
+  nothing is expected of a device out of service, there is no warranty notice, and it leaves the default view, but not the database until the time the company chose to keep it
+  is over. A state that a device is in keeps its meaning and is hidden, not deleted. The first one, of new devices, always stays.
 - **Being registered here is enough.** A device in this register is never missing from Location Logic: it is not a gap, asks for no note and
   never holds back the monthly report, whatever the note policy saved by the company says. What its template ticks (Intune, ManageEngine…)
   still does. Said by the owner on 2026-12-29.
-- **Disposal** is refused by the **server** without a document: a file, or an `http(s)` link with no user or password in it.
+- **A document** is asked for by the **server** on entering a state marked so (Donated and disposal, to begin with): a file, or an `http(s)` link with no user or password in it.
 - Spare and out of service free the person and the connected devices; the screen says so before saving.
 - An out-of-service device that a system still reports is shown as "still in …": it is an account or an agent nobody removed.
+- **Required data.** A template marks which data a new device cannot go without, by hand or from a sheet. What a system gives cannot be marked: a new device is
+  not in it yet. A device registered before is not held back: it shows under "needs something", and once it has the datum nobody takes it away.
+  That mark is the only rule: what just a standard asks for never stops a device from being added, and shows under "needs something" too.
+- **Recovery.** A server of category 1, 2 or 3 says its RTO and RPO, in hours; they start as what the company set for the category, and what it depends on.
+  Its real times are the longest among its own and those of everything it depends on, however far, taking it that all start recovering at once. It says when it does not
+  keep what it promises, whose times nobody wrote (not counted) and what it depends on that is out of service. Each device also lists what stops when it fails.
 - **Place** is required. **Compliance category** is 1, 2, 3 or not applicable, and is the classification used for ISO 27001.
 - **Tag Ref** is the sticker: unique in the organization, never filled in from a serial number.
 - **Warranty** is years from the purchase date (29 February ends on the 28th). Its end is worked out, never typed.
@@ -96,7 +104,7 @@ Every table has `org_id`; every unique index starts with it.
 
 | Table | Holds | Notes |
 |---|---|---|
-| `inventory_devices` | key, name, template, Tag Ref, serial, state, place, person, area in charge, category, purchase date, warranty years and end, days of notice, other values, addresses, note, version, who and when | Unique: key; Tag Ref when there is one. `key` is `normalizeName(name)`, the one findings and notes use already. `version` refuses a save over someone else's change |
+| `inventory_devices` | key, name, template, Tag Ref, serial, state, place, person, area in charge, category, purchase date, warranty years and end, days of notice, other values, addresses, note, the devices it depends on (null: nobody said; empty: none), version, who and when | Unique: key; Tag Ref when there is one. `key` is `normalizeName(name)`, the one findings and notes use already. `version` refuses a save over someone else's change |
 | `inventory_templates` | name, icon, systems, the ones asked for with Linux, ESXi or an appliance, whether either MDR is enough, whether nothing is asked until a system reports the device, data and who gives each, extras, standards, row of the matrix it counts as, counted in the report and the scan coverage, pending change, version | Never deleted while a device uses it: archived. Unique: name, without regard to case |
 | `inventory_fields` | the company's own data: text, number, date or options; personal or not | |
 | `inventory_values` | places, makers, models, areas, suppliers, uses | Unique without regard to case; the first way it was written stays |
@@ -249,16 +257,18 @@ and does not start the notice: for that, the purchase date and the years are wri
 **Not checked against a real server.** The names are the ones of the public documentation, which gives no units: memory is taken as megabytes and disk as gigabytes, as its example suggests.
 *Test connection* asks about one computer and says what was understood; if anything is missing it lists the names of the fields received, never their values. Do that first.
 
+**8. States, required data and recovery.** Built as: `states.ts` and `recovery.ts` (pure), `register-settings-api.ts` (`PUT states`, `PUT recovery`, `inventory.manage`), column
+`depends_on`, `web/states.tsx`, `web/recovery.tsx`, the mark of each datum in the template. The settings `inventory.states` and `inventory.recovery` hold what the company chose; without
+them, the usual states and no times. Saving a device and changing the states wait for each other (`statesLock`), so no device ends in a state that was just deleted.
+
 A later release removes what the switch replaced: the matrix, the Location Logic column and, if no company uses it, its connector.
 
 ### Decisions the owner still has to take
 
 | Question | Until answered |
 |---|---|
-| Do Donated and Liquidated need a document too? | Only disposal does |
 | How long are out-of-service devices kept? | For ever, until an administrator chooses a time in Settings, Compliance |
-| Which of the new kinds count in the monthly report? | None beyond today's |
-| Do categories 1, 2 and 3 ask for different things (for example, backup for 1)? | They are only stored |
+| Which of the new kinds count in the monthly report? | None beyond today's; each template has a box for it |
 
 ### Not checked while writing this
 

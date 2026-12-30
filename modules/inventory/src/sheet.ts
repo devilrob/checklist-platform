@@ -1,6 +1,8 @@
-import { addressesIn, COLUMNS, isPersonal, LISTS, personOf, personText, wrongValues } from './known.js';
+import { addressesIn, COLUMNS, isPersonal, LISTS, mergeValues, personOf, personText, unwritten, wrongValues } from './known.js';
 import { normalizeName } from './normalize.js';
-import { CATEGORIES, changesOf, type DeviceInput, deviceSchema, type DeviceState, freesPerson, type Kept, linkSchema, type Person, STATES } from './register.js';
+import { CATEGORIES, changesOf, type DeviceInput, deviceSchema, type Kept, linkSchema, type Person } from './register.js';
+import { isTime, NO_TARGETS, type Targets, targetOf } from './recovery.js';
+import { FIRST_STATE, States, stateWord } from './states.js';
 import { type Datum, DATA, DATA_NAMES, type Definition, type FieldInput } from './templates.js';
 import { en as registerEn, es as registerEs } from './web/register-texts.js';
 import { en as templatesEn, es as templatesEs } from './web/template-texts.js';
@@ -12,15 +14,15 @@ const WORDS = { en: { ...registerEn, data: templatesEn.data }, es: { ...register
 const LANGUAGES = Object.keys(WORDS) as Language[];
 
 /** The columns that are not one more datum. */
-const OWN = ['name', 'template', 'notice', 'note', 'disposal'] as const;
+const OWN = ['name', 'template', 'notice', 'dependsOn', 'note', 'disposal'] as const;
 const ORDER: string[] = ['name', 'template', 'tag', 'serial', 'maker', 'model', 'place', 'state', 'category', 'owner', 'person', 'boughtOn', 'warranty', 'notice', 'ip'];
-export const columnsFor = (own: FieldInputs): string[] => [...ORDER, ...DATA_NAMES.filter((field) => !ORDER.includes(field)), ...own.keys(), 'note', 'disposal'];
+export const columnsFor = (own: FieldInputs): string[] => [...ORDER, ...DATA_NAMES.filter((field) => !ORDER.includes(field)), ...own.keys(), 'dependsOn', 'note', 'disposal'];
 type FieldInputs = ReadonlyMap<string, FieldInput>;
 
 export function headingOf(column: string, language: Language, own: FieldInputs): string {
   const { fields, data } = WORDS[language];
   if (column === 'warranty') return fields.warrantyYears;
-  if ((OWN as readonly string[]).includes(column)) return { name: fields.name, template: fields.template, notice: fields.noticeDays, note: fields.note, disposal: fields.disposalLink }[column]!;
+  if ((OWN as readonly string[]).includes(column)) return { name: fields.name, template: fields.template, notice: fields.noticeDays, dependsOn: fields.dependsOn, note: fields.note, disposal: fields.disposalLink }[column]!;
   return own.get(column)?.name ?? data[column as Datum];
 }
 
@@ -52,33 +54,38 @@ const plain = (value: string) => value.replace(/^'(?=[=+\-@\t\r])/, '').replace(
 export const rowsFrom = (table: Record<string, string>[], columns: Map<string, string>): SheetRow[] =>
   table.map((row, index) => ({ line: index + 2, cells: Object.fromEntries([...columns].map(([heading, column]) => [column, plain(row[heading] ?? '').trim()]).filter(([, value]) => value)) as Cells })).filter((row) => Object.keys(row.cells).length);
 
+/** On nothing, said; an empty cell says nothing. */
+const NONE = 'none';
 /** The words for a state, a category or a choice, in the language of whoever downloads. */
-function say(column: string, value: string, language: Language): string {
-  const { states, categories, choices } = WORDS[language];
-  if (column === 'state') return states[value as DeviceState] ?? value;
+function say(column: string, value: string, language: Language, states: States): string {
+  const { categories, choices, nothing } = WORDS[language];
+  if (column === 'state') { const state = states.list.find((entry) => entry.id === value); return state ? stateWord(state, language) : value; }
+  if (column === 'dependsOn') return value === NONE ? nothing : value;
   if (column === 'category') return categories[value as '1'] ?? value;
   return (choices as Record<string, Record<string, string>>)[column]?.[value] ?? value;
 }
-const CHOICES: Record<string, readonly string[]> = { state: STATES, category: CATEGORIES, form: Object.keys(registerEn.choices.form), backup: Object.keys(registerEn.choices.backup) };
+const CHOICES: Record<string, readonly string[]> = { category: CATEGORIES, form: Object.keys(registerEn.choices.form), backup: Object.keys(registerEn.choices.backup) };
 /** What other lists say for the same. */
-const SAID: Record<string, string> = { 'in service': 'active', deployed: 'active', 'in stock': 'spare', 'out for repair': 'in_repair', disposed: 'disposal', 'not applicable': 'none', 'n/a': 'none', 'no aplica': 'none' };
-export const acceptedWords = (column: string, language: Language): string[] => (CHOICES[column] ?? []).map((value) => say(column, value, language));
-function understand(column: string, text: string): string | null {
+const SAID: Record<string, string> = { 'in service': 'active', deployed: 'active', 'in stock': 'spare', 'out for repair': 'in_repair', disposed: 'disposal', liquidated: 'disposal', liquidado: 'disposal', 'not applicable': 'none', 'n/a': 'none', 'no aplica': 'none' };
+const valuesOf = (column: string, states: States): readonly string[] => (column === 'state' ? states.list.filter((state) => !state.hidden).map((state) => state.id) : CHOICES[column] ?? []);
+export const acceptedWords = (column: string, language: Language, states: States): string[] => valuesOf(column, states).map((value) => say(column, value, language, states));
+function understand(column: string, text: string, states: States, before?: string): string | null {
   const said = text.toLowerCase();
-  const values = CHOICES[column]!;
+  // The state it is in may be one that is not offered any more.
+  const values = [...valuesOf(column, states), ...(column === 'state' && before ? [before] : [])];
   const other = SAID[said];
-  return values.find((value) => value === said || LANGUAGES.some((language) => say(column, value, language).toLowerCase() === said)) ?? (other && values.includes(other) ? other : null);
+  return values.find((value) => value === said || LANGUAGES.some((language) => say(column, value, language, states).toLowerCase() === said)) ?? (other && values.includes(other) ? other : null);
 }
 
 /** What is written in a device, by column. */
-export const writtenIn = (device: Kept, person: Person | null): Cells => Object.fromEntries(Object.entries({
+export const writtenIn = (device: Kept, person: Person | null, nameOf: (id: string) => string = (id) => id): Cells => Object.fromEntries(Object.entries({
   name: device.name, tag: device.tag, serial: device.serial, maker: device.maker, model: device.model, place: device.place, state: device.state, category: device.category, owner: device.owner, person: person ? personText(person) : '',
-  boughtOn: device.boughtOn ?? '', warranty: String(device.warrantyYears ?? ''), notice: String(device.noticeDays ?? ''), ip: device.ips.join(', '), note: device.note, ...device.values,
+  boughtOn: device.boughtOn ?? '', warranty: String(device.warrantyYears ?? ''), notice: String(device.noticeDays ?? ''), ip: device.ips.join(', '), dependsOn: device.dependsOn ? device.dependsOn.map(nameOf).filter(Boolean).join('; ') || NONE : '', note: device.note, ...device.values,
 }).filter(([, value]) => value !== ''));
 
-export function exportRow(device: Kept, template: string, person: Person | null, columns: string[], language: Language): string[] {
-  const cells = { ...writtenIn(device, person), template };
-  return columns.map((column) => (column in cells ? say(column, cells[column as 'template'], language) : ''));
+export function exportRow(device: Kept, template: string, person: Person | null, columns: string[], language: Language, states = new States(), nameOf?: (id: string) => string): string[] {
+  const cells = { ...writtenIn(device, person, nameOf), template };
+  return columns.map((column) => (column in cells ? say(column, cells[column as 'template'], language, states) : ''));
 }
 
 export type Wrong = 'missing' | 'unknown' | 'invalid' | 'future' | 'taken' | 'repeated' | 'ambiguous';
@@ -100,6 +107,10 @@ export interface Known {
   tags: Map<string, string>;
   people: Person[];
   own: FieldInputs;
+  states?: States;
+  targets?: Targets;
+  /** Whoever brings the sheet may not see the people. */
+  blind?: true;
   today: string;
 }
 export interface Ready { input: DeviceInput; disposalLink?: string }
@@ -107,6 +118,7 @@ export interface Ready { input: DeviceInput; disposalLink?: string }
 /** What one row says of a device, and what is wrong with it. An empty cell says nothing: it never erases what there was. */
 export function judgeRow(row: SheetRow, known: Known): { judged: Judged; ready: Ready | null; id: string | null } {
   const { cells } = row;
+  const { states = new States(), targets = NO_TARGETS } = known;
   const problems: Problem[] = [];
   const wrong = (column: string, what: Wrong) => { if (!problems.some((entry) => entry.column === column)) problems.push({ column, wrong: what }); };
   const name = cells.name ?? '';
@@ -119,12 +131,12 @@ export function judgeRow(row: SheetRow, known: Known): { judged: Judged; ready: 
   const template = said ? known.templates.find((entry) => entry.name.toLowerCase() === said && (!entry.archived || entry.id === before?.template)) : known.templates.find((entry) => entry.id === before?.template);
   if (!template) wrong('template', said ? 'unknown' : 'missing');
   const pick = (column: 'state' | 'category') => {
-    if (!cells[column]) return before?.[column] ?? (column === 'state' ? 'active' : '');
-    const value = understand(column, cells[column]);
+    if (!cells[column]) return before?.[column] ?? (column === 'state' ? FIRST_STATE : '');
+    const value = understand(column, cells[column], states, before?.[column]);
     if (!value) wrong(column, 'unknown');
     return value ?? '';
   };
-  const state = pick('state') as DeviceState;
+  const state = pick('state');
   const category = pick('category');
   if (!category) wrong('category', 'missing');
   // Written with another case it is the same place, maker or area as before.
@@ -149,7 +161,7 @@ export function judgeRow(row: SheetRow, known: Known): { judged: Judged; ready: 
   for (const [column, cell] of Object.entries(cells)) {
     if ((COLUMNS as readonly string[]).includes(column) || (OWN as readonly string[]).includes(column)) continue;
     const old = before?.values[column] ?? '';
-    const value = column in CHOICES ? understand(column, cell) ?? cell : cell;
+    const value = column in CHOICES ? understand(column, cell, states) ?? cell : cell;
     if (value !== old && value.toLowerCase() !== ((LISTS as readonly string[]).includes(column) ? old.toLowerCase() : null)) values[column] = value;
   }
   // The system gives it, or the template does not carry it: a sheet with a column for every kind has many of these, and they are wrong only when written.
@@ -157,7 +169,7 @@ export function judgeRow(row: SheetRow, known: Known): { judged: Judged; ready: 
 
   let person: DeviceInput['person'];
   let who = before?.person ?? null;
-  if (cells.person && !freesPerson(state)) {
+  if (cells.person && !states.frees(state)) {
     const typed = personOf(cells.person);
     const old = known.people.find((entry) => entry.id === who);
     const isOld = old && (typed.email ? old.email.toLowerCase() === typed.email : old.name.toLowerCase() === typed.name.toLowerCase());
@@ -168,24 +180,44 @@ export function judgeRow(row: SheetRow, known: Known): { judged: Judged; ready: 
       who = same[0]?.id ?? cells.person;
     }
   }
-  const disposing = state === 'disposal' && before?.state !== 'disposal';
+  const disposing = states.asksDocument(state) && before?.state !== state;
   const link = cells.disposal ?? '';
   if (disposing && !linkSchema.safeParse(link).success) wrong('disposal', link ? 'invalid' : 'missing');
+
+  let dependsOn = before?.dependsOn ?? null;
+  if (cells.dependsOn) {
+    const names = LANGUAGES.some((language) => WORDS[language].nothing === cells.dependsOn!.toLowerCase()) || cells.dependsOn.toLowerCase() === NONE ? [] : cells.dependsOn.split(/[;\r\n]+/).map(normalizeName).filter(Boolean);
+    const ids = names.map((other) => known.devices.get(other)?.id);
+    if (names.includes(key)) wrong('dependsOn', 'invalid');
+    else if (ids.includes(undefined)) wrong('dependsOn', 'unknown');
+    else dependsOn = [...new Set(ids as string[])].sort();
+  }
 
   const years = whole('warranty', before?.warrantyYears);
   const days = whole('notice', before?.noticeDays);
   const parsed = deviceSchema.safeParse({
     name: before && normalizeName(before.name) === key ? before.name : name, template: template?.id ?? '', tag, serial: text('serial'), maker: text('maker'), model: text('model'), state, place, owner: text('owner'), category,
-    boughtOn, warrantyYears: years, noticeDays: days, ips: addresses.ips.length ? addresses.ips : before?.ips ?? [], note: text('note'), values, ...(person !== undefined ? { person } : {}),
+    boughtOn, warrantyYears: years, noticeDays: days, ips: addresses.ips.length ? addresses.ips : before?.ips ?? [], note: text('note'), dependsOn, values, ...(person !== undefined ? { person } : {}),
   });
   const COLUMN_OF: Record<string, string> = { warrantyYears: 'warranty', noticeDays: 'notice', ips: 'ip' };
   if (!parsed.success && !problems.length) for (const issue of parsed.error.issues) { const [top, inner] = issue.path.map(String); wrong(top === 'values' && inner ? inner : COLUMN_OF[top!] ?? top!, 'invalid'); }
+
+  if (parsed.success && template && !problems.length) {
+    const shows = (field: string) => !known.blind || !isPersonal(field, known.own);
+    const lacks = (kept: Kept) => unwritten(template, { ...writtenIn(kept, null), person: kept.person ?? '' }, { frees: states.frees(kept.state), shows });
+    const already = new Set(before?.template === template.id ? lacks(before) : []);
+    for (const field of lacks({ ...parsed.data, person: who, partOf: null, dependsOn, values: mergeValues(before?.values ?? {}, values) })) {
+      const usual = isTime(field) ? targetOf(targets, category, field) : '';
+      if (already.has(field)) continue;
+      if (usual) { values[field] = usual; parsed.data.values[field] = usual; } else wrong(field, 'missing');
+    }
+  }
 
   const judged: Judged = { ...row, name, action: 'fix', problems, changes: [] };
   if (problems.length || !parsed.success) return { judged, ready: null, id: found?.id ?? null };
   const ready: Ready = { input: parsed.data, ...(disposing ? { disposalLink: link } : {}) };
   if (!before) return { judged: { ...judged, action: 'create' }, ready, id: null };
-  const changes = changesOf(before, { ...parsed.data, person: freesPerson(state) ? null : who, partOf: before.partOf, values: { ...before.values, ...values } }).map((change) => change.field.replace('values.', ''));
+  const changes = changesOf(before, { ...parsed.data, person: states.frees(state) ? null : who, partOf: before.partOf, dependsOn, values: { ...before.values, ...values } }).map((change) => change.field.replace('values.', ''));
   return { judged: { ...judged, action: changes.length ? 'update' : 'same', changes: changes.map((column) => COLUMN_OF[column] ?? column) }, ready, id: found!.id };
 }
 

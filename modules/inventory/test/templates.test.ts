@@ -38,7 +38,7 @@ describe('the templates a company starts with', () => {
             const name = `${prefix}-${at}-${row}-${set}`;
             inputs.get('locationLogic')!.push(record(name, { type, os }));
             for (const source of known) inputs.set(source, [...(inputs.get(source) ?? []), record(name, { os })]);
-            register.push({ id: name, key: name, name, state: 'active', model: '', serial: '', ips: [], rules: { kind, inReport: true, ...rulesFrom(expectations, kind, type) } });
+            register.push({ id: name, key: name, name, out: false, model: '', serial: '', ips: [], rules: { kind, inReport: true, ...rulesFrom(expectations, kind, type) } });
           }
         })));
         const list: SourceInput[] = [...inputs].map(([source, records]) => ({ source, records }));
@@ -85,6 +85,21 @@ describe('the templates a company starts with', () => {
   });
 });
 
+it('a template cannot require what a system gives, nor lose what it requires when it is read again', () => {
+  const server = factoryTemplates(DEFAULT_EXPECTATIONS).find((template) => template.name === 'Server')!;
+  const requiring = (from: 'each' | 'ad') => ({ ...server, fields: server.fields.map((entry) => (entry.field === 'os' ? { field: 'os', from, required: true } : entry)) });
+  expect(problemOf(requiring('ad'), new Set())).toEqual({ error: 'template_required_given', fields: ['os'] });
+  expect(problemOf(requiring('each'), new Set())).toBeNull();
+  expect(definitionSchema.parse(requiring('each')).fields.find((entry) => entry.field === 'os')).toEqual({ field: 'os', from: 'each', required: true });
+});
+
+it('only the servers say how soon they are back and what they depend on', () => {
+  const list = factoryTemplates(DEFAULT_EXPECTATIONS);
+  const with_ = (test: (template: (typeof list)[number]) => boolean) => list.filter(test).map((template) => template.name);
+  expect(with_((template) => template.tools.includes('depends'))).toEqual(['Server', 'VM Server']);
+  expect(with_((template) => template.fields.some((entry) => entry.field === 'rto'))).toEqual(['Server', 'VM Server']);
+});
+
 describe('what a template asks for', () => {
   const rules = (more: Partial<Rules>): Rules => ({ kind: 'peripheral', systems: [], otherSystems: null, mdrEither: false, whenKnown: false, inReport: true, ...more });
   const missing = (one: Rules, present: System[], os = '', intune = true) => judge(one, { os, name: 'X-1' }, (system) => present.includes(system), intune).missing;
@@ -110,7 +125,7 @@ describe('what a template asks for', () => {
   });
 
   it('counts in the report unless it says no, and is listed either way', () => {
-    const device = (name: string, inReport: boolean): Registered => ({ id: name, key: name, name, state: 'active', model: '', serial: '', ips: [], rules: rules({ inReport }) });
+    const device = (name: string, inReport: boolean): Registered => ({ id: name, key: name, name, out: false, model: '', serial: '', ips: [], rules: rules({ inReport }) });
     expect(consolidate([], DEFAULT_SETTINGS, NOW, [device('TV-1', false), device('TV-2', true)]).map((asset) => [asset.name, asset.counted])).toEqual([['TV-1', false], ['TV-2', true]]);
   });
 });

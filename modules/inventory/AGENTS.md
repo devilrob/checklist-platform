@@ -16,6 +16,8 @@ API (and Greenbone reports over GMP, see `connectors/greenbone.ts`: only `authen
   device is listed whoever reports it, one out of service is not, and what only the systems know is `unregistered`.
 - Every write of a device goes through `RegisterWriter` (`register-writer.ts`): the form, a change of many, an import. A new way in extends it and never inserts by itself.
 - What a sheet means is decided in `sheet.ts` alone. An empty cell never erases, and a sheet exported here has to come back with nothing to change: a new datum needs its case in `test/sheet.test.ts`.
+- States (`states.ts`): never compare with the name of one. Ask `States` what it means (`isOut`, `frees`, `asksDocument`, `offers`); the only id the code may name is `FIRST_STATE`.
+- What a device cannot go without is `unwritten` in `known.ts`, for the form, the sheet and the server alike. Times and dependencies are worked out only in `recovery.ts`, never stored.
 - Papers of a device (`papers.ts`, `papers-api.ts`): the address of a credential goes only to `inventory.credentials.read`, and neither the history, the audit nor an
   error carries it. Files are always sent as attachments, through their device. `part_of` is written only through `save()`, which frees what a put away device had.
 - Data of a device: columns for the usual (`COLUMNS` in `known.ts`), the rest in `values` by name of the datum or id of the company's own. People go by id: never
@@ -24,7 +26,7 @@ API (and Greenbone reports over GMP, see `connectors/greenbone.ts`: only `authen
   template (`judge`), one only the systems know by the matrix. `asset.counted` false: leave it out of reports, notes and coverage rows, never out of the list or of
   the matching of scans. Location Logic is not a system of a template. A change of one with SOX, before or after, waits in `pending` for someone else (`needsApproval`).
   A new icon goes in `packages/ui/src/icons.tsx`, in `ICONS` with the words that suggest it, and in both languages of `web/template-texts.ts`.
-- Every write to a device goes through `locked` and `save` (version, disposal document, history, audit) in one transaction. `inventory_device_events` is
+- Every write to a device goes through `locked` and `save` (version, document of the state, history, audit) in one transaction. `inventory_device_events` is
   only inserted, except for the personal data that erasing a person empties. A device is deleted only by undoing its import and by the retention (`dropOldDevices`).
 - A new place where a person or personal data is kept has to be emptied by `erase` in `compliance-api.ts`, and its test looks for the name in every table.
 - Technical data (`technical.ts`, `technical-sync.ts`): a system is asked about one computer at a time, so never in a request or for the whole list. From an answer take only the

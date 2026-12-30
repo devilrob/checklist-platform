@@ -95,14 +95,14 @@ describe('which computers are asked about', () => {
   const now = new Date('2026-12-29T06:00:00Z');
   const ago = (days: number) => new Date(now.getTime() - days * 86_400_000);
   const template = { systems: ['manageEngine' as const], fields: [{ field: 'ram', from: 'manageEngine' as const }] };
-  const candidate = (id: string, more: Partial<Candidate> = {}): Candidate => ({ id, key: id, state: 'active', template, fact: null, ...more });
+  const candidate = (id: string, more: Partial<Candidate> = {}): Candidate => ({ id, key: id, out: false, template, fact: null, ...more });
   const refs = new Map(['new', 'fresh', 'old', 'older', 'failed', 'again', 'out', 'typed'].map((name) => [name, `r-${name}`]));
 
   it('takes the new ones and the old ones, the longest waiting first', () => {
     const fact = (name: string, read: number | null, tried: number) => ({ ref: `r-${name}`, readAt: read === null ? null : ago(read), triedAt: ago(tried) });
     const list = [
       candidate('old', { fact: fact('old', 31, 31) }), candidate('fresh', { fact: fact('fresh', 5, 5) }), candidate('older', { fact: fact('older', 60, 40) }), candidate('failed', { fact: fact('failed', null, 0.2) }),
-      candidate('new'), candidate('again', { fact: { ...fact('again', 1, 1), ref: 'another' } }), candidate('out', { state: 'retired' }), candidate('unknown'),
+      candidate('new'), candidate('again', { fact: { ...fact('again', 1, 1), ref: 'another' } }), candidate('out', { out: true }), candidate('unknown'),
       candidate('typed', { template: { systems: ['manageEngine'], fields: [{ field: 'ram', from: 'each' }] } }),
     ];
     expect(dueOf(list, refs, 'manageEngine', now).map((entry) => entry.id)).toEqual(['new', 'again', 'older', 'old']);

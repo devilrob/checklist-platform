@@ -1,5 +1,4 @@
 import { type Json, object, pick } from './connectors/http.js';
-import { type DeviceState, isOut } from './register.js';
 import { type Definition, giversOf } from './templates.js';
 
 /** What a computer is made of, as ManageEngine and Intune tell it one computer at a time. Pure. */
@@ -68,12 +67,12 @@ export const fromManagedDevice = (device: Json): Answer => ({
 export const expects = (template: Pick<Definition, 'fields' | 'systems'>, source: TechnicalSource): boolean =>
   template.systems.includes(source) && template.fields.some(({ field, from }) => from !== 'each' && from !== 'once' && (TECHNICAL[source] as readonly string[]).includes(field) && giversOf(field).includes(source));
 
-export interface Candidate { id: string; key: string; state: DeviceState; template: Pick<Definition, 'fields' | 'systems'>; fact: { ref: string; readAt: Date | null; triedAt: Date } | null }
+export interface Candidate { id: string; key: string; out: boolean; template: Pick<Definition, 'fields' | 'systems'>; fact: { ref: string; readAt: Date | null; triedAt: Date } | null }
 /** The computers to ask about now, the ones that have waited longest first. */
 export function dueOf(candidates: Candidate[], refs: ReadonlyMap<string, string>, source: TechnicalSource, now: Date): { id: string; ref: string }[] {
-  return candidates.flatMap(({ id, key, state, template, fact }) => {
+  return candidates.flatMap(({ id, key, out, template, fact }) => {
     const ref = refs.get(key);
-    if (!ref || isOut(state) || !expects(template, source)) return [];
+    if (!ref || out || !expects(template, source)) return [];
     // Enrolled again under another number: what was known is of the old one.
     if (!fact || fact.ref !== ref) return [{ id, ref, waited: Infinity }];
     const [sinceRead, sinceTried] = [fact.readAt ? now.getTime() - fact.readAt.getTime() : Infinity, now.getTime() - fact.triedAt.getTime()];

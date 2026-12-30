@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { addressesIn, givenBy, LISTS, mergeValues, namesIn, personOf, personText, SHAPES, tagsAfter, wrongValues } from '../src/known.js';
 import type { SourceRecord } from '../src/model.js';
-import { changesOf, type Kept, STATES, undoing } from '../src/register.js';
+import { changesOf, type Kept, undoing } from '../src/register.js';
+import { BUILT_IN } from '../src/states.js';
 import { DATA, type FieldInput } from '../src/templates.js';
 import { en, es } from '../src/web/register-texts.js';
 
@@ -61,7 +62,7 @@ describe('taking a change back', () => {
 
 it('every state, list and choice has its words in both languages', () => {
   for (const words of [en, es]) {
-    expect(Object.keys(words.states).sort()).toEqual([...STATES].sort());
+    expect(Object.keys(words.states).sort()).toEqual([...BUILT_IN].sort());
     for (const [field, shape] of Object.entries(SHAPES)) if (shape.type === 'choice') expect(Object.keys(words.choices[field as 'form'])).toEqual(shape.options);
   }
   expect(LISTS.filter((list) => !(list in DATA))).toEqual([]);

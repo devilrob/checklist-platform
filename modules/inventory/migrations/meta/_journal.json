@@ -99,6 +99,13 @@
       "when": 1798595505507,
       "tag": "0013_device_facts",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798638368398,
+      "tag": "0014_dependencies",
+      "breakpoints": true
     }
   ]
 }

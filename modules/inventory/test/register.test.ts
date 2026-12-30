@@ -8,7 +8,7 @@ import { todayIn, warrantyEnds, warrantyState } from '../src/warranty.js';
 
 const NOW = Date.parse('2026-12-15T12:00:00Z');
 const record = (name: string, more: Partial<SourceRecord> = {}): SourceRecord => ({ name, display: name, fqdn: '', os: '', osVersion: '', ips: [], lastSeen: '', user: '', type: '', model: '', manufacturer: '', serial: '', assetTag: '', ...more });
-const device = (name: string, kind: TemplateKind, more: Partial<Registered> = {}): Registered => ({ id: `id-${name}`, key: name, name, rules: { kind, inReport: true, ...rulesFrom(DEFAULT_EXPECTATIONS, kind) }, state: 'active', model: '', serial: '', ips: [], ...more });
+const device = (name: string, kind: TemplateKind, more: Partial<Registered> = {}): Registered => ({ id: `id-${name}`, key: name, name, rules: { kind, inReport: true, ...rulesFrom(DEFAULT_EXPECTATIONS, kind) }, out: false, model: '', serial: '', ips: [], ...more });
 const run = (inputs: { source: SourceKey; records: SourceRecord[] }[], register: Registered[]) => consolidate(inputs, DEFAULT_SETTINGS, NOW, register);
 
 describe('the warranty', () => {
@@ -89,7 +89,7 @@ describe('the list made from the register', () => {
   });
 
   it('leaves out a device out of service, also while a system still reports it', () => {
-    expect(run([{ source: 'ad', records: [record('LPT-1', windows)] }], [device('LPT-1', 'laptop', { state: 'retired' })])).toEqual([]);
+    expect(run([{ source: 'ad', records: [record('LPT-1', windows)] }], [device('LPT-1', 'laptop', { out: true })])).toEqual([]);
     expect(run([], [device('LPT-1', 'laptop', { state: 'in_repair' })])).toHaveLength(1);
   });
 

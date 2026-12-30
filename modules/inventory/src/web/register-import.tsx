@@ -6,7 +6,7 @@ import { type Datum, type TemplatesAnswer } from '../templates.js';
 import { type ListName, LISTS, SHAPES } from '../known.js';
 import { acceptedWords, headingOf, type Imported, inRequests, type Judged, type Language, type Preview, repeated } from '../sheet.js';
 import { Check } from './common.js';
-import { Refused, Suggest, type Undoable, Undo, useData, useLists } from './register-common.js';
+import { Refused, Suggest, type Undoable, Undo, useData, useLists, useStates } from './register-common.js';
 
 const K = 'inventory.register';
 /** These are of one device only, so each is corrected by itself; the rest once for all that say the same. */
@@ -38,6 +38,7 @@ export function RegisterImport({ answer, permissions, onBack }: { answer: Templa
   const queries = useQueryClient();
   const lists = useLists();
   const { own } = useData(answer);
+  const { rules } = useStates();
   const [rows, setRows] = useState<Judged[] | null>(null);
   const [ignored, setIgnored] = useState<string[]>([]);
   const [edits, setEdits] = useState<Record<string, string>>({});
@@ -102,7 +103,7 @@ export function RegisterImport({ answer, permissions, onBack }: { answer: Templa
     const value = edits[key] ?? (column === 'template' || column === 'state' || column === 'category' ? '' : fix.said);
     const set = (next: string) => setEdits((current) => ({ ...current, [key]: next }));
     const shape = own.get(column) ?? SHAPES[column as Datum];
-    const options = column === 'template' ? answer.templates.filter((entry) => !entry.archived).map((entry) => entry.name) : own.get(column)?.options.length ? own.get(column)!.options : acceptedWords(column, language);
+    const options = column === 'template' ? answer.templates.filter((entry) => !entry.archived).map((entry) => entry.name) : own.get(column)?.options.length ? own.get(column)!.options : acceptedWords(column, language, rules);
     if (options.length) return <Select label={name} value={options.includes(value) ? value : ''} onChange={(event) => set(event.target.value)}><option value="">{t(`${K}.import.choose`)}</option>{options.map((option) => <option key={option}>{option}</option>)}</Select>;
     if ((LISTS as readonly string[]).includes(column)) return <Suggest label={name} options={lists.lists[column as ListName]} value={value} onChange={set} />;
     return <Field label={name} type={column === 'boughtOn' || shape?.type === 'date' ? 'date' : 'text'} value={value} onChange={(event) => set(event.target.value)} />;

@@ -2,31 +2,32 @@ import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, N
 import { audit, writeSetting } from '@platform/core';
 import { type CurrentSession, DB, Permission, RequestId, RequiresModule, Session, Validate } from '@platform/core/nest';
 import type { Db } from '@platform/db';
-import { and, asc, desc, eq, inArray, type SQL, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, type SQL, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { LISTS } from './known.js';
 import { manifest } from './manifest.js';
 import { PAGE_SIZE } from './model.js';
 import { normalizeName } from './normalize.js';
-import { type Change, type DeviceDetail, type DevicePage, deviceSchema, type DeviceState, type Done, freesPerson, isOut, type Lists, type Look, type Near, ORIGIN_KEY, type Origin, ORIGINS, STATES, undoing } from './register.js';
+import { type Change, type DeviceDetail, type DevicePage, deviceSchema, type Done, type Lists, type Look, type Near, ORIGIN_KEY, type Origin, ORIGINS, undoing } from './register.js';
+import { affectedBy, recoveryOf } from './recovery.js';
 import { carryNotes } from './register-store.js';
 import { deviceEvents, deviceFiles, devicePapers, devices, listValues, people, templates } from './schema.js';
-import { readOrigin, zoneOf } from './store.js';
+import { readOrigin, readStates, readTargets, zoneOf } from './store.js';
 import { definitionOf } from './templates-api.js';
 import { todayIn } from './warranty.js';
 import { filterSchema, passes, VIEWS } from './device-list.js';
-import { inputOf, mayShow, orTaken, proof, proofOf, RegisterWriter, viewOf } from './register-writer.js';
+import { graphOf, inputOf, mayShow, orTaken, proof, proofOf, RegisterWriter, viewOf } from './register-writer.js';
 
 const MAX_AT_ONCE = 500;
 const version = z.number().int().min(1);
 const createSchema = z.object({
-  /** Each with its own disposal document, or the one of all of them. */
+  /** Each with the document of its state, or the one of all of them. */
   devices: z.array(deviceSchema.extend(proof)).min(1).max(MAX_AT_ONCE), ...proof,
 });
 const editSchema = z.object({ version, device: deviceSchema, ...proof });
 const changeSchema = z.object({
   devices: z.array(z.object({ id: z.uuid(), version })).min(1).max(MAX_AT_ONCE),
-  state: z.enum(STATES).optional(),
+  state: deviceSchema.shape.state.unwrap().optional(),
   place: deviceSchema.shape.place.optional(),
   ...proof,
 }).refine((value) => value.state || value.place, 'nothing_to_change');
@@ -77,8 +78,8 @@ export class DevicesController extends RegisterWriter {
     // Each view says how many it holds, whatever the other filters leave.
     const counts = Object.fromEntries(VIEWS.map((view) => [view, all.filter(({ facts }) => passes(facts, { ...filter, view }, today)).length])) as DevicePage['views'];
     return {
-      items: found.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(({ row, facts }) => ({ ...viewOf(row, today, seenBy, eyes), missing: facts.missing, lacking: facts.lacking })), total: found.length, registered: all.length, page, pageSize: PAGE_SIZE,
-      byState: Object.fromEntries(STATES.map((name) => [name, all.filter(({ row }) => row.state === name).length])) as Record<DeviceState, number>, views: counts,
+      items: found.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(({ row, facts }) => ({ ...viewOf(row, today, seenBy, eyes), missing: facts.missing, lacking: facts.lacking, recovery: facts.recovery })), total: found.length, registered: all.length, page, pageSize: PAGE_SIZE,
+      byState: Object.fromEntries(eyes.states.list.map(({ id }) => [id, all.filter(({ row }) => row.state === id).length])), views: counts,
     };
   }
 
@@ -88,25 +89,29 @@ export class DevicesController extends RegisterWriter {
     const orgId = session.orgId;
     const [row] = await this.db.select().from(devices).where(and(eq(devices.id, id), eq(devices.orgId, orgId)));
     if (!row) throw new NotFoundException({ error: 'not_found' });
-    const [{ today, seenBy, known, intuneLoaded }, eyes, [template], papers, parts, events] = await Promise.all([
+    const [{ today, seenBy, known, intuneLoaded }, eyes, [template], papers, parts, events, whole] = await Promise.all([
       this.context(orgId), this.eyes(this.db, session), this.db.select().from(templates).where(and(eq(templates.id, row.templateId), eq(templates.orgId, orgId))),
       this.db.select({ id: devicePapers.id, kind: devicePapers.kind, name: devicePapers.name, url: devicePapers.url, size: deviceFiles.size, by: devicePapers.createdBy, at: devicePapers.createdAt }).from(devicePapers).leftJoin(deviceFiles, eq(deviceFiles.id, devicePapers.fileId))
         .where(and(eq(devicePapers.deviceId, id), eq(devicePapers.orgId, orgId))).orderBy(desc(devicePapers.createdAt)),
       this.near(orgId, eq(devices.partOf, id)),
       this.db.select().from(deviceEvents).where(and(eq(deviceEvents.deviceId, id), eq(deviceEvents.orgId, orgId))).orderBy(desc(deviceEvents.at)),
+      this.db.select({ id: devices.id, name: devices.name, templateId: devices.templateId, state: devices.state, values: devices.values, dependsOn: devices.dependsOn }).from(devices).where(eq(devices.orgId, orgId)),
     ]);
+    const graph = graphOf(whole, eyes.states);
+    const plain = ({ id: other, name, template: kind }: Near): Near => ({ id: other, name, template: kind });
     const opens = session.permissions.includes('inventory.credentials.read');
     const shown = (change: Change): Change => ((change.field === 'credential' ? opens : mayShow(eyes, change.field.replace('values.', ''))) ? change : { ...change, from: null, to: null, hidden: true });
     const history = events.map((event) => ({ at: event.at.toISOString(), by: event.actor, action: event.action, changes: event.changes.map(shown), requestId: event.requestId }));
     const named = new Set(history.flatMap((event) => event.changes.filter((change) => change.field === 'person').flatMap((change) => [change.from, change.to])));
-    const linked = history.flatMap((event) => event.changes.filter((change) => change.field === 'partOf').flatMap((change) => [change.from, change.to])).concat(row.partOf).filter((value): value is string => typeof value === 'string');
+    const linked = history.flatMap((event) => event.changes.filter((change) => change.field === 'partOf' || change.field === 'dependsOn').flatMap((change) => [change.from, change.to].flat())).concat(row.partOf).filter((value): value is string => typeof value === 'string');
     const near = linked.length ? await this.near(orgId, inArray(devices.id, [...new Set(linked)])) : [];
     const told = this.known(definitionOf(template!), row.key, known.get(row.key) ?? {}, intuneLoaded, eyes);
     return {
-      device: viewOf(row, today, seenBy, eyes), given: told.given, missing: isOut(row.state) ? [] : told.missing, people: [...eyes.people.values()].filter((person) => named.has(person.id)),
+      device: viewOf(row, today, seenBy, eyes), given: told.given, missing: eyes.states.isOut(row.state) ? [] : told.missing, people: [...eyes.people.values()].filter((person) => named.has(person.id)),
       papers: papers.filter((paper) => opens || paper.kind !== 'credential').map((paper) => ({ ...paper, at: paper.at.toISOString() })), hiddenCredentials: opens ? 0 : papers.filter((paper) => paper.kind === 'credential').length,
       partOf: near.find((other) => other.id === row.partOf) ?? null, parts, near,
-      history,
+      dependsOn: row.dependsOn && row.dependsOn.flatMap((other) => { const node = graph.get(other); return node ? [{ ...plain(node), rto: recoveryOf(other, graph).rto, rpo: recoveryOf(other, graph).rpo }] : []; }),
+      affected: affectedBy(id, graph).map(plain), recovery: recoveryOf(id, graph), history,
     };
   }
 
@@ -125,7 +130,8 @@ export class DevicesController extends RegisterWriter {
       const rows = await tx.select({ device: devices, kind: templates.kind }).from(devices).innerJoin(templates, eq(templates.id, devices.templateId)).where(and(eq(devices.orgId, orgId), inArray(devices.id, [id, input.other]))).orderBy(asc(devices.id)).for('update', { of: devices });
       const [here, other] = [rows.find((row) => row.device.id === id), rows.find((row) => row.device.id === input.other)];
       if (!here || !other) throw new NotFoundException({ error: 'not_found' });
-      const idle = rows.filter((row) => freesPerson(row.device.state)).map((row) => row.device.name);
+      const states = await readStates(tx, orgId);
+      const idle = rows.filter((row) => states.frees(row.device.state)).map((row) => row.device.name);
       if (idle.length) throw new BadRequestException({ error: 'link_not_in_use', devices: idle });
       const [part, whole] = here.kind === 'peripheral' && other.kind !== 'peripheral' ? [here.device, other.device] : [other.device, here.device];
       for (let up = whole.partOf, seen = 0; up && seen < 20; seen += 1) {
@@ -174,10 +180,11 @@ export class DevicesController extends RegisterWriter {
   async change(@Body(new Validate(changeSchema)) input: z.infer<typeof changeSchema>, @Session() session: CurrentSession, @RequestId() requestId: string): Promise<Done> {
     return this.db.transaction(async (tx) => {
       const rows = await this.locked(tx, session.orgId, input.devices);
+      const states = await readStates(tx, session.orgId);
       const place = input.place ? await this.spelled(tx, session.orgId, 'place', input.place) : null;
       return this.save(tx, session, rows.map((row) => {
         const state = input.state ?? row.state;
-        return { row, next: { ...inputOf(row), state, place: place ?? row.place, person: freesPerson(state) ? null : row.personId } };
+        return { row, next: { ...inputOf(row), state, place: place ?? row.place, person: states.frees(state) ? null : row.personId } };
       }), proofOf(input), requestId);
     });
   }
@@ -200,11 +207,12 @@ export class DevicesController extends RegisterWriter {
       const back = new Map(changed.map((row) => [row.id, undoing(inputOf(row), done.get(row.id)!.changes)]));
       const wholes = [...back.values()].flatMap((next) => (next.partOf ? [next.partOf] : []));
       const usable = new Map((wholes.length ? await tx.select({ id: devices.id, state: devices.state }).from(devices).where(and(eq(devices.orgId, orgId), inArray(devices.id, wholes))) : []).map((row) => [row.id, back.get(row.id)?.state ?? row.state]));
+      const states = await readStates(tx, orgId);
       const saved = await this.save(tx, session, changed.map((row) => {
         const next = back.get(row.id)!;
         const whole = next.partOf ? usable.get(next.partOf) : undefined;
         // What it was given to or connected to may be gone since: then it stays free.
-        return { row, next: { ...next, person: next.person && alive.has(next.person) ? next.person : null, partOf: whole && !freesPerson(whole) ? next.partOf : null } };
+        return { row, next: { ...next, person: next.person && alive.has(next.person) ? next.person : null, partOf: whole && !states.frees(whole) ? next.partOf : null } };
       }), undefined, requestId, 'undone');
       return { ...saved, changed: saved.changed + made.length };
     }));
@@ -231,7 +239,9 @@ export class DevicesController extends RegisterWriter {
   @Get('lists')
   @Permission('inventory.read')
   async lists(@Session() session: CurrentSession): Promise<Lists> {
-    const [rows, eyes] = await Promise.all([this.db.select().from(listValues).where(eq(listValues.orgId, session.orgId)).orderBy(sql`lower(${listValues.value})`), this.eyes(this.db, session)]);
-    return { lists: Object.fromEntries(LISTS.map((list) => [list, rows.filter((row) => row.list === list).map((row) => row.value)])) as Lists['lists'], people: [...eyes.people.values()] };
+    const [rows, used, targets, eyes] = await Promise.all([this.db.select().from(listValues).where(eq(listValues.orgId, session.orgId)).orderBy(sql`lower(${listValues.value})`),
+      this.db.select({ state: devices.state, count: count() }).from(devices).where(eq(devices.orgId, session.orgId)).groupBy(devices.state), readTargets(this.db, session.orgId), this.eyes(this.db, session)]);
+    const inUse = new Map(used.map((row) => [row.state, row.count]));
+    return { lists: Object.fromEntries(LISTS.map((list) => [list, rows.filter((row) => row.list === list).map((row) => row.value)])) as Lists['lists'], people: [...eyes.people.values()], states: eyes.states.list.map((state) => ({ ...state, inUse: inUse.get(state.id) ?? 0 })), targets };
   }
 }

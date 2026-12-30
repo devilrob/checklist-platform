@@ -5,7 +5,7 @@ import {
   type Asset, type AssetClass, type ExpectedColumn, EXPECTED_COLUMNS, type Issue, ISSUES, type Settings, type SourceKey, type SourceRecord, SOURCES,
 } from './model.js';
 import { osDiffers, timeOf } from './normalize.js';
-import { CLASS_OF, isOut, type Registered } from './register.js';
+import { CLASS_OF, type Registered } from './register.js';
 import { lookalikes } from './similar.js';
 import { isComputer, judge } from './templates.js';
 
@@ -79,8 +79,8 @@ export function consolidate(systems: SourceInput[], settings: Settings, now = Da
     networkOnly.add(row.key);
   }
 
-  for (const { key, state } of registered.values()) {
-    if (isOut(state)) byName.delete(key);
+  for (const { key, out } of registered.values()) {
+    if (out) byName.delete(key);
     else if (!byName.has(key)) byName.set(key, {});
   }
 

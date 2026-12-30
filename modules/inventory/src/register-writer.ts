@@ -5,14 +5,16 @@ import type { Db } from '@platform/db';
 import { and, asc, eq, inArray, ne, notInArray, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { chooseOs } from './consolidate.js';
-import { givenBy, isPersonal, type ListName, LISTS, mergeValues, type Records, wrongValues } from './known.js';
+import { givenBy, isPersonal, type ListName, LISTS, mergeValues, type Records, unwritten, wrongValues } from './known.js';
 import { type SourceKey } from './model.js';
 import { normalizeName } from './normalize.js';
-import { type Change, changesOf, type DeviceInput, type DeviceState, type DeviceView, type Done, freesPerson, isOut, type Kept, linkSchema, type Person } from './register.js';
+import { type Change, changesOf, type DeviceInput, type DeviceView, type Done, type Kept, linkSchema, type Person } from './register.js';
+import { type Graph, hoursOf, type Node, recoveryOf } from './recovery.js';
 import { heldFile } from './papers-api.js';
 import { moveDevice } from './register-store.js';
 import { deviceEvents, deviceFacts, deviceFields, devicePapers, devices, listValues, people, templates } from './schema.js';
-import { currentRecords, readOrigin, zoneOf } from './store.js';
+import type { DeviceState, States } from './states.js';
+import { currentRecords, readOrigin, readStates, zoneOf } from './store.js';
 import { type Definition, type FieldInput, judge } from './templates.js';
 import { definitionOf } from './templates-api.js';
 import { todayIn, warrantyEnds, warrantyState } from './warranty.js';
@@ -30,17 +32,20 @@ export const proofOf = (input: ProofInput): Proof | undefined => input.disposalF
 
 export const inputOf = (row: Row): Kept => ({
   name: row.name, template: row.templateId, tag: row.tag, serial: row.serial, maker: row.maker, model: row.model, state: row.state, place: row.place, owner: row.owner, category: row.category,
-  boughtOn: row.boughtOn, warrantyYears: row.warrantyYears, noticeDays: row.noticeDays, ips: row.ips, note: row.note, person: row.personId, partOf: row.partOf, values: row.values,
+  boughtOn: row.boughtOn, warrantyYears: row.warrantyYears, noticeDays: row.noticeDays, ips: row.ips, note: row.note, person: row.personId, partOf: row.partOf, dependsOn: row.dependsOn, values: row.values,
 });
 export const columnsOf = ({ template, person, ...rest }: Kept) => ({ ...rest, templateId: template, personId: person, key: normalizeName(rest.name) });
-/** What whoever asks may see of the people and the personal data. */
-export interface Eyes { people: Map<string, Person>; own: Map<string, FieldInput>; sees: boolean }
+/** Every device as something others may depend on. */
+export const graphOf = (rows: Pick<Row, 'id' | 'name' | 'templateId' | 'state' | 'values' | 'dependsOn'>[], states: States): Graph =>
+  new Map(rows.map((row): [string, Node] => [row.id, { id: row.id, name: row.name, template: row.templateId, rto: hoursOf(row.values.rto), rpo: hoursOf(row.values.rpo), dependsOn: row.dependsOn, out: states.isOut(row.state) }]));
+/** The company's states, and what whoever asks may see of the people and the personal data. */
+export interface Eyes { people: Map<string, Person>; own: Map<string, FieldInput>; sees: boolean; states: States }
 export const mayShow = ({ own, sees }: Eyes, field: string) => sees || !isPersonal(field, own);
 export const viewOf = (row: Row, today: string, seenBy: Map<string, SourceKey[]>, eyes: Eyes): DeviceView => {
-  const out = isOut(row.state);
+  const out = eyes.states.isOut(row.state);
   const ends = warrantyEnds(row.boughtOn, row.warrantyYears);
   return {
-    ...inputOf(row), person: (row.personId && eyes.people.get(row.personId)) || null, values: Object.fromEntries(Object.entries(row.values).filter(([field]) => mayShow(eyes, field))), id: row.id, key: row.key, out, warrantyEnds: ends, warranty: out ? 'none' : warrantyState(ends, row.noticeDays, today),
+    ...inputOf(row), person: (row.personId && eyes.people.get(row.personId)) || null, values: Object.fromEntries(Object.entries(row.values).filter(([field]) => mayShow(eyes, field))), id: row.id, key: row.key, out, idle: eyes.states.frees(row.state), warrantyEnds: ends, warranty: out ? 'none' : warrantyState(ends, row.noticeDays, today),
     stillIn: out ? seenBy.get(row.key) ?? [] : [], version: row.version, updatedBy: row.updatedBy, updatedAt: row.updatedAt.toISOString(),
   };
 };
@@ -51,6 +56,9 @@ export const twice = (list: DeviceInput[], keyOf: (device: DeviceInput) => strin
   const seen = new Set<string>();
   return list.filter((device) => { const key = keyOf(device); const repeated = key !== '' && seen.has(key); seen.add(key); return repeated; }).map((device) => device.name);
 };
+
+/** Held while the states change, and shared by whoever puts a device in one. */
+export const statesLock = (orgId: string) => `inventory-states:${orgId}`;
 
 /** Two people saving the same name or tag at the same moment: the database decides, and the second is told. */
 export async function orTaken<T>(work: Promise<T>): Promise<T> {
@@ -93,17 +101,23 @@ export abstract class RegisterWriter {
   protected async eyes(db: Pick<Db, 'select'>, session: CurrentSession): Promise<Eyes> {
     const { orgId } = session;
     const sees = session.permissions.includes('inventory.people.read');
-    const [who, own] = await Promise.all([
+    const [who, own, states] = await Promise.all([
       sees ? db.select({ id: people.id, name: people.name, email: people.email }).from(people).where(eq(people.orgId, orgId)).orderBy(sql`lower(${people.name})`) : [],
-      db.select().from(deviceFields).where(eq(deviceFields.orgId, orgId)),
+      db.select().from(deviceFields).where(eq(deviceFields.orgId, orgId)), readStates(db, orgId),
     ]);
-    return { sees, people: new Map(who.map((person) => [person.id, person])), own: new Map(own.map((field) => [field.id, field])) };
+    return { sees, states, people: new Map(who.map((person) => [person.id, person])), own: new Map(own.map((field) => [field.id, field])) };
   }
 
   /** What the systems of its template know of a device, and which of them do not have it. */
   protected known(template: Definition, key: string, records: Records, intuneLoaded: boolean, eyes: Eyes) {
     const given = Object.fromEntries(Object.entries(givenBy(template, records)).filter(([field]) => mayShow(eyes, field)));
     return { given, missing: judge(template, { os: chooseOs(records).os, name: key }, (system) => Boolean(records[system]), intuneLoaded).missing };
+  }
+
+  /** The company's states, which nobody changes until the save ends. */
+  protected async heldStates(tx: Tx, orgId: string): Promise<States> {
+    await tx.execute(sql`select pg_advisory_xact_lock_shared(hashtext(${statesLock(orgId)}))`);
+    return readStates(tx, orgId);
   }
 
   /** What was written, as it is kept: the person known or made, and each value as it was spelled the first time. */
@@ -123,7 +137,15 @@ export abstract class RegisterWriter {
       if (!eyes.people.has(input.person.id)) throw refuse('person_unknown');
       person = input.person.id;
     } else if (input.person) person = await this.personNamed(tx, session, input.person, eyes, refuse);
-    const next: Kept = { ...input, person: freesPerson(input.state) ? null : person, partOf: before?.partOf ?? null, values: mergeValues(before?.values ?? {}, input.values) };
+    const { dependsOn = before?.dependsOn ?? null } = input;
+    const news = (dependsOn ?? []).filter((other) => !before?.dependsOn?.includes(other));
+    if (news.length && (await tx.select({ id: devices.id }).from(devices).where(and(eq(devices.orgId, orgId), inArray(devices.id, news)))).length !== news.length) throw refuse('depends_unknown');
+    const next: Kept = { ...input, person: eyes.states.frees(input.state) ? null : person, partOf: before?.partOf ?? null, dependsOn, values: mergeValues(before?.values ?? {}, input.values) };
+    // One registered before a datum was required is not held back by it, but nobody takes away what is.
+    const lacks = (kept: Kept, template: Definition) => unwritten(template, { ...writtenIn(kept, null), person: kept.person ?? '' }, { frees: eyes.states.frees(kept.state), shows: (field) => mayShow(eyes, field) });
+    const already = new Set(before?.template === input.template ? lacks(before, definitionOf(row)) : []);
+    const lacking = lacks(next, definitionOf(row)).filter((field) => !already.has(field));
+    if (lacking.length) throw refuse('data_required', lacking);
 
     for (const list of LISTS) {
       if (list === 'use' || list === 'supplier') { if (next.values[list]) next.values[list] = await this.spelled(tx, orgId, list, next.values[list]); } else if (next[list]) next[list] = await this.spelled(tx, orgId, list, next[list]);
@@ -149,9 +171,11 @@ export abstract class RegisterWriter {
     return found!.id;
   }
 
-  /** Sent for disposal needs its proof, whoever asks and from wherever. */
-  protected async disposal(tx: Tx, session: CurrentSession, rows: { id: string; name: string; from: DeviceState | null; to: DeviceState; proof: Proof | undefined }[]): Promise<Set<string>> {
-    const sent = rows.filter((row) => row.to === 'disposal' && (row.proof || row.from !== 'disposal'));
+  /** A state that asks for a document needs it, whoever asks and from wherever. */
+  protected async disposal(tx: Tx, session: CurrentSession, states: States, rows: { id: string; name: string; from: DeviceState | null; to: DeviceState; proof: Proof | undefined }[]): Promise<Set<string>> {
+    const lost = rows.filter((row) => row.to !== row.from && !states.offers(row.to)).map((row) => row.name);
+    if (lost.length) throw new BadRequestException({ error: 'state_unknown', devices: lost });
+    const sent = rows.filter((row) => states.asksDocument(row.to) && (row.proof || row.from !== row.to));
     if (!sent.length) return new Set();
     const bare = sent.filter((row) => !row.proof).map((row) => row.name);
     if (bare.length) throw new BadRequestException({ error: 'disposal_document_required', devices: bare });
@@ -194,9 +218,14 @@ export abstract class RegisterWriter {
 
   protected async save(tx: Tx, session: CurrentSession, list: { row: Row; next: Kept; proof?: Proof }[], shared: Proof | undefined, requestId: string, action: 'edited' | 'undone' = 'edited'): Promise<Done> {
     const { orgId, email } = session;
-    // Taking back a change that left a disposal needs no new document: the one that was there still says it.
-    const proved = action === 'undone' ? new Set<string>() : await this.disposal(tx, session, list.map(({ row, next, proof }) => ({ id: row.id, name: row.name, from: row.state, to: next.state, proof: proof ?? shared })));
-    const all = action === 'undone' ? list : await this.disconnected(tx, orgId, list);
+    const states = await this.heldStates(tx, orgId);
+    const alone = list.filter(({ row, next }) => next.dependsOn?.includes(row.id)).map(({ next }) => next.name);
+    if (alone.length) throw new BadRequestException({ error: 'depends_itself', devices: alone });
+    // Going back to a state needs no new document: the one that was there still says it.
+    const gone = action === 'undone' ? list.filter(({ next }) => !states.has(next.state)).map(({ row }) => row.name) : [];
+    if (gone.length) throw new BadRequestException({ error: 'state_unknown', devices: gone });
+    const proved = action === 'undone' ? new Set<string>() : await this.disposal(tx, session, states, list.map(({ row, next, proof }) => ({ id: row.id, name: row.name, from: row.state, to: next.state, proof: proof ?? shared })));
+    const all = action === 'undone' ? list : await this.disconnected(tx, orgId, states, list);
     const asked = new Set(list.map(({ row }) => row.id));
     const inUse = (await readOrigin(tx, orgId)) === 'register';
     const saved: Done['devices'] = [];
@@ -216,8 +245,8 @@ export abstract class RegisterWriter {
   }
 
   /** A device that is put away leaves the one it was on, and frees the ones it had. */
-  protected async disconnected(tx: Tx, orgId: string, list: { row: Row; next: Kept; proof?: Proof }[]): Promise<{ row: Row; next: Kept; proof?: Proof }[]> {
-    const idle = new Set(list.filter(({ next }) => freesPerson(next.state)).map(({ row }) => row.id));
+  protected async disconnected(tx: Tx, orgId: string, states: States, list: { row: Row; next: Kept; proof?: Proof }[]): Promise<{ row: Row; next: Kept; proof?: Proof }[]> {
+    const idle = new Set(list.filter(({ next }) => states.frees(next.state)).map(({ row }) => row.id));
     if (!idle.size) return list;
     const loose = await tx.select().from(devices).where(and(eq(devices.orgId, orgId), inArray(devices.partOf, [...idle]))).orderBy(asc(devices.id)).for('update');
     const here = new Set(list.map(({ row }) => row.id));
@@ -235,15 +264,17 @@ export abstract class RegisterWriter {
     ]);
     const { today, seenBy, known, intuneLoaded } = context;
     const defined = new Map(kinds.map((row) => [row.id, definitionOf(row)]));
+    const graph = graphOf(rows, eyes.states);
     const found = rows.map((row) => {
       const device = inputOf(row);
       const template = defined.get(row.templateId)!;
-      const cells = writtenIn(device, (row.personId && eyes.people.get(row.personId)) || null);
+      const cells = writtenIn(device, (row.personId && eyes.people.get(row.personId)) || null, (id) => graph.get(id)?.name ?? '');
       const { given, missing } = this.known(template, row.key, known.get(row.key) ?? {}, intuneLoaded, eyes);
-      const out = isOut(row.state);
-      return { row, facts: { device, cells, warranty: out ? 'none' as const : warrantyState(warrantyEnds(row.boughtOn, row.warrantyYears), row.noticeDays, today), missing: out ? [] : missing, lacking: out ? [] : lackingIn(template, cells, given) } };
+      const out = eyes.states.isOut(row.state);
+      const asked = { frees: eyes.states.frees(row.state), shows: (field: string) => mayShow(eyes, field) };
+      return { row, facts: { device, cells, out, recovery: recoveryOf(row.id, graph), warranty: out ? 'none' as const : warrantyState(warrantyEnds(row.boughtOn, row.warrantyYears), row.noticeDays, today), missing: out ? [] : missing, lacking: out ? [] : lackingIn(template, cells, given, asked) } };
     });
-    return { all: found, found: found.filter(({ facts }) => passes(facts, filter, today)), eyes, templates: defined, today, seenBy };
+    return { all: found, found: found.filter(({ facts }) => passes(facts, filter, today)), eyes, graph, templates: defined, today, seenBy };
   }
 
   /** Takes devices out of the register as if they had never been in it: only right after registering them, while nobody has touched them. */
@@ -253,7 +284,8 @@ export abstract class RegisterWriter {
     // Something attached or connected since is somebody's work, though the device itself has not changed.
     const [used] = await tx.select({ id: devicePapers.id }).from(devicePapers).where(and(eq(devicePapers.orgId, orgId), inArray(devicePapers.deviceId, ids), ne(devicePapers.kind, 'disposal'))).limit(1);
     const [parts] = await tx.select({ id: devices.id }).from(devices).where(and(eq(devices.orgId, orgId), inArray(devices.partOf, ids), notInArray(devices.id, ids))).limit(1);
-    if (used || parts) throw new ConflictException({ error: 'changed_since' });
+    const leaning = await tx.select({ id: devices.id, dependsOn: devices.dependsOn }).from(devices).where(and(eq(devices.orgId, orgId), notInArray(devices.id, ids), sql`jsonb_array_length(${devices.dependsOn}) > 0`));
+    if (used || parts || leaning.some((row) => row.dependsOn!.some((other) => ids.includes(other)))) throw new ConflictException({ error: 'changed_since' });
     await tx.delete(devices).where(and(eq(devices.orgId, orgId), inArray(devices.id, ids)));
     await audit(tx, { orgId, actor: email, action: 'inventory.device.unregistered', detail: { devices: ids.length }, requestId });
   }
@@ -272,8 +304,9 @@ export abstract class RegisterWriter {
     const kept: Kept[] = [];
     for (const device of input.devices) kept.push(await this.keep(tx, session, device, null, eyes, today));
     const rows = await tx.insert(devices).values(kept.map((device) => ({ orgId, ...columnsOf(device), createdBy: email, updatedBy: email }))).returning({ id: devices.id, name: devices.name, state: devices.state, version: devices.version });
+    const states = await this.heldStates(tx, orgId);
     const proofs = new Map(input.devices.map((device) => [normalizeName(device.name), proofOf(device) ?? proofOf(input)]));
-    await this.disposal(tx, session, rows.map((row) => ({ id: row.id, name: row.name, from: null, to: row.state, proof: proofs.get(normalizeName(row.name)) })));
+    await this.disposal(tx, session, states, rows.map((row) => ({ id: row.id, name: row.name, from: null, to: row.state, proof: proofs.get(normalizeName(row.name)) })));
     await tx.insert(deviceEvents).values(rows.map((row) => ({ orgId, deviceId: row.id, actor: email, action: 'created' as const, changes: [], requestId })));
     await audit(tx, { orgId, actor: email, action: 'inventory.device.created', ...(rows.length === 1 ? { target: rows[0]!.id } : {}), detail: { devices: rows.length }, requestId });
     return rows.map(({ id, version }) => ({ id, version }));

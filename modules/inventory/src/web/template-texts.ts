@@ -5,9 +5,9 @@ export const en = {
   back: 'Back to the templates', leave: 'Leave without saving the changes?', leaveNow: 'Leave', archive: 'Archive', restore: 'Restore', delete: 'Delete', deleteTitle: 'Delete {{name}}?',
   systems: 'Which systems must it be in?', either: 'One is enough: Sophos or Defender', others: 'With Linux, ESXi or an appliance, other systems', othersShort: 'With Linux', intune: 'Intune is only expected of Windows 10 and 11.',
   whenKnown: 'Only once one of the systems reports it',
-  fields: 'What data does it have, and who gives it?', givenBy: 'Who gives {{field}}', takeAway: 'Remove {{field}}', needed: 'Every device has it, or a standard asks for it.', add: 'Add data', choose: 'Choose…', newField: 'Create new data',
+  fields: 'What data does it have, and who gives it?', givenBy: 'Who gives {{field}}', takeAway: 'Remove {{field}}', required: 'Required', requiredOf: '{{field}} is required', byCategory: 'With category 1, 2 or 3', systemGives: 'The system gives it', needed: 'Every device has it, or a standard asks for it.', add: 'Add data', choose: 'Choose…', newField: 'Create new data',
   from: { each: 'Typed for each device', once: 'Typed once for all of them' }, fieldName: 'Name of the data', fieldType: 'Type', types: { text: 'Text', number: 'Number', date: 'Date', choice: 'Options to choose from' }, options: 'Options', optionsHint: 'Separated by commas: Yes, No', personal: 'It is personal data', createField: 'Create data',
-  extras: 'What else can be added to it?', tools: { links: 'Connected devices', ips: 'More addresses', documents: 'Documents', credentials: 'Credentials', note: 'Notes' },
+  extras: 'What else can be added to it?', tools: { links: 'Connected devices', depends: 'What it depends on', ips: 'More addresses', documents: 'Documents', credentials: 'Credentials', note: 'Notes' },
   normsTitle: 'Which standards must it meet?', norms: { iso: 'ISO 27001', nis: 'NIS2', pci: 'PCI DSS', sox: 'SOX', pii: 'Personal data' }, sox: 'With SOX, someone else approves each change. Until then the template stays as it was.',
   report: 'In the monthly report', countsAs: 'Counts as', inReport: 'Counts in the report and in the coverage of the scans',
   unused: 'Your own data that no template uses', yes: 'yes', no: 'no', nothing: 'none', same: 'the same',
@@ -17,7 +17,7 @@ export const en = {
   link: 'Each registered device answers to its template.', open: 'Open the templates', unregistered: 'For devices not registered here',
   data: {
     tag: 'Tag Ref', serial: 'Serial number', maker: 'Maker', model: 'Model', place: 'Location', state: 'State', category: 'Compliance category', owner: 'Area in charge', use: 'What it is used for', person: 'Person', boughtOn: 'Purchase date', warranty: 'Warranty',
-    supplier: 'Supplier', order: 'Purchase order', cost: 'Cost', os: 'Operating system', osVersion: 'System version', cpu: 'Processor', ram: 'Memory', disk: 'Disk', firmware: 'Firmware', ip: 'IP address', mac: 'MAC address', port: 'Network port',
+    supplier: 'Supplier', order: 'Purchase order', cost: 'Cost', os: 'Operating system', osVersion: 'System version', cpu: 'Processor', ram: 'Memory', disk: 'Disk', firmware: 'Firmware', rto: 'RTO (hours to be back)', rpo: 'RPO (hours of data that may be lost)', ip: 'IP address', mac: 'MAC address', port: 'Network port',
     form: 'Rack, tower, blade or virtual', database: 'Database', backup: 'Backup', host: 'Server it runs on', rackUnits: 'Rack units (U)', battery: 'Battery change', license: 'License ends', extension: 'Extension', terminal: 'Terminal number',
   },
   icons: {
@@ -34,9 +34,9 @@ export const es: typeof en = {
   back: 'Volver a las plantillas', leave: '¿Salir sin guardar los cambios?', leaveNow: 'Salir', archive: 'Archivar', restore: 'Recuperar', delete: 'Eliminar', deleteTitle: '¿Eliminar {{name}}?',
   systems: '¿En qué sistemas debe aparecer?', either: 'Basta con uno: Sophos o Defender', others: 'Con Linux, ESXi o un appliance, otros sistemas', othersShort: 'Con Linux', intune: 'Intune solo se espera en Windows 10 y 11.',
   whenKnown: 'Solo cuando alguno de los sistemas lo reporte',
-  fields: '¿Qué datos lleva y quién los da?', givenBy: 'Quién da {{field}}', takeAway: 'Quitar {{field}}', needed: 'Lo lleva todo equipo, o lo pide una norma.', add: 'Añadir un dato', choose: 'Elige…', newField: 'Crear un dato nuevo',
+  fields: '¿Qué datos lleva y quién los da?', givenBy: 'Quién da {{field}}', takeAway: 'Quitar {{field}}', required: 'Obligatorio', requiredOf: '{{field}} es obligatorio', byCategory: 'Con categoría 1, 2 o 3', systemGives: 'Lo da el sistema', needed: 'Lo lleva todo equipo, o lo pide una norma.', add: 'Añadir un dato', choose: 'Elige…', newField: 'Crear un dato nuevo',
   from: { each: 'Se escribe en cada equipo', once: 'Se escribe una vez para todos' }, fieldName: 'Nombre del dato', fieldType: 'Tipo', types: { text: 'Texto', number: 'Número', date: 'Fecha', choice: 'Opciones para elegir' }, options: 'Opciones', optionsHint: 'Separadas por comas: Sí, No', personal: 'Es un dato personal', createField: 'Crear dato',
-  extras: '¿Qué más se le puede añadir?', tools: { links: 'Equipos conectados', ips: 'Más direcciones IP', documents: 'Documentos', credentials: 'Credenciales', note: 'Notas' },
+  extras: '¿Qué más se le puede añadir?', tools: { links: 'Equipos conectados', depends: 'De qué depende', ips: 'Más direcciones IP', documents: 'Documentos', credentials: 'Credenciales', note: 'Notas' },
   normsTitle: '¿Qué normas debe cumplir?', norms: { iso: 'ISO 27001', nis: 'NIS2', pci: 'PCI DSS', sox: 'SOX', pii: 'Datos personales' }, sox: 'Con SOX, otra persona aprueba cada cambio. Hasta entonces la plantilla sigue como estaba.',
   report: 'En el reporte mensual', countsAs: 'Cuenta como', inReport: 'Cuenta en el reporte y en la cobertura de los escaneos',
   unused: 'Datos propios que ninguna plantilla usa', yes: 'sí', no: 'no', nothing: 'ninguno', same: 'los mismos',
@@ -46,7 +46,7 @@ export const es: typeof en = {
   link: 'A cada equipo registrado se le pide lo que dice su plantilla.', open: 'Abrir las plantillas', unregistered: 'Para equipos sin registrar aquí',
   data: {
     tag: 'Tag Ref', serial: 'Número de serie', maker: 'Fabricante', model: 'Modelo', place: 'Ubicación', state: 'Estado', category: 'Categoría de cumplimiento', owner: 'Área responsable', use: 'Para qué se usa', person: 'Empleado', boughtOn: 'Fecha de compra', warranty: 'Garantía',
-    supplier: 'Proveedor', order: 'Orden de compra', cost: 'Costo', os: 'Sistema operativo', osVersion: 'Versión del sistema', cpu: 'Procesador', ram: 'Memoria', disk: 'Disco', firmware: 'Firmware', ip: 'Dirección IP', mac: 'Dirección MAC', port: 'Puerto de red',
+    supplier: 'Proveedor', order: 'Orden de compra', cost: 'Costo', os: 'Sistema operativo', osVersion: 'Versión del sistema', cpu: 'Procesador', ram: 'Memoria', disk: 'Disco', firmware: 'Firmware', rto: 'RTO (horas para recuperarlo)', rpo: 'RPO (horas de datos que se pueden perder)', ip: 'Dirección IP', mac: 'Dirección MAC', port: 'Puerto de red',
     form: 'Rack, torre, blade o virtual', database: 'Base de datos', backup: 'Backup', host: 'Servidor donde está', rackUnits: 'Unidades de rack (U)', battery: 'Cambio de batería', license: 'Vence la licencia', extension: 'Extensión', terminal: 'Número de terminal',
   },
   icons: {

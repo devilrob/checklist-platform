@@ -27,7 +27,7 @@ async function sql<T extends object>(text: string, values: unknown[] = []): Prom
 const URL = '/api/inventory/devices';
 const PDF = Buffer.from('%PDF-1.7 signed');
 const VAULT = 'https://vault.example.com/item/42';
-const base = (name: string, template: string) => ({ name, template: templates[template], place: 'Office 1', category: '2' });
+const base = (name: string, template: string) => ({ name, template: templates[template], place: 'Office 1', category: 'none' });
 const made = async (name: string, template = 'Laptop') => { const answer = await operator.call('POST', URL, { devices: [base(name, template)] }); expect(answer.status, JSON.stringify(answer.body)).toBe(201); return (answer.body as { ids: string[] }).ids[0]!; };
 const detail = async (id: string, client: Client = operator) => (await client.call('GET', `${URL}/${id}`)).body as Detail;
 const change = async (ids: string[], more: object) => operator.call('POST', `${URL}/change`, { devices: await Promise.all(ids.map(async (id) => ({ id, version: (await detail(id)).device.version }))), ...more });

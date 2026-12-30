@@ -4,15 +4,19 @@ import { exampleSheet, exportSheet, toCsv } from '../src/device-sheets.js';
 import type { Kept } from '../src/register.js';
 import { readTable } from '../src/readers.js';
 import { columnsFor, exportRow, headingOf, inRequests, judgeRow, type Known, type Language, MAX_ROWS_AT_ONCE, proposeNames, readHead, repeated, rowsFrom, withoutFalseTag } from '../src/sheet.js';
+import { DEFAULT_STATES, States } from '../src/states.js';
 import type { FieldInput } from '../src/templates.js';
 
 const own = new Map<string, FieldInput>([['lamp', { name: 'Lamp type', type: 'choice', options: ['LED', 'Laser'], personal: false }]]);
 const LAPTOP = '00000000-0000-4000-8000-000000000001';
-const template = { id: LAPTOP, name: 'Laptop', icon: 'laptop', systems: [], norms: ['pci'], archived: false, fields: ['place', 'state', 'category', 'tag', 'serial', 'maker', 'model', 'person', 'use', 'form', 'cost', 'lamp'].map((field) => ({ field, from: 'each' })) } as unknown as Known['templates'][number];
+const SERVER = '00000000-0000-4000-8000-000000000002';
+const SUPPORT = '00000000-0000-4000-8000-0000000000d1';
+const quiet = { rto: null, rpo: null, by: [], unknown: [], stopped: [] };
+const template = { id: LAPTOP, name: 'Laptop', icon: 'laptop', systems: [], tools: [], norms: ['pci'], archived: false, fields: ['place', 'state', 'category', 'tag', 'serial', 'maker', 'model', 'person', 'use', 'form', 'cost', 'lamp'].map((field) => ({ field, from: 'each' })) } as unknown as Known['templates'][number];
 const ana = { id: '00000000-0000-4000-8000-0000000000a1', name: 'Ana Lopez', email: 'ana@example.com' };
 const kept: Kept = {
   name: 'PC-1', template: LAPTOP, tag: 'TR-001', serial: '=1+1', maker: 'Maker', model: 'M1', state: 'spare', place: 'Office 1', owner: '-Area', category: '2', boughtOn: '2025-01-31', warrantyYears: 3, noticeDays: 60, ips: ['192.0.2.1', '192.0.2.2'], note: 'One\nTwo, "three"',
-  person: null, partOf: null, values: { use: '@home', form: 'tower', cost: '-12,50', lamp: 'LED' },
+  person: null, partOf: null, dependsOn: null, values: { use: '@home', form: 'tower', cost: '-12,50', lamp: 'LED' },
 };
 const known = (more: Partial<Known> = {}): Known => ({ templates: [template], devices: new Map([['PC-1', { id: 'id-1', kept }]]), tags: new Map([['tr-001', 'PC-1']]), people: [ana], own, today: '2026-12-29', ...more });
 const judge = (cells: Record<string, string>, more: Partial<Known> = {}) => judgeRow({ line: 2, cells }, known(more)).judged;
@@ -68,6 +72,48 @@ describe('what a row would do', () => {
     expect(judge({ name: 'PC-1', state: 'disposal' }, { devices: new Map([['PC-1', { id: 'id-1', kept: gone }]]) }).action).toBe('same');
   });
 
+  it('understands the states of the company, the hidden ones only for who is in them', () => {
+    const states = new States([...DEFAULT_STATES.map((state) => (state.id === 'spare' ? { ...state, hidden: true } : state)), { id: SUPPORT, name: 'In transit', meaning: 'in', document: true, hidden: false }]);
+    expect(judge({ ...fresh, state: 'in TRANSIT', disposal: 'https://example.com/a' }, { states })).toMatchObject({ action: 'create' });
+    expect(judge({ ...fresh, state: 'In transit' }, { states }).problems).toEqual([{ column: 'disposal', wrong: 'missing' }]);
+    expect(judge({ ...fresh, state: 'Spare' }, { states }).problems).toEqual([{ column: 'state', wrong: 'unknown' }]);
+    expect(judge({ name: 'PC-1', state: 'Spare' }, { states }).action).toBe('same');
+    // The word of before: it was the same as disposal.
+    expect(judge({ ...fresh, state: 'Liquidado' }).problems).toEqual([{ column: 'disposal', wrong: 'missing' }]);
+  });
+
+  it('does not add a device without what its kind requires, and does not hold back one that was already without it', () => {
+    const asking = { ...template, fields: template.fields.map((entry) => (entry.field === 'form' || entry.field === 'model' ? { ...entry, required: true } : entry)) };
+    expect(judge({ ...fresh, model: 'M1' }, { templates: [asking] }).problems).toEqual([{ column: 'form', wrong: 'missing' }]);
+    const without = new Map([['PC-1', { id: 'id-1', kept: { ...kept, values: {} } }]]);
+    expect(judge({ name: 'PC-1', place: 'Office 2' }, { templates: [asking], devices: without }).action).toBe('update');
+  });
+
+  it('asks a critical server how soon it is back, with what the company says of its category', () => {
+    const server = { ...template, id: SERVER, name: 'Server', tools: ['depends'], fields: [...template.fields, { field: 'rto', from: 'each' }, { field: 'rpo', from: 'each' }] } as Known['templates'][number];
+    const targets = { 1: { rto: 4, rpo: 1 }, 2: { rto: 8, rpo: null }, 3: { rto: null, rpo: null } };
+    const one = (cells: Record<string, string>) => judgeRow({ line: 2, cells: { ...fresh, template: 'Server', ...cells } }, known({ templates: [template, server], targets }));
+    expect(one({ category: '2' }).judged.problems).toEqual([{ column: 'rpo', wrong: 'missing' }]);
+    expect(one({ category: 'none' }).judged.action).toBe('create');
+    expect(one({ category: '1' }).ready?.input.values).toMatchObject({ rto: '4', rpo: '1' });
+    expect(one({ category: '1', rto: '2' }).ready?.input.values).toMatchObject({ rto: '2', rpo: '1' });
+    expect(one({ category: '1', rto: 'soon' }).judged.problems).toEqual([{ column: 'rto', wrong: 'invalid' }]);
+  });
+
+  it('reads what a device depends on by name', () => {
+    const devices = new Map([['PC-1', { id: SUPPORT, kept }]]);
+    const row = (dependsOn: string) => judgeRow({ line: 2, cells: { ...fresh, dependsOn } }, known({ devices }));
+    expect(row('pc-1; PC-1').ready?.input.dependsOn).toEqual([SUPPORT]);
+    expect(row('Ninguno').ready?.input.dependsOn).toEqual([]);
+    expect(row('').ready?.input.dependsOn).toBeNull();
+    expect(row('PC-1; PC-8').judged.problems).toEqual([{ column: 'dependsOn', wrong: 'unknown' }]);
+    expect(row('PC-9').judged.problems).toEqual([{ column: 'dependsOn', wrong: 'invalid' }]);
+    const back = { ...kept, name: 'PC-2', tag: '', dependsOn: [SUPPORT] };
+    const [cell] = exportRow(back, 'Laptop', null, ['dependsOn'], 'en', new States(), () => 'PC-1');
+    expect(cell).toBe('PC-1');
+    expect(judge({ name: 'PC-2', dependsOn: cell! }, { devices: new Map([...devices, ['PC-2', { id: 'id-2', kept: back }]]) }).action).toBe('same');
+  });
+
   it('finds the person by address or by name, and asks when two share it', () => {
     const personOf = (person: string, people = [ana]) => judgeRow({ line: 2, cells: { ...fresh, person } }, known({ people }));
     expect(personOf('ana lopez').ready!.input.person).toEqual({ id: ana.id });
@@ -121,7 +167,7 @@ it.each(['en', 'es'] as const)('no two columns share a heading in %s', (language
 });
 
 it('makes an example that holds no device until someone fills it in', async () => {
-  const content = await exampleSheet({ language: 'es', kinds: ['Laptop', 'Monitor'], places: ['Office 1'], own, sees: false });
+  const content = await exampleSheet({ language: 'es', kinds: ['Laptop', 'Monitor'], places: ['Office 1'], own, sees: false, states: new States() });
   expect(await readTable(content, 'example.xlsx')).toEqual([]);
 });
 
@@ -133,7 +179,7 @@ it('splits the rows in requests the server takes', () => {
 });
 
 describe('the list', () => {
-  const facts = (more: Partial<Facts> = {}, device: Partial<Kept> = {}): Facts => ({ device: { ...kept, state: 'active', ...device }, cells: { name: 'PC-1', person: 'Ana Lopez <ana@example.com>', ip: '192.0.2.1, 192.0.2.2' }, warranty: 'ok', missing: [], lacking: [], ...more });
+  const facts = (more: Partial<Facts> = {}, device: Partial<Kept> = {}): Facts => ({ device: { ...kept, state: 'active', ...device }, cells: { name: 'PC-1', person: 'Ana Lopez <ana@example.com>', ip: '192.0.2.1, 192.0.2.2' }, warranty: 'ok', missing: [], lacking: [], out: false, recovery: quiet, ...more });
   const shown = (value: Facts, filter: Record<string, string>) => passes(value, filterSchema.parse(filter), '2026-12-29');
 
   it('is searched by name, person and address, and filtered by what was chosen', () => {
@@ -154,13 +200,20 @@ describe('the list', () => {
     expect(needsSomething(facts())).toBe(false);
     for (const more of [{ missing: ['intune'] }, { lacking: ['use'] }, { warranty: 'soon' }] as Partial<Facts>[]) {
       expect(needsSomething(facts(more))).toBe(true);
-      expect(needsSomething(facts(more, { state: 'donated' }))).toBe(false);
+      expect(needsSomething(facts({ ...more, out: true }))).toBe(false);
     }
     expect(needsSomething(facts({ warranty: 'over' }))).toBe(false);
+    expect(needsSomething(facts({ recovery: { ...quiet, by: ['SRV-1'] } }))).toBe(true);
   });
 
   it('asks only for the data of the standards of its template that nobody gives', () => {
-    expect(lackingIn({ norms: ['pci'] }, { maker: 'M', place: 'O' }, { serial: { value: 'S', system: 'intune' } })).toEqual(['use', 'model']);
-    expect(lackingIn({ norms: [] }, {}, {})).toEqual([]);
+    const asked = { frees: false };
+    const plain = { norms: [], fields: [], tools: [] } as Parameters<typeof lackingIn>[0];
+    expect(lackingIn({ ...plain, norms: ['pci'] }, { maker: 'M', place: 'O' }, { serial: { value: 'S', system: 'intune' } }, asked)).toEqual(['use', 'model']);
+    expect(lackingIn(plain, {}, {}, asked)).toEqual([]);
+    const server: typeof plain = { ...plain, tools: ['depends'], fields: [{ field: 'rto', from: 'each' }, { field: 'person', from: 'each', required: true }] };
+    expect(lackingIn(server, { category: '1' }, {}, asked)).toEqual(['rto', 'person', 'dependsOn']);
+    expect(lackingIn(server, { category: '1', rto: '4', dependsOn: 'none' }, {}, { frees: true })).toEqual([]);
+    expect(lackingIn(server, { category: 'none', person: 'A' }, {}, asked)).toEqual([]);
   });
 });

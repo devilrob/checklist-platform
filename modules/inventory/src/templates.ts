@@ -37,7 +37,7 @@ export const DATA = {
   tag: {}, serial: { from: ['intune', 'manageEngine'] }, maker: { from: ['intune', 'manageEngine'] }, model: { from: ['manageEngine', 'intune'] }, place: {}, state: {}, category: {}, owner: {}, use: {},
   person: { from: ['intune'], personal: true }, boughtOn: {}, warranty: { from: ['manageEngine'] }, supplier: {}, order: {}, cost: {},
   os: { from: ['intune', 'manageEngine', 'ad', 'sophos', 'defender'] }, osVersion: { from: ['intune', 'manageEngine', 'defender'] }, cpu: { from: ['manageEngine'] }, ram: { from: ['manageEngine', 'intune'] }, disk: { from: ['manageEngine', 'intune'] },
-  firmware: {}, ip: { from: ['manageEngine', 'sophos', 'defender'] }, mac: { from: ['manageEngine', 'intune'] }, port: {}, form: {}, database: {}, backup: {}, host: {}, rackUnits: {}, battery: {}, license: {}, extension: {}, terminal: {},
+  firmware: {}, rto: {}, rpo: {}, ip: { from: ['manageEngine', 'sophos', 'defender'] }, mac: { from: ['manageEngine', 'intune'] }, port: {}, form: {}, database: {}, backup: {}, host: {}, rackUnits: {}, battery: {}, license: {}, extension: {}, terminal: {},
 } as const satisfies Record<string, { from?: readonly System[]; personal?: true }>;
 export type Datum = keyof typeof DATA;
 export const DATA_NAMES = Object.keys(DATA) as Datum[];
@@ -49,7 +49,7 @@ export const ONE_EACH: Datum[] = ['tag', 'serial', 'ip', 'mac'];
 /** No device is kept without these, so no template can drop them. */
 export const ALWAYS: Datum[] = ['place', 'state', 'category'];
 
-export const TOOLS = ['links', 'ips', 'documents', 'credentials', 'note'] as const;
+export const TOOLS = ['links', 'depends', 'ips', 'documents', 'credentials', 'note'] as const;
 export const NORMS = ['iso', 'nis', 'pci', 'sox', 'pii'] as const;
 export type Norm = (typeof NORMS)[number];
 /** The data each standard asks to be kept of a device. */
@@ -86,7 +86,7 @@ export const definitionSchema = z.object({
   /** Nothing is asked of a device until one of the systems reports it. */
   whenKnown: z.boolean(),
   /** What it carries: typed for each device, typed once for all the ones added together, or given by a system. */
-  fields: z.array(z.object({ field: z.string().min(1).max(100), from: z.enum(['each', 'once', ...SYSTEMS]) })).max(100),
+  fields: z.array(z.object({ field: z.string().min(1).max(100), from: z.enum(['each', 'once', ...SYSTEMS]), /** No device is registered without it. Only what a person writes: a new device is not in the systems yet. */ required: z.boolean().optional() })).max(100),
   tools: z.array(z.enum(TOOLS)).transform((list) => TOOLS.filter((tool) => list.includes(tool))),
   norms: z.array(z.enum(NORMS)).transform((list) => NORMS.filter((norm) => list.includes(norm))),
 });
@@ -101,6 +101,8 @@ export function problemOf(definition: Definition, own: ReadonlySet<string>): { e
   if (repeated.length) return { error: 'template_field_repeated', fields: repeated };
   const lacking = [...new Set([...ALWAYS, ...definition.norms.flatMap((norm) => NORM_DATA[norm])])].filter((name) => !names.includes(name));
   if (lacking.length) return { error: 'template_field_required', fields: lacking };
+  const given = definition.fields.filter(({ from, required }) => required && from !== 'each' && from !== 'once');
+  if (given.length) return { error: 'template_required_given', fields: given.map((entry) => entry.field) };
   const wrong = definition.fields.filter(({ field, from }) => (from === 'once' ? (ONE_EACH as string[]).includes(field) : from !== 'each' && !(giversOf(field).includes(from) && definition.systems.includes(from))));
   return wrong.length ? { error: 'template_source_invalid', fields: wrong.map((entry) => entry.field) } : null;
 }
@@ -109,7 +111,7 @@ export const PARTS = ['name', 'icon', 'kind', 'inReport', 'systems', 'otherSyste
 export type Part = (typeof PARTS)[number];
 export const partsChanged = (before: Definition, after: Definition): Part[] => PARTS.filter((part) => written(before, part) !== written(after, part));
 /** The database gives back the keys of an object in an order of its own. */
-const written = (definition: Definition, part: Part) => JSON.stringify(part === 'fields' ? definition.fields.map(({ field, from }) => [field, from]) : definition[part]);
+const written = (definition: Definition, part: Part) => JSON.stringify(part === 'fields' ? definition.fields.map(({ field, from, required }) => [field, from, required ?? false]) : definition[part]);
 
 /** SOX asks that who changes a control is not who approves it; taking SOX away is such a change too. */
 export const needsApproval = (before: Definition, after: Definition): boolean => before.norms.includes('sox') || after.norms.includes('sox');
@@ -157,10 +159,11 @@ export function judge(rules: Rules, device: { os: string; name: string }, presen
 
 type Seed = [name: string, icon: DeviceIcon, kind: TemplateKind, inReport: boolean, more?: { fields?: Partial<Record<Datum, 'each' | 'once' | System | null>>; norms?: Norm[]; tools?: Definition['tools'] }];
 const PC = { person: 'each', os: 'intune', serial: 'intune', maker: null, model: 'manageEngine', cpu: 'manageEngine', ram: 'manageEngine', disk: 'manageEngine', firmware: 'each' } as const;
-const SERVER = { database: 'each', backup: 'each', os: 'manageEngine', ip: 'manageEngine', cpu: 'manageEngine', ram: 'manageEngine', disk: 'manageEngine', serial: null, maker: null, model: null, use: 'once' } as const;
+const SERVER = { database: 'each', backup: 'each', os: 'manageEngine', ip: 'manageEngine', cpu: 'manageEngine', ram: 'manageEngine', disk: 'manageEngine', serial: null, maker: null, model: null, use: 'once', category: 'each', rto: 'each', rpo: 'each' } as const;
 const NET = { ip: 'each', mac: 'each', firmware: 'each' } as const;
 const USED = { ...NET, use: 'once' } as const;
 const SMALL: Definition['tools'] = ['links', 'documents', 'note'];
+const USUAL = TOOLS.filter((tool) => tool !== 'depends');
 /** Every kind carries these; `null` in a seed takes one away. */
 const COMMON = { tag: 'each', place: 'each', state: 'each', serial: 'each', maker: 'once', model: 'once', owner: 'once', category: 'once', boughtOn: 'once', warranty: 'once' } as const;
 
@@ -168,8 +171,8 @@ const SEEDS: Seed[] = [
   ['Laptop', 'laptop', 'laptop', true, { fields: PC, norms: ['iso', 'pii'] }],
   ['Desktop', 'desktop', 'workstation', true, { fields: PC, norms: ['iso', 'pii'] }],
   ['iPad', 'tablet', 'peripheral', false, { fields: { person: 'each', os: 'intune', serial: 'intune', maker: null, model: 'intune', mac: 'intune' }, norms: ['iso', 'pii'] }],
-  ['Server', 'server', 'physical_server', true, { fields: { form: 'each', ...SERVER }, norms: ['iso', 'nis', 'sox'] }],
-  ['VM Server', 'vm', 'virtual_server', true, { fields: { host: 'each', ...SERVER, tag: null, boughtOn: null, warranty: null }, norms: ['iso', 'nis', 'sox'] }],
+  ['Server', 'server', 'physical_server', true, { fields: { form: 'each', ...SERVER }, tools: [...TOOLS], norms: ['iso', 'nis', 'sox'] }],
+  ['VM Server', 'vm', 'virtual_server', true, { fields: { host: 'each', ...SERVER, tag: null, boughtOn: null, warranty: null }, tools: [...TOOLS], norms: ['iso', 'nis', 'sox'] }],
   ['Network Rack', 'rack', 'peripheral', false, { fields: { rackUnits: 'each', serial: null } }],
   ['PDU', 'pdu', 'ups_pdu', true, { fields: NET }],
   ['UPS', 'ups', 'ups_pdu', true, { fields: { ...NET, battery: 'each' } }],
@@ -222,7 +225,7 @@ export function rulesFrom(expectations: Expectations, kind: TemplateKind, type =
 const giver = (from: Definition['fields'][number]['from'], asked: System[]) => (from === 'each' || from === 'once' || asked.includes(from) ? from : 'each');
 
 /** The templates a company starts with, asking for what its matrix asks today. */
-export const factoryTemplates = (expectations: Expectations): Definition[] => SEEDS.map(([name, icon, kind, inReport, { fields = {}, norms = ['iso'] as Norm[], tools = [...TOOLS] } = {}]) => {
+export const factoryTemplates = (expectations: Expectations): Definition[] => SEEDS.map(([name, icon, kind, inReport, { fields = {}, norms = ['iso'] as Norm[], tools = [...USUAL] } = {}]) => {
   const rules = rulesFrom(expectations, kind, name);
   const carried = Object.entries({ ...COMMON, ...fields }).flatMap(([field, from]) => (from ? [{ field, from: giver(from, rules.systems) }] : []));
   return { name, icon, kind, inReport, ...rules, fields: carried, tools, norms };
@@ -230,5 +233,5 @@ export const factoryTemplates = (expectations: Expectations): Definition[] => SE
 
 /** A new template: a name and a picture. The common data and ISO 27001 to begin with; the rest is chosen after. */
 export const blankTemplate = (name: string, icon: DeviceIcon): Definition => ({
-  name, icon, kind: 'peripheral', inReport: false, systems: [], otherSystems: null, mdrEither: false, whenKnown: false, fields: Object.entries(COMMON).map(([field, from]) => ({ field, from })), tools: [...TOOLS], norms: ['iso'],
+  name, icon, kind: 'peripheral', inReport: false, systems: [], otherSystems: null, mdrEither: false, whenKnown: false, fields: Object.entries(COMMON).map(([field, from]) => ({ field, from })), tools: [...USUAL], norms: ['iso'],
 });

@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs';
 import { safe } from './export.js';
 import type { FieldInput } from './templates.js';
+import type { States } from './states.js';
 import { acceptedWords, columnsFor, headingOf, type Language, personalColumns } from './sheet.js';
 
 /** The files with devices: the export, and the example to fill in. */
@@ -36,13 +37,13 @@ const SAYS = {
 };
 
 /** An empty sheet with its headings, and lists to choose from. The second page says what is accepted; only the first one is read. */
-export function exampleSheet({ language, kinds, places, own, sees }: { language: Language; kinds: string[]; places: string[]; own: ReadonlyMap<string, FieldInput>; sees: boolean }): Promise<Buffer> {
+export function exampleSheet({ language, kinds, places, own, sees, states }: { language: Language; kinds: string[]; places: string[]; own: ReadonlyMap<string, FieldInput>; sees: boolean; states: States }): Promise<Buffer> {
   const book = new ExcelJS.Workbook();
   const personal = new Set(sees ? [] : personalColumns(own));
   const columns = columnsFor(own).filter((column) => !personal.has(column));
   const heads = columns.map((column) => headingOf(column, language, own));
   const page = sheet(book, SAYS[language].devices, heads, []);
-  const lists = new Map(columns.map((column): [string, string[]] => [column, column === 'template' ? kinds : column === 'place' ? places : own.get(column)?.options ?? acceptedWords(column, language)]).filter(([, list]) => list.length));
+  const lists = new Map(columns.map((column): [string, string[]] => [column, column === 'template' ? kinds : column === 'place' ? places : own.get(column)?.options ?? acceptedWords(column, language, states)]).filter(([, list]) => list.length));
   const names = [...lists.keys()];
   const rows = Array.from({ length: Math.max(0, ...[...lists.values()].map((list) => list.length)) }, (_, index) => names.map((column) => lists.get(column)![index] ?? ''));
   const choices = sheet(book, SAYS[language].choices, names.map((column) => headingOf(column, language, own)), rows);

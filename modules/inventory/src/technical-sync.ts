@@ -3,7 +3,7 @@ import { and, eq } from 'drizzle-orm';
 import { statusKey } from './connector-model.js';
 import { ConnectorError } from './connectors/http.js';
 import { deviceFacts, devices, templates } from './schema.js';
-import { currentRecords, readConnector, readConnectorStatus } from './store.js';
+import { currentRecords, readConnector, readConnectorStatus, readStates } from './store.js';
 import type { SyncContext } from './sync.js';
 import { definitionOf } from './templates-api.js';
 import { dueOf, MAX_FAILED, MAX_READ, MAX_TIME_MS, type ReadOne, type TechnicalSource } from './technical.js';
@@ -21,7 +21,8 @@ export async function readTechnical(context: SyncContext, source: TechnicalSourc
   const refs = new Map(records.flatMap((record) => (record.ref ? [[record.name, record.ref] as const] : [])));
   const rows = await db.select({ id: devices.id, key: devices.key, state: devices.state, template: templates, fact: { ref: deviceFacts.ref, readAt: deviceFacts.readAt, triedAt: deviceFacts.triedAt } }).from(devices)
     .innerJoin(templates, eq(templates.id, devices.templateId)).leftJoin(deviceFacts, and(eq(deviceFacts.deviceId, devices.id), eq(deviceFacts.source, source))).where(eq(devices.orgId, orgId));
-  const due = dueOf(rows.map((row) => ({ ...row, template: definitionOf(row.template) })), refs, source, new Date());
+  const states = await readStates(db, orgId);
+  const due = dueOf(rows.map((row) => ({ ...row, out: states.isOut(row.state), template: definitionOf(row.template) })), refs, source, new Date());
   if (!due.length) return;
 
   const started = Date.now();

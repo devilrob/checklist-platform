@@ -24,6 +24,7 @@ import { scannerStatus } from './scanner-status.js';
 import { snapshots } from './schema.js';
 import { currentSnapshots, infoOf, loadInventory, readConnector, readConnectorStatus, readSettings, withoutRecords } from './store.js';
 import { ComplianceController } from './compliance-api.js';
+import { RegisterSettingsController } from './register-settings-api.js';
 import { ImportController } from './import-api.js';
 import { PapersController } from './papers-api.js';
 import { TemplatesController } from './templates-api.js';
@@ -293,5 +294,5 @@ class InventoryController {
   }
 }
 
-@Module({ controllers: [InventoryController, ImportController, ComplianceController, DevicesController, PapersController, TemplatesController, VulnerabilitiesController, InsightsController, NotesController, ConnectorsController, SyncAllController, ReportRunsController, ExceptionPolicyController] })
+@Module({ controllers: [InventoryController, ImportController, ComplianceController, RegisterSettingsController, DevicesController, PapersController, TemplatesController, VulnerabilitiesController, InsightsController, NotesController, ConnectorsController, SyncAllController, ReportRunsController, ExceptionPolicyController] })
 export class InventoryModule {}

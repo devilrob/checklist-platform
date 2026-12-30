@@ -13,7 +13,7 @@ import { type Eyes, inputOf, orTaken, RegisterWriter, type Tx } from './register
 import { devices, listValues, templates } from './schema.js';
 import { columnsFor, exportRow, headingOf, type Imported, type Judged, judgeRow, type Known, MAX_ROWS_AT_ONCE, MAX_SHEET_ROWS, personalColumns, type Preview, proposeNames, readHead, repeated, rowsFrom, type SheetRow, withoutFalseTag } from './sheet.js';
 import { readAssets } from './sync.js';
-import { zoneOf } from './store.js';
+import { readTargets, zoneOf } from './store.js';
 import { definitionOf } from './templates-api.js';
 import { todayIn } from './warranty.js';
 
@@ -39,15 +39,15 @@ export class ImportController extends RegisterWriter {
   @HttpCode(200)
   @Permission('inventory.read')
   async export(@Body(new Validate(exportSchema)) input: z.infer<typeof exportSchema>, @Session() session: CurrentSession, @RequestId() requestId: string, @Res() reply: Reply) {
-    const { found, eyes, templates: kinds } = await this.find(session, input.filter);
+    const { found, eyes, graph, templates: kinds } = await this.find(session, input.filter);
     const people = input.people && eyes.sees;
     const personal = new Set(personalColumns(eyes.own));
     const rows = found.map(({ row }) => ({ device: inputOf(row), person: (row.personId && eyes.people.get(row.personId)) || null }));
     // A column that no device fills says nothing, except the ones needed to bring a sheet in.
-    const filled = new Set(rows.flatMap(({ device }) => Object.keys(device.values)));
+    const filled = new Set(rows.flatMap(({ device }) => [...Object.keys(device.values), ...(device.dependsOn ? ['dependsOn'] : [])]));
     const columns = columnsFor(eyes.own).filter((column) => (people || !personal.has(column)) && (ALWAYS_IN_SHEET.has(column) || filled.has(column)));
     const heads = columns.map((column) => headingOf(column, input.language, eyes.own));
-    const lines = rows.map(({ device, person }) => exportRow(device, kinds.get(device.template)?.name ?? '', person, columns, input.language));
+    const lines = rows.map(({ device, person }) => exportRow(device, kinds.get(device.template)?.name ?? '', person, columns, input.language, eyes.states, (id) => graph.get(id)?.name ?? ''));
     await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'inventory.devices.exported', detail: { devices: lines.length, format: input.format, people }, requestId });
     this.send(reply, input.format === 'csv' ? toCsv(heads, lines) : await exportSheet(heads, lines), `devices-${new Date().toISOString().slice(0, 10)}.${input.format}`, input.format === 'csv' ? 'text/csv; charset=utf-8' : XLSX);
   }
@@ -61,7 +61,7 @@ export class ImportController extends RegisterWriter {
       this.db.select({ value: listValues.value }).from(listValues).where(and(eq(listValues.orgId, session.orgId), eq(listValues.list, 'place'))).orderBy(listValues.value),
       this.eyes(this.db, session),
     ]);
-    const content = await exampleSheet({ language: wanted === 'es' ? 'es' : 'en', kinds: kinds.map((row) => row.name), places: places.map((row) => row.value), own: eyes.own, sees: eyes.sees });
+    const content = await exampleSheet({ language: wanted === 'es' ? 'es' : 'en', kinds: kinds.map((row) => row.name), places: places.map((row) => row.value), own: eyes.own, sees: eyes.sees, states: eyes.states });
     this.send(reply, content, 'devices-example.xlsx', XLSX);
   }
 
@@ -158,12 +158,12 @@ export class ImportController extends RegisterWriter {
   }
 
   private async whatIsKnown(db: Pick<Tx, 'select'>, { orgId }: CurrentSession, eyes: Eyes): Promise<Known> {
-    const [kinds, rows, zone] = await Promise.all([db.select().from(templates).where(eq(templates.orgId, orgId)), db.select().from(devices).where(eq(devices.orgId, orgId)), zoneOf(db, orgId)]);
+    const [kinds, rows, targets, zone] = await Promise.all([db.select().from(templates).where(eq(templates.orgId, orgId)), db.select().from(devices).where(eq(devices.orgId, orgId)), readTargets(db, orgId), zoneOf(db, orgId)]);
     return {
       templates: kinds.map((row) => ({ ...definitionOf(row), id: row.id, archived: row.archived })),
       devices: new Map(rows.map((row) => [row.key, { id: row.id, kept: inputOf(row) }])),
       tags: new Map(rows.filter((row) => row.tag).map((row) => [row.tag.toLowerCase(), normalizeName(row.name)])),
-      people: [...eyes.people.values()], own: eyes.own, today: todayIn(zone),
+      people: [...eyes.people.values()], own: eyes.own, states: eyes.states, targets, ...(eyes.sees ? {} : { blind: true as const }), today: todayIn(zone),
     };
   }
 }

@@ -166,7 +166,8 @@ describe('the list', () => {
     expect(page.items.find((item) => item.name === 'LPT-1')!.missing).toContain('intune');
     expect(await names('missing=intune')).toContain('LPT-1');
     expect((await list('view=out')).items.map((item) => item.name)).toEqual(['OLD-1']);
-    expect((await operator.call('GET', `${URL_}?state=broken`)).status).toBe(400);
+    // A state no device is in, or that no longer exists, shows nothing.
+    expect((await list('state=broken')).total).toBe(0);
   });
 });
 

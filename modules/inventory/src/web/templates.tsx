@@ -2,6 +2,7 @@ import { api, Badge, Button, Card, Confirm, EmptyState, Field, Icon, Page, Selec
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isTime } from '../recovery.js';
 import {
   ALWAYS, DATA, DATA_NAMES, type Definition, type DeviceIcon, FIELD_TYPES, type FieldInput, giversOf, ICON_NAMES, isComputer, NORM_DATA, NORMS, ONE_EACH, type OwnField, type Part, partsChanged,
   suggestIcon, type System, SYSTEMS, TEMPLATE_KINDS, type TemplatesAnswer, type TemplateView, TOOLS,
@@ -30,11 +31,12 @@ function useWords(own: OwnField[]) {
     otherSystems: (of) => (of.otherSystems ? list(of.otherSystems.map((system) => t(`inventory.sources.${system}`))) : t(`${K}.same`)),
     tools: (of) => list(of.tools.map((tool) => t(`${K}.tools.${tool}`))), norms: (of) => list(of.norms.map((norm) => t(`${K}.norms.${norm}`))),
   };
+  const told = (entry: Carried | undefined) => (entry?.required ? `${giver(entry.from)}, ${t(`${K}.required`).toLowerCase()}` : giver(entry?.from));
   const differences = (before: Definition, after: Definition): { what: string; from: string; to: string }[] => partsChanged(before, after).flatMap((part) => {
     if (part !== 'fields') return [{ what: t(`${K}.parts.${part}`), from: say[part](before), to: say[part](after) }];
-    const was = new Map(before.fields.map((entry) => [entry.field, entry.from]));
-    const will = new Map(after.fields.map((entry) => [entry.field, entry.from]));
-    return [...new Set([...was.keys(), ...will.keys()])].filter((field) => was.get(field) !== will.get(field)).map((field) => ({ what: label(field), from: giver(was.get(field)), to: giver(will.get(field)) }));
+    const was = new Map(before.fields.map((entry) => [entry.field, entry]));
+    const will = new Map(after.fields.map((entry) => [entry.field, entry]));
+    return [...new Set([...was.keys(), ...will.keys()])].map((field) => ({ what: label(field), from: told(was.get(field)), to: told(will.get(field)) })).filter((line) => line.from !== line.to);
   });
   return { label, giver, differences };
 }
@@ -146,11 +148,14 @@ function Editor({ template, own, permissions, me, onBack }: { template: Template
   const needed = new Set<string>([...ALWAYS, ...form.norms.flatMap((norm) => NORM_DATA[norm])]);
   const flip = <Value extends string>(all: readonly Value[], list: Value[], value: Value, on: boolean) => all.filter((entry) => (entry === value ? on : list.includes(entry)));
   /** Without the system that gave it, a datum is typed. */
-  const setSystems = (systems: System[]) => change({ systems, fields: form.fields.map((entry) => (entry.from === 'each' || entry.from === 'once' || systems.includes(entry.from) ? entry : { ...entry, from: 'each' })) });
+  const setSystems = (systems: System[]) => change({ systems, fields: form.fields.map((entry) => (entry.from === 'each' || entry.from === 'once' || systems.includes(entry.from) ? entry : { field: entry.field, from: 'each' })) });
   const setNorm = (norm: (typeof NORMS)[number], on: boolean) => change({
     norms: flip(NORMS, form.norms, norm, on), fields: [...form.fields, ...(on ? NORM_DATA[norm].filter((field) => !form.fields.some((entry) => entry.field === field)).map((field): Carried => ({ field, from: 'each' })) : [])],
   });
   const carry = (field: string) => setForm((current) => ({ ...current, fields: [...current.fields, { field, from: 'each' }] }));
+  /** What a system gives cannot be required: a new device is not there yet. */
+  const sourced = ({ field, required }: Carried, from: Carried['from']): Carried => ({ field, from, ...(required && (from === 'each' || from === 'once') ? { required } : {}) });
+  const mark = (field: string, required: boolean) => change({ fields: form.fields.map((entry) => (entry.field === field ? { field, from: entry.from, ...(required ? { required } : {}) } : entry)) });
   const spare = [...DATA_NAMES, ...own.map((entry) => entry.id)].filter((field) => !form.fields.some((entry) => entry.field === field)).sort((a, b) => label(a).localeCompare(label(b)));
   const bothMdr = [form.systems, form.otherSystems ?? []].some((list) => list.includes('sophos') && list.includes('defender'));
   const ticks = (list: System[], onChange: (next: System[]) => void, prefix = '') => (
@@ -190,14 +195,19 @@ function Editor({ template, own, permissions, me, onBack }: { template: Template
           <Group title={t(`${K}.fields`)}>
             <ul className="space-y-2">
               {form.fields.map((entry) => (
-                <li key={entry.field} className="flex items-center gap-3">
+                <li key={entry.field} className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span className="min-w-0 flex-1 text-sm break-words">{label(entry.field)}</span>
                   <select
                     aria-label={t(`${K}.givenBy`, { field: label(entry.field) })} value={entry.from} className="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
-                    onChange={(event) => change({ fields: form.fields.map((other) => (other === entry ? { ...other, from: event.target.value as Carried['from'] } : other)) })}
+                    onChange={(event) => change({ fields: form.fields.map((other) => (other === entry ? sourced(other, event.target.value as Carried['from']) : other)) })}
                   >
                     {(['each', 'once', ...giversOf(entry.field).filter((system) => form.systems.includes(system))] as Carried['from'][]).filter((from) => from !== 'once' || !(ONE_EACH as string[]).includes(entry.field)).map((from) => <option key={from} value={from}>{giver(from)}</option>)}
                   </select>
+                  <span className="w-44 text-sm">
+                    {isTime(entry.field) ? <span className="opacity-80">{t(`${K}.byCategory`)}</span>
+                      : entry.from !== 'each' && entry.from !== 'once' ? <span className="opacity-80">{t(`${K}.systemGives`)}</span>
+                      : <Check label={t(`${K}.required`)} name={t(`${K}.requiredOf`, { field: label(entry.field) })} disabled={(ALWAYS as string[]).includes(entry.field)} checked={entry.required === true || (ALWAYS as string[]).includes(entry.field)} onChange={(on) => mark(entry.field, on)} />}
+                  </span>
                   <button type="button" disabled={needed.has(entry.field)} aria-label={t(`${K}.takeAway`, { field: label(entry.field) })} title={needed.has(entry.field) ? t(`${K}.needed`) : undefined} onClick={() => change({ fields: form.fields.filter((other) => other !== entry) })} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md hover:bg-slate-100 disabled:opacity-30 dark:hover:bg-slate-800"><Icon name="cross" /></button>
                 </li>
               ))}

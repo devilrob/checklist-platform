@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { isOut, type DeviceState } from './register.js';
 import { warrantyEnds } from './warranty.js';
 
 /** What an auditor asks of a register: that warranties are watched, that someone goes over it, and that nothing is kept longer than said. Pure. */
@@ -35,7 +34,7 @@ export function monthsAfter(day: string, months: number): string {
 /** `last` is the day of the last review or, before the first one, the day the first device was registered. */
 export const reviewDue = (last: string | null, months: number): string | null => (last && months ? monthsAfter(last, months) : null);
 
-export interface Covered { id: string; state: DeviceState; boughtOn: string | null; warrantyYears: number | null; noticeDays: number | null }
+export interface Covered { id: string; out: boolean; boughtOn: string | null; warrantyYears: number | null; noticeDays: number | null }
 /** The month in which each device was announced, and for which end of warranty. */
 export type Told = Record<string, { month: string; ends: string }>;
 
@@ -48,9 +47,9 @@ export function noticesOf(devices: Covered[], told: Told, today: string): { told
   const next: Told = {};
   const months = new Map<string, string[]>();
   const fresh = new Set<string>();
-  for (const { id, state, boughtOn, warrantyYears, noticeDays } of devices) {
+  for (const { id, out, boughtOn, warrantyYears, noticeDays } of devices) {
     const ends = warrantyEnds(boughtOn, warrantyYears);
-    if (isOut(state) || !noticeDays || !ends || ends < today) continue;
+    if (out || !noticeDays || !ends || ends < today) continue;
     const starts = new Date(Date.parse(ends) - noticeDays * 86_400_000).toISOString();
     if (starts.slice(0, 7) > month) continue;
     const before = told[id]?.ends === ends ? told[id] : null;

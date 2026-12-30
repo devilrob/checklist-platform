@@ -9,7 +9,6 @@ import { leftService, nextReview, readCompliance, REVIEW_ALERT } from './complia
 import { filterSchema, needsSomething } from './device-list.js';
 import { isPersonal } from './known.js';
 import { manifest } from './manifest.js';
-import { isOut } from './register.js';
 import { inputOf, RegisterWriter } from './register-writer.js';
 import { deviceEvents, devices, people, reviews } from './schema.js';
 import { zoneOf } from './store.js';
@@ -56,7 +55,7 @@ export class ComplianceController extends RegisterWriter {
     const { orgId, email } = session;
     const { all } = await this.find(session, filterSchema.parse({}));
     if (!all.length) throw new NotFoundException({ error: 'register_empty' });
-    const out = all.filter(({ row }) => isOut(row.state)).length;
+    const out = all.filter(({ facts }) => facts.out).length;
     const held = { inService: all.length - out, needs: all.filter(({ facts }) => needsSomething(facts)).length, out };
     await this.db.transaction(async (tx) => {
       const [row] = await tx.insert(reviews).values({ orgId, by: email, ...held, note }).returning({ id: reviews.id });

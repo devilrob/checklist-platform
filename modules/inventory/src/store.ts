@@ -8,6 +8,8 @@ import { type Asset, DEFAULT_SETTINGS, SETTINGS_KEY, type Settings, SOURCES, typ
 import type { SavedNote } from './notes.js';
 import type { NetworkLine } from './report.js';
 import { isNetworkKind, ORIGIN_KEY, type Origin, type Registered } from './register.js';
+import { NO_TARGETS, RECOVERY_KEY, type Targets } from './recovery.js';
+import { type StateDef, States, STATES_KEY } from './states.js';
 import { devices, notes, people, snapshots, templates } from './schema.js';
 
 /** The company's time zone: the month of a scan is read in it. */
@@ -69,13 +71,18 @@ export async function loadNotes(db: Pick<Db, 'select'>, orgId: string): Promise<
 /** Where the list of devices comes from; the systems, until an administrator turns the register on. */
 export const readOrigin = async (db: Pick<Db, 'select'>, orgId: string): Promise<Origin> => (await readSetting<Origin>(db, orgId, ORIGIN_KEY)) ?? 'systems';
 
+export const readStates = async (db: Pick<Db, 'select'>, orgId: string): Promise<States> => new States((await readSetting<StateDef[]>(db, orgId, STATES_KEY)) ?? undefined);
+export const readTargets = async (db: Pick<Db, 'select'>, orgId: string): Promise<Targets> => (await readSetting<Targets>(db, orgId, RECOVERY_KEY)) ?? NO_TARGETS;
+
 /** The register, or null while the list still comes from the systems. */
 async function readRegister(db: Pick<Db, 'select'>, orgId: string): Promise<Registered[] | null> {
   if ((await readOrigin(db, orgId)) !== 'register') return null;
-  return db.select({
+  const states = await readStates(db, orgId);
+  const rows = await db.select({
     id: devices.id, key: devices.key, name: devices.name, state: devices.state, model: devices.model, serial: devices.serial, ips: devices.ips, person: sql<string>`coalesce(${people.name}, '')`,
     rules: { kind: templates.kind, systems: templates.systems, otherSystems: templates.otherSystems, mdrEither: templates.mdrEither, whenKnown: templates.whenKnown, inReport: templates.inReport },
   }).from(devices).innerJoin(templates, eq(templates.id, devices.templateId)).leftJoin(people, eq(people.id, devices.personId)).where(eq(devices.orgId, orgId));
+  return rows.map(({ state, ...row }) => ({ ...row, out: states.isOut(state) }));
 }
 
 export interface Inventory {

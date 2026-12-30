@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isCritical, isHours, isTime } from './recovery.js';
 import type { SourceKey, SourceRecord } from './model.js';
 import { isIPv4 } from './normalize.js';
 import type { TechnicalDatum } from './technical.js';
@@ -12,7 +13,7 @@ export const isColumn = (field: string): boolean => (COLUMNS as readonly string[
 
 /** Data that is not free text. The words of each option are the screen's. */
 export const SHAPES: Partial<Record<Datum, Pick<FieldInput, 'type' | 'options'>>> = {
-  cost: { type: 'number', options: [] }, rackUnits: { type: 'number', options: [] }, battery: { type: 'date', options: [] }, license: { type: 'date', options: [] },
+  cost: { type: 'number', options: [] }, rackUnits: { type: 'number', options: [] }, rto: { type: 'number', options: [] }, rpo: { type: 'number', options: [] }, battery: { type: 'date', options: [] }, license: { type: 'date', options: [] },
   form: { type: 'choice', options: ['rack', 'tower', 'blade', 'virtual'] }, backup: { type: 'choice', options: ['local', 'cloud', 'both', 'none'] },
 };
 /** Data whose values are offered to whoever writes the next one. */
@@ -54,8 +55,15 @@ const fits = (shape: Pick<FieldInput, 'type' | 'options'> | undefined, value: st
 /** The values that are not of their type, or that the template does not carry. An empty one is a value taken away. */
 export function wrongValues(values: Record<string, string>, template: Pick<Definition, 'fields'>, own: ReadonlyMap<string, FieldInput>): string[] {
   const carried = new Set(template.fields.map((entry) => entry.field));
-  return Object.entries(values).filter(([field, value]) => value !== '' && (!carried.has(field) || isColumn(field) || !fits(own.get(field) ?? SHAPES[field as Datum], value))).map(([field]) => field);
+  return Object.entries(values).filter(([field, value]) => value !== '' && (!carried.has(field) || isColumn(field) || !(isTime(field) ? isHours(value) : fits(own.get(field) ?? SHAPES[field as Datum], value)))).map(([field]) => field);
 }
+
+/**
+ * What the template asks to be written and is not: the data marked as required and, with category 1, 2 or 3, how soon it has to be back and how
+ * much data may be lost. `shows` leaves out what whoever asks may not see, and `frees` the person of a device in no one's hands.
+ */
+export const unwritten = (template: Pick<Definition, 'fields'>, cells: Readonly<Record<string, string>>, { frees, shows = () => true }: { frees: boolean; shows?: (field: string) => boolean }): string[] =>
+  template.fields.filter(({ field, from, required }) => (from === 'each' || from === 'once') && (isTime(field) ? isCritical(cells.category) : required) && !cells[field] && shows(field) && !(field === 'person' && frees)).map((entry) => entry.field);
 
 /** What a save leaves: what was sent over what there was. An empty value takes one away; what was not sent stays, so nobody erases what they were not shown. */
 export const mergeValues = (before: Record<string, string>, sent: Record<string, string>): Record<string, string> =>

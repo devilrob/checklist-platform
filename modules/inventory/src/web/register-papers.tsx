@@ -50,7 +50,7 @@ export function Connections({ detail, template, writes, onOpen }: { detail: Devi
   const refresh = () => queries.invalidateQueries({ queryKey: ['inventory'] });
   const near: Near[] = [...(detail.partOf ? [detail.partOf] : []), ...detail.parts];
   const unlink = useMutation({ mutationFn: (other: string) => api('DELETE', `/api/inventory/devices/${detail.device.id}/links/${other}`), onSuccess: refresh });
-  const mayAdd = writes && template.tools.includes('links') && !detail.device.out && detail.device.state !== 'spare';
+  const mayAdd = writes && template.tools.includes('links') && !detail.device.idle;
   if (!near.length && !mayAdd) return null;
   return (
     <section aria-label={t(`${K}.connected`)} className="space-y-2">

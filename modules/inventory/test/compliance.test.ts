@@ -4,7 +4,7 @@ import { isPersonal } from '../src/known.js';
 import { undoing, type Kept } from '../src/register.js';
 import { todayIn } from '../src/warranty.js';
 
-const covered = (id: string, more: Partial<Covered> = {}): Covered => ({ id, state: 'active', boughtOn: '2024-01-31', warrantyYears: 3, noticeDays: 30, ...more });
+const covered = (id: string, more: Partial<Covered> = {}): Covered => ({ id, out: false, boughtOn: '2024-01-31', warrantyYears: 3, noticeDays: 30, ...more });
 
 describe('the notice of a warranty', () => {
   it('comes once for every device whose notice starts in the month, on its first day', () => {
@@ -38,7 +38,7 @@ describe('the notice of a warranty', () => {
   });
 
   it('says nothing of a device out of service, without a notice or without a date', () => {
-    expect(noticesOf([covered('a', { state: 'retired' }), covered('b', { noticeDays: null }), covered('c', { boughtOn: null })], {}, '2027-01-15')).toMatchObject({ told: {} });
+    expect(noticesOf([covered('a', { out: true }), covered('b', { noticeDays: null }), covered('c', { boughtOn: null })], {}, '2027-01-15')).toMatchObject({ told: {} });
   });
 
   it('starts the month where the company is', () => {

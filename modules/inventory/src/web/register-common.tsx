@@ -3,7 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LISTS, SHAPES } from '../known.js';
+import { isTime, NO_TARGETS } from '../recovery.js';
 import type { Done, Lists } from '../register.js';
+import { DEFAULT_STATES, States, type StateView } from '../states.js';
 import { type Datum, DATA, type TemplatesAnswer } from '../templates.js';
 
 const K = 'inventory.register';
@@ -23,17 +25,29 @@ export function Refused({ error }: { error: unknown }) {
 export function useData(answer: TemplatesAnswer | undefined) {
   const { t, i18n } = useTranslation();
   const own = new Map(answer?.fields.map((field) => [field.id, field]));
-  const label = (field: string) => own.get(field)?.name ?? (field in DATA ? t(`inventory.templates.data.${field}`) : t(`${K}.gone`));
+  const label = (field: string) => own.get(field)?.name ?? (field === 'dependsOn' ? t(`${K}.fields.dependsOn`) : field in DATA ? t(`inventory.templates.data.${field}`) : t(`${K}.gone`));
   const day = (value: string) => new Date(`${value}T12:00:00Z`).toLocaleDateString(i18n.language, { dateStyle: 'medium', timeZone: 'UTC' });
   const say = (field: string, value: string) => {
     const shape = own.get(field) ?? SHAPES[field as Datum];
+    if (isTime(field)) return t(`${K}.recovery.hours`, { hours: value });
     return shape?.type === 'date' ? day(value) : shape?.type === 'choice' && !own.has(field) ? t(`${K}.choices.${field}.${value}`) : value;
   };
   return { own, label, say, day };
 }
 
-const NO_LISTS: Lists = { lists: Object.fromEntries(LISTS.map((list) => [list, []])) as unknown as Lists['lists'], people: [] };
-export const useLists = (): Lists => useQuery({ queryKey: ['inventory', 'lists'], queryFn: () => api<Lists>('GET', '/api/inventory/lists') }).data ?? NO_LISTS;
+const NO_LISTS: Lists = { lists: Object.fromEntries(LISTS.map((list) => [list, []])) as unknown as Lists['lists'], people: [], states: DEFAULT_STATES.map((state) => ({ ...state, inUse: 0 })), targets: NO_TARGETS };
+export const useLists = (): Lists & { loaded: boolean } => { const { data } = useQuery({ queryKey: ['inventory', 'lists'], queryFn: () => api<Lists>('GET', '/api/inventory/lists') }); return { ...(data ?? NO_LISTS), loaded: data !== undefined }; };
+
+/** The states of the company, their words, and the ones to choose from. */
+export function useStates() {
+  const { t } = useTranslation();
+  const { states: list, loaded } = useLists();
+  const rules = new States(list);
+  const word = (id: string) => list.find((state) => state.id === id)?.name || t(`${K}.states.${id}`, { defaultValue: t(`${K}.gone`) });
+  /** The one a device is in stays among them, though it is not offered any more. */
+  const options = (current = '') => list.filter((state) => !state.hidden || state.id === current).map((state: StateView) => <option key={state.id} value={state.id}>{word(state.id)}</option>);
+  return { list, loaded, rules, word, options };
+}
 
 /** A text with what was written before to choose from. A new one is not refused: it is made by writing it. */
 export function Suggest({ label, options, value, onChange, placeholder, hint, required }: { label: string; options: string[]; value: string; onChange: (value: string) => void; placeholder?: string; hint?: string; required?: boolean }) {

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Compliance, type ComplianceView, type Erased, KEEP_YEARS, type PersonRow, REVIEW_MONTHS } from '../compliance.js';
 import { when } from './common.js';
+import { TargetsCard } from './recovery.js';
 import { Refused } from './register-common.js';
 
 const K = 'inventory.register.compliance';
@@ -18,6 +19,7 @@ export function ComplianceSettings({ permissions }: { permissions: string[] }) {
       <Refused error={view.error} />
       {view.data && <ReviewCard view={view.data} />}
       {view.data && <KeepCard key={view.data.keepYears} view={view.data} />}
+      <TargetsCard />
       {permissions.includes('inventory.people.read') && <PeopleCard />}
     </div>
   );

@@ -6,10 +6,11 @@ import { useTranslation } from 'react-i18next';
 import { AGES, type View, VIEWS } from '../device-list.js';
 import { EXPECTED_COLUMNS } from '../model.js';
 import { proofOf } from '../papers.js';
-import { type Change, type DeviceDetail, type DeviceLine, type DevicePage, type DeviceState, type DeviceView, type Done, freesPerson, STATES } from '../register.js';
+import { type Change, type DeviceDetail, type DeviceLine, type DevicePage, type DeviceView, type Done } from '../register.js';
 import type { TemplatesAnswer, TemplateView } from '../templates.js';
 import { Check, Pager, Tabs, when } from './common.js';
-import { Refused, Suggest, Undo, useData, useLists, useTemplates } from './register-common.js';
+import { Refused, Suggest, Undo, useData, useLists, useStates, useTemplates } from './register-common.js';
+import { RecoveryView, useLate } from './recovery.js';
 import { DeviceForm } from './register-form.js';
 import { RegisterImport } from './register-import.js';
 import { Connections, Papers, ProofField } from './register-papers.js';
@@ -21,23 +22,25 @@ function ChangeBox({ devices, onClose, onDone }: { devices: DeviceView[]; onClos
   const { t } = useTranslation();
   const queries = useQueryClient();
   const lists = useLists();
-  const [state, setState] = useState<DeviceState | ''>('');
+  const { rules, options } = useStates();
+  const [state, setState] = useState('');
   const [place, setPlace] = useState('');
   const [link, setLink] = useState('');
+  const asks = rules.asksDocument(state);
   const save = useMutation({
-    mutationFn: () => api<Done>('POST', '/api/inventory/devices/change', { devices: devices.map(({ id, version }) => ({ id, version })), ...(state ? { state } : {}), ...(place.trim() ? { place: place.trim() } : {}), ...(state === 'disposal' ? proofOf(link) : {}) }),
+    mutationFn: () => api<Done>('POST', '/api/inventory/devices/change', { devices: devices.map(({ id, version }) => ({ id, version })), ...(state ? { state } : {}), ...(place.trim() ? { place: place.trim() } : {}), ...(asks ? proofOf(link) : {}) }),
     onSuccess: async (done) => { await queries.invalidateQueries({ queryKey: ['inventory'] }); onDone(done); },
   });
-  const badLink = state === 'disposal' && !proofOf(link);
+  const badLink = asks && !proofOf(link);
   return (
     <section aria-label={t(`${K}.change`)} className="space-y-4 rounded-lg border border-blue-700 bg-white p-4 dark:bg-slate-900">
       <h2 className="font-semibold">{devices.length === 1 ? t(`${K}.changeOne`, { name: devices[0]!.name }) : t(`${K}.changeMany`, { count: devices.length })}</h2>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Select label={t('inventory.templates.data.state')} value={state} onChange={(event) => setState(event.target.value as DeviceState | '')}><option value="">{t(`${K}.same`)}</option>{STATES.map((entry) => <option key={entry} value={entry}>{t(`${K}.states.${entry}`)}</option>)}</Select>
+        <Select label={t('inventory.templates.data.state')} value={state} onChange={(event) => setState(event.target.value)}><option value="">{t(`${K}.same`)}</option>{options()}</Select>
         <Suggest label={t('inventory.templates.data.place')} options={lists.lists.place} placeholder={t(`${K}.same`)} value={place} onChange={setPlace} />
       </div>
-      {state === 'disposal' && <ProofField required value={link} onChange={setLink} />}
-      {state !== '' && freesPerson(state) && <p className="text-sm">{t(`${K}.frees`)}</p>}
+      {asks && <ProofField required value={link} onChange={setLink} />}
+      {rules.frees(state) && <p className="text-sm">{t(`${K}.frees`)}</p>}
       <Refused error={save.error} />
       <div className="flex gap-2">
         <Button busy={save.isPending} disabled={(!state && !place.trim()) || badLink} onClick={() => save.mutate()}>{t(`${K}.saveChange`)}</Button>
@@ -54,6 +57,7 @@ const Row = ({ label, children, by }: { label: string; children: ReactNode; by?:
 function DevicePanel({ id, answer, permissions, onClose, onOpen, onEdit, onChange }: { id: string; answer: TemplatesAnswer; permissions: string[]; onClose: () => void; onOpen: (id: string) => void; onEdit: (detail: DeviceDetail) => void; onChange: (device: DeviceView) => void }) {
   const { t, i18n } = useTranslation();
   const { label, say, day } = useData(answer);
+  const { word } = useStates();
   const detail = useQuery({ queryKey: ['inventory', 'devices', id], queryFn: () => api<DeviceDetail>('GET', `/api/inventory/devices/${id}`) });
   const device = detail.data?.device;
   const template = answer.templates.find((entry) => entry.id === device?.template);
@@ -67,23 +71,25 @@ function DevicePanel({ id, answer, permissions, onClose, onOpen, onEdit, onChang
       if (['place', 'state', 'boughtOn'].includes(field) || (field === 'warranty' && (device.warrantyEnds || !detail.data.given.warranty)) || (!sees && (field === 'person' || answer.fields.find((own) => own.id === field)?.personal))) continue;
       const given = detail.data.given[field];
       if (typed[field]) rows.push({ field, value: field in device.values ? say(field, typed[field]) : typed[field] });
-      else if (given && !(field === 'person' && freesPerson(device.state))) rows.push({ field, value: field === 'warranty' ? day(given.value) : given.value, by: [t(`inventory.sources.${given.system}`), given.at && when(given.at, i18n.language)].filter(Boolean).join(', ') });
-      else if (!(field === 'person' && freesPerson(device.state))) empty.push(label(field));
+      else if (given && !(field === 'person' && device.idle)) rows.push({ field, value: field === 'warranty' ? day(given.value) : given.value, by: [t(`inventory.sources.${given.system}`), given.at && when(given.at, i18n.language)].filter(Boolean).join(', ') });
+      else if (!(field === 'person' && device.idle)) empty.push(label(field));
     }
     // An address is worth showing also when the template does not ask for it.
     if (device.ips.length && !template.fields.some((entry) => entry.field === 'ip')) rows.push({ field: 'ip', value: device.ips.join(', ') });
   }
   const people = new Map(detail.data?.people.map((person) => [person.id, person.name]));
   const told = (change: Change, value: unknown): string => {
+    if (change.field === 'dependsOn' && value === null) return t(`${K}.recovery.unsaid`);
     if (value === null || value === '' || (Array.isArray(value) && !value.length)) return t(`${K}.nothing`);
+    if (change.field === 'dependsOn') return (value as string[]).map((id) => detail.data?.near.find((other) => other.id === id)?.name ?? t(`${K}.gone`)).join(', ');
     if (change.field === 'partOf') return detail.data?.near.find((other) => other.id === value)?.name ?? t(`${K}.gone`);
     if (change.field === 'person') return people.get(String(value)) ?? t(`${K}.erased`);
     if (change.field === 'template') return answer.templates.find((entry) => entry.id === value)?.name ?? t(`${K}.gone`);
-    if (change.field === 'state') return t(`${K}.states.${String(value)}`);
+    if (change.field === 'state') return word(String(value));
     if (change.field === 'category') return t(`${K}.categories.${String(value)}`);
     return change.field === 'boughtOn' ? day(String(value)) : change.field.startsWith('values.') ? say(change.field.slice(7), String(value)) : Array.isArray(value) ? value.join(', ') : String(value);
   };
-  const named = (field: Change['field']) => (field.startsWith('values.') ? label(field.slice(7)) : ['name', 'template', 'warrantyYears', 'noticeDays', 'ips', 'note', 'disposalLink', 'partOf', 'document', 'credential'].includes(field) ? t(`${K}.fields.${field}`) : label(field));
+  const named = (field: Change['field']) => (field.startsWith('values.') ? label(field.slice(7)) : ['name', 'template', 'warrantyYears', 'noticeDays', 'ips', 'note', 'disposalLink', 'partOf', 'dependsOn', 'document', 'credential'].includes(field) ? t(`${K}.fields.${field}`) : label(field));
   return (
     <SidePanel label={t('inventory.detail')} icon={template?.icon} title={device?.name ?? '…'} subtitle={template?.name} close={t('inventory.close')} onClose={onClose}>
       <Refused error={detail.error} />
@@ -94,9 +100,10 @@ function DevicePanel({ id, answer, permissions, onClose, onOpen, onEdit, onChang
           {device.stillIn.length > 0 && <Notice tone="info">{t(`${K}.stillIn`, { systems: device.stillIn.map((source) => t(`inventory.sources.${source}`)).join(', ') })}</Notice>}
           <dl>
             <Row label={label('place')}>{device.place}</Row>
-            <Row label={label('state')}>{t(`${K}.states.${device.state}`)}</Row>
+            <Row label={label('state')}>{word(device.state)}</Row>
           </dl>
           {writes && <div className="flex flex-wrap gap-2"><Button variant="secondary" onClick={() => onChange(device)}>{t(`${K}.changeStatePlace`)}</Button><Button variant="secondary" onClick={() => onEdit(detail.data)}>{t(`${K}.edit`)}</Button></div>}
+          <RecoveryView detail={detail.data} onOpen={onOpen} />
           <h3 className="font-semibold">{t(`${K}.data`)}</h3>
           <dl>{rows.map((row) => <Row key={row.field} label={label(row.field)} by={row.by}>{row.value}</Row>)}</dl>
           {empty.length > 0 && <p className="text-sm opacity-80">{t(`${K}.empty`, { fields: empty.join(', ') })}</p>}
@@ -168,6 +175,9 @@ export function RegisterPage({ permissions }: { permissions: string[] }) {
   const [importing, setImporting] = useState(false);
   const [exporting, setExporting] = useState(false);
   const lists = useLists();
+  const { list: states, word } = useStates();
+  const { label } = useData(answer.data);
+  const late = useLate();
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState<string | null>(null);
   const [form, setForm] = useState<{ detail: DeviceDetail | null } | null>(null);
@@ -207,7 +217,8 @@ export function RegisterPage({ permissions }: { permissions: string[] }) {
   );
   const needs = (device: DeviceLine) => [
     ...(device.missing.length ? [t(`${K}.missing`, { systems: device.missing.map((column) => t(`inventory.columns.${column}`)).join(', ') })] : []),
-    ...(device.lacking.length ? [t(`${K}.empty`, { fields: device.lacking.map((field) => t(`inventory.templates.data.${field}`)).join(', ') })] : []),
+    ...(device.lacking.length ? [t(`${K}.empty`, { fields: device.lacking.map(label).join(', ') })] : []),
+    ...late(device.recovery),
   ];
   return (
     <Page wide title={t('inventory.title')} actions={answer.data && answer.data.templates.length > 0 ? (
@@ -232,7 +243,7 @@ export function RegisterPage({ permissions }: { permissions: string[] }) {
             <FilterFold label={t(`${K}.filters`)} active={Object.values(more).filter(Boolean).length}>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {narrow('place', t('inventory.templates.data.place'), lists.lists.place.map((place) => [place, place]))}
-                {narrow('state', t('inventory.templates.data.state'), STATES.map((state) => [state, t(`${K}.states.${state}`)]))}
+                {narrow('state', t('inventory.templates.data.state'), states.filter((state) => !state.hidden || state.inUse > 0).map((state) => [state.id, word(state.id)]))}
                 {narrow('maker', t('inventory.templates.data.maker'), lists.lists.maker.map((maker) => [maker, maker]))}
                 {narrow('warranty', t('inventory.templates.data.warranty'), [['ok', t(`${K}.valid`)], ['soon', t(`${K}.soon`)], ['over', t(`${K}.over`)], ['none', t(`${K}.noWarranty`)]])}
                 {narrow('missing', t(`${K}.notIn`), EXPECTED_COLUMNS.map((column) => [column, t(`inventory.columns.${column}`)]))}
@@ -259,7 +270,7 @@ export function RegisterPage({ permissions }: { permissions: string[] }) {
                         </td>
                         {sees && <td>{device.person?.name ?? '—'}</td>}
                         <td>{device.place}{view === 'needs' && needs(device).map((text) => <span key={text} className="block text-sm">{text}</span>)}</td>
-                        <td>{t(`${K}.states.${device.state}`)}</td>
+                        <td>{word(device.state)}</td>
                         <td>{device.warranty === 'over' ? t(`${K}.over`) : device.warranty === 'soon' ? <Badge tone="warn">{t(`${K}.soon`)}</Badge> : device.warranty === 'ok' ? t(`${K}.valid`) : '—'}</td>
                       </tr>
                     );

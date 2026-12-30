@@ -3,6 +3,8 @@ import type { AssetClass, ExpectedColumn, MatrixKey, SourceKey } from './model.j
 import { isIPv4, normalizeName } from './normalize.js';
 import type { Given, ListName } from './known.js';
 import type { PaperView } from './papers.js';
+import type { Recovery, Support, Targets } from './recovery.js';
+import { type DeviceState, FIRST_STATE, type StateView } from './states.js';
 import type { Rules } from './templates.js';
 import type { WarrantyState } from './warranty.js';
 
@@ -12,15 +14,6 @@ import type { WarrantyState } from './warranty.js';
 export const ORIGINS = ['systems', 'register'] as const;
 export type Origin = (typeof ORIGINS)[number];
 export const ORIGIN_KEY = 'inventory.origin';
-
-export const IN_SERVICE = ['active', 'spare', 'loaned', 'needs_repair', 'in_repair'] as const;
-/** Nothing is expected of a device in one of these, and it leaves the list of devices, never the register. */
-export const OUT_OF_SERVICE = ['retired', 'donated', 'liquidated', 'disposal', 'historical'] as const;
-export const STATES = [...IN_SERVICE, ...OUT_OF_SERVICE] as const;
-export type DeviceState = (typeof STATES)[number];
-export const isOut = (state: DeviceState): boolean => (OUT_OF_SERVICE as readonly string[]).includes(state);
-/** Nobody has a device in one of these. */
-export const freesPerson = (state: DeviceState): boolean => state === 'spare' || isOut(state);
 
 /** How much the company would lose with it; also its classification for ISO 27001. */
 export const CATEGORIES = ['1', '2', '3', 'none'] as const;
@@ -52,7 +45,8 @@ export const deviceSchema = z.object({
   serial: text(200),
   maker: text(200),
   model: text(200),
-  state: z.enum(STATES).default('active'),
+  /** Whether it is one of the company's is checked when saving. */
+  state: z.string().trim().min(1).max(100).default(FIRST_STATE),
   place: z.string().trim().min(1).max(200),
   /** The team that answers for it. */
   owner: text(200),
@@ -64,13 +58,15 @@ export const deviceSchema = z.object({
   note: text(5000),
   /** One already known, or a new one by writing it. Not sent: it stays as it was. */
   person: z.union([z.object({ id: z.uuid() }), z.object({ name: z.string().trim().min(1).max(200), email: z.union([z.literal(''), z.email().max(200)]).default('') })]).nullable().optional(),
+  /** The devices it needs to work; an empty list says that none, and null that nobody has said. Not sent: it stays as it was. */
+  dependsOn: z.array(z.uuid()).max(50).transform((list) => [...new Set(list)].sort()).nullable().optional(),
   /** What is sent is written and an empty one is taken away; the rest stays as it was. */
   values: z.record(z.string().max(100), z.string().trim().max(2000)).default({}),
 }).refine((device) => device.boughtOn || !device.warrantyYears, { path: ['boughtOn'], message: 'purchase_date_required' })
   .refine((device) => device.warrantyYears || !device.noticeDays, { path: ['warrantyYears'], message: 'warranty_required' });
 export type DeviceInput = z.infer<typeof deviceSchema>;
 /** A device as it is kept: its person by id. */
-export type Kept = Omit<DeviceInput, 'person'> & { person: string | null; partOf: string | null };
+export type Kept = Omit<DeviceInput, 'person' | 'dependsOn'> & { person: string | null; partOf: string | null; dependsOn: string[] | null };
 /** Another device, as much of it as is needed to name it and go to it. */
 export interface Near { id: string; name: string; template: string }
 export interface Person { id: string; name: string; email: string }
@@ -82,7 +78,7 @@ export const linkSchema = z.string().trim().max(2000).refine((value) => {
   return (url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password;
 }, 'invalid_link');
 
-export const FIELDS = ['name', 'template', 'tag', 'serial', 'maker', 'model', 'state', 'place', 'owner', 'category', 'boughtOn', 'warrantyYears', 'noticeDays', 'ips', 'note', 'person', 'partOf'] as const satisfies readonly (keyof Kept)[];
+export const FIELDS = ['name', 'template', 'tag', 'serial', 'maker', 'model', 'state', 'place', 'owner', 'category', 'boughtOn', 'warrantyYears', 'noticeDays', 'ips', 'note', 'person', 'partOf', 'dependsOn'] as const satisfies readonly (keyof Kept)[];
 export type DeviceField = (typeof FIELDS)[number];
 export type DeviceAction = 'created' | 'edited' | 'undone';
 /** `hidden`: personal data that whoever asks may not see. */
@@ -114,7 +110,8 @@ export interface Registered {
   key: string;
   name: string;
   rules: Rules;
-  state: DeviceState;
+  /** Out of service. */
+  out: boolean;
   model: string;
   serial: string;
   ips: string[];
@@ -127,6 +124,8 @@ export interface DeviceView extends Omit<DeviceInput, 'person'> {
   id: string;
   key: string;
   out: boolean;
+  /** In no one's hands: spare, or out of service. */
+  idle: boolean;
   warrantyEnds: string | null;
   /** Nothing is said about the warranty of a device out of service. */
   warranty: WarrantyState;
@@ -138,7 +137,7 @@ export interface DeviceView extends Omit<DeviceInput, 'person'> {
 }
 
 /** In the list, with what it needs: the systems it should be in, and the data its standards ask for. */
-export interface DeviceLine extends DeviceView { missing: ExpectedColumn[]; lacking: string[] }
+export interface DeviceLine extends DeviceView { missing: ExpectedColumn[]; lacking: string[]; recovery: Recovery }
 export interface DevicePage {
   items: DeviceLine[];
   /** All there are, whatever the filters. */
@@ -162,6 +161,10 @@ export interface DeviceDetail {
   /** The device it is connected to, and the ones connected to it. */
   partOf: Near | null;
   parts: Near[];
+  /** What it needs to work, or null when nobody has said, and what stops without it. */
+  dependsOn: Support[] | null;
+  affected: Near[];
+  recovery: Recovery;
   /** The devices the history names. */
   near: Near[];
   history: { at: string; by: string; action: DeviceAction; changes: Change[]; requestId: string }[];
@@ -174,4 +177,4 @@ export interface Done { changed: number; undo: string; devices: { id: string; ve
 
 /** What is known of a name before registering it. */
 export interface Look { name: string; taken: boolean; given: Given; missing: ExpectedColumn[]; seen: boolean }
-export interface Lists { lists: Record<ListName, string[]>; people: Person[] }
+export interface Lists { lists: Record<ListName, string[]>; people: Person[]; states: StateView[]; targets: Targets }

@@ -2,9 +2,8 @@ import { audit, raiseAlert, readSetting, resolveAlert, writeSetting } from '@pla
 import { alerts, type Db } from '@platform/db';
 import { and, desc, eq, inArray, like, lt, max, min, notExists, sql } from 'drizzle-orm';
 import { type Compliance, COMPLIANCE_KEY, DEFAULT_COMPLIANCE, keptSince, noticesOf, reviewDue, type Told } from './compliance.js';
-import { OUT_OF_SERVICE } from './register.js';
 import { deviceEvents, deviceFiles, devicePapers, devices, reviews } from './schema.js';
-import { zoneOf } from './store.js';
+import { readStates, zoneOf } from './store.js';
 import { todayIn } from './warranty.js';
 
 const TOLD_KEY = 'inventory.warranty.told';
@@ -23,9 +22,10 @@ export const dropUnusedFiles = (db: Pick<Db, 'select' | 'delete'>, orgId: string
 
 /** When each device out of service left it: its last change of state, or its registration if it came in that way. */
 export async function leftService(db: Pick<Db, 'select'>, orgId: string): Promise<{ id: string; at: Date }[]> {
+  const { out } = await readStates(db, orgId);
   const rows = await db.select({ id: devices.id, registered: devices.createdAt, changed: max(deviceEvents.at) }).from(devices)
     .leftJoin(deviceEvents, and(eq(deviceEvents.deviceId, devices.id), sql`${deviceEvents.changes} @> '[{"field":"state"}]'`))
-    .where(and(eq(devices.orgId, orgId), inArray(devices.state, [...OUT_OF_SERVICE]))).groupBy(devices.id);
+    .where(and(eq(devices.orgId, orgId), inArray(devices.state, out))).groupBy(devices.id);
   return rows.map((row) => ({ id: row.id, at: row.changed ?? row.registered }));
 }
 
@@ -42,8 +42,9 @@ export async function nextReview(db: Pick<Db, 'select'>, orgId: string, months: 
 export async function tellWarranties(db: Db, orgId: string, now = new Date()): Promise<void> {
   const today = todayIn(await zoneOf(db, orgId), now);
   const rows = await db.select({ id: devices.id, name: devices.name, state: devices.state, boughtOn: devices.boughtOn, warrantyYears: devices.warrantyYears, noticeDays: devices.noticeDays }).from(devices).where(eq(devices.orgId, orgId)).orderBy(sql`lower(${devices.name})`);
+  const states = await readStates(db, orgId);
   const names = new Map(rows.map((row) => [row.id, row.name]));
-  const { told, months, fresh } = noticesOf(rows, (await readSetting<Told>(db, orgId, TOLD_KEY)) ?? {}, today);
+  const { told, months, fresh } = noticesOf(rows.map((row) => ({ ...row, out: states.isOut(row.state) })), (await readSetting<Told>(db, orgId, TOLD_KEY)) ?? {}, today);
   const known = new Map((await db.select({ key: alerts.key, status: alerts.status, detail: alerts.detail }).from(alerts).where(and(eq(alerts.orgId, orgId), like(alerts.key, `${WARRANTY}%`)))).map((alert) => [alert.key, alert]));
   for (const [month, ids] of months) {
     const alert = known.get(WARRANTY + month);
@@ -75,7 +76,8 @@ export async function dropOldDevices(db: Db, orgId: string, now = new Date()): P
   if (keepYears) {
     gone = await db.transaction(async (tx) => {
       // Held first: one that comes back into service at the same moment is no longer among them.
-      await tx.select({ id: devices.id }).from(devices).where(and(eq(devices.orgId, orgId), inArray(devices.state, [...OUT_OF_SERVICE]))).orderBy(devices.id).for('update');
+      const { out } = await readStates(tx, orgId);
+      await tx.select({ id: devices.id }).from(devices).where(and(eq(devices.orgId, orgId), inArray(devices.state, out))).orderBy(devices.id).for('update');
       const since = keptSince(now, keepYears);
       const old = (await leftService(tx, orgId)).filter((row) => row.at < since).map((row) => row.id);
       for (let at = 0; at < old.length; at += 1000) await tx.delete(devices).where(and(eq(devices.orgId, orgId), inArray(devices.id, old.slice(at, at + 1000))));
