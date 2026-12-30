@@ -161,6 +161,16 @@ describe('the technical data of the registered devices', () => {
     summary = () => good('16289');
     await read(true);
     expect(await detail(id)).toMatchObject({ asking: [], given: { cpu: { value: 'Example CPU' } } });
+    // A connection that cannot even be opened leaves no trace in the device, and it is said all the same.
+    computers = [...computers, { resource_id: 9, resource_name: 'TEC-9' }];
+    await read(true);
+    const other = await add('TEC-9');
+    await admin.call('PUT', `${BASE}/secrets/password`, { value: '' });
+    await job.run(context(), { technical: true }, 'test');
+    expect((await admin.call('GET', `/api/inventory/devices/${other}`)).body.asking).toEqual([{ system: 'manageEngine', failed: true, reason: expect.stringContaining('secret is missing') }]);
+    await admin.call('PUT', `${BASE}/secrets/password`, { value: TOKEN });
+    await job.run(context(), { technical: true }, 'test');
+    expect((await detail(other)).asking).toEqual([]);
     // What only the system says is found too.
     expect((await operator.call('GET', '/api/inventory/devices?q=sn-1&view=in')).body).toMatchObject({ byKind: { [laptop]: expect.any(Number) }, items: expect.arrayContaining([expect.objectContaining({ name: 'TEC-8', serial: '', about: { model: '', serial: 'SN-1' } })]) });
   });

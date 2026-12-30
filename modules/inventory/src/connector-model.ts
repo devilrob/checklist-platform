@@ -126,6 +126,8 @@ export interface ConnectorStatus {
   details?: Record<string, number>;
   /** Why the technical data could not be read for some computer; the list itself is good. */
   technicalError?: string;
+  /** It could not even be asked: no computer was. */
+  technicalDown?: boolean;
 }
 export interface ConnectorAnswer<Key extends ConnectorKey = ConnectorKey> {
   settings: ConnectorSettings[Key];

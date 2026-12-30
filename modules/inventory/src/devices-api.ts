@@ -126,7 +126,7 @@ export class DevicesController extends RegisterWriter {
   /** The systems its template expects technical data from that have not given it, and why. */
   private async asking(session: CurrentSession, row: typeof devices.$inferSelect, template: Definition, records: Records): Promise<DeviceDetail['asking']> {
     const { orgId } = session;
-    const facts = await this.db.select().from(deviceFacts).where(eq(deviceFacts.deviceId, row.id));
+    const facts = await this.db.select().from(deviceFacts).where(and(eq(deviceFacts.deviceId, row.id), eq(deviceFacts.orgId, orgId)));
     const list: DeviceDetail['asking'] = [];
     for (const system of TECHNICAL_SOURCES) {
       const record = records[system];
@@ -134,8 +134,9 @@ export class DevicesController extends RegisterWriter {
       const fact = facts.find((entry) => entry.source === system && entry.ref === record.ref);
       if (fact?.readAt) continue;
       // What the system answered is for whoever can mend the connection.
-      const reason = fact && session.permissions.includes('inventory.manage') ? (await readConnectorStatus(this.db, orgId, system))?.technicalError ?? '' : '';
-      list.push({ system, failed: fact !== undefined, reason });
+      const status = await readConnectorStatus(this.db, orgId, system);
+      const failed = fact !== undefined || status?.technicalDown === true;
+      list.push({ system, failed, reason: failed && session.permissions.includes('inventory.manage') ? status?.technicalError ?? '' : '' });
     }
     return list;
   }

@@ -27,6 +27,7 @@ export async function readTechnical(context: SyncContext, source: TechnicalSourc
 
   const started = Date.now();
   let [read, failed, inARow, problem] = [0, 0, 0, ''];
+  let down = false;
   try {
     const one = await open();
     for (const { id, ref } of due.slice(0, MAX_READ)) {
@@ -52,9 +53,10 @@ export async function readTechnical(context: SyncContext, source: TechnicalSourc
     }
   } catch (error) {
     problem = error instanceof ConnectorError ? error.message : 'failed';
+    down = read + failed === 0;
   }
   // Another read may have been asked for meanwhile: its state is not this one's to change.
   const latest = (await readConnectorStatus(db, orgId, source)) ?? status;
-  await writeSetting(db, orgId, statusKey(source), { ...latest, details: { ...latest.details, technical: read, technicalLeft: due.length - read }, technicalError: problem });
+  await writeSetting(db, orgId, statusKey(source), { ...latest, details: { ...latest.details, technical: read, technicalLeft: due.length - read }, technicalError: problem, technicalDown: down });
   await audit(db, { orgId, actor: 'system', action: 'inventory.technical.read', detail: { source, read, failed, left: due.length - read }, requestId });
 }
