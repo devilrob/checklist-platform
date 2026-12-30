@@ -5,9 +5,9 @@ import { connections } from './connections.js';
 import { type ConnectionTest, type ConnectorKey, type ConnectorSettings, type ConnectorStatus, secretName, statusKey } from './connector-model.js';
 import { type GmpSecrets, readGreenbone, testGreenbone } from './connectors/greenbone.js';
 import { ConnectorError, type ReadContext } from './connectors/http.js';
-import { locationLogic } from './connectors/location-logic.js';
-import { manageEngine } from './connectors/manage-engine.js';
-import { defender, intune, lookupDefender } from './connectors/microsoft.js';
+import { locationLogic, locationLogicAssets } from './connectors/location-logic.js';
+import { manageEngine, manageEngineComputer } from './connectors/manage-engine.js';
+import { defender, intune, intuneDevices, lookupDefender } from './connectors/microsoft.js';
 import { sophos } from './connectors/sophos.js';
 import { loadReport } from './load-report.js';
 import { SOURCES, type SourceKey } from './model.js';
@@ -15,6 +15,8 @@ import { type Row, Refused } from './readers.js';
 import { parseRows } from './records.js';
 import { scanReports, snapshots } from './schema.js';
 import { readConnector } from './store.js';
+import { type ReadOne, TECHNICAL, TECHNICAL_SOURCES, type TechnicalSource } from './technical.js';
+import { readTechnical } from './technical-sync.js';
 
 export const AUTOMATIC = 'automatic';
 export const FILE_NAMES: Record<SourceKey, string> = {
@@ -70,6 +72,47 @@ async function rowsOf(source: SourceKey, context: SyncContext, read: ReadContext
       const { settings, secret } = await defenderApp(context);
       return defender(settings, secret, http, read);
     }
+  }
+}
+
+/** Signs in once and answers about one computer at a time. */
+async function openTechnical(context: SyncContext, source: TechnicalSource): Promise<ReadOne> {
+  const { http } = connections();
+  const secret = await needed(context, source);
+  if (source === 'intune') return intuneDevices(await readConnector(context.db, context.orgId, 'intune'), secret, http);
+  const settings = await readConnector(context.db, context.orgId, 'manageEngine');
+  return (ref) => manageEngineComputer(settings, secret, http, ref);
+}
+const technicalOf = (source: ConnectorKey) => TECHNICAL_SOURCES.find((name) => name === source);
+
+/** Reads one source and, when asked to, the hardware of the registered computers in it. */
+export async function syncWhole(context: SyncContext, source: SourceKey, requestId: string): Promise<void> {
+  await syncSource(context, source, requestId);
+  const technical = technicalOf(source);
+  if (technical) await readTechnical(context, technical, () => openTechnical(context, technical), requestId);
+}
+
+/** One computer, to see what the system says and under which names. */
+async function tryTechnical(context: SyncContext, source: TechnicalSource, rows: Row[]): Promise<ConnectionTest['technical']> {
+  const [column, name] = source === 'intune' ? ['Device ID', 'Device name'] : ['Resource ID', 'Computer Name'];
+  const row = rows.find((entry) => entry[column]);
+  if (!row) return undefined;
+  const tried = { device: String(row[name] ?? ''), found: [] as string[], names: [] as string[], error: '' };
+  try {
+    const { data, names } = await (await openTechnical(context, source))(String(row[column]));
+    const found = Object.keys(data);
+    return { ...tried, found, names: TECHNICAL[source].every((datum) => found.includes(datum)) ? [] : names };
+  } catch (error) {
+    return { ...tried, error: reasonOf(error) };
+  }
+}
+
+/** Every asset of Location Logic with all it says of each, to bring them here. Nothing is kept. */
+export async function readAssets(context: SyncContext): Promise<{ rows: Row[] } | { reason: string }> {
+  try {
+    return { rows: await locationLogicAssets(await readConnector(context.db, context.orgId, 'locationLogic'), await needed(context, 'locationLogic'), connections().http) };
+  } catch (error) {
+    return { reason: reasonOf(error) };
   }
 }
 
@@ -150,7 +193,9 @@ export async function testConnector(context: SyncContext, source: ConnectorKey):
     }
     if (source === 'ad') throw new ConnectorError('Active Directory is read by the server itself: use Read now.');
     const rows = await rowsOf(source, context, { firstPageOnly: true, note: (key, count) => { result.details[key] = count; } });
-    return { ...result, ok: true, count: rows.length, sample: rows.slice(0, 10).map((row) => String(Object.values(row)[0] ?? '')) };
+    const technical = technicalOf(source);
+    const tried = technical && (await readConnector(context.db, context.orgId, technical)).technical ? await tryTechnical(context, technical, rows) : undefined;
+    return { ...result, ...(tried ? { technical: tried } : {}), ok: true, count: rows.length, sample: rows.slice(0, 10).map((row) => String(row['Computer Name'] ?? Object.values(row)[0] ?? '')) };
   } catch (error) {
     return { ...result, error: reasonOf(error) };
   }
@@ -164,6 +209,6 @@ export async function lookupDevice(context: SyncContext, name: string) {
 
 /** Every source that is switched on, one after another; one failing does not stop the rest. */
 export async function syncAll(context: SyncContext, requestId: string): Promise<void> {
-  for (const source of SOURCES) await syncSource(context, source, requestId);
+  for (const source of SOURCES) await syncWhole(context, source, requestId);
   await syncGreenbone(context, requestId);
 }

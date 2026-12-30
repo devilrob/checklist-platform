@@ -1,4 +1,4 @@
-import { api, Badge, Button, Card, ChoiceTile, Field, Notice, Select, TextArea } from '@platform/ui';
+import { api, Badge, Button, Card, ChoiceTile, Field, Notice, Select, TextArea, useToast } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -21,8 +21,8 @@ const tls = (form: Values) => form.transport !== 'ssh';
 const FIELDS: Record<ConnectorKey, FieldSpec[]> = {
   ad: [text('server', true), text('baseDn', true), text('credentialUsername', true)],
   locationLogic: [text('baseUrl'), text('accountId'), text('appName'), text('operationPath'), { name: 'typeFilters', kind: 'lines', hint: true }, { name: 'statusFilters', kind: 'lines', hint: true }],
-  manageEngine: [text('baseUrl', true), { name: 'verifyTls', kind: 'check' }, { name: 'trustedCa', kind: 'area', hint: true }],
-  intune: [text('tenantId'), text('clientId'), { name: 'platforms', kind: 'choices', choices: INTUNE_PLATFORMS }],
+  manageEngine: [text('baseUrl', true), { name: 'verifyTls', kind: 'check' }, { name: 'technical', kind: 'check' }, { name: 'trustedCa', kind: 'area', hint: true }],
+  intune: [text('tenantId'), text('clientId'), { name: 'technical', kind: 'check' }, { name: 'platforms', kind: 'choices', choices: INTUNE_PLATFORMS }],
   sophos: [
     text('clientId'), text('tenantId', true), text('apiHost', true), { name: 'includeComputers', kind: 'check' }, { name: 'includeServers', kind: 'check' },
     { name: 'lastSeenDays', kind: 'days' }, { name: 'healthStatuses', kind: 'choices', choices: SOPHOS_HEALTH },
@@ -82,9 +82,10 @@ function Form({ source, answer }: { source: ConnectorKey; answer: ConnectorAnswe
   // Lists are typed one per line, so the text is kept as typed until it is saved.
   const [typed, setTyped] = useState(() => Object.fromEntries(FIELDS[source].filter((field) => field.kind === 'lines').map((field) => [field.name, (settings[field.name] as string[]).join('\n')])));
   const [secrets, setSecrets] = useState<Record<string, string>>({});
-  const [saved, setSaved] = useState(false);
+  // It stays though the form is made again with what was saved.
+  const toast = useToast();
   const refresh = () => void queries.invalidateQueries({ queryKey: ['inventory'] });
-  const change = (changes: Values) => { setSaved(false); setForm((current) => ({ ...current, ...changes })); };
+  const change = (changes: Values) => setForm((current) => ({ ...current, ...changes }));
   const name = source === 'greenbone' ? 'Greenbone' : t(`inventory.sources.${source}`);
   const wanted: Values = { ...form, ...Object.fromEntries(Object.entries(typed).map(([key, value]) => [key, lines(value)])) };
   const base = `/api/inventory/connectors/${source}`;
@@ -93,7 +94,7 @@ function Form({ source, answer }: { source: ConnectorKey; answer: ConnectorAnswe
       await api('PUT', base, wanted);
       for (const [slot, value] of Object.entries(secrets)) if (value) await api('PUT', `${base}/secrets/${slot}`, { value });
     },
-    onSuccess: () => { setSecrets({}); setSaved(true); refresh(); },
+    onSuccess: () => { setSecrets({}); toast('success', t('inventory.saved')); refresh(); },
   });
   const run = useMutation({ mutationFn: () => api('POST', `${base}/run`, {}), onSuccess: refresh });
   const test = useMutation({ mutationFn: () => api<ConnectionTest>('POST', `${base}/test`, {}) });
@@ -108,6 +109,7 @@ function Form({ source, answer }: { source: ConnectorKey; answer: ConnectorAnswe
     return `${t(`inventory.connector.detail.${kind}`, { defaultValue: kind })}${rest ? ` ${rest}` : ''}: ${count}`;
   };
 
+  const tried = test.data?.technical;
   const control = (field: FieldSpec) => {
     if (field.show && !field.show(form)) return null;
     const value = form[field.name];
@@ -131,7 +133,7 @@ function Form({ source, answer }: { source: ConnectorKey; answer: ConnectorAnswe
         return (
           <div key={field.name}>
             <TextArea label={label(field.name)} rows={3} value={field.kind === 'lines' ? typed[field.name] : String(value)}
-              onChange={(event) => { setSaved(false); if (field.kind === 'lines') setTyped({ ...typed, [field.name]: event.target.value }); else change({ [field.name]: event.target.value }); }} />
+              onChange={(event) => { if (field.kind === 'lines') setTyped({ ...typed, [field.name]: event.target.value }); else change({ [field.name]: event.target.value }); }} />
             {field.hint && <p className="text-sm opacity-80">{hint(field.name)}</p>}
           </div>
         );
@@ -163,7 +165,7 @@ function Form({ source, answer }: { source: ConnectorKey; answer: ConnectorAnswe
             const known = answer.secrets.includes(entry.slot);
             const label = t(`inventory.connector.secrets.${source}.${entry.slot}`);
             const hint = t(known ? 'inventory.connector.secretKept' : 'inventory.connector.secretNone');
-            const set = (value: string) => { setSaved(false); setSecrets({ ...secrets, [entry.slot]: value }); };
+            const set = (value: string) => setSecrets({ ...secrets, [entry.slot]: value });
             return entry.multiline?.(form)
               ? <div key={entry.slot}><TextArea label={label} rows={4} autoComplete="off" value={secrets[entry.slot] ?? ''} onChange={(event) => set(event.target.value)} /><p className="text-sm opacity-80">{hint}</p></div>
               : <Field key={entry.slot} label={label} hint={hint} type="password" autoComplete="new-password" value={secrets[entry.slot] ?? ''} onChange={(event) => set(event.target.value)} />;
@@ -182,10 +184,16 @@ function Form({ source, answer }: { source: ConnectorKey; answer: ConnectorAnswe
         </div>
       </form>
       <Problem error={save.error ?? run.error ?? test.error} />
-      {saved && <Notice tone="success">{t('inventory.saved')}</Notice>}
       {test.data && (test.data.ok
         ? <Notice tone="success">{t(source === 'greenbone' ? 'inventory.connector.testOkScanner' : 'inventory.connector.testOk', { count: test.data.count, version: test.data.version, sample: test.data.sample.join(', ') })}</Notice>
         : <Notice tone="error">{t('inventory.connector.testFailed', { reason: t(`inventory.errors.${test.data.error}`, { defaultValue: test.data.error }) })}</Notice>)}
+      {tried && (
+        <Notice tone={tried.error || !tried.found.length ? 'error' : 'info'}>
+          <p>{tried.error ? t('inventory.connector.technicalFailed', { device: tried.device, reason: tried.error }) : t(tried.found.length ? 'inventory.connector.technicalFound' : 'inventory.connector.technicalNothing', { device: tried.device, found: tried.found.map((datum) => t(`inventory.templates.data.${datum}`)).join(', ') })}</p>
+          {tried.names.length > 0 && <details className="text-sm"><summary className="cursor-pointer font-medium">{t('inventory.connector.technicalNames')}</summary><p className="break-words pt-1">{tried.names.join(', ')}</p></details>}
+        </Notice>
+      )}
+      {status?.technicalError && <Notice tone="error">{t('inventory.connector.technicalStatus', { reason: t(`inventory.errors.${status.technicalError}`, { defaultValue: status.technicalError }) })}</Notice>}
       {status?.state === 'queued' && <Notice tone="info">{t('inventory.connector.queued')}</Notice>}
       {status?.state === 'ok' && <p className="text-sm">{t(source === 'greenbone' ? 'inventory.connector.okReports' : 'inventory.connector.ok', { count: status.count, when: when(status.at, i18n.language) })}</p>}
       {status?.state === 'failed' && <Notice tone="error">{t('inventory.connector.failed', { when: when(status.at, i18n.language), reason: t(`inventory.errors.${status.error}`, { defaultValue: status.error }) })}</Notice>}

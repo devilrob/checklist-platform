@@ -1,5 +1,6 @@
 import type { ConnectorSettings } from '../connector-model.js';
-import { ConnectorError, json, object, pick, type Reader } from './http.js';
+import { ConnectorError, type Http, json, object, pick, type Reader } from './http.js';
+import { clean } from '../normalize.js';
 
 const quoted = (value: string) => `"${value.replaceAll('"', '')}"`;
 const clause = (field: string, values: string[]) => {
@@ -18,14 +19,18 @@ export function requestUrl(settings: ConnectorSettings['locationLogic'], key: st
   return url.toString();
 }
 
-export const locationLogic: Reader<ConnectorSettings['locationLogic']> = async (settings, secret, http) => {
+async function records(settings: ConnectorSettings['locationLogic'], secret: string, http: Http): Promise<Record<string, unknown>[]> {
   if (!settings.baseUrl || !settings.accountId) throw new ConnectorError('The Location Logic address and account ID are needed.');
   const payload = await json(http, { url: requestUrl(settings, secret), headers: { accept: 'application/json' } }, 'Location Logic',
     (status) => (status === 401 || status === 403 ? 'Location Logic did not accept the account ID and API key.' : ''));
   const list = Array.isArray(payload) ? payload : ['records', 'data', 'rows', 'result'].map((name) => object(payload)[name]).find(Array.isArray);
   // An unknown shape fails instead of being taken as an empty list.
   if (!list) throw new ConnectorError('Location Logic answered in a way that is not recognised.');
-  return list.map(object).map((record) => ({
+  return list.map(object);
+}
+
+export const locationLogic: Reader<ConnectorSettings['locationLogic']> = async (settings, secret, http) =>
+  (await records(settings, secret, http)).map((record) => ({
     'Asset / Device Name': pick(record, 'Name', 'Hostname', 'Computer Name', 'Device Name', 'Asset Name', 'Asset / Device Name'),
     Type: pick(record, 'Type', 'Device Type', 'Asset Type'),
     'Operating System': pick(record, 'Operating System', 'OS'),
@@ -35,4 +40,8 @@ export const locationLogic: Reader<ConnectorSettings['locationLogic']> = async (
     'Employee Full Name': pick(record, 'Owner', 'Employee Full Name', 'Assigned User'),
     'Service / Tag Ref': pick(record, 'Asset Tag', 'Serial Number', 'Service / Tag Ref'),
   }));
-};
+
+
+/** The whole answer, whatever the kinds and states chosen for the daily read: here nothing is left out without saying it. */
+export const locationLogicAssets = async (settings: ConnectorSettings['locationLogic'], secret: string, http: Http): Promise<Record<string, string>[]> =>
+  (await records({ ...settings, typeFilters: [], statusFilters: [] }, secret, http)).map((record) => Object.fromEntries(Object.entries(record).map(([name, value]) => [name, typeof value === 'object' ? '' : clean(value)])));

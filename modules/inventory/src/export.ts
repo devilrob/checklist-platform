@@ -3,7 +3,7 @@ import ExcelJS from 'exceljs';
 import { COVERAGE_SHEET, coverageSheet, EXCEPTIONS_SHEET, exceptionsSheet } from './coverage-sheets.js';
 import type { Asset, CoverageRow, FindingView, ScannerRow, Settings, SnapshotInfo } from './model.js';
 import {
-  type ActionSheet, actionSheets, type Cell, DEVICE_HEADERS, DEVICE_SHEET, deviceRows, NETWORK_HEADERS, NETWORK_SHEET, networkRows, type ReportInput, type Section, summary,
+  type ActionSheet, actionSheets, type Cell, DEVICE_HEADERS, DEVICE_SHEET, deviceRows, headersOf, NETWORK_HEADERS, NETWORK_SHEET, networkRows, type ReportInput, type Section, summary,
 } from './report.js';
 
 /** A value that starts like a formula is shown as text: exports carry names typed in other systems. */
@@ -19,7 +19,7 @@ const WHITE = 'FFFFFFFF';
 const ZEBRA = 'FFF2F2F2';
 const SECTION = 'FF2C3E50';
 const SYSTEM_COLORS: Record<string, { fill: string; text: string }> = {
-  'Active Directory': { fill: 'FF1F4E79', text: WHITE }, 'Location Logic': { fill: 'FFFFC000', text: BLACK }, MDR: { fill: 'FF9DC3E6', text: BLACK },
+  'Active Directory': { fill: 'FF1F4E79', text: WHITE }, 'Location Logic': { fill: 'FFFFC000', text: BLACK }, 'Inventory Register': { fill: 'FFFFC000', text: BLACK }, MDR: { fill: 'FF9DC3E6', text: BLACK },
   'Manage Engine': { fill: 'FFC65911', text: WHITE }, Intune: { fill: 'FF5B9BD5', text: WHITE }, OS: { fill: 'FF70AD47', text: WHITE },
 };
 const VALUE_COLORS: Record<string, Record<string, string>> = {
@@ -176,8 +176,8 @@ export async function workbook(input: WorkbookInput): Promise<Buffer> {
       ['Open findings no scan of the month looked for, not counted', input.scans.earlierOpen],
     ],
   });
-  table(book, DEVICE_SHEET, DEVICE_HEADERS, deviceRows(input), true);
-  if (input.network.length) table(book, NETWORK_SHEET, NETWORK_HEADERS, networkRows(input));
+  table(book, DEVICE_SHEET, headersOf(DEVICE_HEADERS, input.registered), deviceRows(input), true);
+  if (input.network.length) table(book, NETWORK_SHEET, headersOf(NETWORK_HEADERS, input.registered), networkRows(input));
   summarySheet(book, sections);
   if (input.sheets.actionSheets) for (const sheet of actions) table(book, sheet.name, sheet.headers, sheet.rows);
   coverageTables(book, input.coverage, input.scanners);

@@ -9,6 +9,16 @@ export const manifest: ModuleManifest = {
     'inventory.upload': ['admin', 'operator'],
     /** What each kind of device must be present in, host name patterns, staleness and retention. */
     'inventory.manage': ['admin'],
+    /** Registers devices, and changes what is kept about them. */
+    'inventory.devices.write': ['admin', 'operator'],
+    /** Sees who has each device, and the data marked as personal. */
+    'inventory.people.read': ['admin', 'operator'],
+    /** Sees where the credentials of a device are kept, and writes it. */
+    'inventory.credentials.read': ['admin'],
+    /** Says what each kind of device must be in and carry. */
+    'inventory.templates.manage': ['admin'],
+    /** Approves a change of a template that has to comply with SOX, asked for by someone else. */
+    'inventory.templates.approve': ['admin'],
     /** Writes why a device is missing something. */
     'inventory.notes.write': ['admin', 'operator'],
     /** Turns such a note into an approved exception. */

@@ -1,4 +1,4 @@
-import { SOURCE_COLUMNS, type SnapshotInfo, type SourceKey, type SourceRecord } from './model.js';
+import { SOURCE_COLUMNS, type SnapshotInfo, type SourceKey, type SourceRecord, TECHNICAL_COLUMNS } from './model.js';
 import { cleanOs, extractIps, isoOf, normalizeName, timeOf } from './normalize.js';
 import { type Row, Refused } from './readers.js';
 
@@ -59,6 +59,14 @@ export function parseRows(source: SourceKey, rows: Row[]): Parsed {
       name, display: name, fqdn: pick('fqdn') || (/^[^.]+\.[^.]/.test(host) && !/^\d{1,3}(\.\d{1,3}){3}$/.test(host) ? host : ''), os: cleanOs(pick('os')), osVersion: pick('osVersion'), ips: extractIps(pick('ip')), lastSeen: isoOf(pick('lastSeen')),
       user: pick('user'), type: pick('type'), model: pick('model'), manufacturer: pick('manufacturer'), serial: pick('serial'), assetTag: pick('assetTag'),
     };
+    const extra = TECHNICAL_COLUMNS[source];
+    if (extra) {
+      const read = (aliases: string[]) => aliases.map((alias) => cells.get(alias)?.trim()).find(Boolean) ?? '';
+      const ref = read(extra.ref);
+      const technical = Object.fromEntries(Object.entries(extra.technical).map(([datum, aliases]) => [datum, read(aliases)]).filter(([, value]) => value));
+      if (ref) record.ref = ref;
+      if (Object.keys(technical).length) record.technical = technical;
+    }
     if (domainOf(record)) domains.set(name, (domains.get(name) ?? new Set<string>()).add(domainOf(record)));
     if ((domains.get(name)?.size ?? 0) > 1) warnings.add('different_domains');
     const current = records.get(name);

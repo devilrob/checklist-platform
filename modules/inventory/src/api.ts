@@ -10,7 +10,7 @@ import { classify } from './classify.js';
 import { safe } from './export.js';
 import { traceOf } from './trace.js';
 import { detectSource } from './source-detector.js';
-import { consolidate, summarize, suggestSophos } from './consolidate.js';
+import { summarize, suggestSophos } from './consolidate.js';
 import { issuesOf } from './issues.js';
 import { manifest } from './manifest.js';
 import {
@@ -22,11 +22,17 @@ import { parseRows, requiredColumns } from './records.js';
 import { readScanMonth } from './scan-month.js';
 import { scannerStatus } from './scanner-status.js';
 import { snapshots } from './schema.js';
-import { currentRecords, currentSnapshots, infoOf, readConnector, readConnectorStatus, readSettings, withoutRecords } from './store.js';
+import { currentSnapshots, infoOf, loadInventory, readConnector, readConnectorStatus, readSettings, withoutRecords } from './store.js';
+import { ComplianceController } from './compliance-api.js';
+import { RegisterSettingsController } from './register-settings-api.js';
+import { ImportController } from './import-api.js';
+import { PapersController } from './papers-api.js';
+import { TemplatesController } from './templates-api.js';
 
 import { InsightsController } from './insights-api.js';
 import { NotesController } from './notes-api.js';
 import { ConnectorsController, SyncAllController } from './connectors-api.js';
+import { DevicesController } from './devices-api.js';
 import { VulnerabilitiesController } from './vulnerabilities-api.js';
 import { ReportRunsController } from './report-runs-api.js';
 import { ExceptionPolicyController } from './exception-policy-api.js';
@@ -198,9 +204,14 @@ class InventoryController {
   }
 
   private async assets(session: CurrentSession): Promise<{ assets: Asset[]; empty: SourceKey[]; records: { source: SourceKey; records: SourceRecord[] }[] }> {
-    const [settings, records] = await Promise.all([readSettings(this.db, session.orgId), currentRecords(this.db, session.orgId)]);
+    const loaded = await loadInventory(this.db, session.orgId);
+    const { register } = loaded;
+    // Once the list is made here, who has each device is for who may see people; before, it answers as it always did.
+    const hide = register !== null && !session.permissions.includes('inventory.people.read');
+    const assets = hide ? loaded.assets.map((asset) => ({ ...asset, user: '' })) : loaded.assets;
+    const records = hide ? loaded.records.map((entry) => ({ ...entry, records: entry.records.map((record) => ({ ...record, user: '' })) })) : loaded.records;
     const present = new Set(records.map((entry) => entry.source));
-    return { assets: consolidate(records, settings), empty: SOURCES.filter((source) => !present.has(source)), records };
+    return { assets, empty: SOURCES.filter((source) => !present.has(source) && !(register && source === 'locationLogic')), records };
   }
 
   /** The devices the screen's filters leave, all of them (not one page). */
@@ -283,5 +294,5 @@ class InventoryController {
   }
 }
 
-@Module({ controllers: [InventoryController, VulnerabilitiesController, InsightsController, NotesController, ConnectorsController, SyncAllController, ReportRunsController, ExceptionPolicyController] })
+@Module({ controllers: [InventoryController, ImportController, ComplianceController, RegisterSettingsController, DevicesController, PapersController, TemplatesController, VulnerabilitiesController, InsightsController, NotesController, ConnectorsController, SyncAllController, ReportRunsController, ExceptionPolicyController] })
 export class InventoryModule {}

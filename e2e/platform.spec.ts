@@ -862,6 +862,467 @@ test('inventory joins uploaded exports and shows what is missing', async ({ page
   expect(errors).toEqual([]);
 });
 
+test('the templates that say what each kind of device must be in', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await signIn(page);
+  await page.goto('/inventory');
+  await page.getByRole('link', { name: 'Templates', exact: true }).click();
+  await page.getByRole('button', { name: 'Start with the usual templates' }).click();
+  await expect(page.getByRole('button', { name: 'Laptop' })).toBeVisible();
+
+  // A name and a picture, which follows the name until another is chosen.
+  await page.getByRole('button', { name: 'New template' }).click();
+  const panel = page.getByRole('complementary', { name: 'New template' });
+  await panel.getByLabel('Name', { exact: true }).fill('Projector');
+  await expect(panel.getByRole('button', { name: 'Projector' })).toHaveAttribute('aria-pressed', 'true');
+  await panel.getByRole('button', { name: 'Television' }).click();
+  await panel.getByLabel('Name', { exact: true }).fill('Projector 4K');
+  await expect(panel.getByRole('button', { name: 'Television' })).toHaveAttribute('aria-pressed', 'true');
+  await panel.getByRole('button', { name: 'Create and choose its data' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Projector 4K' })).toBeVisible();
+  await expect(page.getByText('Location Logic')).toHaveCount(0);
+
+  // A system can give its data once the template asks for it, and gives none when it no longer does.
+  await page.getByLabel('Add data').selectOption({ label: 'Processor' });
+  const processor = page.getByLabel('Who gives Processor');
+  await expect(processor.locator('option')).toHaveCount(2);
+  await page.getByLabel('ManageEngine', { exact: true }).check();
+  await processor.selectOption({ label: 'ManageEngine' });
+  await page.getByLabel('ManageEngine', { exact: true }).uncheck();
+  await expect(processor).toHaveValue('each');
+  await page.getByLabel('Intune', { exact: true }).check();
+  // A standard brings the data it asks for, which then cannot be taken away.
+  await page.getByLabel('NIS2').check();
+  await expect(page.getByRole('button', { name: 'Remove What it is used for' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Create new data' }).click();
+  await page.getByLabel('Name of the data').fill('Lamp');
+  await page.getByLabel('Type', { exact: true }).selectOption('choice');
+  await page.getByLabel('Options', { exact: true }).fill('LED, Laser');
+  await page.getByRole('button', { name: 'Create data', exact: true }).click();
+  await expect(page.getByLabel('Who gives Lamp')).toHaveValue('each');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Saved.')).toBeVisible();
+  await page.reload();
+  await page.getByLabel('Find a template').fill('4k');
+  await page.getByRole('button', { name: 'Projector 4K' }).click();
+  await expect(page.getByLabel('Intune', { exact: true })).toBeChecked();
+  await expect(page.getByLabel('Who gives Lamp')).toBeVisible();
+  // Leaving with something typed asks first.
+  await page.getByLabel('Counts in the report and in the coverage of the scans').check();
+  await page.getByRole('button', { name: 'Back to the templates' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Leave' }).click();
+
+  // The search is still there on the way back.
+  await page.getByLabel('Find a template').fill('');
+  // With SOX the change waits for someone else; who asked can only take it back.
+  await page.getByRole('button', { name: 'Server', exact: true }).click();
+  await page.getByLabel('ManageEngine', { exact: true }).check();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'A change waits for approval' })).toBeVisible();
+  await expect(page.getByText('Active Directory → Active Directory, ManageEngine')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Withdraw' }).click();
+  await expect(page.getByRole('heading', { name: 'A change waits for approval' })).toHaveCount(0);
+  await expect(page.getByLabel('ManageEngine', { exact: true })).not.toBeChecked();
+
+  // On a phone nothing is wider than the screen, neither the list nor a template with all its pictures.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  await page.getByRole('button', { name: 'Change icon' }).click();
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  await page.getByRole('button', { name: 'Back to the templates' }).click();
+  await expect(page.getByRole('button', { name: 'Laptop' })).toBeVisible();
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  expect(errors).toEqual([]);
+});
+
+test('devices registered here: added, given to someone, changed and taken back', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await signIn(page);
+  await page.goto('/inventory');
+  await page.getByRole('link', { name: 'Registered devices' }).click();
+  await expect(page.getByText('No device is registered yet.')).toBeVisible();
+  await page.getByRole('button', { name: 'Add devices' }).click();
+
+  // The usual kinds first, and the rest one press away.
+  await expect(page.getByRole('button', { name: 'Laptop', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: /more kinds$/ }).click();
+  await page.getByLabel('Find a kind').fill('telev');
+  await page.getByRole('button', { name: 'Television' }).click();
+  await page.getByRole('button', { name: 'Laptop', exact: true }).click();
+
+  // Pasted from a sheet: one row for each, without the repeated one.
+  await page.getByLabel('Device names').focus();
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.setData('text', 'LPT-1\tREG-2\nREG-3\nreg-2');
+    document.activeElement!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  const row = (name: string) => page.getByRole('region', { name, exact: true });
+  await expect(row('LPT-1')).toBeVisible();
+  await expect(row('REG-3')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Add 3 devices$/ })).toBeDisabled();
+  // What is written in the first one serves for the ones below, until they say something else.
+  await row('LPT-1').getByLabel('Location').fill('Main office');
+  await expect(row('LPT-1').getByText('"Main office" is new: it will be created.')).toBeVisible();
+  await expect(row('REG-3').getByLabel('Location')).toHaveValue('Main office');
+  await row('REG-3').getByLabel('Location').fill('Store');
+  await row('LPT-1').getByLabel('Tag Ref').fill('TR-009');
+  await page.getByRole('button', { name: 'Continue the Tag Ref numbering' }).click();
+  await expect(row('REG-3').getByLabel('Tag Ref')).toHaveValue('TR-011');
+  await row('LPT-1').getByLabel('Person').fill('Ana Lopez <ana@example.com>');
+  await page.getByLabel('Area in charge').fill('Support');
+  await expect(page.getByText('Missing: Compliance category.')).toBeVisible();
+  await page.getByLabel('Compliance category').selectOption('2');
+  await page.getByLabel('Purchase date').fill('2026-01-31');
+  await page.getByLabel('Warranty', { exact: true }).selectOption('3');
+  await expect(page.getByText('It ends on Jan 31, 2029.')).toBeVisible();
+  await page.getByRole('button', { name: /^Add 3 devices$/ }).click();
+  await expect(page.getByText('3 devices added.')).toBeVisible();
+  await expect(page.getByRole('row', { name: /LPT-1.*Ana Lopez.*Main office.*In use/ })).toBeVisible();
+
+  // The same name again is said while it is being written, not after.
+  await page.getByRole('button', { name: 'Add devices' }).click();
+  await page.getByLabel('Device names').fill('reg-2');
+  await page.keyboard.press('Enter');
+  await expect(row('reg-2').getByText('It is already registered.')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to the list' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Leave' }).click();
+
+  // Many at once: what it brings is said before, and it can be taken back.
+  await page.getByLabel('Select LPT-1').check();
+  await page.getByLabel('Select REG-3').check();
+  const change = page.getByRole('region', { name: 'Change state or location' });
+  await change.getByLabel('State', { exact: true }).selectOption('disposal');
+  await expect(change.getByText('nobody will have it assigned')).toBeVisible();
+  await expect(change.getByRole('button', { name: 'Save the change' })).toBeDisabled();
+  await change.getByLabel('State', { exact: true }).selectOption('spare');
+  await change.getByRole('button', { name: 'Save the change' }).click();
+  await expect(page.getByText('2 devices changed.')).toBeVisible();
+  await expect(page.getByRole('row', { name: /LPT-1.*—.*Spare/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByRole('row', { name: /LPT-1.*Ana Lopez.*In use/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+
+  // Its panel, by keyboard, and the same form to edit it.
+  await page.getByRole('button', { name: 'LPT-1' }).focus();
+  await page.keyboard.press('Enter');
+  const panel = page.getByRole('complementary').filter({ has: page.getByRole('heading', { name: 'LPT-1' }) });
+  await expect(panel.getByText('Ana Lopez').first()).toBeVisible();
+  await panel.getByText('History').click();
+  await expect(panel.getByText(/^Change undone/)).toBeVisible();
+  await panel.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  await page.getByLabel('Device', { exact: true }).fill('LPT-1B');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('complementary').getByRole('heading', { name: 'LPT-1B' })).toBeVisible();
+
+  // On a phone and in Spanish, nothing is wider than the screen.
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByText('Admin', { exact: false }).first().click();
+  await page.getByRole('button', { name: 'Español' }).click();
+  await page.goto('/inventory/register');
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  await expect(page.getByRole('button', { name: 'Añadir equipos' })).toBeVisible();
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  await page.getByRole('button', { name: 'Añadir equipos' }).click();
+  await page.getByLabel('Nombres de los equipos').fill('REG-4');
+  await page.keyboard.press('Enter');
+  await page.getByLabel('Área responsable').fill('support');
+  await page.getByLabel('Categoría de cumplimiento').selectOption('2');
+  await expect(page.getByText('Falta en REG-4: Ubicación.')).toBeVisible();
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  await page.getByLabel('Ubicación').fill('main office');
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  await page.getByRole('button', { name: 'Añadir 1 equipo' }).click();
+  await expect(page.getByRole('complementary').getByRole('heading', { name: 'REG-4' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Menú' }).click();
+  await page.getByText('Admin', { exact: false }).first().click();
+  await page.getByRole('button', { name: 'English' }).click();
+  expect(errors).toEqual([]);
+});
+
+test('what goes with a device: others connected to it, its documents and its credentials', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await signIn(page);
+  await page.goto('/inventory/register');
+  // A monitor, to be connected to the laptop of the test before.
+  await page.getByRole('button', { name: 'Add devices' }).click();
+  await page.getByRole('button', { name: 'Monitor', exact: true }).click();
+  await page.getByLabel('Device names').fill('MON-1');
+  await page.keyboard.press('Enter');
+  const row = page.getByRole('region', { name: 'MON-1' });
+  await row.getByLabel('Location').fill('Main office');
+  await page.getByLabel('Compliance category').selectOption('3');
+  if (await page.getByLabel('Area in charge').count()) await page.getByLabel('Area in charge').fill('Support');
+  await page.getByRole('button', { name: 'Add 1 device' }).click();
+  const panel = page.getByRole('complementary');
+  await expect(panel.getByRole('heading', { name: 'MON-1' })).toBeVisible();
+  await panel.getByLabel('Connect a device').fill('REG-2');
+  await panel.getByRole('button', { name: 'Connect', exact: true }).click();
+  // From the other end it is seen too.
+  await panel.getByRole('button', { name: /^reg-2$/i }).click();
+  await expect(panel.getByRole('heading', { name: /^reg-2$/i })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'MON-1', exact: true })).toBeVisible();
+
+  const documents = panel.getByRole('region', { name: 'Documents' });
+  await documents.getByLabel('Attach files').setInputFiles({ name: 'invoice.pdf', mimeType: 'application/pdf', buffer: Buffer.from('not a document') });
+  await expect(documents.getByText('The content of the file is not what its name says.')).toBeVisible();
+  await documents.getByLabel('Attach files').setInputFiles({ name: 'invoice.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7 invoice') });
+  const download = page.waitForEvent('download');
+  await documents.getByRole('link', { name: 'invoice.pdf' }).click();
+  expect((await download).suggestedFilename()).toBe('invoice.pdf');
+
+  // An address with the password in it is refused before it is sent.
+  const credentials = panel.getByRole('region', { name: 'Credentials' });
+  await credentials.getByText('Add where a credential is kept').click();
+  await credentials.getByLabel('What it is').fill('Local administrator');
+  await credentials.getByLabel('Address in the password manager').fill('https://vault.example.com/?password=abc');
+  await expect(credentials.getByText('This address carries a password or a key.')).toBeVisible();
+  await expect(credentials.getByRole('button', { name: 'Add', exact: true })).toBeDisabled();
+  await credentials.getByLabel('Address in the password manager').fill('https://vault.example.com/item/42');
+  await credentials.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(credentials.getByRole('link', { name: 'Local administrator' })).toHaveAttribute('href', 'https://vault.example.com/item/42');
+
+  // Sent for disposal with the file itself, which frees the monitor; Undo connects it again.
+  await panel.getByRole('button', { name: 'Change state or location' }).click();
+  const change = page.getByRole('region', { name: 'Change state or location' });
+  await change.getByLabel('State', { exact: true }).selectOption('disposal');
+  await change.getByLabel('Or attach the file').setInputFiles({ name: 'act.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7 act') });
+  await expect(change.getByText('act.pdf')).toBeVisible();
+  await change.getByRole('button', { name: 'Save the change' }).click();
+  await expect(page.getByText('1 device changed.')).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'MON-1', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(panel.getByRole('button', { name: 'MON-1', exact: true })).toBeVisible();
+  await expect(panel.getByRole('region', { name: 'Document of the state' }).getByRole('link', { name: 'act.pdf' })).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(documents.getByRole('link', { name: 'invoice.pdf' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/inventory/settings');
+  await page.getByRole('button', { name: 'Attached files' }).click();
+  await expect(page.getByText(/of 2,048 MB/)).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('devices brought from a sheet: corrected on the screen, imported, exported and taken back', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await signIn(page);
+  await page.goto('/inventory/register');
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  const example = page.waitForEvent('download');
+  await page.getByRole('link', { name: 'Download the example' }).click();
+  expect((await example).suggestedFilename()).toBe('devices-example.xlsx');
+
+  const sheet = 'Name,Kind,Tag Ref,Location,Compliance category,Area in charge\nIMP-1,Notebook,IMP-T1,Warehouse,2,Support\nIMP-2,Notebook,IMP-T2,Warehouse,2,Support\nIMP-3,Laptop,IMP-T2,Warehouse,2,Support\n';
+  await page.getByLabel('Choose the file').setInputFiles({ name: 'devices.csv', mimeType: 'text/csv', buffer: Buffer.from(sheet) });
+  await expect(page.getByText('3 devices read.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Import', exact: true })).toBeDisabled();
+  // The kind that does not exist is corrected once for both, and the repeated tag in its own row.
+  await page.getByLabel('Kind: Notebook').selectOption('Laptop');
+  await page.getByLabel('Tag Ref: IMP-3').fill('IMP-T3');
+  await page.getByRole('button', { name: 'Check again' }).click();
+  await expect(page.getByRole('heading', { name: 'To correct' })).toHaveCount(0);
+  await expect(page.getByText('This location will be created: Warehouse')).toBeVisible();
+  await page.getByRole('button', { name: 'Import 3 devices' }).click();
+  await expect(page.getByText('Devices created: 3. Updated: 0.')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to the list' }).click();
+
+  await page.getByText('More filters').click();
+  await page.getByLabel('Location', { exact: true }).selectOption('Warehouse');
+  await expect(page.getByRole('button', { name: 'IMP-1', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^reg-2$/i })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Export' }).click();
+  await expect(page.getByRole('heading', { name: 'Export 3 devices, the ones on the list' })).toBeVisible();
+  await expect(page.getByLabel(/Include people/)).not.toBeChecked();
+  await page.getByLabel('File', { exact: true }).selectOption('csv');
+  const saved = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download', exact: true }).click();
+  const file = await saved;
+  expect(file.suggestedFilename()).toMatch(/^devices-.*\.csv$/);
+
+  // The same file brings nothing new.
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await page.getByLabel('Choose the file').setInputFiles(await file.path().then(async (path) => ({ name: 'devices.csv', mimeType: 'text/csv', buffer: await readFile(path) })));
+  await expect(page.getByText('3 are already registered with the same data.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Import', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: 'Start over' }).click();
+
+  // Brought by mistake: one press takes it out.
+  await page.getByLabel('Choose the file').setInputFiles({ name: 'devices.csv', mimeType: 'text/csv', buffer: Buffer.from('Name,Kind,Location,Compliance category,Area in charge\nIMP-9,Laptop,Warehouse,2,Support\n') });
+  await page.getByRole('button', { name: 'Import 1 device' }).click();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back to the list' }).click();
+  await expect(page.getByRole('button', { name: 'IMP-1', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'IMP-9', exact: true })).toHaveCount(0);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  // The list of the module starts to come from here, and goes back.
+  await page.goto('/inventory/settings');
+  await page.getByRole('button', { name: 'Source of the list' }).click();
+  await page.getByLabel(/From the devices registered here/).check();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  await page.getByLabel(/From the systems and Location Logic/).check();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
+test('the register is reviewed, says how long it keeps what left, and forgets a person', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await signIn(page);
+  await page.goto('/inventory/settings');
+  await page.getByRole('button', { name: 'Compliance', exact: true }).click();
+  await expect(page.getByText(/^The next review is due on/)).toBeVisible();
+  await page.getByLabel('What was found').fill('Everything is where it should be.');
+  await page.getByRole('button', { name: 'Record the review' }).click();
+  await expect(page.getByRole('row', { name: /admin@example.com.*in service.*Everything is where it should be/ })).toBeVisible();
+
+  await page.getByLabel('Keep them').selectOption('7');
+  await expect(page.getByText('None would be deleted today.')).toBeVisible();
+  await page.locator('section').filter({ has: page.getByRole('heading', { name: 'Devices out of service' }) }).getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.locator('section').filter({ has: page.getByRole('heading', { name: 'Devices out of service' }) }).getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+
+  await page.getByLabel('Find a person').fill('ana');
+  await page.getByRole('button', { name: 'Erase Ana Lopez' }).click();
+  await page.getByRole('alertdialog').or(page.getByRole('dialog')).getByRole('button', { name: 'Erase', exact: true }).click();
+  await expect(page.getByText(/^Person erased\./)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Erase Ana Lopez' })).toHaveCount(0);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/inventory/register');
+  await expect(page.getByText('Ana Lopez')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('the states of the company, what a template requires, and how soon a server is back', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await signIn(page);
+  await page.goto('/inventory/settings');
+  await page.getByRole('button', { name: 'States', exact: true }).click();
+  await page.getByLabel('Name of the state On loan').fill('Lent');
+  await expect(page.getByRole('button', { name: 'Remove Donated' })).toBeVisible();
+  await page.getByRole('button', { name: 'Add a state' }).click();
+  await page.getByLabel('Name of the state New state').fill('In transit');
+  await page.getByLabel('In transit asks for a document').check();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Saved.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove In transit' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Compliance', exact: true }).click();
+  await page.getByLabel('Category 1: RTO (hours to be back)').fill('4');
+  await page.getByLabel('Category 1: RPO (hours of data that may be lost)').fill('1');
+  await page.locator('section').filter({ has: page.getByRole('heading', { name: 'Recovery times of each category' }) }).getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Saved.').last()).toBeVisible();
+
+  // The times of a server are asked for by its category, and the template says so.
+  await page.getByRole('link', { name: 'Templates', exact: true }).click();
+  await page.getByRole('button', { name: 'Server', exact: true }).click();
+  await expect(page.getByText('With category 1, 2 or 3').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Back to the templates' }).click();
+  // A datum that a new monitor cannot go without.
+  await page.getByRole('button', { name: /^Monitor/ }).click();
+  await page.getByLabel('Serial number is required').check();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Saved.').last()).toBeVisible();
+
+  await page.goto('/inventory/register');
+  await page.getByRole('button', { name: 'Add devices' }).click();
+  await page.getByRole('button', { name: 'Monitor', exact: true }).click();
+  await page.getByLabel('Device names').fill('MON-2');
+  await page.keyboard.press('Enter');
+  const monitor = page.getByRole('region', { name: 'MON-2' });
+  await monitor.getByLabel('Location').fill('Main office');
+  await page.getByLabel('Compliance category').selectOption('3');
+  if (await page.getByLabel('Area in charge').count()) await page.getByLabel('Area in charge').fill('Support');
+  await expect(page.getByRole('button', { name: 'Add 1 device' })).toBeDisabled();
+  await monitor.getByLabel('Serial number').fill('S-0');
+  await page.getByRole('button', { name: 'Add 1 device' }).click();
+  await expect(page.getByRole('complementary').getByRole('heading', { name: 'MON-2' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  const add = async (name: string) => {
+    await page.getByRole('button', { name: 'Add devices' }).click();
+    await page.getByRole('button', { name: 'Server', exact: true }).click();
+    await page.getByLabel('Device names').fill(name);
+    await page.keyboard.press('Enter');
+    const row = page.getByRole('region', { name });
+    await row.getByLabel('Location').fill('Main office');
+    await row.getByLabel('Compliance category').selectOption('1');
+    await expect(row.getByLabel(/^RTO/)).toHaveValue('4');
+    if (await page.getByLabel('Area in charge').count()) await page.getByLabel('Area in charge').fill('Support');
+    return row;
+  };
+  const slow = await add('SRV-DB');
+  await slow.getByLabel(/^RTO/).fill('12');
+  await slow.getByLabel('It depends on no other device').check();
+  await page.getByRole('button', { name: 'Add 1 device' }).click();
+  const panel = page.getByRole('complementary');
+  await expect(panel.getByRole('heading', { name: 'SRV-DB' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  const row = await add('SRV-APP');
+  await row.getByLabel('Device it depends on').fill('SRV-DB');
+  await row.getByRole('button', { name: 'Add it' }).click();
+  await expect(row.getByText(/It does not hold.*RTO 12 h.*SRV-DB/)).toBeVisible();
+  await page.getByRole('button', { name: 'Add 1 device' }).click();
+  await expect(panel.getByRole('heading', { name: 'SRV-APP' })).toBeVisible();
+  const recovery = panel.getByRole('region', { name: 'Recovery' });
+  await expect(recovery.getByText(/It does not hold.*RTO 12 h/)).toBeVisible();
+  await recovery.getByRole('button', { name: 'SRV-DB' }).click();
+  await expect(panel.getByRole('heading', { name: 'SRV-DB' })).toBeVisible();
+  await expect(recovery.getByText('If it fails, these stop too')).toBeVisible();
+  await expect(recovery.getByRole('button', { name: 'SRV-APP' })).toBeVisible();
+
+  // The state of the company, with its document; and nothing wider than a phone.
+  await panel.getByRole('button', { name: 'Change state or location' }).click();
+  const change = page.getByRole('region', { name: 'Change state or location' });
+  await change.getByLabel('State', { exact: true }).selectOption({ label: 'In transit' });
+  await expect(change.getByRole('button', { name: 'Save the change' })).toBeDisabled();
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await page.goto('/inventory/settings');
+  await page.getByRole('button', { name: 'States', exact: true }).click();
+  await expect(page.getByLabel('Name of the state Lent')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  expect(errors).toEqual([]);
+});
+
+test('a connection says whether it also reads the technical data', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/inventory/settings');
+  const card = page.getByLabel('Also read the memory, disk and processor of each registered device');
+  await page.getByRole('button', { name: 'Systems', exact: true }).click();
+  await page.getByRole('button', { name: /^ManageEngine/ }).click();
+  await expect(card).not.toBeChecked();
+  await page.getByLabel('Address (https)').fill('https://endpoints.example.com:8383');
+  await card.check();
+  await page.getByRole('button', { name: 'Save ManageEngine' }).click();
+  await expect(page.getByText('Saved.')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Systems', exact: true }).click();
+  await page.getByRole('button', { name: /^ManageEngine/ }).click();
+  await expect(card).toBeChecked();
+});
+
 test('vulnerabilities follow a finding from a report to an owner and show coverage', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));

@@ -5,7 +5,9 @@ import {
   type Asset, type AssetClass, type ExpectedColumn, EXPECTED_COLUMNS, type Issue, ISSUES, type Settings, type SourceKey, type SourceRecord, SOURCES,
 } from './model.js';
 import { osDiffers, timeOf } from './normalize.js';
+import { CLASS_OF, type Registered } from './register.js';
 import { lookalikes } from './similar.js';
+import { isComputer, judge } from './templates.js';
 
 export interface SourceInput {
   source: SourceKey;
@@ -18,7 +20,7 @@ const NAME_ORDER: SourceKey[] = ['ad', 'manageEngine', 'sophos', 'locationLogic'
 const OS_ORDER: SourceKey[] = ['manageEngine', 'sophos', 'ad', 'locationLogic', 'intune', 'defender'];
 const DAY = 86_400_000;
 
-function chooseOs(records: Partial<Record<SourceKey, SourceRecord>>): Pick<Asset, 'os' | 'osSource' | 'osConflict'> {
+export function chooseOs(records: Partial<Record<SourceKey, SourceRecord>>): Pick<Asset, 'os' | 'osSource' | 'osConflict'> {
   const options = OS_ORDER.flatMap((source) => {
     const os = records[source]?.os;
     return os ? [{ source, os }] : [];
@@ -30,7 +32,7 @@ function chooseOs(records: Partial<Record<SourceKey, SourceRecord>>): Pick<Asset
 }
 
 /** The address of the agent that spoke last (Sophos or ManageEngine), then the directory, then the asset record. */
-function chooseIp(records: Partial<Record<SourceKey, SourceRecord>>): Pick<Asset, 'ip' | 'ipSource' | 'ipValidation'> {
+function chooseIp(records: Partial<Record<SourceKey, SourceRecord>>, own?: Registered): Pick<Asset, 'ip' | 'ipSource' | 'ipValidation'> {
   const agents = (['sophos', 'manageEngine'] as const)
     .flatMap((source) => (records[source]?.ips[0] ? [{ source, ip: records[source]!.ips[0]!, at: timeOf(records[source]!.lastSeen) }] : []))
     // The one with a later date first; undated loses to dated; a tie goes to Sophos, the more real-time agent.
@@ -38,14 +40,20 @@ function chooseIp(records: Partial<Record<SourceKey, SourceRecord>>): Pick<Asset
   if (agents[0]) return { ip: agents[0].ip, ipSource: agents[0].source, ipValidation: 'OK' };
   if (records.ad?.ips[0]) return { ip: records.ad.ips[0], ipSource: 'ad', ipValidation: 'From AD' };
   if (records.locationLogic?.ips[0]) return { ip: records.locationLogic.ips[0], ipSource: 'locationLogic', ipValidation: 'From Location Logic' };
+  if (own?.ips[0]) return { ip: own.ips[0], ipSource: '', ipValidation: 'From register' };
   return { ip: '', ipSource: '', ipValidation: 'Missing' };
 }
 
 /**
  * One row per device, joined on the exact normalized name. A name that merely looks alike is another device:
  * nothing is merged by similarity.
+ *
+ * With a register, it says which devices there are: each one in service is listed whoever reports it, one out of service is not,
+ * and what only the systems know stays listed as not registered. Location Logic then says nothing: being registered is enough.
  */
-export function consolidate(inputs: SourceInput[], settings: Settings, now = Date.now()): Asset[] {
+export function consolidate(systems: SourceInput[], settings: Settings, now = Date.now(), register?: Registered[]): Asset[] {
+  const inputs = register ? systems.filter((input) => input.source !== 'locationLogic') : systems;
+  const registered = new Map(register?.map((device) => [device.key, device]));
   const byName = new Map<string, Partial<Record<SourceKey, SourceRecord>>>();
   const join = (source: SourceKey, record: SourceRecord) => {
     const device = byName.get(record.name) ?? {};
@@ -71,11 +79,17 @@ export function consolidate(inputs: SourceInput[], settings: Settings, now = Dat
     networkOnly.add(row.key);
   }
 
+  for (const { key, out } of registered.values()) {
+    if (out) byName.delete(key);
+    else if (!byName.has(key)) byName.set(key, {});
+  }
+
   const intuneLoaded = inputs.some((input) => input.source === 'intune');
   const assets: Asset[] = [];
   for (const [key, records] of byName) {
     const sources = SOURCES.filter((source) => records[source]);
-    if (leftOut(records)) continue;
+    const own = registered.get(key);
+    if (!own && leftOut(records)) continue;
 
     const presence: Asset['presence'] = {};
     const staleIn: SourceKey[] = [];
@@ -85,29 +99,35 @@ export function consolidate(inputs: SourceInput[], settings: Settings, now = Dat
       presence[source] = { lastSeen: records[source]!.lastSeen, stale };
       if (stale) staleIn.push(source);
     }
-    const first = (field: 'user' | 'model' | 'serial' | 'type') => NAME_ORDER.map((source) => records[source]?.[field]).find(Boolean) ?? '';
-    const name = NAME_ORDER.map((source) => records[source]?.display).find(Boolean) ?? key;
+    const first = (field: 'user' | 'model' | 'serial', order = NAME_ORDER) => order.map((source) => records[source]?.[field]).find(Boolean) ?? '';
+    const name = own?.name ?? NAME_ORDER.map((source) => records[source]?.display).find(Boolean) ?? key;
     const os = chooseOs(records);
     const type = records.locationLogic?.type ?? '';
-    const kind = classify({ type, os: os.os, name: key }, settings.hostnamePatterns);
+    const kind = own
+      ? { ...CLASS_OF[own.rules.kind], matrixKey: own.rules.kind, isServer: CLASS_OF[own.rules.kind].assetClass === 'server', evidence: 'register', confidence: 1 }
+      : classify({ type, os: os.os, name: key }, settings.hostnamePatterns);
     const mdr = records.sophos && records.defender ? 'Sophos + Defender' : records.sophos ? 'Sophos' : records.defender ? 'Defender' : '';
 
     const row = settings.expectations[kind.matrixKey];
     const adRow = settings.expectations[adRowOf(kind.matrixKey, { type, os: os.os, name: key })];
-    const network = networkOnly.has(key);
-    const expected = EXPECTED_COLUMNS.filter((column) => {
-      if (network) return false;
+    const asked = EXPECTED_COLUMNS.filter((column) => {
+      if (networkOnly.has(key) || (register && column === 'locationLogic')) return false;
       if (!(column === 'ad' ? adRow : row)[column]) return false;
       // Intune is expected only of a device confirmed to run a Windows client: without an OS, it is not.
       return !(column === 'intune' && !(intuneLoaded && isWindowsClient(os.os)));
     });
     const present = (column: ExpectedColumn) => (column === 'mdr' ? Boolean(records.sophos || records.defender) : Boolean(records[column]));
+    // A registered device answers to its template; one only the systems know, to the matrix of Settings.
+    const { expected, missing } = own ? judge(own.rules, { os: os.os, name: key }, (system) => Boolean(records[system]), intuneLoaded) : { expected: asked, missing: asked.filter((column) => !present(column)) };
     assets.push({
-      key, name, presence, mdr, possibleSophos: '', ...os, ...chooseIp(records),
+      key, name, presence, mdr, possibleSophos: '', ...os, ...chooseIp(records, own),
       assetClass: kind.assetClass, subClass: kind.subClass, matrixKey: kind.matrixKey, isServer: kind.isServer, evidence: kind.evidence, confidence: kind.confidence,
-      expected, missing: expected.filter((column) => !present(column)), staleIn,
-      user: first('user'), model: first('model'), serial: first('serial'), network,
-      ips: [...new Set(Object.values(records).flatMap((record) => record?.ips ?? []))],
+      expected, missing, staleIn,
+      // The directory's column is the description of the account, which is not always a person: the register does not repeat it.
+      user: own?.person || first('user', register ? NAME_ORDER.filter((source) => source !== 'ad') : NAME_ORDER), model: own?.model || first('model'), serial: own?.serial || first('serial'),
+      network: networkOnly.has(key) || Boolean(own && !sources.length && !expected.length && !isComputer(own.rules.kind)), counted: own?.rules.inReport ?? true,
+      ips: [...new Set([...Object.values(records).flatMap((record) => record?.ips ?? []), ...(own?.ips ?? [])])],
+      deviceId: own?.id ?? null, unregistered: Boolean(register && !own),
     });
   }
   // The most complete devices first, then by name: a stable order, so a page does not shuffle between reads.

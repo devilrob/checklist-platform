@@ -117,7 +117,8 @@ export async function coverageOf(db: Pick<Db, 'select'>, orgId: string, asOf?: D
       sums[finding.bucket] += 1;
       counts.set(owner, sums);
     }
-    const rows: CoverageRow[] = assets.map((asset) => {
+    // What its template leaves out of the report does not lower the coverage, but what a scan found on it is never hidden.
+    const rows: CoverageRow[] = assets.filter((asset) => asset.counted || counts.has(asset.key)).map((asset) => {
       const at = scanned.get(asset.key);
       const bySeverity = counts.get(asset.key) ?? { critical: 0, high: 0, medium: 0, low: 0 };
       const active = bySeverity.critical + bySeverity.high + bySeverity.medium + bySeverity.low;

@@ -1,7 +1,14 @@
 import { organizations } from '@platform/db';
-import { boolean, customType, index, integer, jsonb, pgTable, real, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { type AnyPgColumn, boolean, check, customType, date, index, integer, jsonb, pgTable, primaryKey, real, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type { Bucket, Status } from './lifecycle.js';
 import type { NoteStatus, SnapshotInfo, SourceKey, SourceRecord } from './model.js';
+import type { ListName } from './known.js';
+import type { PaperKind } from './papers.js';
+import type { Category, Change, DeviceAction, DeviceInput } from './register.js';
+import type { DeviceState } from './states.js';
+import type { Technical, TechnicalSource } from './technical.js';
+import type { Definition, FieldInput } from './templates.js';
 
 /** One upload of one system's export. The newest of each source is what the inventory uses. */
 export const snapshots = pgTable('inventory_snapshots', {
@@ -189,3 +196,156 @@ export const coverageNotes = pgTable('inventory_coverage_notes', {
   updatedBy: text('updated_by').notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 }, (table) => [uniqueIndex('inventory_coverage_notes_key').on(table.orgId, table.key)]);
+
+/** What a kind of device must be in, carry and comply with. */
+export const templates = pgTable('inventory_templates', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  icon: text('icon').$type<Definition['icon']>().notNull(),
+  kind: text('kind').$type<Definition['kind']>().notNull(),
+  inReport: boolean('in_report').notNull(),
+  systems: jsonb('systems').$type<Definition['systems']>().notNull(),
+  otherSystems: jsonb('other_systems').$type<Definition['otherSystems']>(),
+  mdrEither: boolean('mdr_either').notNull(),
+  whenKnown: boolean('when_known').notNull(),
+  fields: jsonb('fields').$type<Definition['fields']>().notNull(),
+  tools: jsonb('tools').$type<Definition['tools']>().notNull(),
+  norms: jsonb('norms').$type<Definition['norms']>().notNull(),
+  /** A change that waits for another person's yes. */
+  pending: jsonb('pending').$type<{ by: string; at: string; definition: Definition } | null>(),
+  archived: boolean('archived').notNull().default(false),
+  version: integer('version').notNull().default(1),
+  updatedBy: text('updated_by').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+}, (table) => [uniqueIndex('inventory_templates_name').on(table.orgId, sql`lower(${table.name})`)]);
+
+/** A datum a company made for its devices. */
+export const deviceFields = pgTable('inventory_fields', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  type: text('type').$type<FieldInput['type']>().notNull(),
+  options: jsonb('options').$type<string[]>().notNull(),
+  personal: boolean('personal').notNull(),
+  createdBy: text('created_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+}, (table) => [uniqueIndex('inventory_fields_name').on(table.orgId, sql`lower(${table.name})`)]);
+
+/** Who may have a device. The history of one names its person by id, so that a person can be erased without breaking it. */
+export const people = pgTable('inventory_people', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  email: text('email').notNull(),
+  createdBy: text('created_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+}, (table) => [uniqueIndex('inventory_people_who').on(table.orgId, sql`lower(${table.name})`, sql`lower(${table.email})`)]);
+
+/** Places, makers, models… already written once, offered to whoever writes the next. */
+export const listValues = pgTable('inventory_values', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  list: text('list').$type<ListName>().notNull(),
+  value: text('value').notNull(),
+}, (table) => [uniqueIndex('inventory_values_value').on(table.orgId, table.list, sql`lower(${table.value})`)]);
+
+/** A device registered here. One that leaves the company changes its state; it is deleted only when the company says how long to keep it after that. */
+export const devices = pgTable('inventory_devices', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  /** The normalized name: what the systems, the findings and the notes know it by. */
+  key: text('key').notNull(),
+  name: text('name').notNull(),
+  templateId: uuid('template_id').notNull().references(() => templates.id),
+  tag: text('tag').notNull(),
+  serial: text('serial').notNull(),
+  maker: text('maker').notNull(),
+  model: text('model').notNull(),
+  state: text('state').$type<DeviceState>().notNull(),
+  place: text('place').notNull(),
+  owner: text('owner').notNull(),
+  category: text('category').$type<Category>().notNull(),
+  personId: uuid('person_id').references(() => people.id, { onDelete: 'set null' }),
+  /** The device it is connected to, as a monitor to its laptop. One at a time. */
+  partOf: uuid('part_of').references((): AnyPgColumn => devices.id, { onDelete: 'set null' }),
+  /** The devices it needs to work. Empty: none; null: nobody has said. One deleted since is passed over. */
+  dependsOn: jsonb('depends_on').$type<string[]>(),
+  /** The rest of its data, by name of the datum or id of the company's own. */
+  values: jsonb('values').$type<Record<string, string>>().notNull().default({}),
+  boughtOn: date('bought_on'),
+  warrantyYears: integer('warranty_years'),
+  noticeDays: integer('notice_days').$type<DeviceInput['noticeDays']>(),
+  ips: jsonb('ips').$type<string[]>().notNull(),
+  note: text('note').notNull(),
+  /** Goes up with each save, so one made over someone else's change is refused. */
+  version: integer('version').notNull().default(1),
+  createdBy: text('created_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  updatedBy: text('updated_by').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex('inventory_devices_key').on(table.orgId, table.key),
+  index('inventory_devices_template').on(table.templateId),
+  uniqueIndex('inventory_devices_tag').on(table.orgId, sql`lower(${table.tag})`).where(sql`${table.tag} <> ''`),
+]);
+
+/** Every change to a registered device. Only added to, except that erasing a person takes the personal data out of it. */
+export const deviceEvents = pgTable('inventory_device_events', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  deviceId: uuid('device_id').notNull().references(() => devices.id, { onDelete: 'cascade' }),
+  at: timestamp('at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  actor: text('actor').notNull(),
+  action: text('action').$type<DeviceAction>().notNull(),
+  changes: jsonb('changes').$type<Change[]>().notNull(),
+  requestId: text('request_id').notNull(),
+}, (table) => [index('inventory_device_events_device').on(table.deviceId, table.at), index('inventory_device_events_request').on(table.orgId, table.requestId)]);
+
+/** A file attached to a device. The same content is kept once in each company. */
+export const deviceFiles = pgTable('inventory_files', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  sha256: text('sha256').notNull(),
+  size: integer('size').notNull(),
+  content: bytes('content').notNull(),
+  uploadedBy: text('uploaded_by').notNull(),
+  uploadedAt: timestamp('uploaded_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+}, (table) => [uniqueIndex('inventory_files_content').on(table.orgId, table.sha256)]);
+
+/** What goes with a device: its documents, where its credentials are kept, and the proof that it was sent for disposal. An address or a file, never both. */
+export const devicePapers = pgTable('inventory_papers', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  deviceId: uuid('device_id').notNull().references(() => devices.id, { onDelete: 'cascade' }),
+  kind: text('kind').$type<PaperKind>().notNull(),
+  name: text('name').notNull().default(''),
+  url: text('url'),
+  fileId: uuid('file_id').references(() => deviceFiles.id, { onDelete: 'restrict' }),
+  createdBy: text('created_by').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+}, (table) => [index('inventory_papers_device').on(table.deviceId, table.kind), index('inventory_papers_file').on(table.fileId), check('inventory_papers_one', sql`(${table.url} is null) <> (${table.fileId} is null)`)]);
+
+/** What ManageEngine and Intune said of a device when asked about it alone. One answer each, replaced by the next good one. */
+export const deviceFacts = pgTable('inventory_device_facts', {
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  deviceId: uuid('device_id').notNull().references(() => devices.id, { onDelete: 'cascade' }),
+  source: text('source').$type<TechnicalSource>().notNull(),
+  /** The number that system knows it by: when it changes, what was kept is of another machine. */
+  ref: text('ref').notNull(),
+  data: jsonb('data').$type<Technical>().notNull(),
+  readAt: timestamp('read_at', { withTimezone: true, mode: 'date' }),
+  triedAt: timestamp('tried_at', { withTimezone: true, mode: 'date' }).notNull(),
+}, (table) => [primaryKey({ columns: [table.deviceId, table.source] }), index('inventory_device_facts_org').on(table.orgId)]);
+
+/** That someone went over the register, and what it held. Only added to: it is the proof an auditor asks for. */
+export const reviews = pgTable('inventory_reviews', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  at: timestamp('at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  by: text('by').notNull(),
+  inService: integer('in_service').notNull(),
+  needs: integer('needs').notNull(),
+  out: integer('out').notNull(),
+  note: text('note').notNull(),
+}, (table) => [index('inventory_reviews_org').on(table.orgId, table.at)]);

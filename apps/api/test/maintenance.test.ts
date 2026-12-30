@@ -1,5 +1,5 @@
 import { auditEvents, connect, loginAttempts, organizations } from '@platform/db';
-import { backupDue, defaultSchedule, noState, readBackupState, runDueBackup } from '@platform/core';
+import { backupDue, defaultSchedule, noState, readBackupState, runDueBackup, writeSetting } from '@platform/core';
 import { eq } from 'drizzle-orm';
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -114,13 +114,15 @@ describe('retention', () => {
     expect(preview.body.loginAttempts).toBe(1);
     const count = async (action: string) => (await database.db.select().from(auditEvents).where(eq(auditEvents.action, action))).length;
     expect(await count('old.one')).toBe(1);
-    expect((await admin.call('PUT', '/api/system/retention', { auditDays: 10 })).status).toBe(400);
+    expect((await admin.call('PUT', '/api/system/retention', { auditDays: 364 })).status).toBe(400);
     expect((await admin.call('PUT', '/api/system/retention', { auditDays: 365 })).status).toBe(200);
     const done = await admin.call('POST', '/api/system/retention/run', { dryRun: false });
     expect(done.body.organizations[0].auditEvents).toBe(2);
     expect([await count('old.one'), await count('old.two'), await count('recent')]).toEqual([0, 0, 1]);
     expect((await admin.call('GET', '/api/system/retention')).body.lastRun.dryRun).toBe(false);
-    await admin.call('PUT', '/api/system/retention', { auditDays: 30 });
+    // Chosen when less than a year was allowed: nothing younger than a year goes.
+    await writeSetting(database.db, org!.id, 'platform.retention', { auditDays: 30 });
+    expect((await admin.call('GET', '/api/system/retention')).body.auditDays).toBe(365);
     expect((await admin.call('POST', '/api/system/retention/run', {})).body.organizations[0].auditEvents).toBe(0);
   });
 });

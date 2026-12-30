@@ -148,11 +148,11 @@ export function Table({ headings, children }: { headings: string[]; children: Re
 }
 
 /** Asks once before doing it. `main` is for what a screen is there to do, such as sending; without it the answer is drawn as a danger. */
-export function Confirm(props: { trigger: string; title: string; confirm: string; cancel: string; main?: boolean; disabled?: boolean; busy?: boolean; onConfirm: () => void }) {
+export function Confirm(props: { trigger: string; /** The whole name of the button, where a list repeats it. */ label?: string; title: string; confirm: string; cancel: string; main?: boolean; disabled?: boolean; busy?: boolean; onConfirm: () => void }) {
   return (
     <Dialog.Root>
       <Dialog.Trigger asChild>
-        <Button variant={props.main ? 'primary' : 'secondary'} disabled={props.disabled} busy={props.busy}>{props.trigger}</Button>
+        <Button variant={props.main ? 'primary' : 'secondary'} disabled={props.disabled} busy={props.busy} aria-label={props.label}>{props.trigger}</Button>
       </Dialog.Trigger>
       <Dialog.Portal>
         {/* Above the side panel, which covers the whole screen of a phone. */}

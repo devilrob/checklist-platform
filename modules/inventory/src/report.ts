@@ -22,6 +22,9 @@ export const DEVICE_SHEET = 'WS VM SRV LPT POS Devices';
 export const NETWORK_SHEET = 'Network Infrastructure';
 export const DEVICE_HEADERS = ['Computer List', 'Active Directory', 'Location Logic', 'MDR', 'Manage Engine', 'Intune', 'OS', 'Device Type', 'IP Address', 'IP Source', 'IP Validation', 'VA Findings', 'Notes'];
 export const NETWORK_HEADERS = ['Network List', 'Location Logic', 'IP Address', 'VA Findings', 'Notes'];
+/** Once the devices are registered here, the register takes the column of Location Logic. */
+const REGISTER = 'Inventory Register';
+export const headersOf = (headers: string[], registered = false) => (registered ? headers.map((header) => (header === 'Location Logic' ? REGISTER : header)) : headers);
 
 export interface NetworkLine {
   key: string;
@@ -32,6 +35,8 @@ export interface NetworkLine {
 export interface ReportInput {
   assets: Asset[];
   network: NetworkLine[];
+  /** The devices come from the register and not from Location Logic. */
+  registered?: boolean;
   /** Devices with a finding that is not remediated, or null when no scan report was ever loaded. */
   withFindings: Set<string> | null;
   /** The addresses those findings were seen on. */
@@ -46,13 +51,13 @@ export interface ReportInput {
 const TYPE_LABELS: Record<string, string> = {
   laptop: 'Laptop', workstation: 'Workstation', pos: 'POS', virtual_server: 'Virtual Server', physical_server: 'Physical Server', linux: 'Linux Server', esxi: 'ESXi Host',
   network_appliance: 'Network Appliance', switch: 'Switch', firewall: 'Firewall', router: 'Router', access_point: 'Access Point', controller: 'Controller',
-  ups: 'UPS', pdu: 'PDU', printer: 'Printer', scanner: 'Scanner', other: 'Unknown',
+  ups: 'UPS', pdu: 'PDU', ups_pdu: 'UPS / PDU', peripheral: 'Peripheral', printer: 'Printer', scanner: 'Scanner', other: 'Unknown',
 };
 export const typeLabel = (subClass: string) => TYPE_LABELS[subClass] ?? subClass;
 
 const MDR_LABELS: Record<Asset['mdr'], string> = { '': '', Sophos: 'Sophos', Defender: 'Microsoft Defender', 'Sophos + Defender': 'Sophos + Microsoft Defender' };
 const IP_SOURCES: Record<SourceKey | '', string> = { ad: 'AD', locationLogic: 'LL', manageEngine: 'ME', intune: 'Intune', sophos: 'Sophos', defender: 'Defender', '': '' };
-const IP_CHECKS: Record<Asset['ipValidation'], string> = { OK: 'OK', 'From AD': 'From AD', 'From Location Logic': 'From LL', Missing: 'Missing' };
+const IP_CHECKS: Record<Asset['ipValidation'], string> = { OK: 'OK', 'From AD': 'From AD', 'From Location Logic': 'From LL', 'From register': 'From Register', Missing: 'Missing' };
 
 const finding = (withFindings: ReportInput['withFindings'], scanned: Set<string>, key: string, ip: string) => {
   if (!ip) return 'No valid IP for finding match';
@@ -63,18 +68,18 @@ const finding = (withFindings: ReportInput['withFindings'], scanned: Set<string>
 /** Every device of the main sheet: network-only equipment is on its own sheet. */
 const listed = (assets: Asset[]) => assets.filter((asset) => !asset.network);
 
-export function deviceRows({ assets, withFindings, scanned, notes }: ReportInput): Cell[][] {
+export function deviceRows({ assets, withFindings, scanned, notes, registered }: ReportInput): Cell[][] {
   const written = new Map(notes.filter((item) => item.satisfied).map((item) => [item.asset.key, item.note]));
   return listed(assets).map((asset) => [
-    asset.name, asset.presence.ad ? 'AD' : null, asset.presence.locationLogic ? 'LL' : null, MDR_LABELS[asset.mdr] || null, asset.presence.manageEngine ? 'ME' : null,
-    asset.presence.intune ? 'Yes' : null, asset.os || null, typeLabel(asset.subClass), asset.ip || null, IP_SOURCES[asset.ipSource] || null, IP_CHECKS[asset.ipValidation],
+    asset.name, asset.presence.ad ? 'AD' : null, (registered ? asset.deviceId && 'Yes' : asset.presence.locationLogic && 'LL') || null, MDR_LABELS[asset.mdr] || null, asset.presence.manageEngine ? 'ME' : null,
+    asset.presence.intune ? 'Yes' : null, asset.os || null, typeLabel(asset.subClass), asset.ip || null, asset.ipValidation === 'From register' ? 'Register' : IP_SOURCES[asset.ipSource] || null, IP_CHECKS[asset.ipValidation],
     finding(withFindings, scanned.keys, asset.key, asset.ip), written.get(asset.key) ?? null,
   ]);
 }
 
 // A network row is one unit with its own address, as V7 matches it: another unit of the same name does not count for it.
-export const networkRows = ({ network, withFindings, findingAddresses, scanned }: ReportInput): Cell[][] =>
-  network.map((row) => [row.name || null, 'LL', row.ip || null, finding(withFindings && findingAddresses, scanned.addresses, row.ip, row.ip), null]);
+export const networkRows = ({ network, withFindings, findingAddresses, scanned, registered }: ReportInput): Cell[][] =>
+  network.map((row) => [row.name || null, registered ? 'Yes' : 'LL', row.ip || null, finding(withFindings && findingAddresses, scanned.addresses, row.ip, row.ip), null]);
 
 const percent = (part: number, whole: number) => (whole ? `${((part / whole) * 100).toFixed(1)}%` : '0.0%');
 const DEFAULT_TARGET = 95;
@@ -128,7 +133,7 @@ export function summary(input: ReportInput, actions: ActionSheet[], extra: { fin
   const { thresholds, priority } = input.policy;
   const targets: Partial<Record<NoteIssue, number>> = { 'Missing Intune': thresholds.intune, 'Missing MDR': thresholds.mdr, 'No Valid IP': thresholds.ipReadiness };
 
-  const coverage = SYSTEMS.map((system) => {
+  const coverage = SYSTEMS.filter((system) => !(input.registered && system.column === 'locationLogic')).map((system) => {
     const eligible = endpoints.filter((asset) => asset.expected.includes(system.column));
     const withIt = items.filter((item) => item.issues.includes(system.issue));
     const openCount = withIt.filter((item) => item.status !== APPROVED).length;
@@ -149,7 +154,7 @@ export function summary(input: ReportInput, actions: ActionSheet[], extra: { fin
     ['Platform Issue-Category Occurrences', actions.filter((sheet) => sheet.name !== APPROVED_SHEET && priority.some((issue) => sheet.name === `Action - ${issue}`)).reduce((sum, sheet) => sum + sheet.rows.length, 0), 'Info'],
     ['Approved Endpoint Exceptions', approved.length, 'Info'],
     ['IP Readiness', percent(withIp, total), alert(total ? withIp / total : 0, thresholds.ipReadiness)],
-    ...(['intune', 'mdr', 'manageEngine', 'ad', 'locationLogic'] as const).map((column): Cell[] => [`${by(column).name} Actionable Coverage`, by(column).shown, by(column).alert]),
+    ...(['intune', 'mdr', 'manageEngine', 'ad', 'locationLogic'] as const).filter((column) => !(input.registered && column === 'locationLogic')).map((column): Cell[] => [`${by(column).name} Actionable Coverage`, by(column).shown, by(column).alert]),
   ];
 
   const queue: [string, string, string, string][] = [
@@ -161,7 +166,7 @@ export function summary(input: ReportInput, actions: ActionSheet[], extra: { fin
     ['IP Quality', NO_IP, 'Endpoint items without valid IP', 'Asset Owners'],
     ['Inventory Quality', SEVERAL, 'Expected endpoint systems missing', 'IT Operations'],
   ];
-  const queueRows = queue.filter(([, issue]) => priority.includes(issue as NoteIssue)).map(([area, issue, label, owner]): Cell[] => {
+  const queueRows = queue.filter(([, issue]) => priority.includes(issue as NoteIssue) && !(input.registered && issue === 'Missing Location Logic')).map(([area, issue, label, owner]): Cell[] => {
     const sheetName = `Action - ${issue}`;
     const count = rowsOf(sheetName);
     const system = coverage.find((entry) => entry.issue === issue);
@@ -178,8 +183,8 @@ export function summary(input: ReportInput, actions: ActionSheet[], extra: { fin
   });
 
   const installed = (label: string, count: number, whole: number, scope: string): Cell[] => [label, count, percent(count, whole), scope];
-  const present = ([['ad', 'Active Directory installed'], ['locationLogic', 'Location Logic installed'], ['mdr', 'MDR installed'], ['manageEngine', 'Manage Engine installed'], ['intune', 'Intune installed (all master rows)']] as const)
-    .map(([key, label]) => installed(label, endpoints.filter((asset) => (key === 'mdr' ? Boolean(asset.mdr) : Boolean(asset.presence[key]))).length, endpoints.length, key === 'intune' ? 'Technical/context' : 'Installed presence'));
+  const present = ([['ad', 'Active Directory installed'], ['locationLogic', input.registered ? 'Registered in the inventory' : 'Location Logic installed'], ['mdr', 'MDR installed'], ['manageEngine', 'Manage Engine installed'], ['intune', 'Intune installed (all master rows)']] as const)
+    .map(([key, label]) => installed(label, endpoints.filter((asset) => (key === 'mdr' ? Boolean(asset.mdr) : key === 'locationLogic' && input.registered ? Boolean(asset.deviceId) : Boolean(asset.presence[key]))).length, endpoints.length, key === 'intune' ? 'Technical/context' : 'Installed presence'));
   const provider = (label: string, mdr: Asset['mdr']) => installed(label, endpoints.filter((asset) => asset.mdr === mdr).length, endpoints.length, 'MDR provider breakdown (technical)');
   const technical: Cell[][] = [
     ...present,
@@ -227,7 +232,7 @@ export function summary(input: ReportInput, actions: ActionSheet[], extra: { fin
     { title: 'Top Open Issues', group: 'Priority Items', headers: ['Device', 'Device Type', 'OS', 'IP', 'Missing Systems / Problems', 'Status', 'Notes', 'Details Sheet'], rows: top.length ? top : [['None', null, null, null, 'No endpoint issues found.', null, null, 'None']] },
     { title: 'Vulnerability Health', group: 'Vulnerabilities', headers: ['Metric', 'Value'], rows: extra.findings },
     { title: 'Action Sheet Index', group: 'Workbook Navigation', headers: ['Detail', 'Rows', 'Workbook Link'], rows: index.filter(([, count]) => count > 0).map(([name, count, sheetName]): Cell[] => [name, count, { link: sheetName }]) },
-    { title: 'IP Validation', group: 'Technical Detail', headers: ['Validation Status', 'Count', 'Coverage %'], rows: distribution([...endpoints.map((asset) => IP_CHECKS[asset.ipValidation]), ...input.network.map((row) => (row.ip ? 'From LL' : 'Missing'))]) },
-    { title: 'IP Source', group: 'Technical Detail', headers: ['IP Source', 'Count', 'Coverage %'], rows: distribution([...endpoints.map((asset) => IP_SOURCES[asset.ipSource] || 'Empty'), ...input.network.map((row) => (row.ip ? 'LL' : 'Empty'))]) },
+    { title: 'IP Validation', group: 'Technical Detail', headers: ['Validation Status', 'Count', 'Coverage %'], rows: distribution([...endpoints.map((asset) => IP_CHECKS[asset.ipValidation]), ...input.network.map((row) => (row.ip ? (input.registered ? 'From Register' : 'From LL') : 'Missing'))]) },
+    { title: 'IP Source', group: 'Technical Detail', headers: ['IP Source', 'Count', 'Coverage %'], rows: distribution([...endpoints.map((asset) => (asset.ipValidation === 'From register' ? 'Register' : IP_SOURCES[asset.ipSource] || 'Empty')), ...input.network.map((row) => (row.ip ? (input.registered ? 'Register' : 'LL') : 'Empty'))]) },
   ];
 }

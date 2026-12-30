@@ -1,3 +1,4 @@
+import { AUDIT_DAYS } from '@platform/contracts';
 import { api, Badge, Button, Card, Confirm, EmptyState, Field, Notice, Page, SectionNav, Table, useToast } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -87,7 +88,7 @@ function RetentionForm({ onSaved }: { onSaved: () => void }) {
     <Card title={t('backups.retention')}>
       <p className="text-sm">{t('backups.retentionHelp')}</p>
       <form key={days.auditDays} className="flex items-end gap-2" onSubmit={onSubmit((values) => keep.mutate(values))}>
-        <Field label={t('backups.auditDays')} name="auditDays" type="number" min={30} max={3650} defaultValue={days.auditDays} required />
+        <Field label={t('backups.auditDays')} name="auditDays" type="number" min={AUDIT_DAYS.min} max={AUDIT_DAYS.max} defaultValue={days.auditDays} required />
         <Button type="submit" busy={keep.isPending}>{t('common.save')}</Button>
       </form>
       <ErrorNotice error={keep.error ?? run.error} />
