@@ -105,6 +105,9 @@ describe('the list made from the register', () => {
   it('expects nothing of equipment no system manages, and asks no note for it', () => {
     const assets = run([], [device('TV-1', 'peripheral'), device('FW-1', 'network')]);
     expect(assets.map((asset) => [asset.network, asset.expected])).toEqual([[true, []], [true, []]]);
+    // A computer is one whatever Location Logic takes it for; the other equipment stays with the network.
+    const both = consolidate([{ source: 'locationLogic', records: [record('PC-9', { type: 'Laptop' }), record('LPT-1', { type: 'Switch' }), record('TV-1', { type: 'Switch' })] }], DEFAULT_SETTINGS, NOW, [device('LPT-1', 'laptop'), device('TV-1', 'peripheral')], false);
+    expect(Object.fromEntries(both.map((asset) => [asset.key, asset.network]))).toEqual({ 'PC-9': false, 'LPT-1': false, 'TV-1': true });
     expect(noteItems(assets, new Map(), DEFAULT_SETTINGS.notes, NOW)).toEqual([]);
   });
 

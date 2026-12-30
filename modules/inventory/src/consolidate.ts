@@ -127,7 +127,8 @@ export function consolidate(systems: SourceInput[], settings: Settings, now = Da
       expected, missing, staleIn,
       // The directory's column is the description of the account, which is not always a person: the register does not repeat it.
       user: own?.person || first('user', only ? NAME_ORDER.filter((source) => source !== 'ad') : NAME_ORDER), model: own?.model || first('model'), serial: own?.serial || first('serial'),
-      network: networkOnly.has(key) || Boolean(own && !sources.length && !expected.length && !isComputer(own.rules.kind)), counted: own?.rules.inReport ?? true,
+      // What is registered answers to its template also here: a computer that Location Logic takes for network equipment is a computer.
+      network: own ? (!sources.length || networkOnly.has(key)) && !expected.length && !isComputer(own.rules.kind) : networkOnly.has(key), counted: own?.rules.inReport ?? true,
       ips: [...new Set([...Object.values(records).flatMap((record) => record?.ips ?? []), ...(own?.ips ?? [])])],
       deviceId: own?.id ?? null, icon: own?.icon ?? null, addressed: own?.addressed ?? true, unregistered: only && !own,
     });

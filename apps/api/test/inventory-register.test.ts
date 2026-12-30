@@ -1,5 +1,6 @@
 import { connect, organizations } from '@platform/db';
 import ExcelJS from 'exceljs';
+import { readFile } from 'node:fs/promises';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PASSWORD, startPlatform } from './harness.js';
@@ -196,6 +197,17 @@ describe('the list made from the register', () => {
     renamed = body.ids[0];
   });
 
+  it('gives the devices registered before the update the notes they had, once', async () => {
+    const [kept] = await sql<{ id: string; note_key: string; problem: string }>("select id, note_key, problem from inventory_notes where asset_key = 'REN-1' and problem not like '%LL%'");
+    await sql(`delete from inventory_notes where id = '${kept!.id}'`);
+    const migration = await readFile(new URL('../../../modules/inventory/migrations/0015_notes_of_registered.sql', import.meta.url), 'utf8');
+    await sql(migration);
+    await sql(migration);
+    expect(await sql("select note_key, problem from inventory_notes where asset_key = 'REN-1' and problem not like '%LL%'")).toEqual([{ note_key: kept!.note_key, problem: kept!.problem }]);
+    // One only the systems know stays as it was.
+    expect(await sql("select 1 from inventory_notes where asset_key = 'STRAY-1' and problem like 'LL%'")).toHaveLength(1);
+  });
+
   it('takes the notes, the findings and the scans of a device to its new name', async () => {
     const id = renamed;
     expect((await admin.upload('/api/inventory/vulnerabilities/reports', 'scan.xml', Buffer.from(scan('1', 'REN-1')))).status).toBe(201);
@@ -250,6 +262,19 @@ describe('the list made from the register', () => {
     expect(rows.find((row) => row[0] === 'STRAY-1')![registered]).toBe('');
     expect(rows.some((row) => ['FW-1', 'TV-1'].includes(row[0]!))).toBe(false);
     expect(sheet('Network Infrastructure').find((row) => row[0] === 'FW-1')!.slice(1, 3)).toEqual(['Yes', '192.0.2.254']);
+  });
+
+  it('loses no registered device from the report when Location Logic takes it for network equipment', async () => {
+    await upload('locationLogic', 'Asset / Device Name,Type\nPC-9,Laptop\nLPT-1,Switch\nTV-1,Switch\nSW-9,Switch\n');
+    await origin('systems');
+    const settings = (await admin.call('GET', '/api/inventory/settings')).body;
+    expect((await admin.call('PUT', '/api/inventory/settings', { ...settings, notes: { ...settings.notes, requireBeforeReport: false } })).status).toBe(200);
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load((await admin.download('/api/inventory/export.xlsx?confirm=1')).content as unknown as ArrayBuffer);
+    const names = (sheet: string) => { const found: string[] = []; book.getWorksheet(sheet)!.eachRow((row) => found.push(String(row.getCell(1).value))); return found; };
+    expect(names('WS VM SRV LPT POS Devices').filter((name) => name === 'LPT-1')).toHaveLength(1);
+    // The template of the television says that it is not in the report.
+    expect(names('Network Infrastructure').filter((name) => ['LPT-1', 'TV-1', 'FW-1', 'SW-9'].includes(name)).sort()).toEqual(['FW-1', 'SW-9']);
   });
 });
 

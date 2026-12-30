@@ -105,9 +105,12 @@ export async function loadInventory(db: Pick<Db, 'select'>, orgId: string): Prom
 export async function loadReport(db: Pick<Db, 'select'>, orgId: string) {
   const { settings, assets: all, records, register, alone } = await loadInventory(db, orgId);
   const assets = all.filter((asset) => asset.counted);
-  const own = assets.filter((asset) => asset.network && asset.deviceId && isNetworkKind(asset.matrixKey)).map(({ key, name, ip }) => ({ key, name, ip }));
+  const said = splitLocationLogic(records.find((input) => input.source === 'locationLogic')?.records ?? []).network;
+  const listed = new Set(said.map((line) => line.key));
+  // A registered one goes to the list of network equipment when its template says so, or when Location Logic had it there and it is no computer.
+  const own = assets.filter((asset) => asset.network && asset.deviceId && (isNetworkKind(asset.matrixKey) || listed.has(asset.key))).map(({ key, name, ip }) => ({ key, name, ip }));
   const mine = new Set(register.map((device) => device.key));
-  const network: NetworkLine[] = alone ? own : [...splitLocationLogic(records.find((input) => input.source === 'locationLogic')?.records ?? []).network.filter((line) => !mine.has(line.key)), ...own];
+  const network: NetworkLine[] = [...said.filter((line) => !mine.has(line.key)), ...own];
   return { settings, assets, network, registered: alone };
 }
 
