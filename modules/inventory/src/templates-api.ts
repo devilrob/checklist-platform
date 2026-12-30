@@ -5,6 +5,7 @@ import type { Db } from '@platform/db';
 import { and, count, eq, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { manifest } from './manifest.js';
+import { isHeading } from './sheet.js';
 import { deviceFields, devices, templates } from './schema.js';
 import { readSettings } from './store.js';
 import { blankTemplate, type Definition, definitionSchema, factoryTemplates, type FieldInput, fieldSchema, ICON_NAMES, needsApproval, partsChanged, problemOf, type TemplatesAnswer } from './templates.js';
@@ -149,6 +150,7 @@ export class TemplatesController {
   @Permission('inventory.templates.manage')
   async addField(@Body(new Validate(fieldSchema)) input: FieldInput, @Session() session: CurrentSession, @RequestId() requestId: string): Promise<{ id: string }> {
     const { orgId, email } = session;
+    if (isHeading(input.name)) throw new ConflictException({ error: 'field_name_in_use' });
     return this.db.transaction(async (tx) => {
       const [row] = await tx.insert(deviceFields).values({ orgId, ...input, createdBy: email }).onConflictDoNothing().returning({ id: deviceFields.id });
       if (!row) throw new ConflictException({ error: 'field_name_in_use' });

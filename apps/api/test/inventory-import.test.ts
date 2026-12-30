@@ -2,7 +2,7 @@ import { useConnections } from '@modules/inventory/connections';
 import { connect, organizations } from '@platform/db';
 import ExcelJS from 'exceljs';
 import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PASSWORD, startPlatform } from './harness.js';
 
 type Platform = Awaited<ReturnType<typeof startPlatform>>;
@@ -236,6 +236,25 @@ describe('once the list is the one registered here', () => {
     await admin.call('PUT', '/api/inventory/origin', { origin: 'register' });
     expect((await read()).items.find((item) => item.device === 'LPT-1' && item.note)?.note).toBe('The agent is to be installed in January.');
   });
+});
+
+it('keeps what someone else saved while the sheet was being brought in', async () => {
+  const [created] = await rowsOf(`${HEAD}\nRACE-1,Laptop,,Office 1,2,,,\n`);
+  expect((await bring([created!])).status).toBe(200);
+  const [row] = await rowsOf('Name,Location\nRACE-1,Office 9\n');
+  const other = new pg.Client({ connectionString: platform.config.DATABASE_URL });
+  await other.connect();
+  try {
+    await other.query('begin');
+    await other.query("update inventory_devices set serial = 'NEW-SERIAL', state = 'loaned', version = version + 1 where key = 'RACE-1'");
+    const importing = bring([row!], true);
+    await vi.waitFor(async () => expect(await sql("select 1 from pg_stat_activity where wait_event_type = 'Lock' and query like '%inventory_devices%for update%'")).not.toEqual([]), { timeout: 10_000 });
+    await other.query('commit');
+    expect(await importing).toMatchObject({ status: 200, body: { updated: 1 } });
+  } finally {
+    await other.end();
+  }
+  expect(await sql("select serial, state, place from inventory_devices where key = 'RACE-1'")).toEqual([{ serial: 'NEW-SERIAL', state: 'loaned', place: 'Office 9' }]);
 });
 
 it('never matches, changes or shows the devices of another organization', async () => {

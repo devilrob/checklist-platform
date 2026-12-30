@@ -26,6 +26,9 @@ export function headingOf(column: string, language: Language, own: FieldInputs):
   return own.get(column)?.name ?? data[column as Datum];
 }
 
+/** A datum of the company with one of these names would take the place of the column that has it, in one language or the other. */
+export const isHeading = (name: string): boolean => LANGUAGES.some((language) => columnsFor(new Map()).some((column) => headingOf(column, language, new Map()).toLowerCase() === name.trim().toLowerCase()));
+
 /** How other lists of assets name the same columns, Location Logic's among them. */
 const ALIASES: Record<string, string> = {
   'asset / device name': 'name', 'asset name': 'name', 'device name': 'name', hostname: 'name', 'computer name': 'name', type: 'template', 'device type': 'template', 'asset type': 'template', 'asset tag': 'tag', 'service / tag ref': 'tag', 'tag number': 'tag',
@@ -160,6 +163,7 @@ export function judgeRow(row: SheetRow, known: Known): { judged: Judged; ready: 
   const values: Record<string, string> = {};
   for (const [column, cell] of Object.entries(cells)) {
     if ((COLUMNS as readonly string[]).includes(column) || (OWN as readonly string[]).includes(column)) continue;
+    if (!cell) continue;
     const old = before?.values[column] ?? '';
     const value = column in CHOICES ? understand(column, cell, states) ?? cell : cell;
     if (value !== old && value.toLowerCase() !== ((LISTS as readonly string[]).includes(column) ? old.toLowerCase() : null)) values[column] = value;

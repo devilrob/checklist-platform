@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, Inject, PayloadTooLargeException, Post, Query, Req, Res } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode, Inject, PayloadTooLargeException, Post, Query, Req, Res } from '@nestjs/common';
 import { audit, type SecretStore } from '@platform/core';
 import { type CurrentSession, DB, Permission, RequestId, RequiresModule, SECRETS, Session, Validate } from '@platform/core/nest';
 import type { Db } from '@platform/db';
@@ -144,9 +144,14 @@ export class ImportController extends RegisterWriter {
       if (changing.length) {
         const rows = new Map((await tx.select().from(devices).where(and(eq(devices.orgId, orgId), inArray(devices.id, changing.map(({ id }) => id!)))).orderBy(devices.id).for('update')).map((row) => [row.id, row]));
         const list = [];
-        for (const { ready, id } of changing) {
-          const row = rows.get(id!)!;
-          list.push({ row, next: await this.keep(tx, session, ready!.input, inputOf(row), eyes, known.today), proof: ready!.disposalLink ? { url: ready!.disposalLink } : undefined });
+        // Someone may have saved one of them since it was read: what the sheet does not say is taken from the device as it is now.
+        const now = { ...known, devices: new Map([...known.devices, ...[...rows.values()].map((row) => [row.key, { id: row.id, kept: inputOf(row) }] as const)]) };
+        for (const { judged: { line, cells }, id } of changing) {
+          const row = rows.get(id!);
+          const again = judgeRow({ line, cells }, now);
+          if (!row || again.id !== id || !again.ready) throw new ConflictException({ error: 'changed_since' });
+          const { ready } = again;
+          list.push({ row, next: await this.keep(tx, session, ready.input, inputOf(row), eyes, known.today), proof: ready.disposalLink ? { url: ready.disposalLink } : undefined });
         }
         const done = await this.save(tx, session, list, undefined, requestId);
         updated = done.changed;

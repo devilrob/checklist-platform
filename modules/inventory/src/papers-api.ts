@@ -38,9 +38,11 @@ export class PapersController {
     const reason = refusal(name, content);
     if (reason) throw new BadRequestException({ error: reason });
     await dropUnusedFiles(this.db, orgId);
-    const { used, quotaMb } = await this.quota(session);
-    if (used + content.length > quotaMb * 1024 * 1024) throw new PayloadTooLargeException({ error: 'storage_quota_exceeded' });
     const sha256 = createHash('sha256').update(content).digest('hex');
+    const [there] = await this.db.select({ id: deviceFiles.id }).from(deviceFiles).where(and(eq(deviceFiles.orgId, orgId), eq(deviceFiles.sha256, sha256)));
+    const { used, quotaMb } = await this.quota(session);
+    // What is already kept takes no more room.
+    if (!there && used + content.length > quotaMb * 1024 * 1024) throw new PayloadTooLargeException({ error: 'storage_quota_exceeded' });
     // The same content is kept once; asking for it again gives it another day to be used.
     const [kept] = await this.db.insert(deviceFiles).values({ orgId, sha256, size: content.length, content, uploadedBy: email })
       .onConflictDoUpdate({ target: [deviceFiles.orgId, deviceFiles.sha256], set: { uploadedAt: new Date() } }).returning({ id: deviceFiles.id });

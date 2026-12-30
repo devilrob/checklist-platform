@@ -125,6 +125,14 @@ describe('what a template requires', () => {
   });
 });
 
+it('a device back in service needs the person that its kind requires', async () => {
+  const id = await made('IPAD-1', 'iPad', { state: 'spare' });
+  await sql(`update inventory_templates set fields = (select jsonb_agg(case when f->>'field' = 'person' then f || '{"required":true}' else f end) from jsonb_array_elements(fields) f) where name = 'iPad'`);
+  expect(await change(id, { state: 'active' })).toMatchObject({ status: 400, body: { error: 'data_required', devices: ['IPAD-1'], fields: ['person'] } });
+  expect((await change(id, { place: 'Office 7' })).status).toBe(200);
+  expect((await detail(id)).device.state).toBe('spare');
+});
+
 describe('a critical server', () => {
   it('says how soon it is back, and a sheet takes what the company says of its category', async () => {
     expect(await add('SRV-0', 'Server', { category: '1' })).toMatchObject({ status: 400, body: { error: 'data_required', fields: ['rto', 'rpo'] } });

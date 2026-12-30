@@ -122,6 +122,8 @@ describe('the data a company makes for itself', () => {
     expect((await admin.call('POST', `${URL}/fields`, { name: 'lumens', type: 'text' })).body.error).toBe('field_name_in_use');
     expect((await admin.call('POST', `${URL}/fields`, { name: 'Colour', type: 'choice', options: ['Red'] })).status).toBe(400);
     expect((await operator.call('POST', `${URL}/fields`, { name: 'Weight', type: 'number' })).status).toBe(403);
+    // It would take the place of a column of the sheets, in either language.
+    for (const name of ['name', 'Nombre', 'Depends on']) expect((await admin.call('POST', `${URL}/fields`, { name, type: 'text' })).body.error).toBe('field_name_in_use');
     const projector = await named('Projector');
     expect((await save('Projector', { fields: [...projector.fields, { field: lumens, from: 'each' }] })).status).toBe(200);
     expect((await admin.call('DELETE', `${URL}/fields/${lumens}`)).body.error).toBe('field_in_use');

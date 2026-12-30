@@ -27,7 +27,7 @@ export function OriginChoice() {
       <Refused error={current.error ?? devices.error ?? save.error} />
       {chosen && devices.data && (
         <>
-          <fieldset className="space-y-3">
+          <fieldset disabled={save.isPending} className="space-y-3">
             <legend className="sr-only">{t(`${K}.title`)}</legend>
             {ORIGINS.map((origin) => (
               <label key={origin} className="flex items-start gap-3">

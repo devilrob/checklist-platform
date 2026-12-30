@@ -16,7 +16,7 @@ import { readOrigin, readStates, readTargets, zoneOf } from './store.js';
 import { definitionOf } from './templates-api.js';
 import { todayIn } from './warranty.js';
 import { filterSchema, passes, VIEWS } from './device-list.js';
-import { graphOf, inputOf, mayShow, orTaken, proof, proofOf, RegisterWriter, viewOf } from './register-writer.js';
+import { graphOf, inputOf, mayShow, newlyLacking, orTaken, proof, proofOf, RegisterWriter, viewOf } from './register-writer.js';
 
 const MAX_AT_ONCE = 500;
 const version = z.number().int().min(1);
@@ -180,12 +180,18 @@ export class DevicesController extends RegisterWriter {
   async change(@Body(new Validate(changeSchema)) input: z.infer<typeof changeSchema>, @Session() session: CurrentSession, @RequestId() requestId: string): Promise<Done> {
     return this.db.transaction(async (tx) => {
       const rows = await this.locked(tx, session.orgId, input.devices);
-      const states = await readStates(tx, session.orgId);
+      const eyes = await this.eyes(tx, session);
+      const { states } = eyes;
+      const kinds = new Map((await tx.select().from(templates).where(and(eq(templates.orgId, session.orgId), inArray(templates.id, rows.map((row) => row.templateId))))).map((kind) => [kind.id, definitionOf(kind)]));
       const place = input.place ? await this.spelled(tx, session.orgId, 'place', input.place) : null;
-      return this.save(tx, session, rows.map((row) => {
+      const list = rows.map((row) => {
         const state = input.state ?? row.state;
         return { row, next: { ...inputOf(row), state, place: place ?? row.place, person: states.frees(state) ? null : row.personId } };
-      }), proofOf(input), requestId);
+      });
+      // Back in service, one may need what it could go without while nobody had it.
+      const short = list.map(({ row, next }) => ({ name: row.name, fields: newlyLacking(kinds.get(row.templateId)!, inputOf(row), next, eyes) })).filter(({ fields }) => fields.length);
+      if (short.length) throw new BadRequestException({ error: 'data_required', devices: short.map(({ name }) => name), fields: [...new Set(short.flatMap(({ fields }) => fields))] });
+      return this.save(tx, session, list, proofOf(input), requestId);
     });
   }
 

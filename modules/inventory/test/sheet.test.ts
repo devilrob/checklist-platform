@@ -43,6 +43,9 @@ describe('a sheet that was exported', () => {
 describe('what a row would do', () => {
   it('never erases with an empty cell, and says which columns change', () => {
     expect(judge({ name: 'pc-1' })).toMatchObject({ action: 'same', problems: [] });
+    // Emptied on the screen that corrects the rows, it arrives as an empty cell.
+    const emptied = judgeRow({ line: 2, cells: { name: 'PC-1', cost: '', maker: '', ip: '', place: 'Office 2' } }, known());
+    expect([emptied.judged.changes, emptied.ready?.input.values]).toEqual([['place'], {}]);
     const { judged, ready, id } = judgeRow({ line: 2, cells: { name: 'PC-1', place: 'Office 2', use: 'Store' } }, known());
     expect(judged).toMatchObject({ action: 'update' });
     expect([...judged.changes].sort()).toEqual(['place', 'use']);

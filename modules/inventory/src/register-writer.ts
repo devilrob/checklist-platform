@@ -60,6 +60,13 @@ export const twice = (list: DeviceInput[], keyOf: (device: DeviceInput) => strin
 /** Held while the states change, and shared by whoever puts a device in one. */
 export const statesLock = (orgId: string) => `inventory-states:${orgId}`;
 
+/** The required data that a save would leave empty. One registered before a datum was required is not held back by it, but nobody takes away what is. */
+export function newlyLacking(template: Definition, before: Kept | null, next: Kept, eyes: Eyes): string[] {
+  const lacks = (kept: Kept) => unwritten(template, { ...writtenIn(kept, null), person: kept.person ?? '' }, { frees: eyes.states.frees(kept.state), shows: (field) => mayShow(eyes, field) });
+  const already = new Set(before?.template === next.template ? lacks(before) : []);
+  return lacks(next).filter((field) => !already.has(field));
+}
+
 /** Two people saving the same name or tag at the same moment: the database decides, and the second is told. */
 export async function orTaken<T>(work: Promise<T>): Promise<T> {
   try {
@@ -141,10 +148,7 @@ export abstract class RegisterWriter {
     const news = (dependsOn ?? []).filter((other) => !before?.dependsOn?.includes(other));
     if (news.length && (await tx.select({ id: devices.id }).from(devices).where(and(eq(devices.orgId, orgId), inArray(devices.id, news)))).length !== news.length) throw refuse('depends_unknown');
     const next: Kept = { ...input, person: eyes.states.frees(input.state) ? null : person, partOf: before?.partOf ?? null, dependsOn, values: mergeValues(before?.values ?? {}, input.values) };
-    // One registered before a datum was required is not held back by it, but nobody takes away what is.
-    const lacks = (kept: Kept, template: Definition) => unwritten(template, { ...writtenIn(kept, null), person: kept.person ?? '' }, { frees: eyes.states.frees(kept.state), shows: (field) => mayShow(eyes, field) });
-    const already = new Set(before?.template === input.template ? lacks(before, definitionOf(row)) : []);
-    const lacking = lacks(next, definitionOf(row)).filter((field) => !already.has(field));
+    const lacking = newlyLacking(definitionOf(row), before, next, eyes);
     if (lacking.length) throw refuse('data_required', lacking);
 
     for (const list of LISTS) {
