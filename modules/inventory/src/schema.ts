@@ -248,7 +248,7 @@ export const listValues = pgTable('inventory_values', {
   value: text('value').notNull(),
 }, (table) => [uniqueIndex('inventory_values_value').on(table.orgId, table.list, sql`lower(${table.value})`)]);
 
-/** A device registered here. It is never deleted: one that leaves the company changes its state. */
+/** A device registered here. One that leaves the company changes its state; it is deleted only when the company says how long to keep it after that. */
 export const devices = pgTable('inventory_devices', {
   id: uuid('id').primaryKey().defaultRandom(),
   orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
@@ -286,7 +286,7 @@ export const devices = pgTable('inventory_devices', {
   uniqueIndex('inventory_devices_tag').on(table.orgId, sql`lower(${table.tag})`).where(sql`${table.tag} <> ''`),
 ]);
 
-/** Every change to a registered device. Only added to: nothing edits or deletes a row. */
+/** Every change to a registered device. Only added to, except that erasing a person takes the personal data out of it. */
 export const deviceEvents = pgTable('inventory_device_events', {
   id: uuid('id').primaryKey().defaultRandom(),
   orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
@@ -321,3 +321,15 @@ export const devicePapers = pgTable('inventory_papers', {
   createdBy: text('created_by').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 }, (table) => [index('inventory_papers_device').on(table.deviceId, table.kind), index('inventory_papers_file').on(table.fileId), check('inventory_papers_one', sql`(${table.url} is null) <> (${table.fileId} is null)`)]);
+
+/** That someone went over the register, and what it held. Only added to: it is the proof an auditor asks for. */
+export const reviews = pgTable('inventory_reviews', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  at: timestamp('at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  by: text('by').notNull(),
+  inService: integer('in_service').notNull(),
+  needs: integer('needs').notNull(),
+  out: integer('out').notNull(),
+  note: text('note').notNull(),
+}, (table) => [index('inventory_reviews_org').on(table.orgId, table.at)]);

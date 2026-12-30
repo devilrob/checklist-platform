@@ -38,7 +38,9 @@ export function givenBy(template: Pick<Definition, 'fields' | 'systems'>, record
   return given;
 }
 
-export const isPersonal = (field: string, own: ReadonlyMap<string, FieldInput>): boolean => own.get(field)?.personal ?? 'personal' in (DATA[field as Datum] ?? {});
+/** A field of the company's own goes by its id. One removed since may have been personal, and the history still has what it held. */
+const OWN_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+export const isPersonal = (field: string, own: ReadonlyMap<string, FieldInput>): boolean => own.get(field)?.personal ?? (OWN_ID.test(field) || 'personal' in (DATA[field as Datum] ?? {}));
 
 const day = z.iso.date();
 const fits = (shape: Pick<FieldInput, 'type' | 'options'> | undefined, value: string) => {

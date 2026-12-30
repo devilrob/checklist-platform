@@ -1182,6 +1182,36 @@ test('devices brought from a sheet: corrected on the screen, imported, exported 
   expect(errors).toEqual([]);
 });
 
+test('the register is reviewed, says how long it keeps what left, and forgets a person', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await signIn(page);
+  await page.goto('/inventory/settings');
+  await page.getByRole('button', { name: 'Compliance', exact: true }).click();
+  await expect(page.getByText(/^The next review is due on/)).toBeVisible();
+  await page.getByLabel('What was found').fill('Everything is where it should be.');
+  await page.getByRole('button', { name: 'Record the review' }).click();
+  await expect(page.getByRole('row', { name: /admin@example.com.*in service.*Everything is where it should be/ })).toBeVisible();
+
+  await page.getByLabel('Keep them').selectOption('7');
+  await expect(page.getByText('None would be deleted today.')).toBeVisible();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+
+  await page.getByLabel('Find a person').fill('ana');
+  await page.getByRole('button', { name: 'Erase Ana Lopez' }).click();
+  await page.getByRole('alertdialog').or(page.getByRole('dialog')).getByRole('button', { name: 'Erase', exact: true }).click();
+  await expect(page.getByText(/^Person erased\./)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Erase Ana Lopez' })).toHaveCount(0);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/inventory/register');
+  await expect(page.getByText('Ana Lopez')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('vulnerabilities follow a finding from a report to an owner and show coverage', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));

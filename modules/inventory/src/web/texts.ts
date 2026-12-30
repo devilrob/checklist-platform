@@ -10,7 +10,7 @@ const en = { unsaved: 'There are changes to save.', noChanges: 'Nothing to save.
   title: 'Inventory', settings: 'Settings', sources,
   columns: { locationLogic: 'Location Logic', ad: 'Active Directory', manageEngine: 'ManageEngine', intune: 'Intune', mdr: 'MDR (Sophos or Defender)' },
   syncAll: 'Sync all',
-  sections: { origin: 'Source of the list', expected: 'Where each device must be', kinds: 'How a device is recognised', notes: 'Notes', uncovered: 'Devices without a scan', files: 'Attached files', other: 'Other', report: 'Monthly report', vulnerabilities: 'Vulnerabilities', systems: 'Systems' },
+  sections: { origin: 'Source of the list', compliance: 'Compliance', expected: 'Where each device must be', kinds: 'How a device is recognised', notes: 'Notes', uncovered: 'Devices without a scan', files: 'Attached files', other: 'Other', report: 'Monthly report', vulnerabilities: 'Vulnerabilities', systems: 'Systems' },
   scanner: {
     latest: 'Last scan: {{when}}', none: 'No scan loaded yet.', counted: 'Tasks scanned in {{month}}: {{count}}', noneThisMonth: 'No scan has ended in {{month}} yet.', read: 'Read {{when}}', neverRead: 'Not read yet.',
     byHand: 'Reports are loaded by hand.', failed: 'The last read ({{when}}) had errors: {{reason}} The scans loaded before are kept.', open: 'See vulnerabilities',
@@ -178,7 +178,7 @@ const es: typeof en = { unsaved: 'Hay cambios por guardar.', noChanges: 'No hay 
   title: 'Inventario', settings: 'Ajustes', sources,
   columns: { locationLogic: 'Location Logic', ad: 'Active Directory', manageEngine: 'ManageEngine', intune: 'Intune', mdr: 'MDR (Sophos o Defender)' },
   syncAll: 'Sincronizar todo',
-  sections: { origin: 'Origen de la lista', expected: 'Dónde debe estar cada equipo', kinds: 'Cómo se reconoce un equipo', notes: 'Notas', uncovered: 'Equipos sin escaneo', files: 'Archivos adjuntos', other: 'Otros', report: 'Reporte mensual', vulnerabilities: 'Vulnerabilidades', systems: 'Sistemas' },
+  sections: { origin: 'Origen de la lista', compliance: 'Cumplimiento', expected: 'Dónde debe estar cada equipo', kinds: 'Cómo se reconoce un equipo', notes: 'Notas', uncovered: 'Equipos sin escaneo', files: 'Archivos adjuntos', other: 'Otros', report: 'Reporte mensual', vulnerabilities: 'Vulnerabilidades', systems: 'Sistemas' },
   scanner: {
     latest: 'Último escaneo: {{when}}', none: 'Todavía no hay escaneos cargados.', counted: 'Tareas escaneadas en {{month}}: {{count}}', noneThisMonth: 'Todavía no terminó ningún escaneo en {{month}}.', read: 'Leído {{when}}', neverRead: 'Todavía no se leyó.',
     byHand: 'Los informes se cargan a mano.', failed: 'La última lectura ({{when}}) tuvo errores: {{reason}} Se conservan los escaneos cargados antes.', open: 'Ver vulnerabilidades',

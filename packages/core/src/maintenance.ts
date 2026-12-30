@@ -1,3 +1,4 @@
+import { AUDIT_DAYS } from '@platform/contracts';
 import { auditEvents, type Db, loginAttempts, organizations, sessions, systemSettings } from '@platform/db';
 import { and, count, eq, lt } from 'drizzle-orm';
 import { readSetting } from './settings.js';
@@ -70,9 +71,13 @@ export async function runDueBackup(db: Db, now: Date, actions: BackupActions): P
 
 export interface Retention { auditDays: number }
 export const RETENTION_KEY = 'platform.retention';
-export const defaultRetention: Retention = { auditDays: 365 };
+export const defaultRetention: Retention = { auditDays: AUDIT_DAYS.min };
 
-export const readRetention = async (db: Pick<Db, 'select'>, orgId: string): Promise<Retention> => ({ ...defaultRetention, ...(await readSetting<Partial<Retention>>(db, orgId, RETENTION_KEY)) });
+/** What a company chose when less than a year was allowed counts as a year. */
+export const readRetention = async (db: Pick<Db, 'select'>, orgId: string): Promise<Retention> => {
+  const saved = await readSetting<Partial<Retention>>(db, orgId, RETENTION_KEY);
+  return { auditDays: Math.max(AUDIT_DAYS.min, saved?.auditDays ?? defaultRetention.auditDays) };
+};
 
 export interface RetentionResult { orgId: string; auditEvents: number }
 export interface RetentionRun { at: string; dryRun: boolean; organizations: RetentionResult[]; sessions: number; loginAttempts: number }

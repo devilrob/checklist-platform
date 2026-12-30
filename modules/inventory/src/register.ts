@@ -98,7 +98,9 @@ export const changesOf = (before: Kept, after: Kept): Change[] => [
 /** The device with those changes taken back, and nothing else touched. */
 export function undoing(now: Kept, changes: Change[]): Kept {
   const back = { ...now, values: { ...now.values } };
-  for (const { field, from } of changes) {
+  for (const { field, from, hidden } of changes) {
+    // Erased since: there is nothing to go back to.
+    if (hidden) continue;
     if (field.startsWith('values.')) back.values[field.slice('values.'.length)] = String(from);
     else if ((FIELDS as readonly string[]).includes(field)) Object.assign(back, { [field]: from });
   }

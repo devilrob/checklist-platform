@@ -83,7 +83,9 @@ export const alertSettingsSchema = z
   .refine((value) => !value.emailEnabled || value.recipients.length > 0, { message: 'recipients_required' });
 export const restoreSchema = z.object({ backup: z.string().regex(/^[\w.-]{1,120}\.dump$/) });
 export const historyCleanupSchema = z.object({ olderThanDays: z.union([z.literal(30), z.literal(90), z.literal(180)]).nullable() });
-export const retentionSchema = z.object({ auditDays: z.number().int().min(30).max(3650) });
+/** A year at least: PCI DSS asks for twelve months of audit. */
+export const AUDIT_DAYS = { min: 365, max: 3650 } as const;
+export const retentionSchema = z.object({ auditDays: z.number().int().min(AUDIT_DAYS.min).max(AUDIT_DAYS.max) });
 export const retentionRunSchema = z.object({ dryRun: z.boolean().default(true) });
 export const IDLE_MINUTES = { min: 5, max: 480, default: 60 } as const;
 export const securitySchema = z.object({ requireTwoFactor: z.boolean(), idleMinutes: z.number().int().min(IDLE_MINUTES.min).max(IDLE_MINUTES.max).optional() });

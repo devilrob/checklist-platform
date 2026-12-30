@@ -45,7 +45,7 @@ of them: say first what is asked of the person, show a list, open one item besid
 ## Plan: devices registered here
 
 Written before any code, on 2026-12-29. The owner approved the prototype after nine rounds (the drawings are private to the
-owner; what matters of them is written below). Decision: [ADR 0020](../../docs/adr/0020-inventory-register.md). Status: **parts 1 (the register), 2 (templates), 3 (add, edit, device panel, people), 4 (connections, documents, credentials) and 5 (list, Excel, bringing the devices, the switch) built; the rest planned**.
+owner; what matters of them is written below). Decision: [ADR 0020](../../docs/adr/0020-inventory-register.md). Status: **parts 1 (the register), 2 (templates), 3 (add, edit, device panel, people), 4 (connections, documents, credentials), 5 (list, Excel, bringing the devices, the switch) and 6 (warranty and compliance) built; 7 planned**.
 
 What was asked: create devices in the module itself, for any company, with little to fill in; bring many at once from Excel;
 know what is under warranty; and leave the proof an auditor asks for.
@@ -74,7 +74,7 @@ Logic stops being a system a device is expected in: it is read once more, to bri
 ### Rules
 
 - **State.** Active, Spare, On loan, Needs repair, Out for repair, Retired, Donated, Liquidated, Sent for disposal, Historical. The last five are
-  *out of service*: nothing is expected of the device, no warranty notice, and it leaves the default view but never the database.
+  *out of service*: nothing is expected of the device, no warranty notice, and it leaves the default view, but not the database until the time the company chose to keep it is over.
 - **Being registered here is enough.** A device in this register is never missing from Location Logic: it is not a gap, asks for no note and
   never holds back the monthly report, whatever the note policy saved by the company says. What its template ticks (Intune, ManageEngine…)
   still does. Said by the owner on 2026-12-29.
@@ -102,7 +102,8 @@ Every table has `org_id`; every unique index starts with it.
 | `inventory_values` | places, makers, models, areas, suppliers, uses | Unique without regard to case; the first way it was written stays |
 | `inventory_people` | name, email | The history keeps the id, not the name, so a person can be erased without breaking it |
 | `inventory_files`, `inventory_papers` | content with its hash; document, credential or disposal of a device, as file or link | Same shape as `kb_files`, checked with `refusal()` |
-| `inventory_device_events` | when, who, what changed (from, to), request | Only inserted: there is no route that edits or deletes one |
+| `inventory_device_events` | when, who, what changed (from, to), request | Only inserted; erasing a person empties the personal data in it |
+| `inventory_reviews` | when, who, what the register held, note | Only inserted |
 
 ### Permissions
 
@@ -188,7 +189,7 @@ Built as: `known.ts` (pure: what the systems give, types, merging, what is paste
 nobody erases what they were not shown. Spare or out of service frees the person, and the screen says so before saving. Undo works for whoever made the
 change, by its request, while every device keeps the version it left; the document of a disposal stays on record after an Undo.
 Once the list comes from the register, `/assets` and its file leave out who has each device for whoever lacks `inventory.people.read`; before, they answer as always.
-Left for later, on purpose: the screen to erase a person (part 6). A place has no `site_id` and values have no screen to rename them: nothing needs them yet.
+Left for later, on purpose: a place has no `site_id` and values have no screen to rename them: nothing needs them yet.
 Not tried against anything real.
 
 **4. Connections, documents and credentials.** Links seen from both ends, files (25 MB, the platform's limit) with a quota per company, links.
@@ -224,6 +225,18 @@ closed when none is left; review of the register every so often with who did it;
 minimum. *Tests:* time zones and month ends; the same month does not email twice; no alert for a device out of service; an erased person is gone
 from tables, exports and history; history survives.
 
+Built as: `compliance.ts` (pure: which warranties to tell of and when, review dates), `compliance-store.ts` (the daily work), `compliance-api.ts`
+(`/compliance`, `/compliance/reviews`, `/people`), table `inventory_reviews`, Settings > Compliance. The daily task tells on its first run of a month of every device whose
+notice starts in that month; one registered later, with its notice already started, joins the month it is found in. An alert that a person closed opens again only for another device.
+Its title is in English, as the other alerts of the platform.
+Review: every 12 months until the company says otherwise, counted from the last one or from the first device. Recording one keeps who, when, what the register held and a note.
+Retention: devices out of service are kept for ever until the company chooses 3, 5, 7 or 10 years, counted from their last change of state. Then they go with their history and
+papers, the disposal document included, and the screen says how many before saving. The audit keeps how many went, not which.
+Erasing a person frees their devices, and empties the personal data of the company's own fields in the whole history of every device that they had, because whose it was is not kept. It is the
+one thing that changes a row of the history. Free text (notes, area) is not touched: the answer names the devices where the name is still written. Reports already made and
+the snapshots of the systems keep theirs until their own retention.
+The audit of the whole platform is kept a year at least; a shorter time chosen before counts as a year.
+
 **7. Technical data by itself.** Processor, memory, disk, serial and maker from ManageEngine; memory and disk from Intune. ManageEngine documents one
 call per computer, so it is read little by little and only when the last value is old. **First step:** the owner runs one read-only call and shares
 its field names, because the documentation was read but the answer of a real server was not.
@@ -236,7 +249,7 @@ A later release removes what the switch replaced: the matrix, the Location Logic
 | Question | Until answered |
 |---|---|
 | Do Donated and Liquidated need a document too? | Only disposal does |
-| How long are out-of-service devices kept? | For ever; nothing is deleted by itself |
+| How long are out-of-service devices kept? | For ever, until an administrator chooses a time in Settings, Compliance |
 | Which of the new kinds count in the monthly report? | None beyond today's |
 | Do categories 1, 2 and 3 ask for different things (for example, backup for 1)? | They are only stored |
 

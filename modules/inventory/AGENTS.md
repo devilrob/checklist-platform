@@ -25,7 +25,9 @@ API (and Greenbone reports over GMP, see `connectors/greenbone.ts`: only `authen
   the matching of scans. Location Logic is not a system of a template. A change of one with SOX, before or after, waits in `pending` for someone else (`needsApproval`).
   A new icon goes in `packages/ui/src/icons.tsx`, in `ICONS` with the words that suggest it, and in both languages of `web/template-texts.ts`.
 - Every write to a device goes through `locked` and `save` (version, disposal document, history, audit) in one transaction. `inventory_device_events` is
-  only inserted; a device is never deleted.
+  only inserted, except for the personal data that erasing a person empties. A device is deleted only by undoing its import and by the retention (`dropOldDevices`).
+- A new place where a person or personal data is kept has to be emptied by `erase` in `compliance-api.ts`, and its test looks for the name in every table.
+- An alert (`compliance-store.ts`) is raised again only for something new: raising one that a person closed sends another email.
 - An upload (`POST snapshots?source=`) is parsed by `readers.ts` and
   `records.ts` and stored whole as a row of `inventory_snapshots`; the newest of each source is the one in
   use. Reading (`assets`) joins them on the fly in `consolidate.ts`: a GET never writes.

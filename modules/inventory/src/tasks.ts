@@ -1,5 +1,6 @@
 import { audit, type ScheduledTask, type TaskContext } from '@platform/core';
 import { and, desc, eq, inArray, lt, notInArray, sql } from 'drizzle-orm';
+import { dropOldDevices, tellReview, tellWarranties } from './compliance-store.js';
 import { pausedMs } from './lifecycle.js';
 import { manifest } from './manifest.js';
 import { reportOf, type Settings, SOURCES } from './model.js';
@@ -30,7 +31,7 @@ export async function expireRisks(db: Parameters<ScheduledTask['run']>[0]['db'],
   return ended;
 }
 
-/** Daily: read what is read by itself, then remove uploads past retention, always keeping the newest of each source, which is the one in use. */
+/** Daily: read what is read by itself, remove what is past its retention (always keeping the newest upload of each source, which is the one in use), and tell of warranties and reviews. */
 export const daily: ScheduledTask = {
   moduleId: manifest.id,
   async run(context) {
@@ -48,6 +49,9 @@ export const daily: ScheduledTask = {
       eq(snapshots.orgId, orgId), lt(snapshots.createdAt, new Date(Date.now() - settings.retentionDays * DAY)), keep.length ? notInArray(snapshots.id, keep) : undefined,
     )).returning({ id: snapshots.id });
     if (old.length) await audit(db, { orgId, actor: 'system', action: 'inventory.retention', detail: { uploads: old.length }, requestId: 'daily' });
+    await dropOldDevices(db, orgId);
+    await tellWarranties(db, orgId);
+    await tellReview(db, orgId);
     await keepReports(context, settings);
   },
 };

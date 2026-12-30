@@ -3,8 +3,9 @@ import { BadRequestException, Body, ConflictException, Controller, Delete, Forbi
 import { audit, mimeFor, readSetting, refusal, writeSetting } from '@platform/core';
 import { type CurrentSession, DB, Permission, RequestId, RequiresModule, Session, Validate } from '@platform/core/nest';
 import type { Db } from '@platform/db';
-import { and, eq, lt, notExists, sql } from 'drizzle-orm';
+import { and, eq, notExists, sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { dropUnusedFiles } from './compliance-store.js';
 import { manifest } from './manifest.js';
 import { type Attached, DEFAULT_QUOTA_MB, type PaperInput, paperSchema, type Quota, QUOTA_KEY } from './papers.js';
 import { deviceEvents, deviceFiles, devicePapers, devices } from './schema.js';
@@ -15,8 +16,6 @@ type Tx = Pick<Db, 'select' | 'insert' | 'update' | 'delete' | 'execute'>;
 
 const notFound = () => new NotFoundException({ error: 'not_found' });
 const quotaSchema = z.object({ quotaMb: z.number().int().min(1).max(1_000_000) });
-/** Time to finish the form a file was attached to. */
-const UNUSED_AFTER_MS = 86_400_000;
 
 /** The papers of a device: files kept here, addresses of others, and where its credentials are kept. */
 @Controller('api/inventory')
@@ -24,7 +23,7 @@ const UNUSED_AFTER_MS = 86_400_000;
 export class PapersController {
   constructor(@Inject(DB) private readonly db: Db) {}
 
-  /** Keeps a file. It belongs to a device once a paper names it; one that none does is deleted the day after, with the next upload. */
+  /** Keeps a file. It belongs to a device once a paper names it; one that none does is deleted the day after. */
   @Post('files')
   @Permission('inventory.devices.write')
   async upload(@Req() request: UploadRequest, @Session() session: CurrentSession, @RequestId() requestId: string): Promise<Attached> {
@@ -38,7 +37,7 @@ export class PapersController {
     const name = part.filename.replace(/[\p{Cc}\\/]/gu, '_').slice(-255);
     const reason = refusal(name, content);
     if (reason) throw new BadRequestException({ error: reason });
-    await this.db.delete(deviceFiles).where(and(eq(deviceFiles.orgId, orgId), lt(deviceFiles.uploadedAt, new Date(Date.now() - UNUSED_AFTER_MS)), this.unused()));
+    await dropUnusedFiles(this.db, orgId);
     const { used, quotaMb } = await this.quota(session);
     if (used + content.length > quotaMb * 1024 * 1024) throw new PayloadTooLargeException({ error: 'storage_quota_exceeded' });
     const sha256 = createHash('sha256').update(content).digest('hex');
