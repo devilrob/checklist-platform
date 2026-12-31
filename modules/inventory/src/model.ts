@@ -49,7 +49,7 @@ export const SOURCE_COLUMNS: Record<SourceKey, Partial<Record<Field, string[]>>>
   },
   locationLogic: {
     host: ['asset / device name', 'asset device name', 'computer list', 'device name', 'asset name', 'host name', 'hostname'], os: ['operating system'],
-    ip: ['ip address 1', 'ip address', 'ip'], manufacturer: ['manufacturer'], model: ['model'], user: ['employee full name'], assetTag: ['service / tag ref'],
+    ip: ['ip address 1', 'ip address', 'ip'], manufacturer: ['manufacturer'], model: ['model'], user: ['employee full name'], serial: ['serial number'], assetTag: ['service / tag ref', 'asset tag'],
     type: ['type', 'device type', 'asset type'],
   },
   manageEngine: {
@@ -287,6 +287,8 @@ export type AssetClass = 'endpoint' | 'server' | 'network' | 'peripheral' | 'unk
 export interface Asset {
   key: string;
   name: string;
+  /** The other names a person said are this device's too. */
+  names?: string[];
   /** Which sources know the device, with when each last saw it. */
   presence: Partial<Record<SourceKey, { lastSeen: string; stale: boolean }>>;
   mdr: '' | 'Sophos' | 'Defender' | 'Sophos + Defender';

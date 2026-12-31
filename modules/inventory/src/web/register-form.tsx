@@ -1,14 +1,16 @@
-import { api, Button, Card, ChoiceTile, Confirm, Field, Icon, Select, Split, TextArea, useToast } from '@platform/ui';
+import { api, Button, Card, ChoiceTile, Confirm, Field, Icon, Select, Notice, Split, TextArea, useSettled, useToast } from '@platform/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ClipboardEvent, type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { addressesIn, isColumn, LISTS, type ListName, namesIn, personOf, personText, SHAPES, tagsAfter, unwritten } from '../known.js';
 import { proofOf } from '../papers.js';
-import { CATEGORIES, type DeviceDetail, type Look, type Person } from '../register.js';
+import { numberOf } from '../duplicates.js';
+import { ABOUT, type Alike, CATEGORIES, type DeviceDetail, type Look, type Person, type Side } from '../register.js';
 import { hoursOf, isCritical, isTime, type Support, targetOf } from '../recovery.js';
 import { FIRST_STATE } from '../states.js';
 import { type Datum, type TemplatesAnswer, type TemplateView } from '../templates.js';
 import { warrantyEnds } from '../warranty.js';
+import { AlikeLine } from './duplicates.js';
 import { DependsField } from './recovery.js';
 import { Refused, Suggest, useData, useLists, useStates } from './register-common.js';
 import { ProofField } from './register-papers.js';
@@ -23,7 +25,7 @@ const FRONT = ['tag', 'person', 'place', 'state'];
 type Taken = 'place' | 'state' | 'link';
 type Hand = Record<string, string>;
 /** `depends` is there once somebody has said. */
-interface Line { name: string; hand: Hand; depends?: Support[] | null }
+interface Line { name: string; hand: Hand; depends?: Support[] | null; /** Whether each device it looks like is this one. */ answers?: { name: string; same: boolean }[] }
 
 const handOf = ({ device }: DeviceDetail): Hand => ({
   ...device.values, tag: device.tag, serial: device.serial, maker: device.maker, model: device.model, owner: device.owner, category: device.category, person: device.person ? personText(device.person) : '', ip: device.ips.join(', '),
@@ -57,11 +59,14 @@ export function DeviceForm({ answer, detail, sees, onBack }: { answer: Templates
   const [find, setFind] = useState('');
   const [touched, setTouched] = useState(false);
 
-  const names = lines.map((line) => line.name);
+  const asked = lines.map((line) => ({ name: line.name, serial: (line.hand.serial ?? '').trim(), tag: (line.hand.tag ?? '').trim() }));
+  const looked = useSettled(asked);
   const look = useQuery({
-    queryKey: ['inventory', 'look', chosen, names], enabled: !detail && names.length > 0 && chosen !== '', placeholderData: (previous) => previous,
-    queryFn: () => api<Look[]>('POST', '/api/inventory/devices/look', { template: chosen, names }),
+    queryKey: ['inventory', 'look', chosen, looked], enabled: !detail && looked.length > 0 && chosen !== '', placeholderData: (previous) => previous,
+    queryFn: () => api<Look[]>('POST', '/api/inventory/devices/look', { template: chosen, devices: looked }),
   });
+  /** What was asked is not what is written yet. */
+  const looking = !detail && lines.length > 0 && !look.isError && (look.isFetching || JSON.stringify(asked) !== JSON.stringify(looked));
   const seen = (name: string) => look.data?.find((entry) => entry.name === name);
 
   const personal = (field: string) => field === 'person' || (own.get(field)?.personal ?? false);
@@ -86,6 +91,19 @@ export function DeviceForm({ answer, detail, sees, onBack }: { answer: Templates
   const addNames = (text: string) => { save.reset(); setLines((list) => [...list, ...namesIn(text).filter((name) => !list.some((line) => line.name.toLowerCase() === name.toLowerCase())).map((name) => ({ name, hand: {} }))]); setTyped(''); };
   const onPaste = (event: ClipboardEvent) => { const text = event.clipboardData.getData('text'); if (/[\r\n\t]/.test(text.trim())) { event.preventDefault(); addNames(`${typed} ${text}`.trimStart()); } };
 
+  /** The ones it may be that nobody has answered about. */
+  const unanswered = (line: Line): Alike[] => (detail ? [] : seen(line.name)?.alike ?? []).filter((other) => !line.answers?.some((entry) => entry.name === other.name));
+  const settle = (at: number, name: string, same: boolean) => { save.reset(); setLines((list) => list.map((line, index) => (index === at ? { ...line, answers: [...(line.answers ?? []), { name, same }] } : line))); };
+  /** What is known of it that nobody has written and no system will fill in. */
+  const missingOf = (at: number, about: Side['about']) => ABOUT.filter((field) => field !== 'place' && about[field] && (each.includes(field) || (once.includes(field) && lines.length === 1)) && !written(at, field) && !seen(lines[at]!.name)?.given[field]);
+  const take = (at: number, about: Side['about'], name = lines[at]!.name) => {
+    save.reset();
+    const fields = missingOf(at, about);
+    const taken = (from: string[]) => Object.fromEntries(fields.filter((field) => from.includes(field)).map((field) => [field, about[field]]));
+    setShared((all) => ({ ...all, ...taken(once) }));
+    setLines((list) => (list.some((line, index) => index !== at && line.name.toLowerCase() === name.toLowerCase()) ? list.filter((_, index) => index !== at) : list.map((line, index) => (index === at ? { ...line, name, hand: { ...line.hand, ...taken(each) } } : line))));
+  };
+
   /** The data without which this one is not saved. One registered before a datum was required is not held back by it. */
   const required = (at: number): string[] => (template ? unwritten(template, Object.fromEntries(template.fields.map(({ field }) => [field, valueOf(at, field).trim()])), { frees: rules.frees(valueOf(at, 'state')), shows: (field) => sees || !personal(field) }) : []);
   const [already] = useState(() => new Set(detail ? required(0) : []));
@@ -93,6 +111,11 @@ export function DeviceForm({ answer, detail, sees, onBack }: { answer: Templates
   /** What still has to be written before saving, in words. */
   const lack = ((): string => {
     if (!lines.length) return t(`${K}.lack.names`);
+    // First which device each one is: there is no use in filling in one that is already here.
+    for (const line of lines) {
+      if (seen(line.name)?.taken) return t(`${K}.lack.taken`, { name: line.name });
+      if (unanswered(line).length) return t(`${K}.twice.lack`, { name: line.name });
+    }
     // What the template requires is the one rule; what only a standard asks for shows later among what the device needs.
     const always = (field: string) => field === 'place' || field === 'category' || (field !== 'person' && !isTime(field) && template?.fields.some((entry) => entry.field === field && entry.required));
     for (const field of once) if (always(field) && !(shared[field] ?? '').trim()) return t(`${K}.lack.shared`, { field: label(field) });
@@ -101,7 +124,6 @@ export function DeviceForm({ answer, detail, sees, onBack }: { answer: Templates
       for (const field of ['place', 'category']) if (!valueOf(at, field).trim()) return t(`${K}.lack.one`, { field: label(field), name: line.name });
       const wanted = required(at).find((field) => !(already.has(field) && chosen === detail?.device.template));
       if (wanted) return t(`${K}.lack.one`, { field: label(wanted), name: line.name });
-      if (seen(line.name)?.taken) return t(`${K}.lack.taken`, { name: line.name });
       if (addressesIn(valueOf(at, 'ip')).wrong.length) return t(`${K}.lack.address`, { name: line.name });
       const proof = valueOf(at, 'link');
       if (rules.asksDocument(valueOf(at, 'state')) && (!detail || detail.device.state !== valueOf(at, 'state') || proof) && !proofOf(proof)) return t(`${K}.lack.disposal`, { name: line.name });
@@ -127,7 +149,7 @@ export function DeviceForm({ answer, detail, sees, onBack }: { answer: Templates
     mutationFn: async (): Promise<string[]> => {
       const all = lines.map((_, at) => deviceOf(at));
       const proof = (at: number) => (rules.asksDocument(valueOf(at, 'state')) ? proofOf(valueOf(at, 'link')) : null);
-      if (!detail) return (await api<{ ids: string[] }>('POST', '/api/inventory/devices', { devices: all.map((device, at) => ({ ...device, ...proof(at) })) })).ids;
+      if (!detail) return (await api<{ ids: string[] }>('POST', '/api/inventory/devices', { devices: all.map((device, at) => ({ ...device, ...proof(at), ...(lines[at]!.answers ? { answers: lines[at]!.answers } : {}) })) })).ids;
       await api('PUT', `/api/inventory/devices/${detail.device.id}`, { version: detail.device.version, device: all[0], ...proof(0) });
       return [detail.device.id];
     },
@@ -205,6 +227,10 @@ export function DeviceForm({ answer, detail, sees, onBack }: { answer: Templates
           const rest = each.filter((field) => !front.includes(field) && field !== 'notice' && !isTime(field));
           const depends = template?.tools.includes('depends') && (critical || Boolean(line.depends));
           const missing = seen(line.name)?.missing ?? [];
+          const about = seen(line.name)?.taken ? undefined : seen(line.name);
+          const fields = about ? missingOf(at, about.says) : [];
+          const theirs = about?.says.serial ?? '';
+          const differs = numberOf(theirs) !== '' && numberOf(line.hand.serial ?? '') !== '' && numberOf(theirs) !== numberOf(line.hand.serial ?? '');
           const set = (field: string) => (value: string) => write(at, field, value);
           const state = valueOf(at, 'state');
           const extra = (
@@ -227,12 +253,28 @@ export function DeviceForm({ answer, detail, sees, onBack }: { answer: Templates
                     {template && <Icon name={template.icon} className="h-6 w-6" />}
                     <div className="min-w-0 flex-1">
                       <h3 className="font-semibold break-words">{line.name}</h3>
-                      {seen(line.name) && !!template?.systems.length && <p className="text-sm opacity-80">{!seen(line.name)!.seen ? t(`${K}.notSeen`) : missing.length ? t(`${K}.missing`, { systems: missing.map((column) => t(`inventory.columns.${column}`)).join(', ') }) : t(`${K}.allSeen`)}</p>}
-                      {seen(line.name)?.taken && <p role="alert" className="text-sm text-red-800 dark:text-red-200">{t(`${K}.taken`)}</p>}
+                      {!!about?.sources.length && <p className="text-sm">{t(`${K}.twice.knownBy`, { systems: about.sources.map((source) => t(`inventory.sources.${source}`)).join(', ') })}</p>}
+                      {seen(line.name) && !!template?.systems.length && <p className="text-sm opacity-80">{!seen(line.name)!.sources.length ? t(`${K}.notSeen`) : missing.length ? t(`${K}.missing`, { systems: missing.map((column) => t(`inventory.columns.${column}`)).join(', ') }) : t(`${K}.allSeen`)}</p>}
+                      {seen(line.name)?.taken && <p role="alert" className="text-sm text-red-800 dark:text-red-200">{t(`${K}.taken`)} {seen(line.name)!.taken.toLowerCase() !== line.name.toLowerCase() && seen(line.name)!.taken}</p>}
                     </div>
                     <button type="button" aria-label={t(`${K}.takeOut`, { name: line.name })} onClick={() => drop(at)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md hover:bg-slate-100 dark:hover:bg-slate-800"><Icon name="cross" /></button>
                   </div>
                 )}
+              {fields.length > 0 && <Button variant="secondary" onClick={() => take(at, about!.says)}>{t(`${K}.twice.take`, { fields: fields.map(label).join(', ') })}</Button>}
+              {differs && <Notice tone="info">{t(`${K}.twice.serialDiffers`, { name: line.name, serial: theirs })}</Notice>}
+              {unanswered(line).map((other) => (
+                <section key={other.key} aria-label={`${t(`${K}.twice.is`)} ${other.name}`} className="space-y-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+                  <h4 className="font-semibold">{t(`${K}.twice.is`)}</h4>
+                  <AlikeLine alike={other} />
+                  {other.id && <p>{t(`${K}.twice.isHere`)}</p>}
+                  <div className="flex flex-wrap gap-2 text-slate-900 dark:text-slate-100">
+                    {other.id
+                      ? <Button variant="secondary" onClick={() => { if (lines.length === 1) onBack(other.id!); else drop(at); }}>{t(`${K}.twice.isNamed`, { name: other.name })}</Button>
+                      : <><Button variant="secondary" onClick={() => take(at, other.about, other.name)}>{t(`${K}.twice.isNamed`, { name: other.name })}</Button><Button variant="secondary" onClick={() => { take(at, other.about); settle(at, other.name, true); }}>{t(`${K}.twice.isRenamed`, { name: line.name })}</Button></>}
+                    <Button variant="secondary" onClick={() => settle(at, other.name, false)}>{t(`${K}.twice.isNot`)}</Button>
+                  </div>
+                </section>
+              ))}
               <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
                 {front.map((field) => <div key={field}>{control(field, valueOf(at, field), set(field), field === 'person' ? { placeholder: given.person?.value } : {})}</div>)}
               </div>
@@ -256,7 +298,7 @@ export function DeviceForm({ answer, detail, sees, onBack }: { answer: Templates
       </Split></fieldset>
       <Refused error={save.error ?? look.error} />
       <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <Button busy={busy} disabled={lack !== '' || (detail !== null && !touched)} onClick={() => save.mutate()}>{detail ? t('inventory.save') : t(`${K}.addCount`, { count: lines.length })}</Button>
+        <Button busy={busy} disabled={lack !== '' || looking || (detail !== null && !touched)} onClick={() => save.mutate()}>{detail ? t('inventory.save') : t(`${K}.addCount`, { count: lines.length })}</Button>
         {lack && lines.length > 0 && <p className="text-sm">{lack}</p>}
       </div>
     </div>

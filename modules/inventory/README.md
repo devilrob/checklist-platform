@@ -155,6 +155,22 @@ did not count until the switch. With `register`, Location Logic is not read and 
 An administrator brings the devices, reviews them, and turns it on; turning it off goes back to today's list without losing what was
 registered. Nothing of Location Logic is removed until a later release, so an update can always be rolled back (AGENTS.md).
 
+### The same device under two names
+
+Asked for by the owner on 2026-12-31. `duplicates.ts` compares serial numbers and Tag Refs without dashes, spaces or case, leaves out what makers write
+where there is no number and what more than four devices share, and takes two names for alike only when their numbers are the same. Two serial numbers that are
+known and differ are two machines, however alike their names. A serial number written in the place of the Tag Ref, as some lists do, is found too.
+
+- **Adding**: the form says which systems have that name, Location Logic too, and offers what they say. One that looks like another asks "Is it this one?" before saving.
+- **Importing**: the rows that may be here under another name are answered first. The name in the row is kept with the device.
+- **Registered devices** shows how many may be twice, and compares each pair side by side.
+- **Settings, Source of the list**: the steps to stop needing Location Logic, with what is left of each. There are three and not four: with the register as the source
+  it is no longer read by itself, so there is nothing to turn off, and going back is one step.
+
+Two devices that only the systems know are not compared: neither is registered, so there is nowhere to keep the other name. Joining two registrations cannot be
+undone; a name that a system uses can be separated again, and the notes already moved stay. Serial numbers of Location Logic are kept from its first read with this
+version. Not tried against a real Location Logic.
+
 ### Parts
 
 One branch and one pull request each, in this order. A part is finished when `pnpm check` passes, its tests below exist, and this README says

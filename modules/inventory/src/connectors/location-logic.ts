@@ -38,7 +38,7 @@ export const locationLogic: Reader<ConnectorSettings['locationLogic']> = async (
     Manufacturer: pick(record, 'Manufacturer'),
     Model: pick(record, 'Model'),
     'Employee Full Name': pick(record, 'Owner', 'Employee Full Name', 'Assigned User'),
-    'Service / Tag Ref': pick(record, 'Asset Tag', 'Serial Number', 'Service / Tag Ref'),
+    'Service / Tag Ref': pick(record, 'Asset Tag', 'Serial Number', 'Service / Tag Ref'), 'Serial Number': pick(record, 'Serial Number'),
   }));
 
 

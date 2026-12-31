@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
 import { audit, writeSetting } from '@platform/core';
 import { type CurrentSession, DB, JOBS, Permission, RequestId, RequiresModule, Session, Validate } from '@platform/core/nest';
 import type { Db } from '@platform/db';
@@ -10,11 +10,11 @@ import { LISTS, type Records } from './known.js';
 import { manifest } from './manifest.js';
 import { PAGE_SIZE } from './model.js';
 import { normalizeName } from './normalize.js';
-import { type Change, type DeviceDetail, type DevicePage, deviceSchema, type Done, type Lists, type Look, type Near, ORIGIN_KEY, type Origin, ORIGINS, undoing } from './register.js';
+import { answersSchema, type Change, type DeviceDetail, type DevicePage, deviceSchema, type Done, type Lists, type Look, type Near, ORIGIN_KEY, type Origin, ORIGINS, undoing } from './register.js';
 import { affectedBy, recoveryOf } from './recovery.js';
 import { carryNotes } from './register-store.js';
-import { deviceEvents, deviceFacts, deviceFiles, devicePapers, devices, listValues, people, templates } from './schema.js';
-import { readConnector, readConnectorStatus, readOrigin, readStates, readTargets, zoneOf } from './store.js';
+import { deviceEvents, deviceFacts, deviceFiles, deviceNames, devicePapers, devices, listValues, people, templates } from './schema.js';
+import { otherNames, readConnector, readConnectorStatus, readOrigin, readStates, readTargets, zoneOf } from './store.js';
 import { expects, TECHNICAL_SOURCES } from './technical.js';
 import type { Definition } from './templates.js';
 import { definitionOf } from './templates-api.js';
@@ -26,7 +26,7 @@ const MAX_AT_ONCE = 500;
 const version = z.number().int().min(1);
 const createSchema = z.object({
   /** Each with the document of its state, or the one of all of them. */
-  devices: z.array(deviceSchema.extend(proof)).min(1).max(MAX_AT_ONCE), ...proof,
+  devices: z.array(deviceSchema.extend({ ...proof, answers: answersSchema })).min(1).max(MAX_AT_ONCE), ...proof,
 });
 const editSchema = z.object({ version, device: deviceSchema, ...proof });
 const changeSchema = z.object({
@@ -35,7 +35,7 @@ const changeSchema = z.object({
   place: deviceSchema.shape.place.optional(),
   ...proof,
 }).refine((value) => value.state || value.place, 'nothing_to_change');
-const lookSchema = z.object({ template: z.uuid(), names: z.array(deviceSchema.shape.name).min(1).max(MAX_AT_ONCE) });
+const lookSchema = z.object({ template: z.uuid(), devices: z.array(z.object({ name: deviceSchema.shape.name, serial: deviceSchema.shape.serial, tag: deviceSchema.shape.tag })).min(1).max(MAX_AT_ONCE) });
 const undoSchema = z.object({ undo: z.string().min(1).max(200), devices: z.array(z.object({ id: z.uuid(), version })).min(1).max(MAX_AT_ONCE) });
 const listSchema = filterSchema.extend({ page: z.coerce.number().int().min(1).catch(1) });
 const originSchema = z.object({ origin: z.enum(ORIGINS) });
@@ -96,13 +96,14 @@ export class DevicesController extends RegisterWriter {
     const orgId = session.orgId;
     const [row] = await this.db.select().from(devices).where(and(eq(devices.id, id), eq(devices.orgId, orgId)));
     if (!row) throw new NotFoundException({ error: 'not_found' });
-    const [{ today, seenBy, known, intuneLoaded }, eyes, [template], papers, parts, events, whole] = await Promise.all([
+    const [{ today, seenBy, known, intuneLoaded }, eyes, [template], papers, parts, events, whole, names] = await Promise.all([
       this.context(orgId), this.eyes(this.db, session), this.db.select().from(templates).where(and(eq(templates.id, row.templateId), eq(templates.orgId, orgId))),
       this.db.select({ id: devicePapers.id, kind: devicePapers.kind, name: devicePapers.name, url: devicePapers.url, size: deviceFiles.size, by: devicePapers.createdBy, at: devicePapers.createdAt }).from(devicePapers).leftJoin(deviceFiles, eq(deviceFiles.id, devicePapers.fileId))
         .where(and(eq(devicePapers.deviceId, id), eq(devicePapers.orgId, orgId))).orderBy(desc(devicePapers.createdAt)),
       this.near(orgId, eq(devices.partOf, id)),
       this.db.select().from(deviceEvents).where(and(eq(deviceEvents.deviceId, id), eq(deviceEvents.orgId, orgId))).orderBy(desc(deviceEvents.at)),
       this.db.select({ id: devices.id, name: devices.name, templateId: devices.templateId, state: devices.state, values: devices.values, dependsOn: devices.dependsOn }).from(devices).where(eq(devices.orgId, orgId)),
+      this.db.select({ name: deviceNames.name }).from(deviceNames).where(and(eq(deviceNames.deviceId, id), eq(deviceNames.orgId, orgId), eq(deviceNames.same, true))).orderBy(deviceNames.name),
     ]);
     const graph = graphOf(whole, eyes.states);
     const plain = ({ id: other, name, template: kind }: Near): Near => ({ id: other, name, template: kind });
@@ -115,7 +116,7 @@ export class DevicesController extends RegisterWriter {
     const told = this.known(definitionOf(template!), row.key, known.get(row.key) ?? {}, intuneLoaded, eyes);
     const asking = eyes.states.isOut(row.state) ? [] : await this.asking(session, row, definitionOf(template!), known.get(row.key) ?? {});
     return {
-      device: viewOf(row, today, seenBy, eyes), given: told.given, asking, missing: eyes.states.isOut(row.state) ? [] : told.missing, people: [...eyes.people.values()].filter((person) => named.has(person.id)),
+      device: viewOf(row, today, seenBy, eyes), names: names.map((entry) => entry.name), given: told.given, asking, missing: eyes.states.isOut(row.state) ? [] : told.missing, people: [...eyes.people.values()].filter((person) => named.has(person.id)),
       papers: papers.filter((paper) => opens || paper.kind !== 'credential').map((paper) => ({ ...paper, at: paper.at.toISOString() })), hiddenCredentials: opens ? 0 : papers.filter((paper) => paper.kind === 'credential').length,
       partOf: near.find((other) => other.id === row.partOf) ?? null, parts, near,
       dependsOn: row.dependsOn && row.dependsOn.flatMap((other) => { const node = graph.get(other); return node ? [{ ...plain(node), rto: recoveryOf(other, graph).rto, rpo: recoveryOf(other, graph).rpo }] : []; }),
@@ -235,6 +236,9 @@ export class DevicesController extends RegisterWriter {
       const events = await tx.select().from(deviceEvents).where(and(eq(deviceEvents.orgId, orgId), eq(deviceEvents.requestId, input.undo), eq(deviceEvents.actor, session.email), inArray(deviceEvents.action, ['created', 'edited']), inArray(deviceEvents.deviceId, rows.map((row) => row.id))));
       const done = new Map(events.map((event) => [event.deviceId, event]));
       if (done.size !== rows.length) throw new NotFoundException({ error: 'not_found' });
+      // One that was found to be the same as another since then is no longer the one that was saved.
+      const joined = (await tx.select({ id: deviceNames.deviceId, at: deviceNames.at }).from(deviceNames).where(and(eq(deviceNames.orgId, orgId), eq(deviceNames.same, true), inArray(deviceNames.deviceId, rows.map((row) => row.id))))).filter(({ id, at }) => (done.get(id)!.action === 'created' ? at > done.get(id)!.at : at >= done.get(id)!.at)).map(({ id }) => rows.find((row) => row.id === id)!.name);
+      if (joined.length) throw new ConflictException({ error: 'changed_since', devices: joined });
       const made = rows.filter((row) => done.get(row.id)!.action === 'created');
       if (made.length) await this.unregister(tx, session, made, requestId);
       const changed = rows.filter((row) => done.get(row.id)!.action === 'edited');
@@ -261,12 +265,14 @@ export class DevicesController extends RegisterWriter {
     const { orgId } = session;
     const [template] = await this.db.select().from(templates).where(and(eq(templates.id, input.template), eq(templates.orgId, orgId)));
     if (!template) throw new NotFoundException({ error: 'not_found' });
-    const keys = input.names.map(normalizeName);
-    const [{ known, intuneLoaded }, eyes, used] = await Promise.all([this.context(orgId), this.eyes(this.db, session), this.db.select({ key: devices.key }).from(devices).where(and(eq(devices.orgId, orgId), inArray(devices.key, keys)))]);
-    const taken = new Set(used.map((row) => row.key));
-    return input.names.map((name, index) => {
-      const key = keys[index]!;
-      return { name, taken: taken.has(key), seen: known.has(key), ...this.known(definitionOf(template), key, known.get(key) ?? {}, intuneLoaded, eyes) };
+    const [{ known, intuneLoaded, sources }, eyes, names] = await Promise.all([this.context(orgId), this.eyes(this.db, session), otherNames(this.db, orgId)]);
+    const { all, says, alike } = await this.everyone(this.db, orgId, sources);
+    const byKey = new Map(all.map((one) => [one.key, one]));
+    return input.devices.map(({ name, serial, tag }) => {
+      const key = normalizeName(name);
+      const there = byKey.get(names.get(key) ?? key);
+      const about = says(key);
+      return { name, taken: there?.id ? there.name : '', seen: known.has(key), sources: there?.sources ?? [], says: about, alike: there?.id ? [] : alike({ key, serials: serial ? [serial] : there?.serials ?? [], tags: tag ? [tag] : there?.tags ?? [] }), ...this.known(definitionOf(template), key, known.get(key) ?? {}, intuneLoaded, eyes) };
     });
   }
 

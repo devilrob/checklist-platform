@@ -2,6 +2,7 @@ import { readSetting } from '@platform/core';
 import { type Db, organizations } from '@platform/db';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { consolidate } from './consolidate.js';
+import { underTheirNames } from './duplicates.js';
 import { splitLocationLogic } from './location-logic.js';
 import { CONNECTOR_DEFAULTS, CONNECTOR_SCHEMAS, type ConnectorKey, type ConnectorSettings, type ConnectorStatus, settingKey, statusKey } from './connector-model.js';
 import { type Asset, DEFAULT_SETTINGS, SETTINGS_KEY, type Settings, SOURCES, type SnapshotInfo, type SourceKey, type SourceRecord } from './model.js';
@@ -10,7 +11,7 @@ import type { NetworkLine } from './report.js';
 import { isNetworkKind, ORIGIN_KEY, type Origin, type Registered } from './register.js';
 import { NO_TARGETS, RECOVERY_KEY, type Targets } from './recovery.js';
 import { type StateDef, States, STATES_KEY } from './states.js';
-import { devices, notes, people, snapshots, templates } from './schema.js';
+import { deviceNames, devices, notes, people, snapshots, templates } from './schema.js';
 
 /** The company's time zone: the month of a scan is read in it. */
 export async function zoneOf(db: Pick<Db, 'select'>, orgId: string): Promise<string> {
@@ -42,12 +43,19 @@ export async function currentSnapshots(db: Pick<Db, 'select'>, orgId: string): P
   return current;
 }
 
-/** The devices of the newest upload of each source. */
+/** The names that a person said are of a registered device, and the one it is registered with. */
+export async function otherNames(db: Pick<Db, 'select'>, orgId: string): Promise<Map<string, string>> {
+  const rows = await db.select({ key: deviceNames.key, device: devices.key }).from(deviceNames).innerJoin(devices, eq(devices.id, deviceNames.deviceId)).where(and(eq(deviceNames.orgId, orgId), eq(deviceNames.same, true)));
+  return new Map(rows.map((row) => [row.key, row.device]));
+}
+
+/** The devices of the newest upload of each source, each under the name it is registered with. */
 export async function currentRecords(db: Pick<Db, 'select'>, orgId: string): Promise<{ source: SourceKey; records: SourceRecord[] }[]> {
   const found: { source: SourceKey; records: SourceRecord[] }[] = [];
+  const names = await otherNames(db, orgId);
   for (const source of SOURCES) {
     const [row] = await db.select({ records: snapshots.records }).from(snapshots).where(and(eq(snapshots.orgId, orgId), eq(snapshots.source, source))).orderBy(desc(snapshots.createdAt)).limit(1);
-    if (row) found.push({ source, records: row.records });
+    if (row) found.push({ source, records: underTheirNames(row.records, names) });
   }
   return found;
 }
@@ -71,16 +79,20 @@ export async function loadNotes(db: Pick<Db, 'select'>, orgId: string): Promise<
 /** Where the list of devices comes from; the systems, until an administrator turns the register on. */
 export const readOrigin = async (db: Pick<Db, 'select'>, orgId: string): Promise<Origin> => (await readSetting<Origin>(db, orgId, ORIGIN_KEY)) ?? 'systems';
 
+/** With the list kept here, nobody looks at what Location Logic says, so it is not read. Its connection stays, for going back and for bringing its devices. */
+export const notRead = async (db: Pick<Db, 'select'>, orgId: string): Promise<SourceKey | null> => ((await readOrigin(db, orgId)) === 'register' ? 'locationLogic' : null);
+
 export const readStates = async (db: Pick<Db, 'select'>, orgId: string): Promise<States> => new States((await readSetting<StateDef[]>(db, orgId, STATES_KEY)) ?? undefined);
 export const readTargets = async (db: Pick<Db, 'select'>, orgId: string): Promise<Targets> => (await readSetting<Targets>(db, orgId, RECOVERY_KEY)) ?? NO_TARGETS;
 
 async function readRegister(db: Pick<Db, 'select'>, orgId: string): Promise<Registered[]> {
-  const states = await readStates(db, orgId);
+  const [states, names] = [await readStates(db, orgId), new Map<string, string[]>()];
+  for (const [name, key] of await otherNames(db, orgId)) names.set(key, [...(names.get(key) ?? []), name]);
   const rows = await db.select({
     id: devices.id, key: devices.key, name: devices.name, state: devices.state, model: devices.model, serial: devices.serial, ips: devices.ips, person: sql<string>`coalesce(${people.name}, '')`, icon: templates.icon, fields: templates.fields,
     rules: { kind: templates.kind, systems: templates.systems, otherSystems: templates.otherSystems, mdrEither: templates.mdrEither, whenKnown: templates.whenKnown, inReport: templates.inReport },
   }).from(devices).innerJoin(templates, eq(templates.id, devices.templateId)).leftJoin(people, eq(people.id, devices.personId)).where(eq(devices.orgId, orgId));
-  return rows.map(({ state, fields, ...row }) => ({ ...row, addressed: fields.some((entry) => entry.field === 'ip'), out: states.isOut(state) }));
+  return rows.map(({ state, fields, ...row }) => ({ ...row, names: names.get(row.key) ?? [], addressed: fields.some((entry) => entry.field === 'ip'), out: states.isOut(state) }));
 }
 
 export interface Inventory {

@@ -9,7 +9,7 @@ import { CONNECTOR_SCHEMAS, MAX_KEY_BYTES, type ConnectorAnswer, type ConnectorK
 import { ConnectorError } from './connectors/http.js';
 import { manifest } from './manifest.js';
 import { lookupDevice, testConnector } from './sync.js';
-import { readConnector, readConnectorStatus } from './store.js';
+import { notRead, readConnector, readConnectorStatus } from './store.js';
 
 /** An empty value forgets the secret. A key has several lines; nothing else does. */
 const secretSchema = z.object({ value: z.string().max(MAX_KEY_BYTES).regex(/^[^\0]*$/) });
@@ -46,8 +46,9 @@ export class SyncAllController {
   @Permission('inventory.manage')
   async all(@Session() session: CurrentSession, @RequestId() requestId: string) {
     const asked: ConnectorKey[] = [];
+    const unread = await notRead(this.db, session.orgId);
     for (const source of CONNECTORS) {
-      if (!(await readConnector(this.db, session.orgId, source)).enabled) continue;
+      if (source === unread || !(await readConnector(this.db, session.orgId, source)).enabled) continue;
       await writeSetting(this.db, session.orgId, statusKey(source), { state: 'queued', at: new Date().toISOString(), count: 0, error: '' });
       await this.jobs.send(LONG_JOB, { moduleId: manifest.id, orgId: session.orgId, data: { connector: source }, requestId });
       asked.push(source);

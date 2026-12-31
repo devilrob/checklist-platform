@@ -290,6 +290,17 @@ export const devices = pgTable('inventory_devices', {
   uniqueIndex('inventory_devices_tag').on(table.orgId, sql`lower(${table.tag})`).where(sql`${table.tag} <> ''`),
 ]);
 
+/** What a person answered of another name: that it is this device too, and then what is known under it is this device's, or that it is another one, and it is not asked again. */
+export const deviceNames = pgTable('inventory_device_names', {
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  deviceId: uuid('device_id').notNull().references(() => devices.id, { onDelete: 'cascade' }),
+  key: text('key').notNull(),
+  name: text('name').notNull(),
+  same: boolean('same').notNull(),
+  by: text('by').notNull(),
+  at: timestamp('at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+}, (table) => [primaryKey({ columns: [table.deviceId, table.key] }), uniqueIndex('inventory_device_names_same').on(table.orgId, table.key).where(sql`${table.same}`)]);
+
 /** Every change to a registered device. Only added to, except that erasing a person takes the personal data out of it. */
 export const deviceEvents = pgTable('inventory_device_events', {
   id: uuid('id').primaryKey().defaultRandom(),

@@ -18,7 +18,7 @@ const DAY = 86_400_000;
 export function ownersIn(assets: Asset[]): (finding: { assetKey: string; ip: string; hostname: string }) => string {
   const match = hostMatcher(assets);
   const listed = new Set(assets.map((asset) => asset.key));
-  const respelled = respellings(listed);
+  const respelled = respellings(assets);
   return ({ assetKey, ip, hostname }) => (assetKey.startsWith('ip:') ? match(ip, hostname) : listed.has(assetKey) ? assetKey : respelled(assetKey) ?? assetKey);
 }
 
@@ -71,7 +71,7 @@ export async function coverageOf(db: Pick<Db, 'select'>, orgId: string, asOf?: D
     const counted = [...latest.values()].filter((report) => month.scanned(report.scanEnd));
     const match = hostMatcher(assets);
     const listed = new Set(assets.map((asset) => asset.key));
-    const respelled = respellings(listed);
+    const respelled = respellings(assets);
     const ownerOf = ownersIn(assets);
     const scanned = new Map<string, number>();
     const seenBy = new Map<string, { task: string; host: string }>();

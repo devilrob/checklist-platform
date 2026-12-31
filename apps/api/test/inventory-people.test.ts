@@ -187,9 +187,9 @@ describe('several devices registered as sent for disposal', () => {
 describe('what is known of a name before registering it', () => {
   it('says which are taken, and writes nothing', async () => {
     const before = await sql('SELECT count(*) FROM audit_events');
-    const looked = (await operator.call('POST', `${URL}/look`, { template: laptop, names: ['pc-1', 'NEW-1'] })).body as { name: string; taken: boolean; seen: boolean; given: object }[];
-    expect(looked.map((entry) => [entry.name, entry.taken, entry.seen])).toEqual([['pc-1', true, false], ['NEW-1', false, false]]);
+    const looked = (await operator.call('POST', `${URL}/look`, { template: laptop, devices: ['pc-1', 'NEW-1'].map((name) => ({ name })) })).body as { name: string; taken: string; seen: boolean; given: object }[];
+    expect(looked.map((entry) => [entry.name, entry.taken, entry.seen])).toEqual([['pc-1', 'PC-1', false], ['NEW-1', '', false]]);
     expect(await sql('SELECT count(*) FROM audit_events')).toEqual(before);
-    expect((await operator.call('POST', `${URL}/look`, { template: '00000000-0000-4000-8000-000000000000', names: ['A'] })).status).toBe(404);
+    expect((await operator.call('POST', `${URL}/look`, { template: '00000000-0000-4000-8000-000000000000', devices: [{ name: 'A' }] })).status).toBe(404);
   });
 });

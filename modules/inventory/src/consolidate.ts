@@ -122,7 +122,7 @@ export function consolidate(systems: SourceInput[], settings: Settings, now = Da
     // A registered device answers to its template; one only the systems know, to the matrix of Settings.
     const { expected, missing } = own ? judge(own.rules, { os: os.os, name: key }, (system) => Boolean(records[system]), intuneLoaded) : { expected: asked, missing: asked.filter((column) => !present(column)) };
     assets.push({
-      key, name, presence, mdr, possibleSophos: '', ...os, ...chooseIp(records, own),
+      key, name, ...(own?.names?.length ? { names: own.names } : {}), presence, mdr, possibleSophos: '', ...os, ...chooseIp(records, own),
       assetClass: kind.assetClass, subClass: kind.subClass, matrixKey: kind.matrixKey, isServer: kind.isServer, evidence: kind.evidence, confidence: kind.confidence,
       expected, missing, staleIn,
       // The directory's column is the description of the account, which is not always a person: the register does not repeat it.

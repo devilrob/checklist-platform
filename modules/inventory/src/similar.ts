@@ -48,8 +48,17 @@ const THRESHOLD = 0.92;
 /** The best has to stand out from the second by this much, or neither is suggested. */
 const GAP = 0.03;
 
-/** Returns, for a name, the one candidate that looks like it, or empty. */
-export function lookalikes(candidates: string[]): (name: string) => string {
+/** For a name, the others that write it the same but for dashes and leading zeros, however short it is. */
+export function sameSpelling(candidates: string[]): (name: string) => string[] {
+  // A dash between two numbers is what tells them apart.
+  const plain = (name: string) => name.replace(/0*(\d+)/g, '$1').replace(/-(?!\d)|(?<!\d)-/g, '');
+  const spelled = new Map<string, string[]>();
+  for (const candidate of candidates) spelled.set(plain(candidate), [...(spelled.get(plain(candidate)) ?? []), candidate]);
+  return (name) => (spelled.get(plain(name)) ?? []).filter((candidate) => candidate !== name);
+}
+
+/** Returns, for a name, the one candidate that looks like it, or empty. A name that is among them is found already, unless `others` are what is asked for. */
+export function lookalikes(candidates: string[], others = false): (name: string) => string {
   const byNumbers = new Map<string, string[]>();
   for (const candidate of candidates) {
     const key = numbersOf(candidate);
@@ -59,7 +68,7 @@ export function lookalikes(candidates: string[]): (name: string) => string {
     let [best, second, found] = [0, 0, ''];
     const own = classOf(name);
     for (const candidate of byNumbers.get(numbersOf(name)) ?? []) {
-      if (candidate === name) return '';
+      if (candidate === name) { if (others) continue; return ''; }
       const other = classOf(candidate);
       if (own && other && own !== other) continue;
       // The ratio cannot exceed this, so shorter or longer names are skipped without comparing.

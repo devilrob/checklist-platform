@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { AssetClass, ExpectedColumn, MatrixKey, SourceKey } from './model.js';
 import { isIPv4, normalizeName } from './normalize.js';
+import type { Reason } from './duplicates.js';
 import type { Given, ListName } from './known.js';
 import type { PaperView } from './papers.js';
 import type { Recovery, Support, Targets } from './recovery.js';
@@ -81,9 +82,10 @@ export const linkSchema = z.string().trim().max(2000).refine((value) => {
 
 export const FIELDS = ['name', 'template', 'tag', 'serial', 'maker', 'model', 'state', 'place', 'owner', 'category', 'boughtOn', 'warrantyYears', 'noticeDays', 'ips', 'note', 'person', 'partOf', 'dependsOn'] as const satisfies readonly (keyof Kept)[];
 export type DeviceField = (typeof FIELDS)[number];
-export type DeviceAction = 'created' | 'edited' | 'undone';
+/** `joined`: from what another registration of the same device said to what stays. */
+export type DeviceAction = 'created' | 'edited' | 'undone' | 'joined';
 /** `hidden`: personal data that whoever asks may not see. */
-export interface Change { field: DeviceField | 'disposalLink' | 'document' | 'credential' | `values.${string}`; from: unknown; to: unknown; hidden?: true }
+export interface Change { field: DeviceField | 'alsoCalled' | 'disposalLink' | 'document' | 'credential' | `values.${string}`; from: unknown; to: unknown; hidden?: true }
 
 /** What a save really changes, field by field, for the history. */
 export const changesOf = (before: Kept, after: Kept): Change[] => [
@@ -110,6 +112,8 @@ export interface Registered {
   id: string;
   key: string;
   name: string;
+  /** The other names a person said are its own. */
+  names?: string[];
   rules: Rules;
   /** The picture of its template. */
   icon: Definition['icon'];
@@ -159,6 +163,8 @@ export interface DevicePage {
 
 export interface DeviceDetail {
   device: DeviceView;
+  /** The other names a person said are its own. */
+  names: string[];
   /** What the systems of its template know of it. */
   given: Given;
   /** The systems it is in that have not yet said what it is made of; `reason` only for who manages the connections. */
@@ -186,5 +192,43 @@ export interface DeviceDetail {
 export interface Done { changed: number; undo: string; devices: { id: string; version: number }[] }
 
 /** What is known of a name before registering it. */
-export interface Look { name: string; taken: boolean; given: Given; missing: ExpectedColumn[]; seen: boolean }
+export interface Look {
+  name: string;
+  /** The device already registered with that name, which may be one of its other names. */
+  taken: string;
+  given: Given;
+  missing: ExpectedColumn[];
+  seen: boolean;
+  /** Every system with that very name, Location Logic too, and what they say of it. */
+  sources: SourceKey[];
+  says: Side['about'];
+  /** The ones it may be, under another name. */
+  alike: Alike[];
+}
+/** A device beside another, to compare them. Nobody's data goes in it. */
+export interface Side {
+  /** Null: only the systems know it. */
+  id: string | null;
+  version: number;
+  key: string;
+  name: string;
+  sources: SourceKey[];
+  template: string;
+  state: string;
+  about: Record<(typeof ABOUT)[number], string>;
+}
+export const ABOUT = ['serial', 'tag', 'maker', 'model', 'place'] as const;
+export interface Alike extends Side { reasons: Reason[] }
+export interface Duplicates { total: number; pairs: { device: Side; other: Side; reasons: Reason[] }[] }
+/** How far the company is from not needing Location Logic. */
+export interface Leaving {
+  /** The devices it had the last time it was read, or null when it never was. */
+  listed: number | null;
+  /** Of them, the ones not registered here. */
+  pending: number;
+  duplicates: number;
+}
+/** What is answered of a name while registering a device. */
+export const answersSchema = z.array(z.object({ name: z.string().trim().min(1).max(200).refine((value) => normalizeName(value) !== '', 'invalid_name'), same: z.boolean() })).max(50).optional();
+export type Answers = z.infer<typeof answersSchema>;
 export interface Lists { lists: Record<ListName, string[]>; people: Person[]; states: StateView[]; targets: Targets }

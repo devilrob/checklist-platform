@@ -8,11 +8,11 @@ const xml = (inner: string, task = '<task id="t1"><name>Weekly</name></task>') =
 
 describe('keys kept under an older spelling', () => {
   it('move only when exactly one listed device can be that one', () => {
-    expect(respellings(['DESK30'])('DESK-30')).toBe('DESK30');
-    expect(respellings(['AB-C', 'A-BC'])('A-B-C')).toBeNull();
-    expect(respellings(['DESK-30'])('DESK30')).toBeNull();
-    expect(respellings(['OTHER1'])('DESK-30')).toBeNull();
-    expect(respellings(['ip10'])('ip:10')).toBeNull();
+    expect(respellings(['DESK30'].map((key) => ({ key })))('DESK-30')).toBe('DESK30');
+    expect(respellings(['AB-C', 'A-BC'].map((key) => ({ key })))('A-B-C')).toBeNull();
+    expect(respellings(['DESK-30'].map((key) => ({ key })))('DESK30')).toBeNull();
+    expect(respellings(['OTHER1'].map((key) => ({ key })))('DESK-30')).toBeNull();
+    expect(respellings(['ip10'].map((key) => ({ key })))('ip:10')).toBeNull();
   });
 });
 

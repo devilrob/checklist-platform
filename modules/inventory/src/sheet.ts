@@ -1,6 +1,6 @@
 import { addressesIn, COLUMNS, isPersonal, LISTS, mergeValues, personOf, personText, unwritten, wrongValues } from './known.js';
 import { normalizeName } from './normalize.js';
-import { CATEGORIES, changesOf, type DeviceInput, deviceSchema, type Kept, linkSchema, type Person } from './register.js';
+import { type Alike, type Answers, CATEGORIES, changesOf, type DeviceInput, deviceSchema, type Kept, linkSchema, type Person } from './register.js';
 import { isTime, NO_TARGETS, type Targets, targetOf } from './recovery.js';
 import { FIRST_STATE, States, stateWord } from './states.js';
 import { type Datum, DATA, DATA_NAMES, type Definition, type FieldInput } from './templates.js';
@@ -51,7 +51,7 @@ export function readHead(headings: string[], own: FieldInputs): { columns: Map<s
 }
 
 export type Cells = Record<string, string>;
-export interface SheetRow { line: number; cells: Cells }
+export interface SheetRow { line: number; cells: Cells; /** What was answered of the ones it looked like. */ answers?: Answers }
 /** An apostrophe that the export put before what could run as a formula is not part of the value. */
 const plain = (value: string) => value.replace(/^'(?=[=+\-@\t\r])/, '').replace(/^(\d{4}-\d\d-\d\d)T00:00:00\.000Z$/, '$1');
 export const rowsFrom = (table: Record<string, string>[], columns: Map<string, string>): SheetRow[] =>
@@ -102,12 +102,17 @@ export interface Judged extends SheetRow {
   changes: string[];
   /** The name was made from the kind and the Tag Ref, because it had none or shared it with others. */
   proposed?: true;
+  /** The ones it may be, under another name. */
+  alike?: Alike[];
 }
 export interface Known {
   templates: (Definition & { id: string; archived: boolean })[];
   /** By `normalizeName`. */
   devices: Map<string, { id: string; kept: Kept }>;
   tags: Map<string, string>;
+  /** The other names of the ones registered, and the one each is registered with. */
+  names?: ReadonlyMap<string, string>;
+  alike?: (one: { key: string; serials: string[]; tags: string[] }) => Alike[];
   people: Person[];
   own: FieldInputs;
   states?: States;
@@ -116,7 +121,7 @@ export interface Known {
   blind?: true;
   today: string;
 }
-export interface Ready { input: DeviceInput; disposalLink?: string }
+export interface Ready { input: DeviceInput & { answers?: Answers }; disposalLink?: string }
 
 /** What one row says of a device, and what is wrong with it. An empty cell says nothing: it never erases what there was. */
 export function judgeRow(row: SheetRow, known: Known): { judged: Judged; ready: Ready | null; id: string | null } {
@@ -126,6 +131,9 @@ export function judgeRow(row: SheetRow, known: Known): { judged: Judged; ready: 
   const wrong = (column: string, what: Wrong) => { if (!problems.some((entry) => entry.column === column)) problems.push({ column, wrong: what }); };
   const name = cells.name ?? '';
   const key = normalizeName(name);
+  // Under another of its names it is already here, and what the row says of it is not what stays.
+  const called = known.devices.get(known.names?.get(key) ?? '');
+  if (called) return { judged: { ...row, name, action: 'same', problems: [], changes: [] }, ready: null, id: called.id };
   const found = key ? known.devices.get(key) : undefined;
   const before = found?.kept ?? null;
   if (!key) wrong('name', 'missing');
@@ -191,7 +199,7 @@ export function judgeRow(row: SheetRow, known: Known): { judged: Judged; ready: 
   let dependsOn = before?.dependsOn ?? null;
   if (cells.dependsOn) {
     const names = LANGUAGES.some((language) => WORDS[language].nothing === cells.dependsOn!.toLowerCase()) || cells.dependsOn.toLowerCase() === NONE ? [] : cells.dependsOn.split(/[;\r\n]+/).map(normalizeName).filter(Boolean);
-    const ids = names.map((other) => known.devices.get(other)?.id);
+    const ids = names.map((other) => known.devices.get(known.names?.get(other) ?? other)?.id);
     if (names.includes(key)) wrong('dependsOn', 'invalid');
     else if (ids.includes(undefined)) wrong('dependsOn', 'unknown');
     else dependsOn = [...new Set(ids as string[])].sort();
@@ -217,9 +225,10 @@ export function judgeRow(row: SheetRow, known: Known): { judged: Judged; ready: 
     }
   }
 
-  const judged: Judged = { ...row, name, action: 'fix', problems, changes: [] };
+  const alike = found || !key ? [] : known.alike?.({ key, serials: [cells.serial ?? ''], tags: [cells.tag ?? ''] }) ?? [];
+  const judged: Judged = { ...row, name, action: 'fix', problems, changes: [], ...(alike.length ? { alike } : {}) };
   if (problems.length || !parsed.success) return { judged, ready: null, id: found?.id ?? null };
-  const ready: Ready = { input: parsed.data, ...(disposing ? { disposalLink: link } : {}) };
+  const ready: Ready = { input: { ...parsed.data, ...(row.answers ? { answers: row.answers } : {}) }, ...(disposing ? { disposalLink: link } : {}) };
   if (!before) return { judged: { ...judged, action: 'create' }, ready, id: null };
   const changes = changesOf(before, { ...parsed.data, person: states.frees(state) ? null : who, partOf: before.partOf, dependsOn, values: { ...before.values, ...values } }).map((change) => change.field.replace('values.', ''));
   return { judged: { ...judged, action: changes.length ? 'update' : 'same', changes: changes.map((column) => COLUMN_OF[column] ?? column) }, ready, id: found!.id };
@@ -274,10 +283,11 @@ const MAX_REQUEST = 700_000;
 export function inRequests(rows: SheetRow[]): SheetRow[][] {
   const requests: SheetRow[][] = [];
   let size = 0;
-  for (const { line, cells } of rows) {
-    const weight = new TextEncoder().encode(JSON.stringify(cells)).length + 30;
+  for (const { line, cells, answers } of rows) {
+    const row = { line, cells, ...(answers ? { answers } : {}) };
+    const weight = new TextEncoder().encode(JSON.stringify(row)).length + 30;
     const last = requests.at(-1);
-    if (last && last.length < MAX_ROWS_AT_ONCE && size + weight <= MAX_REQUEST) { last.push({ line, cells }); size += weight; } else { requests.push([{ line, cells }]); size = weight; }
+    if (last && last.length < MAX_ROWS_AT_ONCE && size + weight <= MAX_REQUEST) { last.push(row); size += weight; } else { requests.push([row]); size = weight; }
   }
   return requests;
 }

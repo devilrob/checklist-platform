@@ -11,6 +11,7 @@ import type { TemplatesAnswer, TemplateView } from '../templates.js';
 import { Check, Pager, Tabs, when } from './common.js';
 import { Refused, Suggest, Undo, useData, useLists, useStates, useTemplates } from './register-common.js';
 import { RecoveryView, useLate } from './recovery.js';
+import { DuplicatesView, OtherNames, useDuplicates } from './duplicates.js';
 import { KindRail } from './register-kinds.js';
 import { DeviceForm } from './register-form.js';
 import { RegisterImport } from './register-import.js';
@@ -96,7 +97,7 @@ function DevicePanel({ id, answer, permissions, onClose, onOpen, onEdit, onChang
     if (change.field === 'category') return t(`${K}.categories.${String(value)}`);
     return change.field === 'boughtOn' ? day(String(value)) : change.field.startsWith('values.') ? say(change.field.slice(7), String(value)) : Array.isArray(value) ? value.join(', ') : String(value);
   };
-  const named = (field: Change['field']) => (field.startsWith('values.') ? label(field.slice(7)) : ['name', 'template', 'warrantyYears', 'noticeDays', 'ips', 'note', 'disposalLink', 'partOf', 'dependsOn', 'document', 'credential'].includes(field) ? t(`${K}.fields.${field}`) : label(field));
+  const named = (field: Change['field']) => (field.startsWith('values.') ? label(field.slice(7)) : ['name', 'template', 'warrantyYears', 'noticeDays', 'ips', 'note', 'disposalLink', 'partOf', 'dependsOn', 'document', 'credential', 'alsoCalled'].includes(field) ? t(`${K}.fields.${field}`) : label(field));
   return (
     <SidePanel label={t('inventory.detail')} icon={template?.icon} title={device?.name ?? '…'} subtitle={template?.name} close={t('inventory.close')} onClose={onClose}>
       <Refused error={detail.error} />
@@ -110,6 +111,7 @@ function DevicePanel({ id, answer, permissions, onClose, onOpen, onEdit, onChang
             <Row label={label('state')}>{word(device.state)}</Row>
           </dl>
           {writes && <div className="flex flex-wrap gap-2"><Button variant="secondary" onClick={() => onChange(device)}>{t(`${K}.changeStatePlace`)}</Button><Button variant="secondary" onClick={() => onEdit(detail.data)}>{t(`${K}.edit`)}</Button></div>}
+          <OtherNames id={device.id} version={device.version} name={device.name} names={detail.data.names} writes={writes} />
           <RecoveryView detail={detail.data} onOpen={onOpen} />
           <h3 className="font-semibold">{t(`${K}.data`)}</h3>
           <dl className={DATA_GRID}>{rows.map((row) => <Row key={row.field} label={label(row.field)} by={row.by}>{row.value}</Row>)}</dl>
@@ -180,7 +182,8 @@ export function RegisterPage({ permissions }: { permissions: string[] }) {
   const [template, setTemplate] = useState('');
   const [view, setView] = useState<View>('in');
   const [more, setMore] = useState(NO_MORE);
-  const [importing, setImporting] = useState(false);
+  const [showing, setShowing] = useState(() => new URLSearchParams(window.location.search).get('show'));
+  const setImporting = (on: boolean) => setShowing(on ? 'import' : null);
   const [exporting, setExporting] = useState(false);
   const lists = useLists();
   const { list: states, word } = useStates();
@@ -195,6 +198,7 @@ export function RegisterPage({ permissions }: { permissions: string[] }) {
   const filters = { q, template, view, ...more };
   const list = useQuery({ queryKey: ['inventory', 'devices', { ...filters, page }], queryFn: () => api<DevicePage>('GET', `/api/inventory/devices?${new URLSearchParams({ ...filters, page: String(page) })}`), placeholderData: (previous) => previous });
   const writes = permissions.includes('inventory.devices.write');
+  const twice = useDuplicates(writes);
   const sees = permissions.includes('inventory.people.read');
   const templates = new Map<string, TemplateView>(answer.data?.templates.map((entry) => [entry.id, entry]));
   const items = list.data?.items ?? [];
@@ -211,7 +215,15 @@ export function RegisterPage({ permissions }: { permissions: string[] }) {
       </Page>
     );
   }
-  if (importing && answer.data) {
+  if (showing === 'duplicates' && writes && answer.data) {
+    return (
+      <Page wide title={t('inventory.title')}>
+        <Tabs permissions={permissions} current="/inventory/register" />
+        <DuplicatesView answer={answer.data} onBack={() => setShowing(null)} />
+      </Page>
+    );
+  }
+  if (showing === 'import' && writes && answer.data) {
     return (
       <Page wide title={t('inventory.title')}>
         <Tabs permissions={permissions} current="/inventory/register" />
@@ -243,6 +255,12 @@ export function RegisterPage({ permissions }: { permissions: string[] }) {
           {!nothingYet && <KindRail templates={answer.data?.templates ?? []} counts={list.data?.byKind ?? {}} value={template} tight={open !== null} onPick={(id) => filter(() => setTemplate(id))} />}
         <Split name="inventory.register" open={Boolean(open && answer.data)} rem={34}>
           <div className="min-w-0 space-y-4">
+            {twice.data && twice.data.total > 0 && (
+              <div role="status" className="flex flex-wrap items-center gap-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+                <span className="flex-1">{t(`${K}.twice.open`, { count: twice.data.total })}</span>
+                <Button variant="secondary" className="text-slate-900 dark:text-slate-100" onClick={() => setShowing('duplicates')}>{t(`${K}.twice.review`)}</Button>
+              </div>
+            )}
             <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
               <div className="min-w-64 flex-1"><Field label={t(`${K}.search`)} hint={t(`${K}.searchHint`)} type="search" value={search} onChange={(event) => filter(() => setSearch(event.target.value))} /></div>
               <div className="flex flex-wrap gap-2 sm:pt-6">

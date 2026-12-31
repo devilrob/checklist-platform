@@ -113,6 +113,13 @@
       "when": 1798670004766,
       "tag": "0015_notes_of_registered",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798724089233,
+      "tag": "0016_device_names",
+      "breakpoints": true
     }
   ]
 }

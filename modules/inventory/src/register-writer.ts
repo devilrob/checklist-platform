@@ -6,13 +6,14 @@ import { and, asc, eq, inArray, ne, notInArray, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { chooseOs } from './consolidate.js';
 import { givenBy, isPersonal, type ListName, LISTS, mergeValues, type Records, unwritten, wrongValues } from './known.js';
-import { type SourceKey } from './model.js';
+import { everyDevice, type Known, type Match, matcher } from './duplicates.js';
+import { type SourceKey, type SourceRecord } from './model.js';
 import { normalizeName } from './normalize.js';
-import { type Change, changesOf, type DeviceInput, type DeviceView, type Done, type Kept, linkSchema, type Person } from './register.js';
+import { ABOUT, type Alike, type Answers, type Change, changesOf, type DeviceInput, type DeviceView, type Done, type Kept, linkSchema, type Person, type Side } from './register.js';
 import { type Graph, hoursOf, type Node, recoveryOf } from './recovery.js';
 import { heldFile } from './papers-api.js';
 import { carryNotes, moveDevice } from './register-store.js';
-import { deviceEvents, deviceFacts, deviceFields, devicePapers, devices, listValues, people, templates } from './schema.js';
+import { deviceEvents, deviceFacts, deviceFields, deviceNames, devicePapers, devices, listValues, people, templates } from './schema.js';
 import type { DeviceState, States } from './states.js';
 import { currentRecords, readStates, zoneOf } from './store.js';
 import { type Definition, type FieldInput, judge } from './templates.js';
@@ -22,6 +23,8 @@ import { type DeviceFilter, lackingIn, passes } from './device-list.js';
 import { writtenIn } from './sheet.js';
 
 export type Row = typeof devices.$inferSelect;
+/** What a save does to one device. `called`: the other name it takes, or loses. */
+export interface Saving { row: Row; next: Kept; proof?: Proof; called?: { from: string | null; to: string | null } }
 export type Tx = Pick<Db, 'select' | 'insert' | 'update' | 'delete' | 'execute'>;
 
 /** What proves a disposal: an address, or a file uploaded just before. */
@@ -91,6 +94,7 @@ export abstract class RegisterWriter {
     const seenBy = new Map<string, SourceKey[]>();
     const known = new Map<string, Records>();
     for (const { source, records } of sources) {
+      // It is not asked for by any template, so what it says of a device counts nowhere but beside the others.
       if (source === 'locationLogic') continue;
       for (const record of records) {
         if (!record.name) continue;
@@ -102,7 +106,7 @@ export abstract class RegisterWriter {
       const record = known.get(key)?.[source];
       if (at && record?.ref === ref) known.set(key, { ...known.get(key), [source]: { ...record, facts: { data, at: at.toISOString() } } });
     }
-    return { today: todayIn(zone), seenBy, known, intuneLoaded: sources.some((entry) => entry.source === 'intune') };
+    return { today: todayIn(zone), seenBy, known, sources, intuneLoaded: sources.some((entry) => entry.source === 'intune') };
   }
 
   protected async eyes(db: Pick<Db, 'select'>, session: CurrentSession): Promise<Eyes> {
@@ -113,6 +117,56 @@ export abstract class RegisterWriter {
       db.select().from(deviceFields).where(eq(deviceFields.orgId, orgId)), readStates(db, orgId),
     ]);
     return { sees, states, people: new Map(who.map((person) => [person.id, person])), own: new Map(own.map((field) => [field.id, field])) };
+  }
+
+  /** Every device there is, registered or not, to find the one that another may be. */
+  protected async everyone(db: Pick<Db, 'select'>, orgId: string, sources?: { source: SourceKey; records: SourceRecord[] }[]) {
+    const [rows, systems] = await Promise.all([db.select().from(devices).where(eq(devices.orgId, orgId)), sources ?? currentRecords(db, orgId)]);
+    const all = everyDevice(rows, systems);
+    const registered = new Map(rows.map((row) => [row.id, row]));
+    const said = new Map<string, SourceRecord[]>();
+    for (const { records } of systems) for (const record of records) said.set(record.name, [...(said.get(record.name) ?? []), record]);
+    const says = (key: string): Side['about'] => {
+      const first = (pick: (record: SourceRecord) => string) => said.get(key)?.map(pick).find(Boolean) ?? '';
+      return { serial: first((record) => record.serial), tag: first((record) => (record.assetTag.toLowerCase() === record.serial.toLowerCase() ? '' : record.assetTag)), maker: first((record) => record.manufacturer), model: first((record) => record.model), place: '' };
+    };
+    const sideOf = (one: Known): Side => {
+      const row = one.id ? registered.get(one.id) : undefined;
+      const others = says(one.key);
+      return { id: one.id, version: row?.version ?? 0, key: one.key, name: one.name, sources: one.sources, template: row?.templateId ?? '', state: row?.state ?? '', about: Object.fromEntries(ABOUT.map((field) => [field, row?.[field] || others[field]])) as Side['about'] };
+    };
+    const find = matcher(all);
+    return { all, says, sideOf, find, alike: (one: Parameters<typeof find>[0]): Alike[] => find(one).map(({ other, reasons }: Match) => ({ ...sideOf(other), reasons })) };
+  }
+
+  /** A name that already is another device's, as one of its other names, is taken; one of its own becomes the name it has. Held until the save ends. */
+  protected async freeNames(tx: Tx, orgId: string, list: { id?: string; key: string; name: string }[]): Promise<void> {
+    if (!list.length) return;
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`inventory-names:${orgId}`}))`);
+    const held = await tx.select().from(deviceNames).where(and(eq(deviceNames.orgId, orgId), eq(deviceNames.same, true), inArray(deviceNames.key, list.map((entry) => entry.key))));
+    const holder = new Map(held.map((row) => [row.key, row.deviceId]));
+    const names = list.filter((entry) => holder.has(entry.key) && holder.get(entry.key) !== entry.id).map((entry) => entry.name);
+    if (names.length) throw taken('name_in_use', names);
+    for (const { deviceId, key } of held) await tx.delete(deviceNames).where(and(eq(deviceNames.orgId, orgId), eq(deviceNames.deviceId, deviceId), eq(deviceNames.key, key)));
+  }
+
+  /** Keeps what a person said of other names. What was known under one that is the same device, notes and findings too, goes with it. */
+  protected async answer(tx: Tx, session: CurrentSession, device: { id: string; key: string; name: string }, answers: NonNullable<Answers>): Promise<Awaited<ReturnType<typeof moveDevice>>[]> {
+    const { orgId, email } = session;
+    const list = [...new Map(answers.map(({ name, same }) => [normalizeName(name), { name, same }])).entries()].filter(([key]) => key !== device.key);
+    const same = list.filter(([, entry]) => entry.same);
+    await this.freeNames(tx, orgId, same.map(([key, { name }]) => ({ id: device.id, key, name })));
+    if (same.length) {
+      const used = await tx.select({ name: devices.name }).from(devices).where(and(eq(devices.orgId, orgId), inArray(devices.key, same.map(([key]) => key))));
+      if (used.length) throw taken('name_in_use', used.map((row) => row.name));
+    }
+    const moved = [];
+    for (const [key, entry] of list) {
+      await tx.insert(deviceNames).values({ orgId, deviceId: device.id, key, ...entry, by: email }).onConflictDoUpdate({ target: [deviceNames.deviceId, deviceNames.key], set: { ...entry, by: email, at: sql`now()` } });
+      if (entry.same) moved.push(await moveDevice(tx, orgId, key, device.key, device.name));
+    }
+    if (same.length) await carryNotes(tx, orgId, [device.key]);
+    return moved;
   }
 
   /** What the systems of its template know of a device, and which of them do not have it. */
@@ -220,7 +274,7 @@ export abstract class RegisterWriter {
     return rows;
   }
 
-  protected async save(tx: Tx, session: CurrentSession, list: { row: Row; next: Kept; proof?: Proof }[], shared: Proof | undefined, requestId: string, action: 'edited' | 'undone' = 'edited'): Promise<Done> {
+  protected async save(tx: Tx, session: CurrentSession, list: Saving[], shared: Proof | undefined, requestId: string, action: 'edited' | 'undone' = 'edited'): Promise<Done> {
     const { orgId, email } = session;
     const states = await this.heldStates(tx, orgId);
     const alone = list.filter(({ row, next }) => next.dependsOn?.includes(row.id)).map(({ next }) => next.name);
@@ -232,8 +286,9 @@ export abstract class RegisterWriter {
     const all = action === 'undone' ? list : await this.disconnected(tx, orgId, states, list);
     const asked = new Set(list.map(({ row }) => row.id));
     const saved: Done['devices'] = [];
-    for (const { row, next, proof = shared } of all) {
-      const changes: Change[] = [...changesOf(inputOf(row), next), ...(proved.has(row.id) ? [{ field: 'disposalLink' as const, from: null, to: proof && 'url' in proof ? proof.url : proof?.name }] : [])];
+    await this.freeNames(tx, orgId, all.filter(({ row, next }) => normalizeName(next.name) !== row.key).map(({ row, next }) => ({ id: row.id, key: normalizeName(next.name), name: next.name })));
+    for (const { row, next, proof = shared, called } of all) {
+      const changes: Change[] = [...changesOf(inputOf(row), next), ...(called ? [{ field: 'alsoCalled' as const, ...called }] : []), ...(proved.has(row.id) ? [{ field: 'disposalLink' as const, from: null, to: proof && 'url' in proof ? proof.url : proof?.name }] : [])];
       if (!changes.length) continue;
       const columns = columnsOf(next);
       const { key } = columns;
@@ -247,7 +302,7 @@ export abstract class RegisterWriter {
   }
 
   /** A device that is put away leaves the one it was on, and frees the ones it had. */
-  protected async disconnected(tx: Tx, orgId: string, states: States, list: { row: Row; next: Kept; proof?: Proof }[]): Promise<{ row: Row; next: Kept; proof?: Proof }[]> {
+  protected async disconnected(tx: Tx, orgId: string, states: States, list: Saving[]): Promise<Saving[]> {
     const idle = new Set(list.filter(({ next }) => states.frees(next.state)).map(({ row }) => row.id));
     if (!idle.size) return list;
     const loose = await tx.select().from(devices).where(and(eq(devices.orgId, orgId), inArray(devices.partOf, [...idle]))).orderBy(asc(devices.id)).for('update');
@@ -293,7 +348,7 @@ export abstract class RegisterWriter {
   }
 
   /** Registers the devices, all of them or none and which ones are in the way. */
-  protected async register(tx: Tx, session: CurrentSession, input: { devices: (DeviceInput & ProofInput)[] } & ProofInput, requestId: string): Promise<{ id: string; version: number }[]> {
+  protected async register(tx: Tx, session: CurrentSession, input: { devices: (DeviceInput & ProofInput & { answers?: Answers })[] } & ProofInput, requestId: string): Promise<{ id: string; version: number }[]> {
     const { orgId, email } = session;
     const names = twice(input.devices, (device) => normalizeName(device.name));
     if (names.length) throw taken('name_in_use', names);
@@ -301,11 +356,14 @@ export abstract class RegisterWriter {
     if (tags.length) throw taken('tag_in_use', tags);
     await this.refuseTemplates(tx, orgId, input.devices);
     await this.refuseTaken(tx, orgId, input.devices);
+    await this.freeNames(tx, orgId, input.devices.map(({ name }) => ({ key: normalizeName(name), name })));
     const eyes = await this.eyes(tx, session);
     const today = todayIn(await zoneOf(tx, orgId));
     const kept: Kept[] = [];
     for (const device of input.devices) kept.push(await this.keep(tx, session, device, null, eyes, today));
     const rows = await tx.insert(devices).values(kept.map((device) => ({ orgId, ...columnsOf(device), createdBy: email, updatedBy: email }))).returning({ id: devices.id, key: devices.key, name: devices.name, state: devices.state, version: devices.version });
+    const answers = new Map(input.devices.map((device) => [normalizeName(device.name), device.answers ?? []]));
+    for (const row of rows) if (answers.get(row.key)?.length) await this.answer(tx, session, row, answers.get(row.key)!);
     await carryNotes(tx, orgId, rows.map((row) => row.key));
     const states = await this.heldStates(tx, orgId);
     const proofs = new Map(input.devices.map((device) => [normalizeName(device.name), proofOf(device) ?? proofOf(input)]));

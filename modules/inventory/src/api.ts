@@ -22,7 +22,7 @@ import { parseRows, requiredColumns } from './records.js';
 import { readScanMonth } from './scan-month.js';
 import { scannerStatus } from './scanner-status.js';
 import { snapshots } from './schema.js';
-import { currentSnapshots, infoOf, loadInventory, readConnector, readConnectorStatus, readSettings, withoutRecords } from './store.js';
+import { currentSnapshots, infoOf, loadInventory, notRead, readConnector, readConnectorStatus, readSettings, withoutRecords } from './store.js';
 import { ComplianceController } from './compliance-api.js';
 import { RegisterSettingsController } from './register-settings-api.js';
 import { ImportController } from './import-api.js';
@@ -33,6 +33,7 @@ import { InsightsController } from './insights-api.js';
 import { NotesController } from './notes-api.js';
 import { ConnectorsController, SyncAllController } from './connectors-api.js';
 import { DevicesController } from './devices-api.js';
+import { DuplicatesController } from './duplicates-api.js';
 import { VulnerabilitiesController } from './vulnerabilities-api.js';
 import { ReportRunsController } from './report-runs-api.js';
 import { ExceptionPolicyController } from './exception-policy-api.js';
@@ -61,14 +62,14 @@ class InventoryController {
   @Get('sources')
   @Permission('inventory.read')
   async sources(@Session() session: CurrentSession): Promise<SourceStatus[]> {
-    const [current, settings] = await Promise.all([currentSnapshots(this.db, session.orgId), readSettings(this.db, session.orgId)]);
+    const [current, settings, unread] = await Promise.all([currentSnapshots(this.db, session.orgId), readSettings(this.db, session.orgId), notRead(this.db, session.orgId)]);
     // Only the sources read by themselves say how the last read went.
-    const automatic = new Map(await Promise.all(SOURCES.map(async (source) => [source, (await readConnector(this.db, session.orgId, source)).enabled ? await readConnectorStatus(this.db, session.orgId, source) : undefined] as const)));
+    const automatic = new Map(await Promise.all(SOURCES.map(async (source) => [source, source !== unread && (await readConnector(this.db, session.orgId, source)).enabled ? await readConnectorStatus(this.db, session.orgId, source) : undefined] as const)));
     return SOURCES.map((source) => ({
       ...(automatic.get(source) !== undefined ? { automatic: automatic.get(source) } : {}),
       source, required: requiredColumns(source), current: current[source] ?? null,
       staleDays: settings.staleDays,
-      stale: current[source] ? Date.now() - Date.parse(current[source]!.at) > settings.staleDays * DAY : false,
+      stale: current[source] && source !== unread ? Date.now() - Date.parse(current[source]!.at) > settings.staleDays * DAY : false,
     }));
   }
 
@@ -295,5 +296,5 @@ class InventoryController {
   }
 }
 
-@Module({ controllers: [InventoryController, ImportController, ComplianceController, RegisterSettingsController, DevicesController, PapersController, TemplatesController, VulnerabilitiesController, InsightsController, NotesController, ConnectorsController, SyncAllController, ReportRunsController, ExceptionPolicyController] })
+@Module({ controllers: [InventoryController, ImportController, ComplianceController, RegisterSettingsController, DuplicatesController, DevicesController, PapersController, TemplatesController, VulnerabilitiesController, InsightsController, NotesController, ConnectorsController, SyncAllController, ReportRunsController, ExceptionPolicyController] })
 export class InventoryModule {}
