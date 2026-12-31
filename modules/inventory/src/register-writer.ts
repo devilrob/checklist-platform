@@ -3,7 +3,7 @@ import { BadRequestException, ConflictException, ForbiddenException, NotFoundExc
 import { audit } from '@platform/core';
 import { type CurrentSession } from '@platform/core/nest';
 import type { Db } from '@platform/db';
-import { and, asc, eq, inArray, ne, notInArray, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, ne, notInArray, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { chooseOs } from './consolidate.js';
 import { givenBy, isPersonal, type ListName, LISTS, mergeValues, type Records, unwritten, wrongValues } from './known.js';
@@ -41,9 +41,11 @@ export const inputOf = (row: Row): Kept => ({
   boughtOn: row.boughtOn, warrantyYears: row.warrantyYears, noticeDays: row.noticeDays, ips: row.ips, note: row.note, person: row.personId, partOf: row.partOf, dependsOn: row.dependsOn, values: row.values,
 });
 export const columnsOf = ({ template, person, ...rest }: Kept) => ({ ...rest, templateId: template, personId: person, key: normalizeName(rest.name) });
-/** Every device as something others may depend on. */
-export const graphOf = (rows: Pick<Row, 'id' | 'name' | 'templateId' | 'state' | 'values' | 'dependsOn'>[], states: States): Graph =>
-  new Map(rows.map((row): [string, Node] => [row.id, { id: row.id, name: row.name, template: row.templateId, rto: hoursOf(row.values.rto), rpo: hoursOf(row.values.rpo), dependsOn: row.dependsOn, out: states.isOut(row.state) }]));
+/** Every device as something others may depend on. One in the trash is as gone as one out of service. */
+export const graphOf = (rows: Pick<Row, 'id' | 'name' | 'templateId' | 'state' | 'values' | 'dependsOn' | 'deletedAt'>[], states: States): Graph =>
+  new Map(rows.map((row): [string, Node] => [row.id, { id: row.id, name: row.name, template: row.templateId, rto: hoursOf(row.values.rto), rpo: hoursOf(row.values.rpo), dependsOn: row.dependsOn, out: states.isOut(row.state) || row.deletedAt !== null, ...(row.deletedAt ? { gone: true as const } : {}) }]));
+/** For a sheet, which cannot name one in the trash. */
+export const namedIn = (graph: Graph, id: string): string => { const node = graph.get(id); return node && !node.gone ? node.name : ''; };
 /** The company's states, and what whoever asks may see of the people and the personal data. */
 export interface Eyes { people: Map<string, Person>; own: Map<string, FieldInput>; sees: boolean; states: States }
 export const mayShow = ({ own, sees }: Eyes, field: string) => sees || !isPersonal(field, own);
@@ -154,12 +156,25 @@ export abstract class RegisterWriter {
     for (const { deviceId, key } of held) await tx.delete(deviceNames).where(and(eq(deviceNames.orgId, orgId), eq(deviceNames.deviceId, deviceId), eq(deviceNames.key, key)));
   }
 
+  /** One in the trash has its name until somebody else takes it: then what was written of it stays its own, and is not said of the other. */
+  protected async setAside(tx: Tx, orgId: string, keys: string[]): Promise<void> {
+    const names = keys.filter(holds);
+    if (!names.length) return;
+    const rows = await tx.select({ id: devices.id, key: devices.key, name: devices.name }).from(devices).where(and(eq(devices.orgId, orgId), isNotNull(devices.deletedAt), inArray(devices.key, names))).orderBy(desc(devices.deletedAt)).for('update');
+    for (const row of rows) {
+      const key = aside(row.key, row.id);
+      await tx.update(devices).set({ key }).where(and(eq(devices.id, row.id), eq(devices.orgId, orgId)));
+      await moveNotes(tx, orgId, row.key, key, row.name);
+    }
+  }
+
   /** Whoever is in service has the name, then one that is kept, then one that left; of two alike, the one that had it. Two in service cannot share it. */
   protected async settle(tx: Tx, orgId: string, names: Iterable<string>, renamed: ReadonlySet<string> = new Set()): Promise<void> {
     const wanted = [...new Set(names)];
     if (!wanted.length) return;
     const states = await readStates(tx, orgId);
     const rows = await tx.select().from(devices).where(and(live(orgId), inArray(nameIn(), wanted))).orderBy(asc(devices.id)).for('update');
+    await this.setAside(tx, orgId, [...new Set(rows.map((row) => nameOfKey(row.key)))]);
     const move = async (row: Row, key: string) => {
       await tx.update(devices).set({ key }).where(and(eq(devices.id, row.id), eq(devices.orgId, orgId)));
       // What the scans found under the name is of the name, and the next scan says whether it is still there.
@@ -199,6 +214,7 @@ export abstract class RegisterWriter {
       const used = await tx.select({ name: devices.name }).from(devices).where(and(live(orgId), inArray(devices.key, same.map(([key]) => key))));
       if (used.length) throw taken('name_in_use', used.map((row) => row.name));
     }
+    await this.setAside(tx, orgId, same.map(([key]) => key));
     const moved = [];
     for (const [key, entry] of list) {
       await tx.insert(deviceNames).values({ orgId, deviceId: device.id, key, ...entry, by: email }).onConflictDoUpdate({ target: [deviceNames.deviceId, deviceNames.key], set: { ...entry, by: email, at: sql`now()` } });
@@ -335,6 +351,7 @@ export abstract class RegisterWriter {
     const several = await this.shared(tx, orgId, touched, all.map(({ row }) => row.id));
     const news = all.flatMap((entry) => newName(entry) ?? []);
     for (const name of news) if (news.filter((other) => other === name).length > 1) several.add(name);
+    await this.setAside(tx, orgId, news);
     const renamed = new Set(all.filter(newName).map(({ row }) => row.id));
     await this.freeNames(tx, orgId, all.filter(newName).map(({ row, next }) => ({ id: row.id, key: normalizeName(next.name), name: next.name })));
     for (const { row, next, proof = shared, called } of all) {
@@ -368,16 +385,17 @@ export abstract class RegisterWriter {
   /** The devices that a filter leaves, with what is known of each. */
   protected async find(session: CurrentSession, filter: DeviceFilter) {
     const { orgId } = session;
-    const [rows, kinds, context, eyes] = await Promise.all([
-      this.db.select().from(devices).where(live(orgId)).orderBy(sql`lower(${devices.name})`), this.db.select().from(templates).where(eq(templates.orgId, orgId)), this.context(orgId), this.eyes(this.db, session),
+    const [every, kinds, context, eyes] = await Promise.all([
+      this.db.select().from(devices).where(eq(devices.orgId, orgId)).orderBy(sql`lower(${devices.name})`), this.db.select().from(templates).where(eq(templates.orgId, orgId)), this.context(orgId), this.eyes(this.db, session),
     ]);
     const { today, seenBy, known, intuneLoaded, sources } = context;
     const defined = new Map(kinds.map((row) => [row.id, definitionOf(row)]));
-    const graph = graphOf(rows, eyes.states);
+    const rows = every.filter((row) => !row.deletedAt);
+    const graph = graphOf(every, eyes.states);
     const found = rows.map((row) => {
       const device = inputOf(row);
       const template = defined.get(row.templateId)!;
-      const cells = writtenIn(device, (row.personId && eyes.people.get(row.personId)) || null, (id) => graph.get(id)?.name ?? '');
+      const cells = writtenIn(device, (row.personId && eyes.people.get(row.personId)) || null, (id) => namedIn(graph, id));
       const { given, missing } = this.known(template, row.key, known.get(row.key) ?? {}, intuneLoaded, eyes);
       const out = eyes.states.isOut(row.state);
       const asked = { frees: eyes.states.frees(row.state), shows: (field: string) => mayShow(eyes, field) };
@@ -415,6 +433,7 @@ export abstract class RegisterWriter {
     const kept: Kept[] = [];
     for (const device of input.devices) kept.push(await this.keep(tx, session, device, null, eyes, today));
     const several = await this.shared(tx, orgId, kept.map((device) => normalizeName(device.name)));
+    await this.setAside(tx, orgId, kept.map((device) => normalizeName(device.name)));
     const made = await tx.insert(devices).values(kept.map((device) => {
       const [id, columns] = [randomUUID(), columnsOf(device)];
       return { ...columns, id, orgId, key: several.has(columns.key) ? aside(columns.key, id) : columns.key, createdBy: email, updatedBy: email };

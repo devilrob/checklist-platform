@@ -126,6 +126,33 @@ describe('recovering a device', () => {
     expect((await read(laptop)).parts).toMatchObject([{ name: 'SET-MON-1' }]);
   });
 
+  it('leaves apart what would end up connected to itself', async () => {
+    const [a, b, c] = [await add('RING-A'), await add('RING-B'), await add('RING-C')];
+    const under = async (part: string, whole: string) => expect((await operator.call('POST', `${URL_}/${whole}/links`, { other: part })).status).toBe(200);
+    await under(a, b);
+    await under(c, a);
+    await remove([a]);
+    await under(b, c);
+    expect((await recover([a])).status).toBe(200);
+    const above = Object.fromEntries(await Promise.all([a, b, c].map(async (id) => [id, (await read(id)).partOf?.id ?? null] as const)));
+    expect(above[b]).toBe(c);
+    let up: string | null = a;
+    for (let step = 0; up && step < 3; step += 1) up = above[up] ?? null;
+    expect(up).toBeNull();
+  });
+
+  it('keeps warning whoever depends on it, and a sheet does not take it off', async () => {
+    const server = (name: string, more: object) => add(name, { template: made.Server, values: { rto: '1', rpo: '1' }, ...more });
+    const base = await server('BASE-1', { dependsOn: [] });
+    const top = await server('TOP-1', { dependsOn: [base] });
+    expect((await read(top)).recovery.stopped).toEqual([]);
+    await remove([base]);
+    expect(await read(top)).toMatchObject({ recovery: { stopped: ['BASE-1'] }, dependsOn: [{ id: base, gone: true }] });
+    expect(((await admin.call('GET', `${URL_}?view=needs`)).body.items as { name: string }[]).map((device) => device.name)).toContain('TOP-1');
+    await recover([base]);
+    expect((await read(top)).recovery.stopped).toEqual([]);
+  });
+
   it('frees its other names, and comes back without the ones that are somebody else\'s now', async () => {
     const old = await add('AGAIN-1', { answers: [{ name: 'AGAIN-OLD', same: true }] });
     await remove([old]);
@@ -217,6 +244,21 @@ describe('a name that several devices have', () => {
     expect(pairs.some((pair) => pair.device.name === 'HAND-1')).toBe(false);
   });
 
+  it('does not say of a new device what was written of the one in the trash with its name', async () => {
+    const written = async () => (await sql<{ asset_key: string }>("select asset_key from inventory_notes where note = 'Approved for the old one.'")).map((row) => row.asset_key);
+    const old = await add('HEIR-1');
+    const item = (await admin.call('GET', '/api/inventory/notes')).body.items.find((entry: { device: string }) => entry.device === 'HEIR-1');
+    await admin.call('POST', '/api/inventory/notes', { entries: [{ key: item.key, status: 'Needs Review', note: 'Approved for the old one.' }] });
+    await remove([old]);
+    const next = await add('HEIR-1');
+    expect((await admin.call('GET', '/api/inventory/notes')).body.items.find((entry: { device: string }) => entry.device === 'HEIR-1').note).toBe('');
+    expect(await written()).toEqual([`HEIR-1 ${old}`]);
+    // It comes back with them, also when the other has left.
+    await remove([next]);
+    await recover([old]);
+    expect(await written()).toEqual(['HEIR-1']);
+  });
+
   it('lets one in the trash come back kept, or under another name, when somebody in service has its name', async () => {
     const old = await add('TWICE-1');
     await remove([old]);
@@ -248,6 +290,15 @@ describe('a name that several devices have', () => {
     expect((await read(next)).names).toEqual([]);
     expect(await keyOf(next)).toBe('JOIN-1');
     expect((await admin.call('GET', `${URL_}/${old}`)).status).toBe(404);
+  });
+
+  it('is another version once joined, though nothing it says has changed', async () => {
+    const old = await add('MERGED-1');
+    await state(old, 'spare');
+    const next = await add('MERGED-1');
+    const [stays, goes] = await chosen([next, old]) as [{ id: string; version: number }, { id: string; version: number }];
+    expect((await operator.call('POST', '/api/inventory/devices/same', { ...stays, other: { name: 'MERGED-1', ...goes }, same: true })).status).toBe(200);
+    expect((await read(next)).device.version).toBeGreaterThan(stays.version);
   });
 });
 

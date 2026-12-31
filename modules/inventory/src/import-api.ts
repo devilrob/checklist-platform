@@ -13,7 +13,7 @@ import { nameOfKey } from './names.js';
 import { normalizeName } from './normalize.js';
 import { answersSchema } from './register.js';
 import { MAX_FILE_BYTES, readTable, Refused } from './readers.js';
-import { type Eyes, inputOf, orTaken, RegisterWriter, type Saving, type Tx } from './register-writer.js';
+import { type Eyes, inputOf, namedIn, orTaken, RegisterWriter, type Saving, type Tx } from './register-writer.js';
 import { devices, listValues, live, templates } from './schema.js';
 import { byName, columnsFor, exportRow, headingOf, type Imported, type Judged, judgeRow, type Known, MAX_ROWS_AT_ONCE, MAX_SHEET_ROWS, personalColumns, type Preview, proposeNames, readHead, repeated, rowsFrom, type SheetRow, withoutFalseTag } from './sheet.js';
 import { readAssets } from './sync.js';
@@ -51,7 +51,7 @@ export class ImportController extends RegisterWriter {
     const filled = new Set(rows.flatMap(({ device }) => [...Object.keys(device.values), ...(device.dependsOn ? ['dependsOn'] : [])]));
     const columns = columnsFor(eyes.own).filter((column) => (people || !personal.has(column)) && (ALWAYS_IN_SHEET.has(column) || filled.has(column)));
     const heads = columns.map((column) => headingOf(column, input.language, eyes.own));
-    const lines = rows.map(({ device, person }) => exportRow(device, kinds.get(device.template)?.name ?? '', person, columns, input.language, eyes.states, (id) => graph.get(id)?.name ?? ''));
+    const lines = rows.map(({ device, person }) => exportRow(device, kinds.get(device.template)?.name ?? '', person, columns, input.language, eyes.states, (id) => namedIn(graph, id)));
     await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'inventory.devices.exported', detail: { devices: lines.length, format: input.format, people }, requestId });
     this.send(reply, input.format === 'csv' ? toCsv(heads, lines) : await exportSheet(heads, lines), `devices-${new Date().toISOString().slice(0, 10)}.${input.format}`, input.format === 'csv' ? 'text/csv; charset=utf-8' : XLSX);
   }
@@ -187,7 +187,7 @@ export class ImportController extends RegisterWriter {
     return {
       templates: kinds.map((row) => ({ ...definitionOf(row), id: row.id, archived: row.archived })),
       names, devices: byKey, groups: byName(byKey),
-      tags: new Map(rows.filter((row) => row.tag).map((row) => [row.tag.toLowerCase(), row.id])), thrown: new Set(every.filter((row) => row.deletedAt && row.tag).map((row) => row.tag.toLowerCase())),
+      tags: new Map(rows.filter((row) => row.tag).map((row) => [row.tag.toLowerCase(), row.id])), gone: new Set(every.filter((row) => row.deletedAt).map((row) => row.id)), thrown: new Set(every.filter((row) => row.deletedAt && row.tag).map((row) => row.tag.toLowerCase())),
       people: [...eyes.people.values()], own: eyes.own, states: eyes.states, targets, ...(eyes.sees ? {} : { blind: true as const }), today: todayIn(zone),
     };
   }

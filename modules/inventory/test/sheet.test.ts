@@ -61,12 +61,24 @@ describe('what a row would do', () => {
     expect(of({}).device).toBe('id-2');
     expect(of({ tag: 'TR-001' })).toMatchObject({ device: 'id-1', action: 'same' });
     expect(of({ serial: 'sn old 1' }).device).toBe('id-1');
+    // Two with one serial number: the Tag Ref says which, and without it the one that has none, or who has the name.
+    const twins = (tag: string) => ({ devices: new Map([['PC-1 id-1', { id: 'id-1', kept: { ...stored, tag, serial: 'SN-1' } }], ['PC-1', { id: 'id-2', kept: { ...working, serial: 'SN-1' } }]]), tags: new Map([...(tag ? [[tag.toLowerCase(), 'id-1'] as const] : []), ['tr-002', 'id-2'] as const]) });
+    expect(of({ tag: 'TR-002', serial: 'SN-1' }, twins('TR-001'))).toMatchObject({ device: 'id-2', action: 'same' });
+    expect(of({ tag: 'TR-001', serial: 'SN-1' }, twins('TR-001'))).toMatchObject({ device: 'id-1', action: 'same' });
+    expect(of({ serial: 'SN-1' }, twins('')).device).toBe('id-1');
+    expect(of({ serial: 'SN-1' }, twins('TR-001')).device).toBe('id-2');
     // One that nobody uses lends its name to a machine with another serial number; one in service does not.
     const only = (one: Kept) => ({ devices: new Map([['PC-1', { id: 'id-1', kept: one }]]), tags: new Map([['tr-001', 'id-1']]) });
     expect(of({ serial: 'SN-NEW-2', state: 'active' }, only(stored))).toMatchObject({ action: 'create' });
     expect(of({ serial: 'SN-NEW-2' }, only(working)).device).toBe('id-1');
     // Each row is of another device, so the name is not written twice.
     expect(repeated([of({ tag: 'TR-001' }), { ...of({ tag: 'TR-002' }), line: 3 }]).size).toBe(0);
+  });
+
+  it('leaves what it depends on in the trash, which no sheet names', () => {
+    const devices = new Map([['PC-1', { id: 'id-1', kept: { ...kept, dependsOn: [SERVER, SUPPORT] } }], ['SRV-2', { id: SERVER, kept: { ...kept, name: 'SRV-2', tag: '' } }]]);
+    expect(judge({ name: 'PC-1', dependsOn: 'SRV-2' }, { devices, gone: new Set([SUPPORT]) })).toMatchObject({ action: 'same', changes: [] });
+    expect(judge({ name: 'PC-1', dependsOn: 'SRV-2' }, { devices })).toMatchObject({ action: 'update', changes: ['dependsOn'] });
   });
 
   it('does not take the Tag Ref of one in the trash', () => {

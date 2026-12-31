@@ -161,6 +161,8 @@ export class DuplicatesController extends RegisterWriter {
     await tx.insert(deviceEvents).values({ ...mine, actor: email, action: 'joined', changes: changesOf(inputOf(goes), next), requestId });
     await audit(tx, { orgId, actor: email, action: 'inventory.device.joined', target: stays.id, detail: { registered: true, gone: goes.id, moved }, requestId });
     const done = await this.save(tx, session, [{ row: stays, next, ...(another ? { called: { from: null, to: goes.name } } : {}) }, ...others], undefined, requestId);
+    // It has more than it had, even when nothing of what it says changed: what was read or could be undone before no longer holds.
+    if (!done.devices.some(({ id }) => id === stays.id)) await tx.update(devices).set({ version: stays.version + 1, updatedBy: email, updatedAt: new Date() }).where(and(live(orgId), eq(devices.id, stays.id)));
     await this.settle(tx, orgId, [nameOfKey(stays.key)]);
     return done;
   }

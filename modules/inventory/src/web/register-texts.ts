@@ -84,7 +84,7 @@ export const en = {
   recovery: {
     title: 'Recovery', depends: 'This device depends on', none: 'It depends on no other device', unsaid: 'not said', find: 'Device it depends on', findHint: 'Write its name or its Tag Ref and choose it.', add: 'Add it', takeOff: 'It does not depend on {{name}}',
     time: '{{name}} {{hours}} h', hours: '{{hours}} h', late: 'It does not hold. With what it depends on, the real times are {{times}}. Slower: {{names}}.', lateShort: 'Recovers later than it promises because of {{names}}.', kept: 'It holds, with what it depends on counted: {{times}}.',
-    stopped: 'It depends on something out of service: {{names}}.', unknown: 'Not counted, because their RTO or RPO is not written: {{names}}.', affected: 'If it fails, these stop too',
+    gone: '{{name}} (in the trash)', stopped: 'It depends on something out of service or in the trash: {{names}}.', unknown: 'Not counted, because their RTO or RPO is not written: {{names}}.', affected: 'If it fails, these stop too',
     targets: 'Recovery times of each category', targetsHelp: 'In hours. They are filled in by themselves in a new device of that category, and can be changed in it. RTO is how long it may take to be back; RPO, how many hours of data may be lost.',
   },
   states: { active: 'In use', spare: 'Spare', loaned: 'On loan', needs_repair: 'Needs repair', in_repair: 'In repair', retired: 'Retired', donated: 'Donated', disposal: 'Sent for disposal', historical: 'Historical' },
@@ -179,7 +179,7 @@ export const es: typeof en = {
   recovery: {
     title: 'Recuperación', depends: 'Este equipo depende de', none: 'No depende de ningún otro equipo', unsaid: 'sin decir', find: 'Equipo del que depende', findHint: 'Escribe su nombre o su Tag Ref y elígelo.', add: 'Añadirlo', takeOff: 'No depende de {{name}}',
     time: '{{name}} {{hours}} h', hours: '{{hours}} h', late: 'No se cumple. Contando de qué depende, los tiempos reales son {{times}}. Tardan más: {{names}}.', lateShort: 'Se recupera más tarde de lo que promete por {{names}}.', kept: 'Se cumple, contando de qué depende: {{times}}.',
-    stopped: 'Depende de algo fuera de servicio: {{names}}.', unknown: 'No se cuentan, porque no tienen escrito el RTO o el RPO: {{names}}.', affected: 'Si falla, también se detienen',
+    gone: '{{name}} (en la papelera)', stopped: 'Depende de algo fuera de servicio o en la papelera: {{names}}.', unknown: 'No se cuentan, porque no tienen escrito el RTO o el RPO: {{names}}.', affected: 'Si falla, también se detienen',
     targets: 'Tiempos de recuperación por categoría', targetsHelp: 'En horas. Se rellenan solos en un equipo nuevo de esa categoría y se pueden cambiar en él. RTO es cuánto puede tardar en volver; RPO, cuántas horas de datos se pueden perder.',
   },
   states: { active: 'En uso', spare: 'De repuesto', loaned: 'Prestado', needs_repair: 'Necesita reparación', in_repair: 'En reparación', retired: 'Retirado', donated: 'Donado', disposal: 'Enviado a disposal', historical: 'Histórico' },

@@ -113,7 +113,7 @@ export class DevicesController extends RegisterWriter {
         .where(and(eq(devicePapers.deviceId, id), eq(devicePapers.orgId, orgId))).orderBy(desc(devicePapers.createdAt)),
       this.near(orgId, eq(devices.partOf, id)),
       this.db.select().from(deviceEvents).where(and(eq(deviceEvents.deviceId, id), eq(deviceEvents.orgId, orgId))).orderBy(desc(deviceEvents.at)),
-      this.db.select({ id: devices.id, name: devices.name, templateId: devices.templateId, state: devices.state, values: devices.values, dependsOn: devices.dependsOn }).from(devices).where(live(orgId)),
+      this.db.select({ id: devices.id, name: devices.name, templateId: devices.templateId, state: devices.state, values: devices.values, dependsOn: devices.dependsOn, deletedAt: devices.deletedAt }).from(devices).where(eq(devices.orgId, orgId)),
       this.db.select({ name: deviceNames.name }).from(deviceNames).where(and(eq(deviceNames.deviceId, id), eq(deviceNames.orgId, orgId), eq(deviceNames.same, true))).orderBy(deviceNames.name),
     ]);
     const graph = graphOf(whole, eyes.states);
@@ -130,7 +130,7 @@ export class DevicesController extends RegisterWriter {
       device: viewOf(row, today, seenBy, eyes), names: names.map((entry) => entry.name), given: told.given, asking, missing: eyes.states.isOut(row.state) ? [] : told.missing, people: [...eyes.people.values()].filter((person) => named.has(person.id)),
       papers: papers.filter((paper) => opens || paper.kind !== 'credential').map((paper) => ({ ...paper, at: paper.at.toISOString() })), hiddenCredentials: opens ? 0 : papers.filter((paper) => paper.kind === 'credential').length,
       partOf: near.find((other) => other.id === row.partOf) ?? null, parts, near,
-      dependsOn: row.dependsOn && row.dependsOn.flatMap((other) => { const node = graph.get(other); return node ? [{ ...plain(node), rto: recoveryOf(other, graph).rto, rpo: recoveryOf(other, graph).rpo }] : []; }),
+      dependsOn: row.dependsOn && row.dependsOn.flatMap((other) => { const node = graph.get(other); return node ? [{ ...plain(node), rto: recoveryOf(other, graph).rto, rpo: recoveryOf(other, graph).rpo, ...(node.gone ? { gone: true as const } : {}) }] : []; }),
       affected: affectedBy(id, graph).map(plain), recovery: recoveryOf(id, graph), history,
     };
   }

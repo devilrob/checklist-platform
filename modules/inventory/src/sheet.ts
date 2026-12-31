@@ -116,6 +116,8 @@ export interface Known {
   devices: Map<string, Found>;
   /** The device each Tag Ref is of; the ones of the trash apart. */
   tags: Map<string, string>;
+  /** The ones in the trash, by id: a sheet does not name them, so it does not take them off either. */
+  gone?: ReadonlySet<string>;
   thrown?: ReadonlySet<string>;
   /** The other names of the ones registered, and the one each is registered with. */
   names?: ReadonlyMap<string, string>;
@@ -136,9 +138,12 @@ export interface Ready { input: DeviceInput & { answers?: Answers }; disposalLin
 export function deviceOf({ cells }: Pick<SheetRow, 'cells'>, { devices, states = new States() }: Pick<Known, 'devices' | 'states'>, groups = byName(devices)): Found | undefined {
   const all = groups.get(normalizeName(cells.name)) ?? [];
   const said = { serial: numberOf(cells.serial ?? ''), tag: (cells.tag ?? '').toLowerCase() };
-  const same = all.find(({ kept }) => (said.tag && kept.tag.toLowerCase() === said.tag) || (said.serial && numberOf(kept.serial) === said.serial));
-  if (same) return same;
   const first = devices.get(normalizeName(cells.name)) ?? all[0];
+  // No two have one Tag Ref, but two may have been given one serial number: then it is the one whose Tag Ref is as empty as the row's, or who has the name.
+  const tagged = said.tag && all.find(({ kept }) => kept.tag.toLowerCase() === said.tag);
+  if (tagged) return tagged;
+  const alike = said.serial ? all.filter(({ kept }) => numberOf(kept.serial) === said.serial) : [];
+  if (alike.length) return alike.find(({ kept }) => kept.tag.toLowerCase() === said.tag) ?? alike.find((one) => one === first) ?? alike[0];
   const another = first && states.frees(first.kept.state) && said.serial && numberOf(first.kept.serial);
   return another ? undefined : first;
 }
@@ -228,7 +233,7 @@ export function judgeRow(row: SheetRow, known: Known): { judged: Judged; ready: 
     const ids = names.map((other) => known.devices.get(known.names?.get(other) ?? other)?.id);
     if (names.includes(key)) wrong('dependsOn', 'invalid');
     else if (ids.includes(undefined)) wrong('dependsOn', 'unknown');
-    else dependsOn = [...new Set(ids as string[])].sort();
+    else dependsOn = [...new Set([...ids as string[], ...(before?.dependsOn ?? []).filter((id) => known.gone?.has(id))])].sort();
   }
 
   const years = whole('warranty', before?.warrantyYears);

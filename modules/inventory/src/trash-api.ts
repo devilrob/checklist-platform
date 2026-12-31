@@ -107,6 +107,7 @@ export class TrashController extends RegisterWriter {
       const out = { deletedAt: null, deletedBy: null, deletedNote: null };
       const events = await tx.select().from(deviceEvents).where(and(eq(deviceEvents.orgId, orgId), eq(deviceEvents.action, 'deleted'), inArray(deviceEvents.deviceId, ids))).orderBy(asc(deviceEvents.at));
       const last = new Map(events.map((event) => [event.deviceId, event]));
+      await this.setAside(tx, orgId, rows.map((row) => row.key));
       const now: Row[] = [];
       for (const row of rows) {
         const [back] = await tx.update(devices).set({ ...out, key: aside(nameOfKey(row.key), row.id), version: row.version + 1, updatedBy: email, updatedAt: new Date() }).where(and(eq(devices.id, row.id), eq(devices.orgId, orgId))).returning();
@@ -136,9 +137,18 @@ export class TrashController extends RegisterWriter {
     if (!wanted.size) return;
     const near = new Map((await tx.select().from(devices).where(and(live(orgId), inArray(devices.id, [...wanted.keys(), ...wanted.values()]))).orderBy(asc(devices.id)).for('update')).map((row) => [row.id, row]));
     const inUse = (id: string) => { const row = near.get(id); return row && !states.frees(row.state) ? row : undefined; };
-    await this.save(tx, session, [...wanted].flatMap(([part, whole]) => {
-      const row = inUse(part);
-      return row && !row.partOf && inUse(whole) ? [{ row, next: { ...inputOf(row), partOf: whole } }] : [];
-    }), undefined, requestId);
+    const joined = new Map<string, string>();
+    // What it was connected to may be, since then, on something that was connected to it.
+    const under = async (whole: string, part: string) => {
+      const seen = new Set<string>();
+      for (let up: string | null | undefined = whole; up && !seen.has(up);) {
+        if (up === part) return true;
+        seen.add(up);
+        up = joined.get(up) ?? (await tx.select({ partOf: devices.partOf }).from(devices).where(and(live(orgId), eq(devices.id, up))))[0]?.partOf;
+      }
+      return false;
+    };
+    for (const [part, whole] of wanted) if (inUse(part) && !inUse(part)!.partOf && inUse(whole) && !(await under(whole, part))) joined.set(part, whole);
+    await this.save(tx, session, [...joined].map(([part, whole]) => ({ row: near.get(part)!, next: { ...inputOf(near.get(part)!), partOf: whole } })), undefined, requestId);
   }
 }
