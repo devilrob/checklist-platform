@@ -171,6 +171,14 @@ Two devices that only the systems know are not compared: neither is registered, 
 undone; a name that a system uses can be separated again, and the notes already moved stay. Serial numbers of Location Logic are kept from its first read with this
 version. Not tried against a real Location Logic.
 
+### The trash
+
+Asked for by the owner on 2026-12-31: a device registered by mistake is deleted with a note that says why, and can be recovered. Whoever may write devices deletes
+and recovers. It leaves every list, note and report, and its name and Tag Ref are free for another. Its history and documents stay, and the history and the audit say who
+did it. What was connected to it is left free and is connected again when it comes back, unless somebody connected it since. It comes back only
+if nobody else has its name or its Tag Ref. Nothing empties the trash by hand: it follows how long the company keeps what left service, from the day of the deletion.
+A device that a system reports is still in Devices as known by that system, because deleting here changes nothing there.
+
 ### Parts
 
 One branch and one pull request each, in this order. A part is finished when `pnpm check` passes, its tests below exist, and this README says

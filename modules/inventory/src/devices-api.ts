@@ -13,7 +13,7 @@ import { normalizeName } from './normalize.js';
 import { answersSchema, type Change, type DeviceDetail, type DevicePage, deviceSchema, type Done, type Lists, type Look, type Near, ORIGIN_KEY, type Origin, ORIGINS, undoing } from './register.js';
 import { affectedBy, recoveryOf } from './recovery.js';
 import { carryNotes } from './register-store.js';
-import { deviceEvents, deviceFacts, deviceFiles, deviceNames, devicePapers, devices, listValues, people, templates } from './schema.js';
+import { deviceEvents, deviceFacts, deviceFiles, deviceNames, devicePapers, devices, listValues, live, people, templates } from './schema.js';
 import { otherNames, readConnector, readConnectorStatus, readOrigin, readStates, readTargets, zoneOf } from './store.js';
 import { expects, TECHNICAL_SOURCES } from './technical.js';
 import type { Definition } from './templates.js';
@@ -64,7 +64,7 @@ export class DevicesController extends RegisterWriter {
       if (input.origin === await readOrigin(tx, orgId)) return;
       let notesCarried = 0;
       if (input.origin === 'register') {
-        const [any] = await tx.select({ id: devices.id }).from(devices).where(eq(devices.orgId, orgId)).limit(1);
+        const [any] = await tx.select({ id: devices.id }).from(devices).where(live(orgId)).limit(1);
         if (!any) throw new BadRequestException({ error: 'register_empty' });
         notesCarried = await carryNotes(tx, orgId);
       }
@@ -94,7 +94,7 @@ export class DevicesController extends RegisterWriter {
   @Permission('inventory.read')
   async detail(@Param('id', ParseUUIDPipe) id: string, @Session() session: CurrentSession): Promise<DeviceDetail> {
     const orgId = session.orgId;
-    const [row] = await this.db.select().from(devices).where(and(eq(devices.id, id), eq(devices.orgId, orgId)));
+    const [row] = await this.db.select().from(devices).where(and(eq(devices.id, id), live(orgId)));
     if (!row) throw new NotFoundException({ error: 'not_found' });
     const [{ today, seenBy, known, intuneLoaded }, eyes, [template], papers, parts, events, whole, names] = await Promise.all([
       this.context(orgId), this.eyes(this.db, session), this.db.select().from(templates).where(and(eq(templates.id, row.templateId), eq(templates.orgId, orgId))),
@@ -102,7 +102,7 @@ export class DevicesController extends RegisterWriter {
         .where(and(eq(devicePapers.deviceId, id), eq(devicePapers.orgId, orgId))).orderBy(desc(devicePapers.createdAt)),
       this.near(orgId, eq(devices.partOf, id)),
       this.db.select().from(deviceEvents).where(and(eq(deviceEvents.deviceId, id), eq(deviceEvents.orgId, orgId))).orderBy(desc(deviceEvents.at)),
-      this.db.select({ id: devices.id, name: devices.name, templateId: devices.templateId, state: devices.state, values: devices.values, dependsOn: devices.dependsOn }).from(devices).where(eq(devices.orgId, orgId)),
+      this.db.select({ id: devices.id, name: devices.name, templateId: devices.templateId, state: devices.state, values: devices.values, dependsOn: devices.dependsOn }).from(devices).where(live(orgId)),
       this.db.select({ name: deviceNames.name }).from(deviceNames).where(and(eq(deviceNames.deviceId, id), eq(deviceNames.orgId, orgId), eq(deviceNames.same, true))).orderBy(deviceNames.name),
     ]);
     const graph = graphOf(whole, eyes.states);
@@ -142,6 +142,7 @@ export class DevicesController extends RegisterWriter {
     return list;
   }
 
+  /** Also the ones in the trash: the history still names them. */
   private near(orgId: string, which: SQL): Promise<Near[]> {
     return this.db.select({ id: devices.id, name: devices.name, template: devices.templateId }).from(devices).where(and(eq(devices.orgId, orgId), which)).orderBy(sql`lower(${devices.name})`);
   }
@@ -154,7 +155,7 @@ export class DevicesController extends RegisterWriter {
     const { orgId } = session;
     if (id === input.other) throw new BadRequestException({ error: 'link_loop' });
     return this.db.transaction(async (tx) => {
-      const rows = await tx.select({ device: devices, kind: templates.kind }).from(devices).innerJoin(templates, eq(templates.id, devices.templateId)).where(and(eq(devices.orgId, orgId), inArray(devices.id, [id, input.other]))).orderBy(asc(devices.id)).for('update', { of: devices });
+      const rows = await tx.select({ device: devices, kind: templates.kind }).from(devices).innerJoin(templates, eq(templates.id, devices.templateId)).where(and(live(orgId), inArray(devices.id, [id, input.other]))).orderBy(asc(devices.id)).for('update', { of: devices });
       const [here, other] = [rows.find((row) => row.device.id === id), rows.find((row) => row.device.id === input.other)];
       if (!here || !other) throw new NotFoundException({ error: 'not_found' });
       const states = await readStates(tx, orgId);
@@ -163,7 +164,7 @@ export class DevicesController extends RegisterWriter {
       const [part, whole] = here.kind === 'peripheral' && other.kind !== 'peripheral' ? [here.device, other.device] : [other.device, here.device];
       for (let up = whole.partOf, seen = 0; up && seen < 20; seen += 1) {
         if (up === part.id) throw new BadRequestException({ error: 'link_loop' });
-        up = (await tx.select({ partOf: devices.partOf }).from(devices).where(and(eq(devices.id, up), eq(devices.orgId, orgId))))[0]?.partOf ?? null;
+        up = (await tx.select({ partOf: devices.partOf }).from(devices).where(and(eq(devices.id, up), live(orgId))))[0]?.partOf ?? null;
       }
       return this.save(tx, session, [{ row: part, next: { ...inputOf(part), partOf: whole.id } }], undefined, requestId);
     });
@@ -173,7 +174,7 @@ export class DevicesController extends RegisterWriter {
   @Permission('inventory.devices.write')
   async unlink(@Param('id', ParseUUIDPipe) id: string, @Param('other', ParseUUIDPipe) otherId: string, @Session() session: CurrentSession, @RequestId() requestId: string): Promise<Done> {
     return this.db.transaction(async (tx) => {
-      const rows = await tx.select().from(devices).where(and(eq(devices.orgId, session.orgId), inArray(devices.id, [id, otherId]))).orderBy(asc(devices.id)).for('update');
+      const rows = await tx.select().from(devices).where(and(live(session.orgId), inArray(devices.id, [id, otherId]))).orderBy(asc(devices.id)).for('update');
       const part = rows.find((row) => row.partOf === (row.id === id ? otherId : id));
       if (!part) throw new NotFoundException({ error: 'not_found' });
       return this.save(tx, session, [{ row: part, next: { ...inputOf(part), partOf: null } }], undefined, requestId);
@@ -245,7 +246,7 @@ export class DevicesController extends RegisterWriter {
       const alive = new Set((await tx.select({ id: people.id }).from(people).where(eq(people.orgId, orgId))).map((person) => person.id));
       const back = new Map(changed.map((row) => [row.id, undoing(inputOf(row), done.get(row.id)!.changes)]));
       const wholes = [...back.values()].flatMap((next) => (next.partOf ? [next.partOf] : []));
-      const usable = new Map((wholes.length ? await tx.select({ id: devices.id, state: devices.state }).from(devices).where(and(eq(devices.orgId, orgId), inArray(devices.id, wholes))) : []).map((row) => [row.id, back.get(row.id)?.state ?? row.state]));
+      const usable = new Map((wholes.length ? await tx.select({ id: devices.id, state: devices.state }).from(devices).where(and(live(orgId), inArray(devices.id, wholes))) : []).map((row) => [row.id, back.get(row.id)?.state ?? row.state]));
       const states = await readStates(tx, orgId);
       const saved = await this.save(tx, session, changed.map((row) => {
         const next = back.get(row.id)!;
@@ -276,7 +277,7 @@ export class DevicesController extends RegisterWriter {
     });
   }
 
-  /** What was written before, to choose from while writing. */
+  /** What was written before, to choose from while writing. A state is in use too by a device in the trash, which may come back to it. */
   @Get('lists')
   @Permission('inventory.read')
   async lists(@Session() session: CurrentSession): Promise<Lists> {

@@ -13,7 +13,7 @@ import { ABOUT, type Alike, type Answers, type Change, changesOf, type DeviceInp
 import { type Graph, hoursOf, type Node, recoveryOf } from './recovery.js';
 import { heldFile } from './papers-api.js';
 import { carryNotes, moveDevice } from './register-store.js';
-import { deviceEvents, deviceFacts, deviceFields, deviceNames, devicePapers, devices, listValues, people, templates } from './schema.js';
+import { deviceEvents, deviceFacts, deviceFields, deviceNames, devicePapers, devices, listValues, live, people, templates } from './schema.js';
 import type { DeviceState, States } from './states.js';
 import { currentRecords, readStates, zoneOf } from './store.js';
 import { type Definition, type FieldInput, judge } from './templates.js';
@@ -55,7 +55,7 @@ export const viewOf = (row: Row, today: string, seenBy: Map<string, SourceKey[]>
 
 export const taken = (error: 'name_in_use' | 'tag_in_use', names: string[]) => new ConflictException({ error, devices: names });
 /** Names or tags that appear twice in what was sent. */
-export const twice = (list: DeviceInput[], keyOf: (device: DeviceInput) => string) => {
+export const twice = (list: Pick<DeviceInput, 'name' | 'tag'>[], keyOf: (device: Pick<DeviceInput, 'name' | 'tag'>) => string) => {
   const seen = new Set<string>();
   return list.filter((device) => { const key = keyOf(device); const repeated = key !== '' && seen.has(key); seen.add(key); return repeated; }).map((device) => device.name);
 };
@@ -89,7 +89,7 @@ export abstract class RegisterWriter {
   protected async context(orgId: string) {
     const [zone, sources, facts] = await Promise.all([
       zoneOf(this.db, orgId), currentRecords(this.db, orgId),
-      this.db.select({ key: devices.key, source: deviceFacts.source, ref: deviceFacts.ref, data: deviceFacts.data, at: deviceFacts.readAt }).from(deviceFacts).innerJoin(devices, eq(devices.id, deviceFacts.deviceId)).where(eq(deviceFacts.orgId, orgId)),
+      this.db.select({ key: devices.key, source: deviceFacts.source, ref: deviceFacts.ref, data: deviceFacts.data, at: deviceFacts.readAt }).from(deviceFacts).innerJoin(devices, eq(devices.id, deviceFacts.deviceId)).where(live(orgId)),
     ]);
     const seenBy = new Map<string, SourceKey[]>();
     const known = new Map<string, Records>();
@@ -121,7 +121,7 @@ export abstract class RegisterWriter {
 
   /** Every device there is, registered or not, to find the one that another may be. */
   protected async everyone(db: Pick<Db, 'select'>, orgId: string, sources?: { source: SourceKey; records: SourceRecord[] }[]) {
-    const [rows, systems] = await Promise.all([db.select().from(devices).where(eq(devices.orgId, orgId)), sources ?? currentRecords(db, orgId)]);
+    const [rows, systems] = await Promise.all([db.select().from(devices).where(live(orgId)), sources ?? currentRecords(db, orgId)]);
     const all = everyDevice(rows, systems);
     const registered = new Map(rows.map((row) => [row.id, row]));
     const said = new Map<string, SourceRecord[]>();
@@ -139,12 +139,12 @@ export abstract class RegisterWriter {
     return { all, says, sideOf, find, alike: (one: Parameters<typeof find>[0]): Alike[] => find(one).map(({ other, reasons }: Match) => ({ ...sideOf(other), reasons })) };
   }
 
-  /** A name that already is another device's, as one of its other names, is taken; one of its own becomes the name it has. Held until the save ends. */
+  /** A name that already is another device's, as one of its other names, is taken, unless that one is in the trash; one of its own becomes the name it has. Held until the save ends. */
   protected async freeNames(tx: Tx, orgId: string, list: { id?: string; key: string; name: string }[]): Promise<void> {
     if (!list.length) return;
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`inventory-names:${orgId}`}))`);
-    const held = await tx.select().from(deviceNames).where(and(eq(deviceNames.orgId, orgId), eq(deviceNames.same, true), inArray(deviceNames.key, list.map((entry) => entry.key))));
-    const holder = new Map(held.map((row) => [row.key, row.deviceId]));
+    const held = await tx.select({ deviceId: deviceNames.deviceId, key: deviceNames.key, deleted: devices.deletedAt }).from(deviceNames).innerJoin(devices, eq(devices.id, deviceNames.deviceId)).where(and(eq(deviceNames.orgId, orgId), eq(deviceNames.same, true), inArray(deviceNames.key, list.map((entry) => entry.key))));
+    const holder = new Map(held.filter((row) => !row.deleted).map((row) => [row.key, row.deviceId]));
     const names = list.filter((entry) => holder.has(entry.key) && holder.get(entry.key) !== entry.id).map((entry) => entry.name);
     if (names.length) throw taken('name_in_use', names);
     for (const { deviceId, key } of held) await tx.delete(deviceNames).where(and(eq(deviceNames.orgId, orgId), eq(deviceNames.deviceId, deviceId), eq(deviceNames.key, key)));
@@ -157,7 +157,7 @@ export abstract class RegisterWriter {
     const same = list.filter(([, entry]) => entry.same);
     await this.freeNames(tx, orgId, same.map(([key, { name }]) => ({ id: device.id, key, name })));
     if (same.length) {
-      const used = await tx.select({ name: devices.name }).from(devices).where(and(eq(devices.orgId, orgId), inArray(devices.key, same.map(([key]) => key))));
+      const used = await tx.select({ name: devices.name }).from(devices).where(and(live(orgId), inArray(devices.key, same.map(([key]) => key))));
       if (used.length) throw taken('name_in_use', used.map((row) => row.name));
     }
     const moved = [];
@@ -200,7 +200,7 @@ export abstract class RegisterWriter {
     } else if (input.person) person = await this.personNamed(tx, session, input.person, eyes, refuse);
     const { dependsOn = before?.dependsOn ?? null } = input;
     const news = (dependsOn ?? []).filter((other) => !before?.dependsOn?.includes(other));
-    if (news.length && (await tx.select({ id: devices.id }).from(devices).where(and(eq(devices.orgId, orgId), inArray(devices.id, news)))).length !== news.length) throw refuse('depends_unknown');
+    if (news.length && (await tx.select({ id: devices.id }).from(devices).where(and(live(orgId), inArray(devices.id, news)))).length !== news.length) throw refuse('depends_unknown');
     const next: Kept = { ...input, person: eyes.states.frees(input.state) ? null : person, partOf: before?.partOf ?? null, dependsOn, values: mergeValues(before?.values ?? {}, input.values) };
     const lacking = newlyLacking(definitionOf(row), before, next, eyes);
     if (lacking.length) throw refuse('data_required', lacking);
@@ -250,11 +250,11 @@ export abstract class RegisterWriter {
     if (wrong.length) throw new BadRequestException({ error: 'template_invalid', devices: wrong });
   }
 
-  protected async refuseTaken(tx: Tx, orgId: string, list: DeviceInput[], except?: string): Promise<void> {
+  protected async refuseTaken(tx: Tx, orgId: string, list: Pick<DeviceInput, 'name' | 'tag'>[], except?: string): Promise<void> {
     const keys = list.map((device) => normalizeName(device.name));
     const tags = list.flatMap((device) => (device.tag ? [device.tag.toLowerCase()] : []));
     const lowered = sql<string>`lower(${devices.tag})`;
-    const same = and(eq(devices.orgId, orgId), except ? ne(devices.id, except) : undefined, or(inArray(devices.key, keys), tags.length ? inArray(lowered, tags) : undefined));
+    const same = and(live(orgId), except ? ne(devices.id, except) : undefined, or(inArray(devices.key, keys), tags.length ? inArray(lowered, tags) : undefined));
     const found = await tx.select({ key: devices.key, tag: lowered }).from(devices).where(same);
     const usedKeys = new Set(found.map((row) => row.key));
     const names = list.filter((device) => usedKeys.has(normalizeName(device.name))).map((device) => device.name);
@@ -267,7 +267,7 @@ export abstract class RegisterWriter {
   /** The rows as they are, held until the save ends, or refused when one is not the version the person was looking at. */
   protected async locked(tx: Tx, orgId: string, wanted: { id: string; version: number }[]): Promise<Row[]> {
     const versions = new Map(wanted.map((entry) => [entry.id, entry.version]));
-    const rows = await tx.select().from(devices).where(and(eq(devices.orgId, orgId), inArray(devices.id, [...versions.keys()]))).orderBy(asc(devices.id)).for('update');
+    const rows = await tx.select().from(devices).where(and(live(orgId), inArray(devices.id, [...versions.keys()]))).orderBy(asc(devices.id)).for('update');
     if (rows.length !== versions.size) throw new NotFoundException({ error: 'not_found' });
     const changed = rows.filter((row) => row.version !== versions.get(row.id));
     if (changed.length) throw new ConflictException({ error: 'changed_since', devices: changed.map((row) => row.name) });
@@ -305,7 +305,7 @@ export abstract class RegisterWriter {
   protected async disconnected(tx: Tx, orgId: string, states: States, list: Saving[]): Promise<Saving[]> {
     const idle = new Set(list.filter(({ next }) => states.frees(next.state)).map(({ row }) => row.id));
     if (!idle.size) return list;
-    const loose = await tx.select().from(devices).where(and(eq(devices.orgId, orgId), inArray(devices.partOf, [...idle]))).orderBy(asc(devices.id)).for('update');
+    const loose = await tx.select().from(devices).where(and(live(orgId), inArray(devices.partOf, [...idle]))).orderBy(asc(devices.id)).for('update');
     const here = new Set(list.map(({ row }) => row.id));
     return [
       ...list.map(({ row, next, ...rest }) => ({ ...rest, row, next: idle.has(row.id) || (next.partOf && idle.has(next.partOf)) ? { ...next, partOf: null } : next })),
@@ -317,7 +317,7 @@ export abstract class RegisterWriter {
   protected async find(session: CurrentSession, filter: DeviceFilter) {
     const { orgId } = session;
     const [rows, kinds, context, eyes] = await Promise.all([
-      this.db.select().from(devices).where(eq(devices.orgId, orgId)).orderBy(sql`lower(${devices.name})`), this.db.select().from(templates).where(eq(templates.orgId, orgId)), this.context(orgId), this.eyes(this.db, session),
+      this.db.select().from(devices).where(live(orgId)).orderBy(sql`lower(${devices.name})`), this.db.select().from(templates).where(eq(templates.orgId, orgId)), this.context(orgId), this.eyes(this.db, session),
     ]);
     const { today, seenBy, known, intuneLoaded } = context;
     const defined = new Map(kinds.map((row) => [row.id, definitionOf(row)]));
@@ -340,10 +340,10 @@ export abstract class RegisterWriter {
     const ids = rows.map((row) => row.id);
     // Something attached or connected since is somebody's work, though the device itself has not changed.
     const [used] = await tx.select({ id: devicePapers.id }).from(devicePapers).where(and(eq(devicePapers.orgId, orgId), inArray(devicePapers.deviceId, ids), ne(devicePapers.kind, 'disposal'))).limit(1);
-    const [parts] = await tx.select({ id: devices.id }).from(devices).where(and(eq(devices.orgId, orgId), inArray(devices.partOf, ids), notInArray(devices.id, ids))).limit(1);
-    const leaning = await tx.select({ id: devices.id, dependsOn: devices.dependsOn }).from(devices).where(and(eq(devices.orgId, orgId), notInArray(devices.id, ids), sql`jsonb_array_length(${devices.dependsOn}) > 0`));
+    const [parts] = await tx.select({ id: devices.id }).from(devices).where(and(live(orgId), inArray(devices.partOf, ids), notInArray(devices.id, ids))).limit(1);
+    const leaning = await tx.select({ id: devices.id, dependsOn: devices.dependsOn }).from(devices).where(and(live(orgId), notInArray(devices.id, ids), sql`jsonb_array_length(${devices.dependsOn}) > 0`));
     if (used || parts || leaning.some((row) => row.dependsOn!.some((other) => ids.includes(other)))) throw new ConflictException({ error: 'changed_since' });
-    await tx.delete(devices).where(and(eq(devices.orgId, orgId), inArray(devices.id, ids)));
+    await tx.delete(devices).where(and(live(orgId), inArray(devices.id, ids)));
     await audit(tx, { orgId, actor: email, action: 'inventory.device.unregistered', detail: { devices: ids.length }, requestId });
   }
 

@@ -34,6 +34,7 @@ import { NotesController } from './notes-api.js';
 import { ConnectorsController, SyncAllController } from './connectors-api.js';
 import { DevicesController } from './devices-api.js';
 import { DuplicatesController } from './duplicates-api.js';
+import { TrashController } from './trash-api.js';
 import { VulnerabilitiesController } from './vulnerabilities-api.js';
 import { ReportRunsController } from './report-runs-api.js';
 import { ExceptionPolicyController } from './exception-policy-api.js';
@@ -296,5 +297,5 @@ class InventoryController {
   }
 }
 
-@Module({ controllers: [InventoryController, ImportController, ComplianceController, RegisterSettingsController, DuplicatesController, DevicesController, PapersController, TemplatesController, VulnerabilitiesController, InsightsController, NotesController, ConnectorsController, SyncAllController, ReportRunsController, ExceptionPolicyController] })
+@Module({ controllers: [InventoryController, ImportController, ComplianceController, RegisterSettingsController, DuplicatesController, TrashController, DevicesController, PapersController, TemplatesController, VulnerabilitiesController, InsightsController, NotesController, ConnectorsController, SyncAllController, ReportRunsController, ExceptionPolicyController] })
 export class InventoryModule {}

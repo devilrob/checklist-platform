@@ -11,7 +11,7 @@ import { manifest } from './manifest.js';
 import { normalizeName } from './normalize.js';
 import { changesOf, type Done, type Duplicates, type Kept, type Leaving } from './register.js';
 import { inputOf, orTaken, RegisterWriter, type Row, type Saving, type Tx } from './register-writer.js';
-import { deviceEvents, deviceNames, devicePapers, devices } from './schema.js';
+import { deviceEvents, deviceNames, devicePapers, devices, live } from './schema.js';
 import { currentRecords, readStates } from './store.js';
 import type { States } from './states.js';
 
@@ -85,7 +85,7 @@ export class DuplicatesController extends RegisterWriter {
   @Permission('inventory.manage')
   async leaving(@Session() session: CurrentSession): Promise<Leaving> {
     const { orgId } = session;
-    const [{ open }, sources, registered] = await Promise.all([this.pairs(orgId), currentRecords(this.db, orgId), this.db.select({ key: devices.key }).from(devices).where(eq(devices.orgId, orgId))]);
+    const [{ open }, sources, registered] = await Promise.all([this.pairs(orgId), currentRecords(this.db, orgId), this.db.select({ key: devices.key }).from(devices).where(live(orgId))]);
     const list = sources.find((entry) => entry.source === 'locationLogic')?.records;
     const here = new Set(registered.map((row) => row.key));
     return { listed: list?.length ?? null, pending: list?.filter((record) => !here.has(record.name)).length ?? 0, duplicates: open.length };
@@ -121,12 +121,12 @@ export class DuplicatesController extends RegisterWriter {
     const { orgId, email } = session;
     const states = await this.heldStates(tx, orgId);
     const next = together(inputOf(stays), inputOf(goes), { stays: stays.id, goes: goes.id }, states);
-    const tied = await tx.select().from(devices).where(and(eq(devices.orgId, orgId), or(eq(devices.partOf, goes.id), sql`${devices.dependsOn} @> ${JSON.stringify([goes.id])}::jsonb`))).orderBy(asc(devices.id)).for('update');
+    const tied = await tx.select().from(devices).where(and(live(orgId), or(eq(devices.partOf, goes.id), sql`${devices.dependsOn} @> ${JSON.stringify([goes.id])}::jsonb`))).orderBy(asc(devices.id)).for('update');
     // What the one that stays is connected to cannot be connected to it.
     const above = new Set<string>();
     for (let up = next.partOf; up && !above.has(up);) {
       above.add(up);
-      up = (await tx.select({ partOf: devices.partOf }).from(devices).where(and(eq(devices.id, up), eq(devices.orgId, orgId))))[0]?.partOf ?? null;
+      up = (await tx.select({ partOf: devices.partOf }).from(devices).where(and(eq(devices.id, up), live(orgId))))[0]?.partOf ?? null;
     }
     const others = tied.filter((row) => row.id !== stays.id && row.id !== goes.id).map((row): Saving => {
       const now = inputOf(row);
@@ -140,7 +140,7 @@ export class DuplicatesController extends RegisterWriter {
     await tx.update(devicePapers).set(mine).where(and(eq(devicePapers.orgId, orgId), eq(devicePapers.deviceId, goes.id)));
     await tx.update(deviceEvents).set(mine).where(and(eq(deviceEvents.orgId, orgId), eq(deviceEvents.deviceId, goes.id)));
     const names = await tx.select().from(deviceNames).where(and(eq(deviceNames.orgId, orgId), eq(deviceNames.deviceId, goes.id)));
-    await tx.delete(devices).where(and(eq(devices.orgId, orgId), eq(devices.id, goes.id)));
+    await tx.delete(devices).where(and(live(orgId), eq(devices.id, goes.id)));
     // What only one of the two said is another device is not said of both; the names it had stay its own.
     const moved = await this.answer(tx, session, stays, [...names.filter((row) => row.same), { name: goes.name, same: true }].map(({ name }) => ({ name, same: true })));
     await tx.insert(deviceEvents).values({ ...mine, actor: email, action: 'joined', changes: changesOf(inputOf(goes), next), requestId });

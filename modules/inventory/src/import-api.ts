@@ -13,7 +13,7 @@ import { normalizeName } from './normalize.js';
 import { answersSchema } from './register.js';
 import { MAX_FILE_BYTES, readTable, Refused } from './readers.js';
 import { type Eyes, inputOf, orTaken, RegisterWriter, type Saving, type Tx } from './register-writer.js';
-import { devices, listValues, templates } from './schema.js';
+import { devices, listValues, live, templates } from './schema.js';
 import { columnsFor, exportRow, headingOf, type Imported, type Judged, judgeRow, type Known, MAX_ROWS_AT_ONCE, MAX_SHEET_ROWS, personalColumns, type Preview, proposeNames, readHead, repeated, rowsFrom, type SheetRow, withoutFalseTag } from './sheet.js';
 import { readAssets } from './sync.js';
 import { otherNames, readTargets, zoneOf } from './store.js';
@@ -146,7 +146,7 @@ export class ImportController extends RegisterWriter {
       const changing = judged.filter(({ judged: row, id }) => (input.update && row.action === 'update') || (id && row.action !== 'create' && named(row)));
       let updated = 0;
       if (changing.length) {
-        const rows = new Map((await tx.select().from(devices).where(and(eq(devices.orgId, orgId), inArray(devices.id, changing.map(({ id }) => id!)))).orderBy(devices.id).for('update')).map((row) => [row.id, row]));
+        const rows = new Map((await tx.select().from(devices).where(and(live(orgId), inArray(devices.id, changing.map(({ id }) => id!)))).orderBy(devices.id).for('update')).map((row) => [row.id, row]));
         const list: Saving[] = [];
         const joined = new Set<string>();
         // Someone may have saved one of them since it was read: what the sheet does not say is taken from the device as it is now.
@@ -179,7 +179,7 @@ export class ImportController extends RegisterWriter {
   }
 
   private async whatIsKnown(db: Pick<Tx, 'select'>, { orgId }: CurrentSession, eyes: Eyes): Promise<Known> {
-    const [kinds, rows, targets, zone, names] = await Promise.all([db.select().from(templates).where(eq(templates.orgId, orgId)), db.select().from(devices).where(eq(devices.orgId, orgId)), readTargets(db, orgId), zoneOf(db, orgId), otherNames(db, orgId)]);
+    const [kinds, rows, targets, zone, names] = await Promise.all([db.select().from(templates).where(eq(templates.orgId, orgId)), db.select().from(devices).where(live(orgId)), readTargets(db, orgId), zoneOf(db, orgId), otherNames(db, orgId)]);
     return {
       templates: kinds.map((row) => ({ ...definitionOf(row), id: row.id, archived: row.archived })),
       names, devices: new Map(rows.map((row) => [row.key, { id: row.id, kept: inputOf(row) }])),

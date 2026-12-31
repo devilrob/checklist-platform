@@ -27,7 +27,8 @@ API (and Greenbone reports over GMP, see `connectors/greenbone.ts`: only `authen
   the matching of scans. One with open findings keeps its coverage row: what a scan found is never hidden. Location Logic is not a system of a template. A change of one with SOX, before or after, waits in `pending` for someone else (`needsApproval`).
   A new icon goes in `packages/ui/src/icons.tsx`, in `ICONS` with the words that suggest it, and in both languages of `web/template-texts.ts`.
 - Every write to a device goes through `locked` and `save` (version, document of the state, history, audit) in one transaction. `inventory_device_events` is
-  only inserted, except for the personal data that erasing a person empties. A device is deleted only by undoing its import, by the retention (`dropOldDevices`) and by joining it with another registration of the same one (`join` in
+  only inserted, except for the personal data that erasing a person empties. Deleting puts it in the trash (`trash-api.ts`), always with a note. Whatever reads `devices` uses `live(orgId)` from `schema.ts`; only what must also count the trash (erasing a person,
+  states, templates and data in use, retention, names in the history) reads it all. A device is gone for good only by undoing its import, by the retention (`dropOldDevices`) and by joining it with another registration of the same one (`join` in
   `duplicates-api.ts`), which first moves its papers, history and names to the one that stays.
 - The same device under two names: `duplicates.ts` finds them (serial number, Tag Ref, almost the name) and a person answers. `inventory_device_names` keeps the answer: `same` makes what is known under
   that name the device's, everywhere, because `currentRecords` renames the records; not `same` is not asked again. Read the records of the systems only through `currentRecords`. A name is written only after `freeNames`.

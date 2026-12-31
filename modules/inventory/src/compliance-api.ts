@@ -112,7 +112,7 @@ export class ComplianceController extends RegisterWriter {
       const inherited = new Set(had);
       const words = [person.name, person.email].filter(Boolean).map((word) => word.toLowerCase());
       const rows = await tx.select().from(devices).where(eq(devices.orgId, orgId)).orderBy(sql`lower(${devices.name})`);
-      const mentioned = rows.filter((row) => { const written = [row.name, row.note, row.owner, row.place, ...Object.values(row.values)].join('\n').toLowerCase(); return words.some((word) => written.includes(word)) || (inherited.has(row.id) && Object.keys(row.values).some((field) => personal(`values.${field}`))); });
+      const mentioned = rows.filter((row) => { const written = [row.name, row.note, row.owner, row.place, row.deletedNote ?? '', ...Object.values(row.values)].join('\n').toLowerCase(); return words.some((word) => written.includes(word)) || (inherited.has(row.id) && Object.keys(row.values).some((field) => personal(`values.${field}`))); });
       return { freed: held.length, mentioned: mentioned.slice(0, MENTIONED).map((row) => row.name) };
     });
   }

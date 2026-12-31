@@ -11,7 +11,7 @@ import type { NetworkLine } from './report.js';
 import { isNetworkKind, ORIGIN_KEY, type Origin, type Registered } from './register.js';
 import { NO_TARGETS, RECOVERY_KEY, type Targets } from './recovery.js';
 import { type StateDef, States, STATES_KEY } from './states.js';
-import { deviceNames, devices, notes, people, snapshots, templates } from './schema.js';
+import { deviceNames, devices, live, notes, people, snapshots, templates } from './schema.js';
 
 /** The company's time zone: the month of a scan is read in it. */
 export async function zoneOf(db: Pick<Db, 'select'>, orgId: string): Promise<string> {
@@ -45,7 +45,7 @@ export async function currentSnapshots(db: Pick<Db, 'select'>, orgId: string): P
 
 /** The names that a person said are of a registered device, and the one it is registered with. */
 export async function otherNames(db: Pick<Db, 'select'>, orgId: string): Promise<Map<string, string>> {
-  const rows = await db.select({ key: deviceNames.key, device: devices.key }).from(deviceNames).innerJoin(devices, eq(devices.id, deviceNames.deviceId)).where(and(eq(deviceNames.orgId, orgId), eq(deviceNames.same, true)));
+  const rows = await db.select({ key: deviceNames.key, device: devices.key }).from(deviceNames).innerJoin(devices, eq(devices.id, deviceNames.deviceId)).where(and(live(orgId), eq(deviceNames.same, true)));
   return new Map(rows.map((row) => [row.key, row.device]));
 }
 
@@ -91,7 +91,7 @@ async function readRegister(db: Pick<Db, 'select'>, orgId: string): Promise<Regi
   const rows = await db.select({
     id: devices.id, key: devices.key, name: devices.name, state: devices.state, model: devices.model, serial: devices.serial, ips: devices.ips, person: sql<string>`coalesce(${people.name}, '')`, icon: templates.icon, fields: templates.fields,
     rules: { kind: templates.kind, systems: templates.systems, otherSystems: templates.otherSystems, mdrEither: templates.mdrEither, whenKnown: templates.whenKnown, inReport: templates.inReport },
-  }).from(devices).innerJoin(templates, eq(templates.id, devices.templateId)).leftJoin(people, eq(people.id, devices.personId)).where(eq(devices.orgId, orgId));
+  }).from(devices).innerJoin(templates, eq(templates.id, devices.templateId)).leftJoin(people, eq(people.id, devices.personId)).where(live(orgId));
   return rows.map(({ state, fields, ...row }) => ({ ...row, names: names.get(row.key) ?? [], addressed: fields.some((entry) => entry.field === 'ip'), out: states.isOut(state) }));
 }
 

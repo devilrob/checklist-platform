@@ -83,9 +83,9 @@ export const linkSchema = z.string().trim().max(2000).refine((value) => {
 export const FIELDS = ['name', 'template', 'tag', 'serial', 'maker', 'model', 'state', 'place', 'owner', 'category', 'boughtOn', 'warrantyYears', 'noticeDays', 'ips', 'note', 'person', 'partOf', 'dependsOn'] as const satisfies readonly (keyof Kept)[];
 export type DeviceField = (typeof FIELDS)[number];
 /** `joined`: from what another registration of the same device said to what stays. */
-export type DeviceAction = 'created' | 'edited' | 'undone' | 'joined';
+export type DeviceAction = 'created' | 'edited' | 'undone' | 'joined' | 'deleted' | 'recovered';
 /** `hidden`: personal data that whoever asks may not see. */
-export interface Change { field: DeviceField | 'alsoCalled' | 'disposalLink' | 'document' | 'credential' | `values.${string}`; from: unknown; to: unknown; hidden?: true }
+export interface Change { field: DeviceField | 'alsoCalled' | 'reason' | 'disposalLink' | 'document' | 'credential' | `values.${string}`; from: unknown; to: unknown; hidden?: true }
 
 /** What a save really changes, field by field, for the history. */
 export const changesOf = (before: Kept, after: Kept): Change[] => [
@@ -220,6 +220,9 @@ export interface Side {
 export const ABOUT = ['serial', 'tag', 'maker', 'model', 'place'] as const;
 export interface Alike extends Side { reasons: Reason[] }
 export interface Duplicates { total: number; pairs: { device: Side; other: Side; reasons: Reason[] }[] }
+/** A device in the trash: which one it is, and who put it there and why. */
+export interface Trashed { id: string; version: number; name: string; template: string; about: string[]; by: string; at: string; note: string }
+export interface Trash { items: Trashed[]; total: number; page: number; pageSize: number }
 /** How far the company is from not needing Location Logic. */
 export interface Leaving {
   /** The devices it had the last time it was read, or null when it never was. */

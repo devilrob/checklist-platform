@@ -1466,6 +1466,35 @@ test('a device that is written twice: asked while adding and importing, and join
   expect(errors).toEqual([]);
 });
 
+test('a device is deleted with a note, waits in the trash and is recovered', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/inventory/register');
+  await page.getByLabel('Search', { exact: true }).fill('COUNTER-53');
+  await page.getByRole('button', { name: 'COUNTER-53', exact: true }).click();
+  const panel = page.getByRole('complementary', { name: 'Device detail' });
+  await panel.getByRole('button', { name: 'Delete', exact: true }).click();
+  const box = page.getByRole('region', { name: 'Delete' });
+  const confirm = box.getByRole('button', { name: 'Delete, to the trash' });
+  await expect(confirm).toBeDisabled();
+  await box.getByLabel('Why it is deleted').fill('It was never bought');
+  await confirm.click();
+  await expect(page.getByText('1 device is in the trash.')).toBeVisible();
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'COUNTER-53', exact: true })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Trash (1)' }).click();
+  const row = page.getByRole('listitem').filter({ hasText: 'COUNTER-53' });
+  await expect(row.getByText('It was never bought')).toBeVisible();
+  await expect(row.getByText(/^Deleted by /)).toBeVisible();
+  await row.getByRole('button', { name: 'Recover COUNTER-53' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Recover', exact: true }).click();
+  await expect(page.getByText('The trash is empty.')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to the list' }).click();
+  await page.getByRole('button', { name: 'COUNTER-53', exact: true }).click();
+  await panel.getByText('History', { exact: true }).click();
+  await expect(panel.getByText('Reason: It was never bought')).toBeVisible();
+});
+
 test('a device registered here is in Devices once, says so and opens its sheet', async ({ page }) => {
   await signIn(page);
   await page.goto('/inventory');

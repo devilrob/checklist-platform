@@ -16,3 +16,5 @@
   join. When a person says that it is the same, the other name is kept with the device and what any system says under it is the device's. Two registrations of
   one device become one: the papers, the history and the notes pass to the one that stays, and what the other said is written in the history.
 - **Location Logic is not read by itself while the list is the register.** Its connection stays, to go back or to bring its devices.
+- **Deleting is a mark, not a deletion** (owner, 2026-12-31). The row stays with who, when and why, so that the history, the documents and the connections come back whole.
+  An older version installed over this one would show the deleted devices again, because it does not know the mark.

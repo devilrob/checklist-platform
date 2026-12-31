@@ -45,7 +45,7 @@ export const en = {
   compliance: {
     review: 'Review of the register', reviewHelp: 'Someone goes over the list every so often and leaves it written: it is the proof an auditor asks for. When it is due, an alert says so.', every: 'How often', months_one: 'Every {{count}} month', months_other: 'Every {{count}} months', noReview: 'No reminder',
     due: 'The next review is due on {{date}}.', late: 'The review has been due since {{date}}.', note: 'What was found', noteHint: 'For example, two laptops that did not appear and are being looked for.', record: 'Record the review', recorded: 'Review recorded.', when: 'When', who: 'Who', held: 'What it held', counts: '{{inService}} in service, {{needs}} needing something, {{out}} out of service',
-    keep: 'Devices out of service', keepHelp: 'How long they are kept after leaving service. Then they are deleted by themselves, with their history and their documents, including the ones of their state.', keepFor: 'Keep them', forever: 'For ever', years_one: '{{count}} year', years_other: '{{count}} years',
+    keep: 'Devices out of service', keepHelp: 'How long they are kept after leaving service, or after going to the trash. Then they are deleted by themselves, with their history and their documents, including the ones of their state.', keepFor: 'Keep them', forever: 'For ever', years_one: '{{count}} year', years_other: '{{count}} years',
     leaving_zero: 'None would be deleted today.', leaving_one: '{{count}} device would be deleted tonight.', leaving_other: '{{count}} devices would be deleted tonight.', leavingConfirm_one: '{{count}} device will be deleted tonight, and that cannot be undone. Save?', leavingConfirm_other: '{{count}} devices will be deleted tonight, and that cannot be undone. Save?', leavingNow: 'Save',
     people: 'People', peopleHelp: 'Erasing a person frees their devices and takes their data out of the history. Reports already made keep it until they are removed, and the systems that report it keep their own.', noPeople: 'No person is registered.', find: 'Find a person', person: 'Person', has: 'Devices',
     erase: 'Erase', eraseOne: 'Erase {{name}}', eraseConfirm: 'Erase {{name}}? It cannot be undone.', eraseNow: 'Erase', erased_zero: 'Person erased.', erased_one: 'Person erased. {{count}} device is now free.', erased_other: 'Person erased. {{count}} devices are now free.', mentioned: 'Look at these devices, where the name or other data of theirs may still be written: {{names}}.', morePeople_one: 'There is {{count}} more. Write part of the name.', morePeople_other: 'There are {{count}} more. Write part of the name.',
@@ -64,7 +64,13 @@ export const en = {
     importTitle: 'May be here already', importHelp: 'These rows have another name than a known device, but the same serial number, the same Tag Ref or almost the same name.', allDifferent: 'They are all different', rowSame: 'It is {{name}}', rowOther: 'It is another one',
   },
   history: 'History', hidden: 'changed (personal data)', nothing: 'none', erased: 'a person no longer kept', gone: 'no longer exists',
-  actions: { created: 'Registered', edited: 'Changed', undone: 'Change undone', joined: 'Joined with another registration: what it said, and what stays' },
+  actions: { created: 'Registered', edited: 'Changed', undone: 'Change undone', joined: 'Joined with another registration: what it said, and what stays', deleted: 'Deleted, to the trash', recovered: 'Recovered from the trash' },
+  trash: {
+    title: 'Trash', open: 'Trash ({{count}})', delete: 'Delete', deleteOne: 'Delete {{name}}', deleteMany_one: 'Delete {{count}} device', deleteMany_other: 'Delete {{count}} devices', confirm: 'Delete, to the trash',
+    deleteHelp: 'It goes to the trash with its history and its documents, and can be recovered. What was connected to it is left free. If a system reports it, Devices still shows it as known by that system.', note: 'Why it is deleted', noteHint: 'It stays in the trash and in the history of the device.',
+    deleted_one: '{{count}} device is in the trash.', deleted_other: '{{count}} devices are in the trash.', help: 'Devices deleted here, with who did it and why. They are not deleted by themselves unless Settings, Compliance says how long to keep the ones out of service: these go with them, counted from the day they were deleted.', search: 'Search the trash', empty: 'The trash is empty.',
+    by: 'Deleted by {{person}} · {{when}}', recover: 'Recover', recoverOne: 'Recover {{name}}', recoverAsk: '{{name}} goes back to the list as it was. Recover it?', recovered: '{{name}} is back in the list.',
+  },
   stateSettings: {
     help: 'Name them as your company does. What each one means decides how the device is treated: one out of service leaves the list and nothing is expected of it.', new: 'New state', add: 'Add a state',
     name: 'Name of the state {{name}}', meaning: 'What {{name}} means', meanings: { in: 'In service', idle: 'Kept, with nobody', out: 'Out of service' }, document: 'Asks for a document', documentOf: '{{name}} asks for a document',
@@ -78,7 +84,7 @@ export const en = {
   },
   states: { active: 'In use', spare: 'Spare', loaned: 'On loan', needs_repair: 'Needs repair', in_repair: 'In repair', retired: 'Retired', donated: 'Donated', disposal: 'Sent for disposal', historical: 'Historical' },
   categories: { 1: 'Category 1', 2: 'Category 2', 3: 'Category 3', none: 'No category' },
-  fields: { name: 'Name', template: 'Kind', warrantyYears: 'Years of warranty', noticeDays: 'Days of notice', ips: 'IP address', note: 'Notes', disposalLink: 'Document of the state', partOf: 'Connected to', dependsOn: 'Depends on', document: 'Document', credential: 'Credential', alsoCalled: 'Also called' },
+  fields: { name: 'Name', template: 'Kind', warrantyYears: 'Years of warranty', noticeDays: 'Days of notice', ips: 'IP address', note: 'Notes', disposalLink: 'Document of the state', partOf: 'Connected to', dependsOn: 'Depends on', document: 'Document', credential: 'Credential', alsoCalled: 'Also called', reason: 'Reason' },
   choices: { form: { rack: 'Rack', tower: 'Tower', blade: 'Blade', virtual: 'Virtual' }, backup: { local: 'Local', cloud: 'Cloud', both: 'Local and cloud', none: 'No backup' } },
 };
 
@@ -129,7 +135,7 @@ export const es: typeof en = {
   compliance: {
     review: 'Revisión del inventario', reviewHelp: 'Cada cierto tiempo alguien repasa la lista y lo deja anotado: es la prueba que pide un auditor. Cuando toca, sale un aviso.', every: 'Cada cuánto', months_one: 'Cada {{count}} mes', months_other: 'Cada {{count}} meses', noReview: 'Sin recordatorio',
     due: 'La próxima revisión toca el {{date}}.', late: 'La revisión está pendiente desde el {{date}}.', note: 'Qué se encontró', noteHint: 'Por ejemplo, dos laptops que no aparecieron y se están buscando.', record: 'Anotar la revisión', recorded: 'Revisión anotada.', when: 'Cuándo', who: 'Quién', held: 'Qué había', counts: '{{inService}} en servicio, a {{needs}} les faltaba algo, {{out}} fuera de servicio',
-    keep: 'Equipos fuera de servicio', keepHelp: 'Cuánto tiempo se conservan después de salir de servicio. Luego se borran solos, con su historial y sus documentos, también los de su estado.', keepFor: 'Conservarlos', forever: 'Siempre', years_one: '{{count}} año', years_other: '{{count}} años',
+    keep: 'Equipos fuera de servicio', keepHelp: 'Cuánto tiempo se conservan después de salir de servicio o de ir a la papelera. Luego se borran solos, con su historial y sus documentos, también los de su estado.', keepFor: 'Conservarlos', forever: 'Siempre', years_one: '{{count}} año', years_other: '{{count}} años',
     leaving_zero: 'Hoy no se borraría ninguno.', leaving_one: 'Esta noche se borraría {{count}} equipo.', leaving_other: 'Esta noche se borrarían {{count}} equipos.', leavingConfirm_one: 'Esta noche se borrará {{count}} equipo y no se podrá deshacer. ¿Guardar?', leavingConfirm_other: 'Esta noche se borrarán {{count}} equipos y no se podrá deshacer. ¿Guardar?', leavingNow: 'Guardar',
     people: 'Empleados', peopleHelp: 'Borrar a un empleado libera sus equipos y quita sus datos del historial. Los informes ya hechos los conservan hasta que se eliminen, y los sistemas que lo reportan guardan los suyos.', noPeople: 'No hay empleados registrados.', find: 'Buscar un empleado', person: 'Empleado', has: 'Equipos',
     erase: 'Borrar', eraseOne: 'Borrar a {{name}}', eraseConfirm: '¿Borrar a {{name}}? No se puede deshacer.', eraseNow: 'Borrar', erased_zero: 'Empleado borrado.', erased_one: 'Empleado borrado. {{count}} equipo queda libre.', erased_other: 'Empleado borrado. {{count}} equipos quedan libres.', mentioned: 'Revisa estos equipos, donde puede seguir escrito su nombre u otro dato suyo: {{names}}.', morePeople_one: 'Hay {{count}} más. Escribe parte del nombre.', morePeople_other: 'Hay {{count}} más. Escribe parte del nombre.',
@@ -148,7 +154,13 @@ export const es: typeof en = {
     importTitle: 'Puede que ya estén', importHelp: 'Estas filas no se llaman igual que un equipo conocido, pero tienen la misma serie, el mismo Tag Ref o casi el mismo nombre.', allDifferent: 'Todos son distintos', rowSame: 'Es {{name}}', rowOther: 'Es otro',
   },
   history: 'Historial', hidden: 'cambió (dato personal)', nothing: 'ninguno', erased: 'una persona que ya no se guarda', gone: 'ya no existe',
-  actions: { created: 'Registrado', edited: 'Cambiado', undone: 'Cambio deshecho', joined: 'Unido con otro registro: lo que decía y lo que queda' },
+  actions: { created: 'Registrado', edited: 'Cambiado', undone: 'Cambio deshecho', joined: 'Unido con otro registro: lo que decía y lo que queda', deleted: 'Borrado, a la papelera', recovered: 'Recuperado de la papelera' },
+  trash: {
+    title: 'Papelera', open: 'Papelera ({{count}})', delete: 'Borrar', deleteOne: 'Borrar {{name}}', deleteMany_one: 'Borrar {{count}} equipo', deleteMany_other: 'Borrar {{count}} equipos', confirm: 'Borrar, a la papelera',
+    deleteHelp: 'Va a la papelera con su historial y sus documentos, y se puede recuperar. Lo que tenía conectado queda libre. Si algún sistema lo reporta, en Equipos se sigue viendo como conocido por ese sistema.', note: 'Por qué se borra', noteHint: 'Queda en la papelera y en el historial del equipo.',
+    deleted_one: '{{count}} equipo está en la papelera.', deleted_other: '{{count}} equipos están en la papelera.', help: 'Equipos borrados aquí, con quién lo hizo y por qué. No se eliminan solos, salvo que en Ajustes, Cumplimiento se diga cuánto se conservan los que están fuera de servicio: estos siguen la misma regla, contando desde el día en que se borraron.', search: 'Buscar en la papelera', empty: 'La papelera está vacía.',
+    by: 'Borrado por {{person}} · {{when}}', recover: 'Recuperar', recoverOne: 'Recuperar {{name}}', recoverAsk: '{{name}} vuelve a la lista como estaba. ¿Recuperarlo?', recovered: '{{name}} vuelve a estar en la lista.',
+  },
   stateSettings: {
     help: 'Ponles el nombre que usa tu empresa. Lo que significa cada uno decide cómo se trata el equipo: uno fuera de servicio sale de la lista y no se espera nada de él.', new: 'Nuevo estado', add: 'Añadir un estado',
     name: 'Nombre del estado {{name}}', meaning: 'Qué significa {{name}}', meanings: { in: 'En servicio', idle: 'Guardado, sin nadie', out: 'Fuera de servicio' }, document: 'Pide documento', documentOf: '{{name}} pide documento',
@@ -162,6 +174,6 @@ export const es: typeof en = {
   },
   states: { active: 'En uso', spare: 'De repuesto', loaned: 'Prestado', needs_repair: 'Necesita reparación', in_repair: 'En reparación', retired: 'Retirado', donated: 'Donado', disposal: 'Enviado a disposal', historical: 'Histórico' },
   categories: { 1: 'Categoría 1', 2: 'Categoría 2', 3: 'Categoría 3', none: 'Sin categoría' },
-  fields: { name: 'Nombre', template: 'Tipo', warrantyYears: 'Años de garantía', noticeDays: 'Días de aviso', ips: 'Dirección IP', note: 'Notas', disposalLink: 'Documento del estado', partOf: 'Conectado a', dependsOn: 'Depende de', document: 'Documento', credential: 'Credencial', alsoCalled: 'También se llama' },
+  fields: { name: 'Nombre', template: 'Tipo', warrantyYears: 'Años de garantía', noticeDays: 'Días de aviso', ips: 'Dirección IP', note: 'Notas', disposalLink: 'Documento del estado', partOf: 'Conectado a', dependsOn: 'Depende de', document: 'Documento', credential: 'Credencial', alsoCalled: 'También se llama', reason: 'Motivo' },
   choices: { form: { rack: 'Rack', tower: 'Torre', blade: 'Blade', virtual: 'Virtual' }, backup: { local: 'Local', cloud: 'En la nube', both: 'Local y en la nube', none: 'Sin backup' } },
 };
