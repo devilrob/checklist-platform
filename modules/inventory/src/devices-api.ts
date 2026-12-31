@@ -3,18 +3,18 @@ import { audit, writeSetting } from '@platform/core';
 import { type CurrentSession, DB, JOBS, Permission, RequestId, RequiresModule, Session, Validate } from '@platform/core/nest';
 import type { Db } from '@platform/db';
 import type { Jobs } from '@platform/jobs';
-import { and, asc, count, desc, eq, inArray, type SQL, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNotNull, type SQL, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { askTechnical } from './ask-technical.js';
 import { LISTS, type Records } from './known.js';
 import { manifest } from './manifest.js';
 import { PAGE_SIZE } from './model.js';
 import { normalizeName } from './normalize.js';
-import { answersSchema, type Change, type DeviceDetail, type DevicePage, deviceSchema, type Done, type Lists, type Look, type Near, ORIGIN_KEY, type Origin, ORIGINS, undoing } from './register.js';
+import { answersSchema, type Change, type DeviceDetail, type DevicePage, deviceSchema, type Lingering, type Done, type Lists, type Look, type Near, ORIGIN_KEY, type Origin, type OriginAnswer, ORIGINS, undoing } from './register.js';
 import { affectedBy, recoveryOf } from './recovery.js';
 import { carryNotes } from './register-store.js';
 import { deviceEvents, deviceFacts, deviceFiles, deviceNames, devicePapers, devices, listValues, live, people, templates } from './schema.js';
-import { otherNames, readConnector, readConnectorStatus, readOrigin, readStates, readTargets, zoneOf } from './store.js';
+import { deletedHere, otherNames, readConnector, readConnectorStatus, readOrigin, readStates, readTargets, zoneOf } from './store.js';
 import { expects, TECHNICAL_SOURCES } from './technical.js';
 import type { Definition } from './templates.js';
 import { definitionOf } from './templates-api.js';
@@ -51,8 +51,9 @@ export class DevicesController extends RegisterWriter {
 
   @Get('origin')
   @Permission('inventory.read')
-  async origin(@Session() session: CurrentSession): Promise<{ origin: Origin }> {
-    return { origin: await readOrigin(this.db, session.orgId) };
+  async origin(@Session() session: CurrentSession): Promise<OriginAnswer> {
+    const [origin, [all]] = await Promise.all([readOrigin(this.db, session.orgId), this.db.select({ count: count() }).from(devices).where(live(session.orgId))]);
+    return { origin, registered: all!.count };
   }
 
   /** Whether the list of devices is worked out from the systems or is the one kept here. It can be turned back at any time. */
@@ -78,15 +79,25 @@ export class DevicesController extends RegisterWriter {
   @Permission('inventory.read')
   async list(@Session() session: CurrentSession, @Query(new Validate(listSchema)) query: z.infer<typeof listSchema>): Promise<DevicePage> {
     const { page, ...filter } = query;
-    const { all, found, today, seenBy, eyes } = await this.find(session, filter);
+    const [{ all, found, today, seenBy, eyes, sources }, gone, origin] = await Promise.all([this.find(session, filter), deletedHere(this.db, session.orgId), readOrigin(this.db, session.orgId)]);
+    const { q, template, ...narrower } = filter;
+    const reported = sources.filter(({ source }) => !(origin === 'register' && source === 'locationLogic')).map(({ source, records }) => ({ source, names: new Set(records.map((record) => record.name)) }));
+    const namesOf = new Map<(typeof devices)['$inferSelect'], string[]>();
+    if (!Object.values({ ...narrower, view: '' }).some(Boolean)) for (const [name, row] of gone) namesOf.set(row, [...(namesOf.get(row) ?? []), name]);
+    const lingering = [...namesOf].flatMap(([row, theirs]): Lingering[] => {
+      if ((template && row.templateId !== template) || ![row.name, row.tag, row.serial].some((value) => value.toLowerCase().includes(q.toLowerCase()))) return [];
+      const stillIn = reported.filter(({ names }) => theirs.some((name) => names.has(name))).map(({ source }) => source);
+      return stillIn.length ? [{ id: row.id, version: row.version, name: row.name, template: row.templateId, by: row.deletedBy!, at: row.deletedAt!.toISOString(), note: row.deletedNote!, stillIn }] : [];
+    });
     // Each view says how many it holds, whatever the other filters leave.
     const counts = Object.fromEntries(VIEWS.map((view) => [view, all.filter(({ facts }) => passes(facts, { ...filter, view }, today)).length])) as DevicePage['views'];
+    counts.needs += lingering.length;
     const byKind: Record<string, number> = {};
     for (const { row, facts } of all) if (passes(facts, { ...filter, template: '' }, today)) byKind[row.templateId] = (byKind[row.templateId] ?? 0) + 1;
     return {
       items: found.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(({ row, facts }) => ({ ...viewOf(row, today, seenBy, eyes), about: { model: row.model || (facts.given.model?.value ?? ''), serial: row.serial || (facts.given.serial?.value ?? '') }, missing: facts.missing, lacking: facts.lacking, recovery: facts.recovery })), total: found.length, registered: all.length, page, pageSize: PAGE_SIZE,
       byKind,
-      byState: Object.fromEntries(eyes.states.list.map(({ id }) => [id, all.filter(({ row }) => row.state === id).length])), views: counts,
+      byState: Object.fromEntries(eyes.states.list.map(({ id }) => [id, all.filter(({ row }) => row.state === id).length])), views: counts, lingering: filter.view === 'needs' ? lingering : [],
     };
   }
 
@@ -196,7 +207,7 @@ export class DevicesController extends RegisterWriter {
     await orTaken(this.db.transaction(async (tx) => {
       const [row] = await this.locked(tx, session.orgId, [{ id, version: input.version }]);
       if (input.device.template !== row!.templateId) await this.refuseTemplates(tx, session.orgId, [input.device]);
-      await this.refuseTaken(tx, session.orgId, [input.device], id);
+      await this.refuseTaken(tx, session.orgId, [input.device], [id]);
       const next = await this.keep(tx, session, input.device, inputOf(row!), await this.eyes(tx, session), todayIn(await zoneOf(tx, session.orgId)));
       await this.save(tx, session, [{ row: row!, next }], proofOf(input), requestId);
     }));
@@ -267,13 +278,19 @@ export class DevicesController extends RegisterWriter {
     const [template] = await this.db.select().from(templates).where(and(eq(templates.id, input.template), eq(templates.orgId, orgId)));
     if (!template) throw new NotFoundException({ error: 'not_found' });
     const [{ known, intuneLoaded, sources }, eyes, names] = await Promise.all([this.context(orgId), this.eyes(this.db, session), otherNames(this.db, orgId)]);
-    const { all, says, alike } = await this.everyone(this.db, orgId, sources);
+    const { all, says, alike, sideOf } = await this.everyone(this.db, orgId, sources);
+    const tags = input.devices.flatMap((device) => (device.tag ? [device.tag.toLowerCase()] : []));
+    const lowered = sql<string>`lower(${devices.tag})`;
+    const thrown = new Map((tags.length ? await this.db.select({ id: devices.id, version: devices.version, name: devices.name, tag: lowered }).from(devices).where(and(eq(devices.orgId, orgId), isNotNull(devices.deletedAt), inArray(lowered, tags))) : []).map(({ tag, ...row }) => [tag, row]));
     const byKey = new Map(all.map((one) => [one.key, one]));
     return input.devices.map(({ name, serial, tag }) => {
       const key = normalizeName(name);
       const there = byKey.get(names.get(key) ?? key);
       const about = says(key);
-      return { name, taken: there?.id ? there.name : '', seen: known.has(key), sources: there?.sources ?? [], says: about, alike: there?.id ? [] : alike({ key, serials: serial ? [serial] : there?.serials ?? [], tags: tag ? [tag] : there?.tags ?? [] }), ...this.known(definitionOf(template), key, known.get(key) ?? {}, intuneLoaded, eyes) };
+      const state = there?.id ? sideOf(there).state : '';
+      // One that nobody uses lends its name.
+      const held = there?.id && !eyes.states.frees(state) ? there.name : '';
+      return { name, taken: held, namesake: there?.id && !held ? { id: there.id, state } : null, tagOf: thrown.get(tag.toLowerCase()) ?? null, seen: known.has(key), sources: there?.sources ?? [], says: about, alike: held ? [] : alike({ key, serials: serial ? [serial] : there?.serials ?? [], tags: tag ? [tag] : there?.tags ?? [] }), ...this.known(definitionOf(template), key, known.get(key) ?? {}, intuneLoaded, eyes) };
     });
   }
 

@@ -4,10 +4,9 @@ import { type ReactNode, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { excludeInfrastructure, groupState, requireAllManaged, setGroup, SIMPLE_GROUP_NAMES } from '../matrix-groups.js';
-import { BUCKETS, EXPECTED_COLUMNS, type ExpectedColumn, MATRIX_KEYS, NOTE_ISSUES, REPORT_PROFILES, REPORT_SECTIONS, type Settings } from '../model.js';
+import { BUCKETS, EXPECTED_COLUMNS, type ExpectedColumn, MATRIX_KEYS, NOTE_ISSUES, noteIssuesOf, REPORT_PROFILES, REPORT_SECTIONS, type Settings } from '../model.js';
 import { SCOPES, type ScopeKey as Scope } from '../scanner-health.js';
-import type { Origin } from '../register.js';
-import { Check, Problem, Tabs } from './common.js';
+import { Check, Problem, Tabs, useOrigin } from './common.js';
 import { Connectors } from './connectors.js';
 import { ExceptionRules } from './exceptions.js';
 import { ComplianceSettings } from './compliance.js';
@@ -48,7 +47,9 @@ function Form({ initial, section, onReset }: { initial: Settings; section: FormS
   const { t } = useTranslation();
   const queries = useQueryClient();
   const [form, setForm] = useState(initial);
-  const origin = useQuery({ queryKey: ['inventory', 'origin'], queryFn: () => api<{ origin: Origin }>('GET', '/api/inventory/origin') });
+  const { alone } = useOrigin();
+  // With the list kept here, what asked for Location Logic asks for being registered.
+  const heading = (column: ExpectedColumn) => t(`inventory.columns.${alone && column === 'locationLogic' ? 'register' : column}`);
   // Lists are typed one per line, so the text is kept as typed until it is saved.
   const [typed, setTyped] = useState(() => ({
     recipients: initial.report.recipients.join('\n'), cc: (initial.report.cc ?? []).join('\n'),
@@ -72,11 +73,11 @@ function Form({ initial, section, onReset }: { initial: Settings; section: FormS
   const health = (changes: Partial<Settings['vulnerabilities']['scannerHealth']>) => rules({ scannerHealth: { ...form.vulnerabilities.scannerHealth, ...changes } });
   const number = (label: string, value: number, min: number, max: number, onChange: (value: number) => void, hint?: string) => <Field key={label} label={label} hint={hint} type="number" min={min} max={max} value={value} onChange={(event) => onChange(Number(event.target.value))} />;
   const matrix = (rows: { key: string; label: string; on: (column: ExpectedColumn) => boolean; set: (column: ExpectedColumn, value: boolean) => void }[]) => (
-    <Table headings={[t('inventory.kind'), ...EXPECTED_COLUMNS.map((column) => t(`inventory.columns.${column}`))]}>
+    <Table headings={[t('inventory.kind'), ...EXPECTED_COLUMNS.map(heading)]}>
       {rows.map((row) => (
         <tr key={row.key}>
           <td className="font-medium">{row.label}</td>
-          {EXPECTED_COLUMNS.map((column) => <td key={column}><input type="checkbox" aria-label={`${row.label}: ${t(`inventory.columns.${column}`)}`} checked={row.on(column)} onChange={(event) => row.set(column, event.target.checked)} /></td>)}
+          {EXPECTED_COLUMNS.map((column) => <td key={column}><input type="checkbox" aria-label={`${row.label}: ${heading(column)}`} checked={row.on(column)} onChange={(event) => row.set(column, event.target.checked)} /></td>)}
         </tr>
       ))}
     </Table>
@@ -101,7 +102,7 @@ function Form({ initial, section, onReset }: { initial: Settings; section: FormS
         </Card>
       );
       // Once the list is made from the register, a device answers to its template; the matrix is left for the ones nobody has registered.
-      return origin.data?.origin !== 'register' ? table : (
+      return !alone ? table : (
         <Boxes name="inventory.settings.report">
           <Card title={t('inventory.templates.title')}>
             <p className="text-sm">{t('inventory.templates.link')}</p>
@@ -125,11 +126,11 @@ function Form({ initial, section, onReset }: { initial: Settings; section: FormS
         <Check label={t('inventory.notes.requireBeforeReport')} checked={form.notes.requireBeforeReport} onChange={(requireBeforeReport) => policy({ requireBeforeReport })} />
         <Check label={t('inventory.notes.excludeApproved')} checked={form.notes.excludeApproved} onChange={(excludeApproved) => policy({ excludeApproved })} />
         <Table headings={[t('inventory.wrongTitle'), t('inventory.notes.requiredList'), t('inventory.notes.priorityList')]}>
-          {NOTE_ISSUES.map((issue) => (
+          {NOTE_ISSUES.map((issue, at) => (
             <tr key={issue}>
-              <td className="font-medium">{t(`inventory.notes.issues.${issue}`)}</td>
+              <td className="font-medium">{t(`inventory.notes.issues.${noteIssuesOf(alone)[at]!}`)}</td>
               {(['required', 'priority'] as const).map((list) => (
-                <td key={list}><input type="checkbox" aria-label={`${t(`inventory.notes.${list}List`)}: ${t(`inventory.notes.issues.${issue}`)}`} checked={form.notes[list].includes(issue)} onChange={(event) => policy({ [list]: event.target.checked ? [...form.notes[list], issue] : form.notes[list].filter((entry) => entry !== issue) })} /></td>
+                <td key={list}><input type="checkbox" aria-label={`${t(`inventory.notes.${list}List`)}: ${t(`inventory.notes.issues.${noteIssuesOf(alone)[at]!}`)}`} checked={form.notes[list].includes(issue)} onChange={(event) => policy({ [list]: event.target.checked ? [...form.notes[list], issue] : form.notes[list].filter((entry) => entry !== issue) })} /></td>
               ))}
             </tr>
           ))}

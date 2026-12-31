@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { type ReactNode, useDeferredValue, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AGES, type View, VIEWS } from '../device-list.js';
-import { EXPECTED_COLUMNS } from '../model.js';
+import { EXPECTED_COLUMNS, type SourceKey } from '../model.js';
 import { proofOf } from '../papers.js';
 import { type Change, type DeviceDetail, type DeviceLine, type DevicePage, type DeviceView, type Done } from '../register.js';
 import type { TemplatesAnswer, TemplateView } from '../templates.js';
@@ -177,13 +177,15 @@ const NoTemplates = ({ permissions }: { permissions: string[] }) => {
 };
 
 export function RegisterPage({ permissions }: { permissions: string[] }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const answer = useTemplates();
   const [search, setSearch] = useState('');
   const q = useDeferredValue(search);
   const [template, setTemplate] = useState('');
   const [view, setView] = useState<View>('in');
   const [more, setMore] = useState(NO_MORE);
+  /** What to look for in the trash when it opens. */
+  const [sought, setSought] = useState(() => new URLSearchParams(window.location.search).get('q') ?? '');
   const [showing, setShowing] = useState(() => new URLSearchParams(window.location.search).get('show'));
   const setImporting = (on: boolean) => setShowing(on ? 'import' : null);
   const [exporting, setExporting] = useState(false);
@@ -231,7 +233,7 @@ export function RegisterPage({ permissions }: { permissions: string[] }) {
     return (
       <Page wide title={t('inventory.title')}>
         <Tabs permissions={permissions} current="/inventory/register" />
-        <TrashView answer={answer.data} onBack={() => setShowing(null)} />
+        <TrashView answer={answer.data} sought={sought} onBack={() => setShowing(null)} />
       </Page>
     );
   }
@@ -243,11 +245,14 @@ export function RegisterPage({ permissions }: { permissions: string[] }) {
       </Page>
     );
   }
+  const systems = (list: SourceKey[]) => list.map((source) => t(`inventory.sources.${source}`)).join(', ');
+  const lingering = list.data?.lingering ?? [];
   const nothingYet = list.data?.registered === 0;
   const narrow = (key: keyof typeof NO_MORE, label: string, options: (readonly [string, string])[]) => (
     <Select label={label} value={more[key]} onChange={(event) => filter(() => setMore({ ...more, [key]: event.target.value }))}><option value="">{t(`${K}.any`)}</option>{options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</Select>
   );
   const needs = (device: DeviceLine) => [
+    ...(device.stillIn.length ? [t(`${K}.stillIn`, { systems: systems(device.stillIn) })] : []),
     ...(device.missing.length ? [t(`${K}.missing`, { systems: device.missing.map((column) => t(`inventory.columns.${column}`)).join(', ') })] : []),
     ...(device.lacking.length ? [t(`${K}.empty`, { fields: device.lacking.map(label).join(', ') })] : []),
     ...late(device.recovery),
@@ -256,7 +261,7 @@ export function RegisterPage({ permissions }: { permissions: string[] }) {
     <Page wide title={t('inventory.title')} actions={answer.data && answer.data.templates.length > 0 ? (
       <div className="flex flex-wrap gap-2">
         {list.data && list.data.total > 0 && <Button variant="secondary" aria-expanded={exporting} onClick={() => setExporting(!exporting)}>{t(`${K}.export.title`)}</Button>}
-        {trash.data && trash.data.total > 0 && <Button variant="secondary" onClick={() => { setDone(null); setShowing('trash'); }}>{t(`${K}.trash.open`, { count: trash.data.total })}</Button>}
+        {trash.data && trash.data.total > 0 && <Button variant="secondary" onClick={() => { setDone(null); setSought(''); setShowing('trash'); }}>{t(`${K}.trash.open`, { count: trash.data.total })}</Button>}
         {writes && <Button variant="secondary" onClick={() => { setDone(null); setImporting(true); }}>{t(`${K}.import.open`)}</Button>}
         {writes && <Button onClick={() => { setDone(null); setForm({ detail: null }); }}>{t(`${K}.add`)}</Button>}
       </div>
@@ -286,7 +291,7 @@ export function RegisterPage({ permissions }: { permissions: string[] }) {
                 {narrow('state', t('inventory.templates.data.state'), states.filter((state) => !state.hidden || state.inUse > 0).map((state) => [state.id, word(state.id)]))}
                 {narrow('maker', t('inventory.templates.data.maker'), lists.lists.maker.map((maker) => [maker, maker]))}
                 {narrow('warranty', t('inventory.templates.data.warranty'), [['ok', t(`${K}.valid`)], ['soon', t(`${K}.soon`)], ['over', t(`${K}.over`)], ['none', t(`${K}.noWarranty`)]])}
-                {narrow('missing', t(`${K}.notIn`), EXPECTED_COLUMNS.map((column) => [column, t(`inventory.columns.${column}`)]))}
+                {narrow('missing', t(`${K}.notIn`), EXPECTED_COLUMNS.filter((column) => column !== 'locationLogic').map((column) => [column, t(`inventory.columns.${column}`)]))}
                 {narrow('age', t(`${K}.age`), AGES.map((age) => [String(age), t(`${K}.older`, { count: age })]))}
               </div>
             </FilterFold>
@@ -295,7 +300,28 @@ export function RegisterPage({ permissions }: { permissions: string[] }) {
             {chosen.length > 0 && (deleting
               ? <DeleteBox key={chosen.map((device) => device.id).join()} devices={chosen} onClose={() => settle(null)} onDone={() => { if (chosen.some((device) => device.id === open)) setOpen(null); settle(null); }} />
               : <ChangeBox key={chosen.map((device) => device.id).join()} devices={chosen} onClose={() => settle(null)} onDone={settle} onDelete={() => setDeleting(true)} />)}
-            {nothingYet ? <EmptyState text={t(`${K}.none`)} note={t(`${K}.noneNote`)} action={writes ? <Button variant="secondary" onClick={() => setImporting(true)}>{t(`${K}.import.open`)}</Button> : undefined} /> : list.data?.total === 0 ? <p>{t('inventory.none')}</p> : list.data && (
+            {lingering.length > 0 && (
+              <Card title={t(`${K}.trash.lingering`, { count: lingering.length })}>
+                <p className="text-sm">{t(`${K}.trash.lingeringHelp`)}</p>
+                <ul className="divide-y divide-slate-200 dark:divide-slate-800">
+                  {lingering.map((device) => {
+                    const kind = templates.get(device.template);
+                    return (
+                      <li key={device.id} className="flex flex-wrap items-center gap-3 py-3">
+                        {kind && <Icon name={kind.icon} className="h-6 w-6" />}
+                        <div className="min-w-0 flex-1 basis-56">
+                          <p className="flex flex-wrap items-center gap-2"><strong className="break-words">{device.name}</strong><Badge tone="warn">{t('inventory.deletedHere')}</Badge></p>
+                          <p className="text-sm">{t(`${K}.trash.stillIn`, { when: when(device.at, i18n.language), systems: systems(device.stillIn) })}</p>
+                          <p className="text-sm break-words opacity-80">{device.note}</p>
+                        </div>
+                        {writes && <Button variant="secondary" aria-label={t(`${K}.trash.seeOne`, { name: device.name })} onClick={() => { setDone(null); setSought(device.name); setShowing('trash'); }}>{t(`${K}.trash.see`)}</Button>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </Card>
+            )}
+            {nothingYet ? <EmptyState text={t(`${K}.none`)} note={t(`${K}.noneNote`)} action={writes ? <Button variant="secondary" onClick={() => setImporting(true)}>{t(`${K}.import.open`)}</Button> : undefined} /> : list.data?.total === 0 ? !lingering.length && <p>{t('inventory.none')}</p> : list.data && (
               <Card>
                 {writes && <Check label={t(`${K}.pickAll`)} checked={items.length > 0 && items.every((device) => picked.has(device.id))} onChange={(on) => { setPicked(on ? new Map(items.map((device) => [device.id, device])) : new Map()); setChanging(null); setDone(null); }} />}
                 <Table headings={[...(writes ? [''] : []), t('inventory.name'), ...(open ? [] : [t('inventory.templates.data.model')]), ...(sees ? [t('inventory.templates.data.person')] : []), t('inventory.templates.data.place'), t('inventory.templates.data.state'), t('inventory.templates.data.warranty')]}>

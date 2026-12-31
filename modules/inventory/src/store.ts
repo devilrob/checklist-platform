@@ -1,8 +1,9 @@
 import { readSetting } from '@platform/core';
 import { type Db, organizations } from '@platform/db';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { consolidate } from './consolidate.js';
 import { underTheirNames } from './duplicates.js';
+import { nameOfKey } from './names.js';
 import { splitLocationLogic } from './location-logic.js';
 import { CONNECTOR_DEFAULTS, CONNECTOR_SCHEMAS, type ConnectorKey, type ConnectorSettings, type ConnectorStatus, settingKey, statusKey } from './connector-model.js';
 import { type Asset, DEFAULT_SETTINGS, SETTINGS_KEY, type Settings, SOURCES, type SnapshotInfo, type SourceKey, type SourceRecord } from './model.js';
@@ -95,6 +96,18 @@ async function readRegister(db: Pick<Db, 'select'>, orgId: string): Promise<Regi
   return rows.map(({ state, fields, ...row }) => ({ ...row, names: names.get(row.key) ?? [], addressed: fields.some((entry) => entry.field === 'ip'), out: states.isOut(state) }));
 }
 
+/** The names that were deleted here and that nobody has registered since, each with the last device that had it, as its name or as another one. */
+export async function deletedHere(db: Pick<Db, 'select'>, orgId: string) {
+  const [rows, others] = await Promise.all([
+    db.select().from(devices).where(eq(devices.orgId, orgId)).orderBy(asc(devices.deletedAt)),
+    db.select({ id: deviceNames.deviceId, key: deviceNames.key }).from(deviceNames).where(and(eq(deviceNames.orgId, orgId), eq(deviceNames.same, true))),
+  ]);
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const names = [...others.flatMap(({ id, key }) => { const row = byId.get(id); return row ? [{ name: key, row }] : []; }), ...rows.map((row) => ({ name: nameOfKey(row.key), row }))];
+  const here = new Set(names.filter(({ row }) => !row.deletedAt).map(({ name }) => name));
+  return new Map(names.filter(({ name, row }) => row.deletedAt && !here.has(name)).map(({ name, row }) => [name, row]));
+}
+
 export interface Inventory {
   settings: Settings;
   assets: Asset[];
@@ -107,10 +120,11 @@ export interface Inventory {
 
 /** The devices, as the newest uploads and the register describe them. Every screen and report starts here. */
 export async function loadInventory(db: Pick<Db, 'select'>, orgId: string): Promise<Inventory> {
-  const [settings, all, register, origin] = await Promise.all([readSettings(db, orgId), currentRecords(db, orgId), readRegister(db, orgId), readOrigin(db, orgId)]);
+  const [settings, all, register, origin, gone] = await Promise.all([readSettings(db, orgId), currentRecords(db, orgId), readRegister(db, orgId), readOrigin(db, orgId), deletedHere(db, orgId)]);
+  const deleted = new Map([...gone].map(([name, row]) => [name, row.deletedAt!.toISOString()]));
   const alone = origin === 'register';
   const records = alone ? all.filter((input) => input.source !== 'locationLogic') : all;
-  return { settings, records, register, alone, assets: consolidate(records, settings, Date.now(), register, alone) };
+  return { settings, records, register, alone, assets: consolidate(records, settings, Date.now(), register, alone, deleted) };
 }
 
 /** The inventory and the list of network equipment, for the report. */

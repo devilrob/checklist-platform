@@ -1,5 +1,5 @@
 {
-  "id": "bb68638f-65ae-403a-8dbd-012ce094a9ac",
+  "id": "0b719869-1fa5-490a-bfd0-44bc8f9b5dda",
   "prevId": "7b2473e5-856a-43eb-bb7c-e76d2f2b497b",
   "version": "7",
   "dialect": "postgresql",
@@ -1153,7 +1153,7 @@
             }
           ],
           "isUnique": true,
-          "where": "\"inventory_devices\".\"tag\" <> '' and \"inventory_devices\".\"deleted_at\" is null",
+          "where": "\"inventory_devices\".\"tag\" <> ''",
           "concurrently": false,
           "method": "btree",
           "with": {}

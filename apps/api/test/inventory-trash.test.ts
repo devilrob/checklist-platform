@@ -6,7 +6,7 @@ import { PASSWORD, startPlatform } from './harness.js';
 
 type Platform = Awaited<ReturnType<typeof startPlatform>>;
 type Client = ReturnType<Platform['client']>;
-interface Trashed { id: string; version: number; name: string; by: string; note: string; about: string[] }
+interface Trashed { id: string; version: number; name: string; by: string; note: string; serial: string; tag: string; place: string; until: string | null }
 
 let platform: Platform;
 let admin: Client;
@@ -32,7 +32,7 @@ const read = async (id: string) => (await admin.call('GET', `${URL_}/${id}`)).bo
 const chosen = (ids: string[]) => Promise.all(ids.map(async (id) => ({ id, version: (await read(id)).device.version as number })));
 const remove = async (ids: string[], note = 'Written by mistake', client = operator) => client.call('POST', `${URL_}/delete`, { devices: await chosen(ids), note });
 const trash = async (q = '') => (await operator.call('GET', `${URL_}/trash?q=${encodeURIComponent(q)}`)).body.items as Trashed[];
-const recover = async (ids: string[], client = operator) => { const all = await trash(); return client.call('POST', `${URL_}/recover`, { devices: ids.map((id) => ({ id, version: all.find((device) => device.id === id)?.version ?? 1 })) }); };
+const recover = async (ids: string[], client = operator, as?: object) => { const all = await trash(); return client.call('POST', `${URL_}/recover`, { devices: ids.map((id) => ({ id, version: all.find((device) => device.id === id)?.version ?? 1 })), as }); };
 const registered = async () => ((await admin.call('GET', URL_)).body.items as { name: string }[]).map((device) => device.name);
 const listed = async () => ((await admin.call('GET', '/api/inventory/assets')).body.items as { name: string }[]).map((device) => device.name);
 
@@ -73,7 +73,7 @@ describe('deleting a device', () => {
     expect(await registered()).not.toContain('GONE-1');
     expect(await listed()).not.toContain('GONE-1');
     expect((await admin.call('GET', `${URL_}/${id}`)).status).toBe(404);
-    expect(await trash('bought TWICE')).toMatchObject([{ id, name: 'GONE-1', by: 'operator@example.com', note: 'Bought twice', about: ['SN-70001', 'TR-70', 'Office 1'] }]);
+    expect(await trash('bought TWICE')).toMatchObject([{ id, name: 'GONE-1', by: 'operator@example.com', note: 'Bought twice', serial: 'SN-70001', tag: 'TR-70', place: 'Office 1', until: null }]);
     expect(await trash('nothing like it')).toEqual([]);
     expect(await sql('select actor from audit_events where action = $1 and target = $2', ['inventory.device.deleted', id])).toEqual([{ actor: 'operator@example.com' }]);
     // Nothing is written to one in the trash, and it is not deleted again.
@@ -126,16 +126,9 @@ describe('recovering a device', () => {
     expect((await read(laptop)).parts).toMatchObject([{ name: 'SET-MON-1' }]);
   });
 
-  it('frees its name, its Tag Ref and its other names, and is refused while another has them', async () => {
-    const old = await add('AGAIN-1', { tag: 'TR-80', answers: [{ name: 'AGAIN-OLD', same: true }] });
+  it('frees its other names, and comes back without the ones that are somebody else\'s now', async () => {
+    const old = await add('AGAIN-1', { answers: [{ name: 'AGAIN-OLD', same: true }] });
     await remove([old]);
-    const next = await add('AGAIN-1', { tag: 'TR-80' });
-    expect((await recover([old])).body).toMatchObject({ error: 'name_in_use', devices: ['AGAIN-1'] });
-    await remove([next]);
-    const tagged = await add('AGAIN-2', { tag: 'tr-80' });
-    expect((await recover([old])).body.error).toBe('tag_in_use');
-    await remove([tagged]);
-    expect((await recover([old, next])).body.error).toBe('name_in_use');
     const named = await add('AGAIN-OLD');
     expect((await recover([old])).status).toBe(200);
     expect((await read(old)).names).toEqual([]);
@@ -145,6 +138,141 @@ describe('recovering a device', () => {
     await remove([alone]);
     await add('ALIAS-2', { answers: [{ name: 'ALIAS-1', same: true }] });
     expect((await recover([alone])).body.error).toBe('name_in_use');
+    expect((await recover([alone], operator, { name: 'ALIAS-3' })).status).toBe(200);
+    expect((await read(alone)).device.name).toBe('ALIAS-3');
+  });
+});
+
+describe('the Tag Ref', () => {
+  it('stays reserved for a device in the trash, which never comes back to find it taken', async () => {
+    const old = await add('TAG-1', { tag: 'TR-80' });
+    const other = await add('TAG-2');
+    await remove([old]);
+    const taken = await operator.call('POST', URL_, { devices: [{ name: 'TAG-3', template: made.Laptop, place: 'Office 1', category: '2', tag: 'tr-80' }] });
+    expect(taken).toMatchObject({ status: 409, body: { error: 'tag_in_trash', devices: ['TAG-3'] } });
+    const { device: now } = await read(other);
+    const fields = Object.fromEntries(['name', 'template', 'serial', 'maker', 'model', 'state', 'place', 'owner', 'category', 'boughtOn', 'warrantyYears', 'noticeDays', 'ips', 'note'].map((field) => [field, now[field]]));
+    expect((await operator.call('PUT', `${URL_}/${other}`, { version: now.version, device: { ...fields, tag: 'TR-80' } })).body.error).toBe('tag_in_trash');
+    const [look] = (await operator.call('POST', `${URL_}/look`, { template: made.Laptop, devices: [{ name: 'TAG-3', serial: '', tag: 'tr-80' }] })).body;
+    expect(look.tagOf).toMatchObject({ id: old, name: 'TAG-1' });
+    expect((await recover([old])).status).toBe(200);
+    expect((await read(old)).device.tag).toBe('TR-80');
+  });
+
+  it('passes to another device when a person says so, and the history keeps whose it was', async () => {
+    const old = await add('TAG-4', { tag: 'TR-81' });
+    await remove([old]);
+    const [{ version }] = (await trash('TR-81')) as [Trashed];
+    expect((await viewer.call('POST', `${URL_}/trash/tag`, { id: old, version })).status).toBe(403);
+    expect((await operator.call('POST', `${URL_}/trash/tag`, { id: old, version: version + 5 })).status).toBe(409);
+    expect((await operator.call('POST', `${URL_}/trash/tag`, { id: old, version })).status).toBe(200);
+    await add('TAG-5', { tag: 'TR-81' });
+    expect((await recover([old])).status).toBe(200);
+    const back = await read(old);
+    expect(back.device.tag).toBe('');
+    expect((back.history as { changes: object[] }[]).flatMap((event) => event.changes)).toContainEqual({ field: 'tag', from: 'TR-81', to: '' });
+  });
+});
+
+describe('a name that several devices have', () => {
+  const state = async (id: string, value: string) => operator.call('POST', `${URL_}/change`, { devices: await chosen([id]), state: value });
+  const keyOf = async (id: string) => (await sql<{ key: string }>('select key from inventory_devices where id = $1', [id]))[0]!.key;
+
+  it('is of the one in service, with the others kept, and never of two in service', async () => {
+    const old = await add('SAME-1', { serial: 'SN-OLD-900' });
+    const twice = await operator.call('POST', URL_, { devices: [{ name: 'same-1', template: made.Laptop, place: 'Office 1', category: '2' }] });
+    expect(twice.body.error).toBe('name_in_use');
+    expect((await state(old, 'spare')).status).toBe(200);
+    const next = await add('SAME-1', { serial: 'SN-NEW-900' });
+    expect([await keyOf(next), await keyOf(old)]).toEqual(['SAME-1', `SAME-1 ${old}`]);
+    expect((await registered()).filter((name) => name === 'SAME-1')).toHaveLength(2);
+    // What they say of each other is on its own record, never mixed.
+    expect((await read(old)).device).toMatchObject({ name: 'SAME-1', serial: 'SN-OLD-900' });
+    expect((await read(next)).device).toMatchObject({ name: 'SAME-1', serial: 'SN-NEW-900' });
+    expect((await read(old)).history).toHaveLength(2);
+    expect((await read(next)).history).toHaveLength(1);
+    // Back in service it would be two.
+    expect((await state(old, 'active')).body).toMatchObject({ error: 'name_in_use' });
+    expect((await state(next, 'spare')).status).toBe(200);
+    expect((await state(old, 'active')).status).toBe(200);
+    expect([await keyOf(old), await keyOf(next)]).toEqual(['SAME-1', `SAME-1 ${next}`]);
+    // The one that is left alone has the name whole.
+    await remove([old]);
+    expect(await keyOf(next)).toBe('SAME-1');
+  });
+
+  it('takes the notes and what the systems say with it', async () => {
+    const old = await add('HAND-1');
+    await admin.upload('/api/inventory/snapshots?source=ad', 'ad.csv', Buffer.from('Name,Operating System\nHAND-1,Windows 11\nLEFT-1,Windows 11\nLEFT-2,Windows 11\n'));
+    const item = (await admin.call('GET', '/api/inventory/notes')).body.items.find((entry: { device: string }) => entry.device === 'HAND-1');
+    await admin.call('POST', '/api/inventory/notes', { entries: [{ key: item.key, status: 'Needs Review', note: 'The agent is to be installed in January.' }] });
+    await state(old, 'spare');
+    const next = await add('HAND-1');
+    const rows = await sql<{ asset_key: string }>("select asset_key from inventory_notes where note like 'The agent%'");
+    expect(rows).toEqual([{ asset_key: `HAND-1 ${old}` }]);
+    const list = (await admin.call('GET', '/api/inventory/assets?q=HAND-1')).body.items as { deviceId: string; presence: object }[];
+    expect(Object.fromEntries(list.map((asset) => [asset.deviceId, Object.keys(asset.presence)]))).toEqual({ [next]: ['ad'], [old]: [] });
+    // Two that may share a name are not asked about again.
+    const pairs = (await operator.call('GET', '/api/inventory/devices/duplicates')).body.pairs as { device: { name: string } }[];
+    expect(pairs.some((pair) => pair.device.name === 'HAND-1')).toBe(false);
+  });
+
+  it('lets one in the trash come back kept, or under another name, when somebody in service has its name', async () => {
+    const old = await add('TWICE-1');
+    await remove([old]);
+    const next = await add('TWICE-1');
+    expect((await recover([old])).body).toMatchObject({ error: 'name_in_use', devices: ['TWICE-1'] });
+    expect((await recover([old], operator, { state: 'spare' })).status).toBe(200);
+    expect((await read(old)).device).toMatchObject({ name: 'TWICE-1', state: 'spare' });
+    expect(await keyOf(next)).toBe('TWICE-1');
+    await remove([old]);
+    expect((await recover([old], operator, { name: 'TWICE-2', state: 'active' })).status).toBe(200);
+    expect((await read(old)).device).toMatchObject({ name: 'TWICE-2', state: 'active' });
+    expect(await keyOf(old)).toBe('TWICE-2');
+    // Two of the trash with one name do not come back in service together.
+    await remove([next]);
+    const third = await add('TWICE-1');
+    await remove([third]);
+    expect((await recover([next, third])).body.error).toBe('name_in_use');
+    expect((await recover([next])).status).toBe(200);
+  });
+
+  it('becomes one device when a person says that both are the same', async () => {
+    const old = await add('JOIN-1', { serial: 'SN-90100' });
+    await state(old, 'spare');
+    const next = await add('JOIN-1', { tag: 'TR-90', serial: 'SN-90100' });
+    const pair = ((await operator.call('GET', '/api/inventory/devices/duplicates')).body.pairs as { device: { id: string }; other: { id: string } }[]).find((entry) => [entry.device.id, entry.other.id].includes(old));
+    expect(pair).toBeDefined();
+    const [stays, goes] = await chosen([next, old]) as [{ id: string; version: number }, { id: string; version: number }];
+    expect((await operator.call('POST', '/api/inventory/devices/same', { ...stays, other: { name: 'JOIN-1', ...goes }, same: true })).status).toBe(200);
+    expect((await read(next)).names).toEqual([]);
+    expect(await keyOf(next)).toBe('JOIN-1');
+    expect((await admin.call('GET', `${URL_}/${old}`)).status).toBe(404);
+  });
+});
+
+describe('deleted here, and still in a system', () => {
+  const needs = async (query = '') => (await admin.call('GET', `${URL_}?view=needs${query}`)).body as { views: { needs: number }; items: { name: string; stillIn: string[] }[]; lingering: { id: string; name: string; note: string; stillIn: string[] }[] };
+
+  it('shows among what needs something until it is recovered or leaves those systems', async () => {
+    const id = await add('LEFT-1');
+    const before = await needs();
+    expect(before.lingering).toEqual([]);
+    await remove([id], 'Sold');
+    const after = await needs();
+    expect(after.lingering).toMatchObject([{ id, name: 'LEFT-1', note: 'Sold', stillIn: ['ad'] }]);
+    expect((await admin.call('GET', URL_)).body.lingering).toEqual([]);
+    expect((await needs('&q=nothing')).lingering).toEqual([]);
+    const seen = (await admin.call('GET', '/api/inventory/assets?q=LEFT-1')).body.items[0];
+    expect(seen.deletedAt).toEqual(expect.any(String));
+    await admin.upload('/api/inventory/snapshots?source=ad', 'ad.csv', Buffer.from('Name,Operating System\nLEFT-2,Windows 11\n'));
+    expect((await needs()).lingering).toEqual([]);
+  });
+
+  it('says it too of one out of service', async () => {
+    const id = await add('LEFT-2');
+    expect((await operator.call('POST', `${URL_}/change`, { devices: await chosen([id]), state: 'retired' })).status).toBe(200);
+    expect((await needs()).items.find((device) => device.name === 'LEFT-2')).toMatchObject({ stillIn: ['ad'] });
   });
 });
 
@@ -157,6 +285,8 @@ describe('what the trash keeps', () => {
     await admin.call('PUT', '/api/inventory/compliance', { reviewMonths: 0, keepYears: 5 });
     expect(await dropOldDevices(database.db, org)).toBe(1);
     const names = (await trash()).map((device) => device.name);
+    const kept = (await trash('KEEP-2'))[0]!;
+    expect(new Date(kept.until!).getUTCFullYear()).toBe(new Date().getUTCFullYear() + 5);
     expect(names).toContain('KEEP-2');
     expect(names).not.toContain('KEEP-1');
   });

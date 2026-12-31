@@ -4,6 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { Preflight } from '../exception-policy.js';
 import type { NotesAnswer } from '../model.js';
+import type { OriginAnswer } from '../register.js';
 
 export function Problem({ error }: { error: unknown }) {
   const { t } = useTranslation();
@@ -13,6 +14,12 @@ export function Problem({ error }: { error: unknown }) {
 }
 
 /** "December 2026", from `2026-12`. */
+/** Whether the list of devices is the one kept here, which makes this application the inventory; and how many it has. */
+export function useOrigin() {
+  const { data } = useQuery({ queryKey: ['inventory', 'origin'], queryFn: () => api<OriginAnswer>('GET', '/api/inventory/origin') });
+  return { alone: data?.origin === 'register', registered: data?.registered ?? 0 };
+}
+
 export const monthName = (month: string, language: string) => new Date(`${month}-15T12:00:00Z`).toLocaleString(language, { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 export const when = (value: string | null, language: string) => (value ? new Date(value).toLocaleString(language) : '—');

@@ -15,6 +15,7 @@ import type { WarrantyState } from './warranty.js';
 /** Where the list of devices comes from: worked out from what the systems report, or kept here. */
 export const ORIGINS = ['systems', 'register'] as const;
 export type Origin = (typeof ORIGINS)[number];
+export interface OriginAnswer { origin: Origin; registered: number }
 export const ORIGIN_KEY = 'inventory.origin';
 
 /** How much the company would lose with it; also its classification for ISO 27001. */
@@ -159,6 +160,8 @@ export interface DevicePage {
   byState: Record<DeviceState, number>;
   /** How many of each template the other filters leave. */
   byKind: Record<string, number>;
+  /** Deleted here, and still in some system: they are among what needs something. */
+  lingering: Lingering[];
 }
 
 export interface DeviceDetail {
@@ -194,8 +197,12 @@ export interface Done { changed: number; undo: string; devices: { id: string; ve
 /** What is known of a name before registering it. */
 export interface Look {
   name: string;
-  /** The device already registered with that name, which may be one of its other names. */
+  /** The device in service already registered with that name, which may be one of its other names. */
   taken: string;
+  /** One that nobody uses has that name: both may have it. */
+  namesake: { id: string; state: string } | null;
+  /** The device in the trash whose Tag Ref was written. */
+  tagOf: { id: string; version: number; name: string } | null;
   given: Given;
   missing: ExpectedColumn[];
   seen: boolean;
@@ -221,7 +228,9 @@ export const ABOUT = ['serial', 'tag', 'maker', 'model', 'place'] as const;
 export interface Alike extends Side { reasons: Reason[] }
 export interface Duplicates { total: number; pairs: { device: Side; other: Side; reasons: Reason[] }[] }
 /** A device in the trash: which one it is, and who put it there and why. */
-export interface Trashed { id: string; version: number; name: string; template: string; about: string[]; by: string; at: string; note: string }
+export interface Trashed { id: string; version: number; name: string; template: string; serial: string; tag: string; place: string; state: string; by: string; at: string; note: string; /** When it goes for good; null: never. */ until: string | null }
+/** One in the trash that systems still report. */
+export interface Lingering { id: string; version: number; name: string; template: string; by: string; at: string; note: string; stillIn: SourceKey[] }
 export interface Trash { items: Trashed[]; total: number; page: number; pageSize: number }
 /** How far the company is from not needing Location Logic. */
 export interface Leaving {

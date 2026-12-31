@@ -1,4 +1,5 @@
 import type { SourceKey, SourceRecord } from './model.js';
+import { holds } from './names.js';
 import { lookalikes, sameSpelling } from './similar.js';
 
 /** Which devices may be the same one under two names, and why. Only ever a question for a person: nothing is joined by it. Pure. */
@@ -68,7 +69,8 @@ export function matcher(devices: Known[]): (one: Pick<Known, 'key' | 'serials' |
   const withSerial = holders(serialsOf);
   const withEither = holders(eitherOf);
   const withTag = holders(tagsOf);
-  const keys = devices.map((device) => device.key);
+  // Two that share a name may do so, and say nothing by it.
+  const keys = devices.map((device) => device.key).filter(holds);
   const alike = lookalikes(keys, true);
   const spelled = sameSpelling(keys);
   return (one) => {
@@ -77,7 +79,7 @@ export function matcher(devices: Known[]): (one: Pick<Known, 'key' | 'serials' |
     const serials = serialsOf(one);
     for (const other of [...withEither(serials), ...withSerial(eitherOf(one))]) add(other, 'serial');
     for (const other of withTag(tagsOf(one))) add(other, 'tag');
-    for (const key of [...spelled(one.key), alike(one.key)]) {
+    if (holds(one.key)) for (const key of [...spelled(one.key), alike(one.key)]) {
       const other = byKey.get(key);
       if (!other) continue;
       const theirs = serialsOf(other);

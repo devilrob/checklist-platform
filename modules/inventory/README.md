@@ -151,7 +151,9 @@ switch below in `inventory.manage`.
 The setting `inventory.origin` (apart from `inventory.settings`, which an earlier version would save without it): `systems` (the default) or `register`.
 With `systems`, the list joins what the systems and Location Logic know with what is registered here, each device once: a registered one answers to its
 template and is not asked to be in Location Logic, and one out of service is not listed. Asked for by the owner on 2026-12-30; before, what was registered
-did not count until the switch. With `register`, Location Logic is not read and what is not registered is marked.
+did not count until the switch. With `register`, Location Logic is not read and
+this application is the inventory in its place (owner, 2026-12-31): one more system, that a device can be missing from. Whatever of Settings asked for Location
+Logic, in the matrix or among the notes, asks for being registered. The notes that named it are kept under the new gap.
 An administrator brings the devices, reviews them, and turns it on; turning it off goes back to today's list without losing what was
 registered. Nothing of Location Logic is removed until a later release, so an update can always be rolled back (AGENTS.md).
 
@@ -174,10 +176,18 @@ version. Not tried against a real Location Logic.
 ### The trash
 
 Asked for by the owner on 2026-12-31: a device registered by mistake is deleted with a note that says why, and can be recovered. Whoever may write devices deletes
-and recovers. It leaves every list, note and report, and its name and Tag Ref are free for another. Its history and documents stay, and the history and the audit say who
-did it. What was connected to it is left free and is connected again when it comes back, unless somebody connected it since. It comes back only
-if nobody else has its name or its Tag Ref. Nothing empties the trash by hand: it follows how long the company keeps what left service, from the day of the deletion.
-A device that a system reports is still in Devices as known by that system, because deleting here changes nothing there.
+and recovers. It leaves every list, note and report. Its history and documents stay, and the history and the audit say who
+did it. What was connected to it is left free and is connected again when it comes back, unless somebody connected it since. Nothing
+empties the trash by hand: it follows how long the company keeps what left service, from the day of the deletion, and each one says its date.
+
+- **Still in a system.** Deleting here changes nothing there. While a system reports one that was deleted, or one out of service, it is among what needs something, with
+  who reports it, and in Devices it is marked. It leaves by itself once it is recovered, registered again or gone from those systems.
+- **The Tag Ref is never of two**, and one in the trash keeps its own. Written on another device, the application says whose it is: recover that one, or pass the
+  Tag Ref on, which the history of both tells.
+- **The name may be of several, with only one in service** (`names.ts`). What the systems, the notes and the scans say of a name is of the one in service, then of one
+  that is kept, then of one that left. One that comes back to find its name in use comes back kept, or under another name.
+- **Going back to an older version** shows the deleted ones again, because it does not know the mark, and it cannot tell apart two with one name. The way back is the copy made
+  before updating. The notes of the release say so.
 
 ### Parts
 

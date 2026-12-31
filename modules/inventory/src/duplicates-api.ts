@@ -8,9 +8,11 @@ import { z } from 'zod';
 import { askTechnical } from './ask-technical.js';
 import { type Known, type Match, REASONS } from './duplicates.js';
 import { manifest } from './manifest.js';
+import { aside, holds, nameOfKey } from './names.js';
 import { normalizeName } from './normalize.js';
 import { changesOf, type Done, type Duplicates, type Kept, type Leaving } from './register.js';
 import { inputOf, orTaken, RegisterWriter, type Row, type Saving, type Tx } from './register-writer.js';
+import { moveNotes } from './register-store.js';
 import { deviceEvents, deviceNames, devicePapers, devices, live } from './schema.js';
 import { currentRecords, readStates } from './store.js';
 import type { States } from './states.js';
@@ -63,7 +65,7 @@ export class DuplicatesController extends RegisterWriter {
       if (!device.id) continue;
       for (const match of everyone.find(device)) {
         const { other } = match;
-        if (said.has(`${device.id} ${other.key}`) || (other.id && said.has(`${other.id} ${device.key}`)) || both.has(`${other.key} ${device.key}`)) continue;
+        if (said.has(`${device.id} ${other.key}`) || (other.id && (said.has(`${device.id} ${aside(nameOfKey(other.key), other.id)}`) || said.has(`${other.id} ${device.key}`) || said.has(`${other.id} ${aside(nameOfKey(device.key), device.id)}`))) || both.has(`${other.key} ${device.key}`)) continue;
         both.add(`${device.key} ${other.key}`);
         pairs.push({ device, ...match });
       }
@@ -101,10 +103,20 @@ export class DuplicatesController extends RegisterWriter {
     const done = await orTaken(this.db.transaction(async (tx) => {
       const rows = await this.locked(tx, orgId, [input, ...(input.same && input.other.id ? [{ id: input.other.id, version: input.other.version! }] : [])]);
       const stays = rows.find((row) => row.id === input.id)!;
-      if (key === stays.key) throw new NotFoundException({ error: 'not_found' });
+      if (key === nameOfKey(stays.key) && !input.other.id) throw new NotFoundException({ error: 'not_found' });
       const goes = rows.find((row) => row.id !== input.id);
-      if (goes && goes.key !== key) throw new ConflictException({ error: 'changed_since', devices: [goes.name] });
+      if (goes && nameOfKey(goes.key) !== key) throw new ConflictException({ error: 'changed_since', devices: [goes.name] });
       if (goes) return this.join(tx, session, stays, goes, requestId);
+      if (input.other.id) {
+        const [other] = await tx.select({ key: devices.key }).from(devices).where(and(live(orgId), eq(devices.id, input.other.id)));
+        if (!other || nameOfKey(other.key) !== key) throw new NotFoundException({ error: 'not_found' });
+        // A name that both have, or that somebody else holds, does not say which one was meant.
+        if (key === nameOfKey(stays.key) || !holds(other.key)) {
+          await tx.insert(deviceNames).values({ orgId, deviceId: stays.id, key: aside(key, input.other.id), name: input.other.name, same: false, by: session.email }).onConflictDoNothing();
+          await audit(tx, { orgId, actor: session.email, action: 'inventory.device.told_apart', target: stays.id, detail: { registered: true }, requestId });
+          return { changed: 0, undo: requestId, devices: [] };
+        }
+      }
       const [held] = await tx.select().from(deviceNames).where(and(eq(deviceNames.orgId, orgId), eq(deviceNames.deviceId, stays.id), eq(deviceNames.key, key)));
       const moved = await this.answer(tx, session, stays, [{ name: held?.name ?? input.other.name, same: input.same }]);
       await audit(tx, { orgId, actor: session.email, action: input.same ? 'inventory.device.joined' : 'inventory.device.told_apart', target: stays.id, detail: { registered: false, moved }, requestId });
@@ -141,10 +153,15 @@ export class DuplicatesController extends RegisterWriter {
     await tx.update(deviceEvents).set(mine).where(and(eq(deviceEvents.orgId, orgId), eq(deviceEvents.deviceId, goes.id)));
     const names = await tx.select().from(deviceNames).where(and(eq(deviceNames.orgId, orgId), eq(deviceNames.deviceId, goes.id)));
     await tx.delete(devices).where(and(live(orgId), eq(devices.id, goes.id)));
+    // One name for both is no other name, and one that somebody else holds is not its own.
+    const another = holds(goes.key) && goes.key !== nameOfKey(stays.key);
+    if (!another) await moveNotes(tx, orgId, goes.key, stays.key, stays.name);
     // What only one of the two said is another device is not said of both; the names it had stay its own.
-    const moved = await this.answer(tx, session, stays, [...names.filter((row) => row.same), { name: goes.name, same: true }].map(({ name }) => ({ name, same: true })));
+    const moved = await this.answer(tx, session, stays, [...names.filter((row) => row.same), ...(another ? [{ name: goes.name }] : [])].map(({ name }) => ({ name, same: true })));
     await tx.insert(deviceEvents).values({ ...mine, actor: email, action: 'joined', changes: changesOf(inputOf(goes), next), requestId });
     await audit(tx, { orgId, actor: email, action: 'inventory.device.joined', target: stays.id, detail: { registered: true, gone: goes.id, moved }, requestId });
-    return this.save(tx, session, [{ row: stays, next, called: { from: null, to: goes.name } }, ...others], undefined, requestId);
+    const done = await this.save(tx, session, [{ row: stays, next, ...(another ? { called: { from: null, to: goes.name } } : {}) }, ...others], undefined, requestId);
+    await this.settle(tx, orgId, [nameOfKey(stays.key)]);
+    return done;
   }
 }

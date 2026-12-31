@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { Preflight } from '../exception-policy.js';
 import type { NotesAnswer } from '../model.js';
 import { monthReader } from '../report-name.js';
-import { monthName, Problem, when } from './common.js';
+import { monthName, Problem, useOrigin, when } from './common.js';
 import { useAskReport, useRuns } from './reports.js';
 import { type SourceState, stateOf, useScanner, useSources } from './sources.js';
 
@@ -13,6 +13,7 @@ import { type SourceState, stateOf, useScanner, useSources } from './sources.js'
 export function Steps({ permissions, onNote }: { permissions: string[]; onNote: (assetKey: string) => void }) {
   const { t, i18n } = useTranslation();
   const canReport = permissions.includes('inventory.vulns.read');
+  const { alone } = useOrigin();
   const sources = useSources();
   const scan = useScanner();
   const notes = useQuery({ queryKey: ['inventory', 'notes'], queryFn: () => api<NotesAnswer>('GET', '/api/inventory/notes') });
@@ -22,9 +23,10 @@ export function Steps({ permissions, onNote }: { permissions: string[]; onNote: 
   if (!sources.data || !scan.data || !notes.data || (canReport && (!runs.data || !rules.data))) return <Problem error={sources.error ?? scan.error ?? notes.error ?? runs.error ?? rules.error} />;
 
   const { scanner, month, zone } = scan.data;
-  const states = [...sources.data.map(stateOf), ...(scanner ? [scanner.state] : [])];
+  // The list is kept here: nobody waits for Location Logic any more.
+  const states = [...sources.data.filter((entry) => !(alone && entry.source === 'locationLogic')).map(stateOf), ...(scanner ? [scanner.state] : [])];
   const count = (state: SourceState) => states.filter((entry) => entry === state).length;
-  const loaded = sources.data.some((entry) => entry.current);
+  const loaded = alone || sources.data.some((entry) => entry.current);
   const newest = sources.data.map((entry) => entry.current?.at).filter((value): value is string => Boolean(value)).sort().at(-1) ?? null;
   const fresh = states.every((entry) => entry === 'ok');
   const facts = [t('inventory.verdict.upToDate', { ok: count('ok'), total: states.length })];

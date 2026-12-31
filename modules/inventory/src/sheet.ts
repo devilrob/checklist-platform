@@ -1,4 +1,6 @@
 import { addressesIn, COLUMNS, isPersonal, LISTS, mergeValues, personOf, personText, unwritten, wrongValues } from './known.js';
+import { numberOf } from './duplicates.js';
+import { nameOfKey } from './names.js';
 import { normalizeName } from './normalize.js';
 import { type Alike, type Answers, CATEGORIES, changesOf, type DeviceInput, deviceSchema, type Kept, linkSchema, type Person } from './register.js';
 import { isTime, NO_TARGETS, type Targets, targetOf } from './recovery.js';
@@ -91,7 +93,7 @@ export function exportRow(device: Kept, template: string, person: Person | null,
   return columns.map((column) => (column in cells ? say(column, cells[column as 'template'], language, states) : ''));
 }
 
-export type Wrong = 'missing' | 'unknown' | 'invalid' | 'future' | 'taken' | 'repeated' | 'ambiguous';
+export type Wrong = 'missing' | 'unknown' | 'invalid' | 'future' | 'taken' | 'trash' | 'repeated' | 'ambiguous';
 export interface Problem { column: string; wrong: Wrong }
 export interface Judged extends SheetRow {
   name: string;
@@ -100,19 +102,26 @@ export interface Judged extends SheetRow {
   problems: Problem[];
   /** The columns an update would change. */
   changes: string[];
+  /** The registered device it is of. */
+  device?: string;
   /** The name was made from the kind and the Tag Ref, because it had none or shared it with others. */
   proposed?: true;
   /** The ones it may be, under another name. */
   alike?: Alike[];
 }
+export interface Found { id: string; kept: Kept }
 export interface Known {
   templates: (Definition & { id: string; archived: boolean })[];
-  /** By `normalizeName`. */
-  devices: Map<string, { id: string; kept: Kept }>;
+  /** By key: of several with one name, only one has it whole. */
+  devices: Map<string, Found>;
+  /** The device each Tag Ref is of; the ones of the trash apart. */
   tags: Map<string, string>;
+  thrown?: ReadonlySet<string>;
   /** The other names of the ones registered, and the one each is registered with. */
   names?: ReadonlyMap<string, string>;
   alike?: (one: { key: string; serials: string[]; tags: string[] }) => Alike[];
+  /** `byName` of the devices, worked out once for all the rows. */
+  groups?: Map<string, Found[]>;
   people: Person[];
   own: FieldInputs;
   states?: States;
@@ -122,6 +131,22 @@ export interface Known {
   today: string;
 }
 export interface Ready { input: DeviceInput & { answers?: Answers }; disposalLink?: string }
+
+/** The device that a row is of. With several of one name, or one that nobody uses, its numbers say which; when they say that it is none, it is a new one. */
+export function deviceOf({ cells }: Pick<SheetRow, 'cells'>, { devices, states = new States() }: Pick<Known, 'devices' | 'states'>, groups = byName(devices)): Found | undefined {
+  const all = groups.get(normalizeName(cells.name)) ?? [];
+  const said = { serial: numberOf(cells.serial ?? ''), tag: (cells.tag ?? '').toLowerCase() };
+  const same = all.find(({ kept }) => (said.tag && kept.tag.toLowerCase() === said.tag) || (said.serial && numberOf(kept.serial) === said.serial));
+  if (same) return same;
+  const first = devices.get(normalizeName(cells.name)) ?? all[0];
+  const another = first && states.frees(first.kept.state) && said.serial && numberOf(first.kept.serial);
+  return another ? undefined : first;
+}
+export function byName(devices: Known['devices']): Map<string, Found[]> {
+  const groups = new Map<string, Found[]>();
+  for (const [key, device] of devices) groups.set(nameOfKey(key), [...(groups.get(nameOfKey(key)) ?? []), device]);
+  return groups;
+}
 
 /** What one row says of a device, and what is wrong with it. An empty cell says nothing: it never erases what there was. */
 export function judgeRow(row: SheetRow, known: Known): { judged: Judged; ready: Ready | null; id: string | null } {
@@ -134,7 +159,7 @@ export function judgeRow(row: SheetRow, known: Known): { judged: Judged; ready: 
   // Under another of its names it is already here, and what the row says of it is not what stays.
   const called = known.devices.get(known.names?.get(key) ?? '');
   if (called) return { judged: { ...row, name, action: 'same', problems: [], changes: [] }, ready: null, id: called.id };
-  const found = key ? known.devices.get(key) : undefined;
+  const found = key ? deviceOf(row, known, known.groups) : undefined;
   const before = found?.kept ?? null;
   if (!key) wrong('name', 'missing');
 
@@ -156,7 +181,8 @@ export function judgeRow(row: SheetRow, known: Known): { judged: Judged; ready: 
   if (!place) wrong('place', 'missing');
   const tag = text('tag');
   const holder = tag ? known.tags.get(tag.toLowerCase()) : undefined;
-  if (holder && holder !== key) wrong('tag', 'taken');
+  if (holder && holder !== found?.id) wrong('tag', 'taken');
+  else if (tag && known.thrown?.has(tag.toLowerCase())) wrong('tag', 'trash');
   const whole = (column: 'warranty' | 'notice', old: number | null | undefined) => {
     if (!cells[column]) return old ?? null;
     if (!/^\d{1,3}$/.test(cells[column])) wrong(column, 'invalid');
@@ -226,7 +252,7 @@ export function judgeRow(row: SheetRow, known: Known): { judged: Judged; ready: 
   }
 
   const alike = found || !key ? [] : known.alike?.({ key, serials: [cells.serial ?? ''], tags: [cells.tag ?? ''] }) ?? [];
-  const judged: Judged = { ...row, name, action: 'fix', problems, changes: [], ...(alike.length ? { alike } : {}) };
+  const judged: Judged = { ...row, name, ...(found ? { device: found.id } : {}), action: 'fix', problems, changes: [], ...(alike.length ? { alike } : {}) };
   if (problems.length || !parsed.success) return { judged, ready: null, id: found?.id ?? null };
   const ready: Ready = { input: { ...parsed.data, ...(row.answers ? { answers: row.answers } : {}) }, ...(disposing ? { disposalLink: link } : {}) };
   if (!before) return { judged: { ...judged, action: 'create' }, ready, id: null };
@@ -235,12 +261,13 @@ export function judgeRow(row: SheetRow, known: Known): { judged: Judged; ready: 
 }
 
 /** The lines whose name or Tag Ref another line of the same list also has. */
-export function repeated(rows: SheetRow[]): Map<number, 'name' | 'tag'> {
+export function repeated(rows: (SheetRow & { device?: string })[]): Map<number, 'name' | 'tag'> {
   const wrong = new Map<number, 'name' | 'tag'>();
   for (const column of ['tag', 'name'] as const) {
     const lines = new Map<string, number[]>();
-    for (const { line, cells } of rows) {
-      const value = column === 'name' ? normalizeName(cells.name) : (cells.tag ?? '').toLowerCase();
+    for (const { line, cells, device } of rows) {
+      // Two devices of the register may have one name; a row of one that is not in it says only its name.
+      const value = column === 'name' ? device ?? normalizeName(cells.name) : (cells.tag ?? '').toLowerCase();
       if (value) lines.set(value, [...(lines.get(value) ?? []), line]);
     }
     for (const same of lines.values()) if (same.length > 1) for (const line of same) wrong.set(line, column);
@@ -249,14 +276,15 @@ export function repeated(rows: SheetRow[]): Map<number, 'name' | 'tag'> {
 }
 
 /** Many assets share a name, or have none, where the name was not what told them apart. Here it is: one is made from the kind and the Tag Ref, for a person to accept. */
-export function proposeNames(rows: SheetRow[]): { rows: SheetRow[]; proposed: Set<number> } {
+export function proposeNames(rows: SheetRow[], known?: Pick<Known, 'devices' | 'states'>): { rows: SheetRow[]; proposed: Set<number> } {
   const shared = new Set([...repeated(rows.map(({ line, cells }) => ({ line, cells: { ...cells, tag: '' } })))].map(([line]) => line));
   const proposed = new Set<number>();
+  const groups = known && byName(known.devices);
   return {
     proposed,
     rows: rows.map((row) => {
       const { name, tag, template } = row.cells;
-      if ((name && !shared.has(row.line)) || !tag) return row;
+      if ((name && !shared.has(row.line)) || !tag || (name && known && deviceOf(row, known, groups))) return row;
       proposed.add(row.line);
       return { ...row, cells: { ...row.cells, name: `${(template ?? name ?? '').trim()} ${tag}`.trim() } };
     }),

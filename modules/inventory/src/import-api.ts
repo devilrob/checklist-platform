@@ -9,12 +9,13 @@ import { askTechnical } from './ask-technical.js';
 import { filterSchema } from './device-list.js';
 import { exportSheet, exampleSheet, toCsv } from './device-sheets.js';
 import { manifest } from './manifest.js';
+import { nameOfKey } from './names.js';
 import { normalizeName } from './normalize.js';
 import { answersSchema } from './register.js';
 import { MAX_FILE_BYTES, readTable, Refused } from './readers.js';
 import { type Eyes, inputOf, orTaken, RegisterWriter, type Saving, type Tx } from './register-writer.js';
 import { devices, listValues, live, templates } from './schema.js';
-import { columnsFor, exportRow, headingOf, type Imported, type Judged, judgeRow, type Known, MAX_ROWS_AT_ONCE, MAX_SHEET_ROWS, personalColumns, type Preview, proposeNames, readHead, repeated, rowsFrom, type SheetRow, withoutFalseTag } from './sheet.js';
+import { byName, columnsFor, exportRow, headingOf, type Imported, type Judged, judgeRow, type Known, MAX_ROWS_AT_ONCE, MAX_SHEET_ROWS, personalColumns, type Preview, proposeNames, readHead, repeated, rowsFrom, type SheetRow, withoutFalseTag } from './sheet.js';
 import { readAssets } from './sync.js';
 import { otherNames, readTargets, zoneOf } from './store.js';
 import { definitionOf } from './templates-api.js';
@@ -112,9 +113,9 @@ export class ImportController extends RegisterWriter {
     // Personal data that whoever brings the sheet may not see is not written either.
     const personal = new Set(eyes.sees ? [] : personalColumns(eyes.own));
     for (const [heading, column] of columns) if (personal.has(column)) { columns.delete(heading); ignored.push(heading); }
-    const { rows, proposed } = proposeNames(rowsFrom(table, columns).map(withoutFalseTag));
-    if (!rows.length) throw new BadRequestException({ error: 'no_devices' });
     const known = { ...await this.whatIsKnown(this.db, session, eyes), alike: (await this.everyone(this.db, session.orgId)).alike };
+    const { rows, proposed } = proposeNames(rowsFrom(table, columns).map(withoutFalseTag), known);
+    if (!rows.length) throw new BadRequestException({ error: 'no_devices' });
     return { ignored, rows: rows.map((row) => ({ ...judgeRow(row, known).judged, ...(proposed.has(row.line) ? { proposed: true as const } : {}) })) };
   }
 
@@ -137,7 +138,7 @@ export class ImportController extends RegisterWriter {
       const eyes = await this.eyes(tx, session);
       const known = await this.whatIsKnown(tx, session, eyes);
       const judged = input.rows.map((row) => judgeRow(row, known));
-      const twice = repeated(input.rows);
+      const twice = repeated(judged.map(({ judged: row }) => row));
       const wrong = judged.filter(({ judged: row }) => row.action === 'fix' || twice.has(row.line)).map(({ judged: row }) => row.name || String(row.line));
       if (wrong.length) throw new BadRequestException({ error: 'import_rows_wrong', devices: wrong.slice(0, 20) });
       const fresh = judged.filter(({ judged: row }) => row.action === 'create').map(({ ready }) => ({ ...ready!.input, disposalLink: ready!.disposalLink }));
@@ -150,14 +151,15 @@ export class ImportController extends RegisterWriter {
         const list: Saving[] = [];
         const joined = new Set<string>();
         // Someone may have saved one of them since it was read: what the sheet does not say is taken from the device as it is now.
-        const now = { ...known, devices: new Map([...known.devices, ...[...rows.values()].map((row) => [row.key, { id: row.id, kept: inputOf(row) }] as const)]) };
+        const now: Known = { ...known, devices: new Map([...known.devices, ...[...rows.values()].map((row) => [row.key, { id: row.id, kept: inputOf(row) }] as const)]) };
+        now.groups = byName(now.devices);
         for (const { judged: { line, cells, answers }, id } of changing) {
           const row = rows.get(id!);
           const again = judgeRow({ line, cells }, now);
           if (!row || again.id !== id || !again.ready) throw new ConflictException({ error: 'changed_since' });
           const { ready } = again;
           const other = named({ line, cells, answers });
-          if (other && normalizeName(other) !== row.key) {
+          if (other && normalizeName(other) !== nameOfKey(row.key)) {
             await this.answer(tx, session, row, answers!);
             joined.add(row.id);
           }
@@ -179,11 +181,13 @@ export class ImportController extends RegisterWriter {
   }
 
   private async whatIsKnown(db: Pick<Tx, 'select'>, { orgId }: CurrentSession, eyes: Eyes): Promise<Known> {
-    const [kinds, rows, targets, zone, names] = await Promise.all([db.select().from(templates).where(eq(templates.orgId, orgId)), db.select().from(devices).where(live(orgId)), readTargets(db, orgId), zoneOf(db, orgId), otherNames(db, orgId)]);
+    const [kinds, every, targets, zone, names] = await Promise.all([db.select().from(templates).where(eq(templates.orgId, orgId)), db.select().from(devices).where(eq(devices.orgId, orgId)), readTargets(db, orgId), zoneOf(db, orgId), otherNames(db, orgId)]);
+    const rows = every.filter((row) => !row.deletedAt);
+    const byKey = new Map(rows.map((row) => [row.key, { id: row.id, kept: inputOf(row) }]));
     return {
       templates: kinds.map((row) => ({ ...definitionOf(row), id: row.id, archived: row.archived })),
-      names, devices: new Map(rows.map((row) => [row.key, { id: row.id, kept: inputOf(row) }])),
-      tags: new Map(rows.filter((row) => row.tag).map((row) => [row.tag.toLowerCase(), normalizeName(row.name)])),
+      names, devices: byKey, groups: byName(byKey),
+      tags: new Map(rows.filter((row) => row.tag).map((row) => [row.tag.toLowerCase(), row.id])), thrown: new Set(every.filter((row) => row.deletedAt && row.tag).map((row) => row.tag.toLowerCase())),
       people: [...eyes.people.values()], own: eyes.own, states: eyes.states, targets, ...(eyes.sees ? {} : { blind: true as const }), today: todayIn(zone),
     };
   }

@@ -46,7 +46,8 @@ export function DeviceForm({ answer, detail, sees, onBack }: { answer: Templates
   const queries = useQueryClient();
   const { own, label, day } = useData(answer);
   const lists = useLists();
-  const { rules, options: stateOptions } = useStates();
+  const { rules, options: stateOptions, word: stateWord } = useStates();
+  const free = useMutation({ mutationFn: ({ id, version }: { id: string; version: number }) => api('POST', '/api/inventory/devices/trash/tag', { id, version }), onSettled: () => queries.invalidateQueries({ queryKey: ['inventory'] }) });
   const usable = answer.templates.filter((template) => !template.archived || template.id === detail?.device.template);
   const rank = (template: TemplateView) => { const at = USUAL.indexOf(template.name); return at < 0 ? USUAL.length : at; };
   const [ordered] = useState(() => [...usable].sort((a, b) => b.inUse - a.inUse || rank(a) - rank(b) || a.name.localeCompare(b.name)).map((template) => template.id));
@@ -92,6 +93,8 @@ export function DeviceForm({ answer, detail, sees, onBack }: { answer: Templates
   const onPaste = (event: ClipboardEvent) => { const text = event.clipboardData.getData('text'); if (/[\r\n\t]/.test(text.trim())) { event.preventDefault(); addNames(`${typed} ${text}`.trimStart()); } };
 
   /** The ones it may be that nobody has answered about. */
+  /** In service with the name of one that is in service. One that nobody uses may share it. */
+  const taken = (at: number): string => (rules.frees(valueOf(at, 'state')) ? '' : seen(lines[at]!.name)?.taken ?? '');
   const unanswered = (line: Line): Alike[] => (detail ? [] : seen(line.name)?.alike ?? []).filter((other) => !line.answers?.some((entry) => entry.name === other.name));
   const settle = (at: number, name: string, same: boolean) => { save.reset(); setLines((list) => list.map((line, index) => (index === at ? { ...line, answers: [...(line.answers ?? []), { name, same }] } : line))); };
   /** What is known of it that nobody has written and no system will fill in. */
@@ -112,9 +115,10 @@ export function DeviceForm({ answer, detail, sees, onBack }: { answer: Templates
   const lack = ((): string => {
     if (!lines.length) return t(`${K}.lack.names`);
     // First which device each one is: there is no use in filling in one that is already here.
-    for (const line of lines) {
-      if (seen(line.name)?.taken) return t(`${K}.lack.taken`, { name: line.name });
+    for (const [at, line] of lines.entries()) {
+      if (taken(at)) return t(`${K}.lack.taken`, { name: line.name });
       if (unanswered(line).length) return t(`${K}.twice.lack`, { name: line.name });
+      if (seen(line.name)?.tagOf) return t(`${K}.lack.tagInTrash`, { name: line.name });
     }
     // What the template requires is the one rule; what only a standard asks for shows later among what the device needs.
     const always = (field: string) => field === 'place' || field === 'category' || (field !== 'person' && !isTime(field) && template?.fields.some((entry) => entry.field === field && entry.required));
@@ -227,7 +231,8 @@ export function DeviceForm({ answer, detail, sees, onBack }: { answer: Templates
           const rest = each.filter((field) => !front.includes(field) && field !== 'notice' && !isTime(field));
           const depends = template?.tools.includes('depends') && (critical || Boolean(line.depends));
           const missing = seen(line.name)?.missing ?? [];
-          const about = seen(line.name)?.taken ? undefined : seen(line.name);
+          const about = taken(at) ? undefined : seen(line.name);
+          const { namesake, tagOf } = seen(line.name) ?? {};
           const fields = about ? missingOf(at, about.says) : [];
           const theirs = about?.says.serial ?? '';
           const differs = numberOf(theirs) !== '' && numberOf(line.hand.serial ?? '') !== '' && numberOf(theirs) !== numberOf(line.hand.serial ?? '');
@@ -255,11 +260,18 @@ export function DeviceForm({ answer, detail, sees, onBack }: { answer: Templates
                       <h3 className="font-semibold break-words">{line.name}</h3>
                       {!!about?.sources.length && <p className="text-sm">{t(`${K}.twice.knownBy`, { systems: about.sources.map((source) => t(`inventory.sources.${source}`)).join(', ') })}</p>}
                       {seen(line.name) && !!template?.systems.length && <p className="text-sm opacity-80">{!seen(line.name)!.sources.length ? t(`${K}.notSeen`) : missing.length ? t(`${K}.missing`, { systems: missing.map((column) => t(`inventory.columns.${column}`)).join(', ') }) : t(`${K}.allSeen`)}</p>}
-                      {seen(line.name)?.taken && <p role="alert" className="text-sm text-red-800 dark:text-red-200">{t(`${K}.taken`)} {seen(line.name)!.taken.toLowerCase() !== line.name.toLowerCase() && seen(line.name)!.taken}</p>}
+                      {taken(at) && <p role="alert" className="text-sm text-red-800 dark:text-red-200">{t(`${K}.taken`)} {taken(at).toLowerCase() !== line.name.toLowerCase() && taken(at)}</p>}
                     </div>
                     <button type="button" aria-label={t(`${K}.takeOut`, { name: line.name })} onClick={() => drop(at)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md hover:bg-slate-100 dark:hover:bg-slate-800"><Icon name="cross" /></button>
                   </div>
                 )}
+              {namesake && <Notice tone="info">{t(`${K}.namesake`, { name: line.name, state: stateWord(namesake.state) })} <button type="button" className="underline" onClick={() => onBack(namesake.id)}>{t('inventory.openHere')}</button></Notice>}
+              {tagOf && (
+                <Notice tone="error">
+                  <p>{t(`${K}.tagOf`, { tag: line.hand.tag, name: tagOf.name })}</p>
+                  <Button variant="secondary" className="mt-2" busy={free.isPending} onClick={() => free.mutate(tagOf)}>{t(`${K}.tagHere`)}</Button>
+                </Notice>
+              )}
               {fields.length > 0 && <Button variant="secondary" onClick={() => take(at, about!.says)}>{t(`${K}.twice.take`, { fields: fields.map(label).join(', ') })}</Button>}
               {differs && <Notice tone="info">{t(`${K}.twice.serialDiffers`, { name: line.name, serial: theirs })}</Notice>}
               {unanswered(line).map((other) => (
@@ -296,7 +308,7 @@ export function DeviceForm({ answer, detail, sees, onBack }: { answer: Templates
           </Card>
         )}
       </Split></fieldset>
-      <Refused error={save.error ?? look.error} />
+      <Refused error={save.error ?? look.error ?? free.error} />
       <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <Button busy={busy} disabled={lack !== '' || looking || (detail !== null && !touched)} onClick={() => save.mutate()}>{detail ? t('inventory.save') : t(`${K}.addCount`, { count: lines.length })}</Button>
         {lack && lines.length > 0 && <p className="text-sm">{lack}</p>}

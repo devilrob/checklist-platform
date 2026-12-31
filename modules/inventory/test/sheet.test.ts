@@ -18,7 +18,7 @@ const kept: Kept = {
   name: 'PC-1', template: LAPTOP, tag: 'TR-001', serial: '=1+1', maker: 'Maker', model: 'M1', state: 'spare', place: 'Office 1', owner: '-Area', category: '2', boughtOn: '2025-01-31', warrantyYears: 3, noticeDays: 60, ips: ['192.0.2.1', '192.0.2.2'], note: 'One\nTwo, "three"',
   person: null, partOf: null, dependsOn: null, values: { use: '@home', form: 'tower', cost: '-12,50', lamp: 'LED' },
 };
-const known = (more: Partial<Known> = {}): Known => ({ templates: [template], devices: new Map([['PC-1', { id: 'id-1', kept }]]), tags: new Map([['tr-001', 'PC-1']]), people: [ana], own, today: '2026-12-29', ...more });
+const known = (more: Partial<Known> = {}): Known => ({ templates: [template], devices: new Map([['PC-1', { id: 'id-1', kept }]]), tags: new Map([['tr-001', 'id-1']]), people: [ana], own, today: '2026-12-29', ...more });
 const judge = (cells: Record<string, string>, more: Partial<Known> = {}) => judgeRow({ line: 2, cells }, known(more)).judged;
 const fresh = { name: 'PC-9', template: 'laptop', place: 'Office 1', category: '2' };
 
@@ -31,7 +31,7 @@ describe('a sheet that was exported', () => {
     const table = await readTable(format === 'csv' ? toCsv(heads, lines) : await exportSheet(heads, lines), `devices.${format}`);
     const { columns: found, ignored } = readHead(Object.keys(table[0]!), own);
     expect(ignored).toEqual([]);
-    const all = known({ devices: new Map([['PC-1', { id: 'id-1', kept }], ['PC-2', { id: 'id-2', kept: { ...person, name: 'PC-2', tag: '0002' } }]]), tags: new Map([['tr-001', 'PC-1'], ['0002', 'PC-2']]) });
+    const all = known({ devices: new Map([['PC-1', { id: 'id-1', kept }], ['PC-2', { id: 'id-2', kept: { ...person, name: 'PC-2', tag: '0002' } }]]), tags: new Map([['tr-001', 'id-1'], ['0002', 'id-2']]) });
     expect(rowsFrom(table, found).map((row) => judgeRow(row, all).judged).map(({ name, action, problems, changes }) => ({ name, action, problems, changes }))).toEqual(['PC-1', 'PC-2'].map((name) => ({ name, action: 'same', problems: [], changes: [] })));
   });
 
@@ -51,6 +51,26 @@ describe('what a row would do', () => {
     expect([...judged.changes].sort()).toEqual(['place', 'use']);
     expect(id).toBe('id-1');
     expect(ready!.input).toMatchObject({ tag: 'TR-001', serial: '=1+1', place: 'Office 2', values: { use: 'Store' } });
+  });
+
+  it('is of the device that its numbers say, when several have one name', () => {
+    const stored = { ...kept, tag: 'TR-001', serial: 'SN-OLD-1' };
+    const working = { ...kept, tag: 'TR-002', serial: 'SN-NEW-1', state: 'active' as const };
+    const two = { devices: new Map([['PC-1 id-1', { id: 'id-1', kept: stored }], ['PC-1', { id: 'id-2', kept: working }]]), tags: new Map([['tr-001', 'id-1'], ['tr-002', 'id-2']]) };
+    const of = (cells: Record<string, string>, more: Partial<Known> = two) => judge({ name: 'PC-1', place: 'Office 1', template: 'laptop', category: '2', ...cells }, more);
+    expect(of({}).device).toBe('id-2');
+    expect(of({ tag: 'TR-001' })).toMatchObject({ device: 'id-1', action: 'same' });
+    expect(of({ serial: 'sn old 1' }).device).toBe('id-1');
+    // One that nobody uses lends its name to a machine with another serial number; one in service does not.
+    const only = (one: Kept) => ({ devices: new Map([['PC-1', { id: 'id-1', kept: one }]]), tags: new Map([['tr-001', 'id-1']]) });
+    expect(of({ serial: 'SN-NEW-2', state: 'active' }, only(stored))).toMatchObject({ action: 'create' });
+    expect(of({ serial: 'SN-NEW-2' }, only(working)).device).toBe('id-1');
+    // Each row is of another device, so the name is not written twice.
+    expect(repeated([of({ tag: 'TR-001' }), { ...of({ tag: 'TR-002' }), line: 3 }]).size).toBe(0);
+  });
+
+  it('does not take the Tag Ref of one in the trash', () => {
+    expect(judge({ ...fresh, tag: 'TR-9' }, { thrown: new Set(['tr-9']) }).problems).toContainEqual({ column: 'tag', wrong: 'trash' });
   });
 
   it('does not take another case of the same word as a change', () => {
@@ -182,7 +202,7 @@ it('splits the rows in requests the server takes', () => {
 });
 
 describe('the list', () => {
-  const facts = (more: Partial<Facts> = {}, device: Partial<Kept> = {}): Facts => ({ device: { ...kept, state: 'active', ...device }, cells: { name: 'PC-1', person: 'Ana Lopez <ana@example.com>', ip: '192.0.2.1, 192.0.2.2' }, given: { serial: { value: 'SN-9', system: 'intune' } }, warranty: 'ok', missing: [], lacking: [], out: false, recovery: quiet, ...more });
+  const facts = (more: Partial<Facts> = {}, device: Partial<Kept> = {}): Facts => ({ device: { ...kept, state: 'active', ...device }, cells: { name: 'PC-1', person: 'Ana Lopez <ana@example.com>', ip: '192.0.2.1, 192.0.2.2' }, given: { serial: { value: 'SN-9', system: 'intune' } }, warranty: 'ok', missing: [], lacking: [], out: false, stillIn: [], recovery: quiet, ...more });
   const shown = (value: Facts, filter: Record<string, string>) => passes(value, filterSchema.parse(filter), '2026-12-29');
 
   it('is searched by name, person and address, and filtered by what was chosen', () => {
@@ -206,6 +226,7 @@ describe('the list', () => {
       expect(needsSomething(facts({ ...more, out: true }))).toBe(false);
     }
     expect(needsSomething(facts({ warranty: 'over' }))).toBe(false);
+    expect(needsSomething(facts({ out: true, stillIn: ['intune'] }))).toBe(true);
     expect(needsSomething(facts({ recovery: { ...quiet, by: ['SRV-1'] } }))).toBe(true);
   });
 

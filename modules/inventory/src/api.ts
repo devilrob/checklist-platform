@@ -14,7 +14,7 @@ import { summarize, suggestSophos } from './consolidate.js';
 import { issuesOf } from './issues.js';
 import { manifest } from './manifest.js';
 import {
-  type Asset, type AssetPage, DEFAULT_SETTINGS, type ExpectedColumn, EXPECTED_COLUMNS, type Issue, type Kind, kindOf, KINDS, PAGE_SIZE, SETTINGS_KEY, type Settings, settingsSchema, SOURCES, type SnapshotInfo, type SourceKey,
+  type Asset, type AssetPage, DEFAULT_SETTINGS, type Gap, EXPECTED_COLUMNS, type Issue, type Kind, kindOf, KINDS, PAGE_SIZE, SETTINGS_KEY, type Settings, settingsSchema, SOURCES, type SnapshotInfo, type SourceKey,
   type SourceRecord, type ScannerAnswer, type SourceStatus, sourceParam,
 } from './model.js';
 import { MAX_FILE_BYTES, readTable, Refused } from './readers.js';
@@ -205,7 +205,7 @@ class InventoryController {
     return { ok: true };
   }
 
-  private async assets(session: CurrentSession): Promise<{ assets: Asset[]; empty: SourceKey[]; records: { source: SourceKey; records: SourceRecord[] }[] }> {
+  private async assets(session: CurrentSession): Promise<{ assets: Asset[]; alone: boolean; empty: SourceKey[]; records: { source: SourceKey; records: SourceRecord[] }[] }> {
     const loaded = await loadInventory(this.db, session.orgId);
     const { alone } = loaded;
     // Who has a registered device is for who may see people; what the systems say of the others answers as it always did.
@@ -214,22 +214,22 @@ class InventoryController {
     const assets = blind ? loaded.assets.map((asset) => (alone || asset.deviceId ? { ...asset, user: '' } : asset)) : loaded.assets;
     const records = hide ? loaded.records.map((entry) => ({ ...entry, records: entry.records.map((record) => ({ ...record, user: '' })) })) : loaded.records;
     const present = new Set(records.map((entry) => entry.source));
-    return { assets, empty: SOURCES.filter((source) => !present.has(source) && !(alone && source === 'locationLogic')), records };
+    return { assets, alone, empty: SOURCES.filter((source) => !present.has(source) && !(alone && source === 'locationLogic')), records };
   }
 
   /** The devices the screen's filters leave, all of them (not one page). */
   private async filtered(session: CurrentSession, q?: string, source?: string, missing?: string, issue?: string, kind?: string) {
-    const { assets, empty } = await this.assets(session);
+    const { assets, empty, alone } = await this.assets(session);
     const needle = one(q).toLowerCase();
     const others = assets.filter((asset) => {
       if (needle && ![asset.name, asset.ip, asset.os, asset.user, asset.serial, asset.model].some((value) => value.toLowerCase().includes(needle))) return false;
-      if (source && !asset.presence[source as SourceKey]) return false;
-      if (missing && !asset.missing.includes(missing as ExpectedColumn)) return false;
+      if (source && !(source === 'register' ? asset.deviceId : asset.presence[source as SourceKey])) return false;
+      if (missing && !asset.missing.includes(missing as Gap)) return false;
       if (issue && !(issue === 'any' ? issuesOf(asset).length > 0 : issuesOf(asset).includes(issue as Issue))) return false;
       return true;
     });
     const byKind = Object.fromEntries(KINDS.map((name) => [name, others.filter((asset) => kindOf(asset) === name).length])) as Record<Kind, number>;
-    return { assets, empty, byKind, list: kind ? others.filter((asset) => kindOf(asset) === kind) : others };
+    return { assets, empty, alone, byKind, list: kind ? others.filter((asset) => kindOf(asset) === kind) : others };
   }
 
   /** Reading never reaches a provider and never writes: it only joins what was uploaded. */
@@ -238,10 +238,10 @@ class InventoryController {
   async list(
     @Session() session: CurrentSession,
     @Query('q') q?: string, @Query('source') source?: string, @Query('missing') missing?: string, @Query('issue') issue?: string, @Query('kind') kind?: string, @Query('page') pageText?: string,
-  ): Promise<AssetPage & { empty: SourceKey[] }> {
-    const { assets, empty, byKind, list } = await this.filtered(session, q, source, missing, issue, kind);
+  ): Promise<AssetPage> {
+    const { assets, empty, alone, byKind, list } = await this.filtered(session, q, source, missing, issue, kind);
     const page = Math.max(1, Math.floor(Number(pageText)) || 1);
-    return { items: suggestSophos(assets, list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)), total: list.length, page, pageSize: PAGE_SIZE, summary: summarize(assets), byKind, empty };
+    return { items: suggestSophos(assets, list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)), total: list.length, page, pageSize: PAGE_SIZE, summary: summarize(assets), byKind, empty, alone };
   }
 
   /** The same filters as the screen, as a CSV. Text that could run as a formula is made plain text. */
@@ -251,10 +251,10 @@ class InventoryController {
     @Session() session: CurrentSession, @RequestId() requestId: string, @Res() reply: { header(name: string, value: string): typeof reply; send(body: string): void },
     @Query('q') q?: string, @Query('source') source?: string, @Query('missing') missing?: string, @Query('issue') issue?: string, @Query('kind') kind?: string,
   ) {
-    const { list } = await this.filtered(session, q, source, missing, issue, kind);
+    const { list, alone } = await this.filtered(session, q, source, missing, issue, kind);
     const quote = (value: unknown) => `"${String(safe(value as string)).replaceAll('"', '""')}"`;
     const head = ['Name', 'Address', 'Operating system', 'Kind', 'Person', 'Model', 'Serial', 'Known by', 'Missing'];
-    const lines = list.map((asset) => [asset.name, asset.ip, asset.os, asset.matrixKey, asset.user, asset.model, asset.serial, Object.keys(asset.presence).join(' '), asset.missing.join(' ')].map(quote).join(','));
+    const lines = list.map((asset) => [asset.name, asset.ip, asset.os, asset.matrixKey, asset.user, asset.model, asset.serial, [...(alone && asset.deviceId ? ['register'] : []), ...Object.keys(asset.presence)].join(' '), asset.missing.join(' ')].map(quote).join(','));
     await audit(this.db, { orgId: session.orgId, actor: session.email, action: 'inventory.export.csv', detail: { devices: list.length }, requestId });
     reply
       .header('content-type', 'text/csv; charset=utf-8')
@@ -266,10 +266,10 @@ class InventoryController {
   @Get('assets/:key')
   @Permission('inventory.read')
   async detail(@Param('key') key: string, @Session() session: CurrentSession) {
-    const { assets, records } = await this.assets(session);
+    const { assets, records, alone } = await this.assets(session);
     const asset = assets.find((entry) => entry.key === key);
     if (!asset) throw notFound();
-    return { asset: suggestSophos(assets, [asset])[0]!, issues: issuesOf(asset), trace: traceOf(asset), records: records.flatMap(({ source, records: list }) => { const record = list.find((entry) => entry.name === key); return record ? [{ source, record }] : []; }) };
+    return { asset: suggestSophos(assets, [asset])[0]!, issues: issuesOf(asset), trace: traceOf(asset, alone), records: records.flatMap(({ source, records: list }) => { const record = list.find((entry) => entry.name === key); return record ? [{ source, record }] : []; }) };
   }
 
   @Get('settings')

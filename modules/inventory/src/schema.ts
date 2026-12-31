@@ -256,7 +256,7 @@ export const listValues = pgTable('inventory_values', {
 export const devices = pgTable('inventory_devices', {
   id: uuid('id').primaryKey().defaultRandom(),
   orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
-  /** The normalized name: what the systems, the findings and the notes know it by. */
+  /** The normalized name: what the systems, the findings and the notes know it by. Of several with one name, only one has it whole: `names.ts`. */
   key: text('key').notNull(),
   name: text('name').notNull(),
   templateId: uuid('template_id').notNull().references(() => templates.id),
@@ -286,14 +286,14 @@ export const devices = pgTable('inventory_devices', {
   createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
   updatedBy: text('updated_by').notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
-  /** In the trash since, by whom and why. It is in no list, and its name and Tag Ref are free. */
+  /** In the trash since, by whom and why. It is in no list and its name is free; its Tag Ref is still its own. */
   deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'date' }),
   deletedBy: text('deleted_by'),
   deletedNote: text('deleted_note'),
 }, (table) => [
   uniqueIndex('inventory_devices_key').on(table.orgId, table.key).where(sql`${table.deletedAt} is null`),
   index('inventory_devices_template').on(table.templateId),
-  uniqueIndex('inventory_devices_tag').on(table.orgId, sql`lower(${table.tag})`).where(sql`${table.tag} <> '' and ${table.deletedAt} is null`),
+  uniqueIndex('inventory_devices_tag').on(table.orgId, sql`lower(${table.tag})`).where(sql`${table.tag} <> ''`),
   check('inventory_devices_trash', sql`${table.deletedAt} is null or (coalesce(${table.deletedBy}, '') <> '' and coalesce(${table.deletedNote}, '') <> '')`),
 ]);
 
