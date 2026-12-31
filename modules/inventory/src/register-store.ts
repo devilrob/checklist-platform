@@ -17,7 +17,7 @@ const [HERE, LL] = [labelOf('register'), labelOf('locationLogic')];
 /**
  * A note belongs to a device and its set of gaps, and a registered device is never missing from Location Logic nor from here. So that a note
  * already written keeps answering, each one that names either among other gaps is copied to the set without it. One that
- * only the systems know is missing from here where it was missing from Location Logic. The note there was stays: going back to the systems finds
+ * only the systems know is missing from here now, and keeps its note too; but an exception approved for other gaps does not excuse this one. The note there was stays: going back to the systems finds
  * it as it was. `keys`: only of these devices, the ones just registered.
  */
 export async function carryNotes(tx: Tx, orgId: string, keys?: string[]): Promise<number> {
@@ -25,7 +25,7 @@ export async function carryNotes(tx: Tx, orgId: string, keys?: string[]): Promis
   const registered = new Set(keys ?? (await tx.select({ key: devices.key }).from(devices).where(live(orgId))).map((row) => row.key));
   const copies = rows.flatMap((row) => {
     const labels = row.problem.split(', ');
-    const rest = registered.has(row.assetKey) ? labels.filter((label) => label !== HERE && label !== LL) : labels.map((label) => (label === LL ? HERE : label));
+    const rest = registered.has(row.assetKey) ? labels.filter((label) => label !== HERE && label !== LL) : labels.includes(LL) || row.status !== 'Approved Exception' ? [...labels.filter((label) => label !== LL && label !== HERE), HERE].sort((a, b) => a.localeCompare(b)) : labels;
     return rest.length && rest.join() !== labels.join() ? [{ orgId, noteKey: noteKey(row.assetKey, rest), assetKey: row.assetKey, device: row.device, problem: rest.join(', '), status: row.status, note: row.note, updatedBy: row.updatedBy, updatedAt: row.updatedAt }] : [];
   });
   let carried = 0;

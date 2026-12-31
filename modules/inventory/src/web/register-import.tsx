@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { type Datum, type TemplatesAnswer } from '../templates.js';
 import { type ListName, LISTS, SHAPES } from '../known.js';
 import { acceptedWords, headingOf, type Imported, inRequests, type Judged, type Language, type Preview, repeated } from '../sheet.js';
-import { Check } from './common.js';
+import { Check, useOrigin } from './common.js';
 import { AlikeLine } from './duplicates.js';
 import { Refused, Suggest, type Undoable, Undo, useData, useLists, useStates } from './register-common.js';
 
@@ -38,6 +38,7 @@ export function RegisterImport({ answer, permissions, onBack }: { answer: Templa
   const language: Language = i18n.language.startsWith('es') ? 'es' : 'en';
   const queries = useQueryClient();
   const lists = useLists();
+  const { alone } = useOrigin();
   const { own } = useData(answer);
   const { rules } = useStates();
   const [rows, setRows] = useState<Judged[] | null>(null);
@@ -134,7 +135,7 @@ export function RegisterImport({ answer, permissions, onBack }: { answer: Templa
               <FileButton label={t(send.isPending ? `${K}.import.reading` : `${K}.import.choosing`)} aria-label={t(`${K}.import.choosing`)} accept=".xlsx,.csv" disabled={send.isPending || read.isPending} onFiles={([file]) => { if (file) send.mutate(file); }} />
             </div>
           </Card>
-          {permissions.includes('inventory.manage') && (
+          {permissions.includes('inventory.manage') && !alone && (
             <Card title={t('inventory.sources.locationLogic')}>
               <p className="text-sm">{t(`${K}.import.fromHelp`)}</p>
               <Button variant="secondary" busy={read.isPending} disabled={send.isPending} onClick={() => read.mutate()}>{t(`${K}.import.from`)}</Button>

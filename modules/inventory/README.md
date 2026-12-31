@@ -152,8 +152,9 @@ The setting `inventory.origin` (apart from `inventory.settings`, which an earlie
 With `systems`, the list joins what the systems and Location Logic know with what is registered here, each device once: a registered one answers to its
 template and is not asked to be in Location Logic, and one out of service is not listed. Asked for by the owner on 2026-12-30; before, what was registered
 did not count until the switch. With `register`, Location Logic is not read and
-this application is the inventory in its place (owner, 2026-12-31): one more system, that a device can be missing from. Whatever of Settings asked for Location
-Logic, in the matrix or among the notes, asks for being registered. The notes that named it are kept under the new gap.
+this application is the inventory in its place (owner, 2026-12-31): one more system, that any device can be missing from,
+whatever its kind. Location Logic is then on no screen: not among the sources, the connections, the matrix or the import. The note asked for when it lacked a device is
+asked for when it is not registered. The notes there were are kept under the new gap, but for exceptions approved for other gaps, which do not excuse this one.
 An administrator brings the devices, reviews them, and turns it on; turning it off goes back to today's list without losing what was
 registered. Nothing of Location Logic is removed until a later release, so an update can always be rolled back (AGENTS.md).
 

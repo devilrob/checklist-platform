@@ -20,4 +20,4 @@
   An older version installed over this one would show the deleted devices again, because it does not know the mark: going back is restoring the copy made before updating.
 - **The Tag Ref is unique, the trash included; the name is not** (owner, 2026-12-31). Several devices may have one name while only one is in service. `key` stays unique: the
   one in service has the name whole, and the others have it with their id after a space, which no system can write.
-- **With the register as the source, this application is one more system**, in the place of Location Logic: what the others know and is not registered here is a gap.
+- **With the register as the source, this application is one more system**, in the place of Location Logic: what the others know and is not registered here is a gap, whatever its kind. Location Logic is then on no screen but the choice of the source.

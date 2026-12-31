@@ -23,8 +23,7 @@ export function Steps({ permissions, onNote }: { permissions: string[]; onNote: 
   if (!sources.data || !scan.data || !notes.data || (canReport && (!runs.data || !rules.data))) return <Problem error={sources.error ?? scan.error ?? notes.error ?? runs.error ?? rules.error} />;
 
   const { scanner, month, zone } = scan.data;
-  // The list is kept here: nobody waits for Location Logic any more.
-  const states = [...sources.data.filter((entry) => !(alone && entry.source === 'locationLogic')).map(stateOf), ...(scanner ? [scanner.state] : [])];
+  const states = [...sources.data.map(stateOf), ...(scanner ? [scanner.state] : [])];
   const count = (state: SourceState) => states.filter((entry) => entry === state).length;
   const loaded = alone || sources.data.some((entry) => entry.current);
   const newest = sources.data.map((entry) => entry.current?.at).filter((value): value is string => Boolean(value)).sort().at(-1) ?? null;

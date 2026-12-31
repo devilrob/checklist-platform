@@ -1179,12 +1179,22 @@ test('devices brought from a sheet: corrected on the screen, imported, exported 
   // This application is one more system now, in the place of Location Logic.
   await page.goto('/inventory/sources');
   await expect(page.getByRole('heading', { name: 'This inventory' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Location Logic' })).toHaveCount(0);
+  await page.goto('/inventory/register?show=import');
+  await expect(page.getByRole('heading', { name: 'Import devices' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Read Location Logic' })).toHaveCount(0);
   await page.goto('/inventory');
   await page.getByText('More filters').click();
   await expect(page.getByLabel('Missing from').getByRole('option', { name: 'This inventory' })).toBeAttached();
   await expect(page.getByLabel('Missing from').getByRole('option', { name: 'Location Logic' })).toHaveCount(0);
   await expect(page.getByText(/^APP this inventory/)).toBeVisible();
   await page.goto('/inventory/settings');
+  await page.getByText('For devices not registered here').click();
+  await expect(page.getByText(/is reported as missing from this inventory\.$/)).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Location Logic' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Systems', exact: true }).click();
+  await expect(page.getByRole('button', { name: /ManageEngine/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Location Logic/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Source of the list' }).click();
   await page.getByLabel(/From everywhere, together/).check();
   await page.getByRole('button', { name: 'Save', exact: true }).click();

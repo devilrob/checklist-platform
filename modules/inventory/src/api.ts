@@ -65,12 +65,12 @@ class InventoryController {
   async sources(@Session() session: CurrentSession): Promise<SourceStatus[]> {
     const [current, settings, unread] = await Promise.all([currentSnapshots(this.db, session.orgId), readSettings(this.db, session.orgId), notRead(this.db, session.orgId)]);
     // Only the sources read by themselves say how the last read went.
-    const automatic = new Map(await Promise.all(SOURCES.map(async (source) => [source, source !== unread && (await readConnector(this.db, session.orgId, source)).enabled ? await readConnectorStatus(this.db, session.orgId, source) : undefined] as const)));
-    return SOURCES.map((source) => ({
+    const automatic = new Map(await Promise.all(SOURCES.map(async (source) => [source, (await readConnector(this.db, session.orgId, source)).enabled ? await readConnectorStatus(this.db, session.orgId, source) : undefined] as const)));
+    return SOURCES.filter((source) => source !== unread).map((source) => ({
       ...(automatic.get(source) !== undefined ? { automatic: automatic.get(source) } : {}),
       source, required: requiredColumns(source), current: current[source] ?? null,
       staleDays: settings.staleDays,
-      stale: current[source] && source !== unread ? Date.now() - Date.parse(current[source]!.at) > settings.staleDays * DAY : false,
+      stale: current[source] ? Date.now() - Date.parse(current[source]!.at) > settings.staleDays * DAY : false,
     }));
   }
 
@@ -88,7 +88,7 @@ class InventoryController {
   @Post('snapshots/detect')
   @HttpCode(200)
   @Permission('inventory.upload')
-  async detect(@Req() request: UploadRequest) {
+  async detect(@Req() request: UploadRequest, @Session() session: CurrentSession) {
     const part = await request.file();
     if (!part) throw new BadRequestException({ error: 'file_required' });
     const content = await part.toBuffer().catch((error: { statusCode?: number }) => {
@@ -98,7 +98,7 @@ class InventoryController {
     if (content.length > MAX_FILE_BYTES) throw new PayloadTooLargeException({ error: 'file_too_large' });
     try {
       const rows = await readTable(content, part.filename);
-      return detectSource(Object.keys(rows[0] ?? {}), part.filename);
+      return detectSource(Object.keys(rows[0] ?? {}), part.filename, await notRead(this.db, session.orgId));
     } catch (error) {
       if (error instanceof Refused) throw new BadRequestException({ error: error.code });
       throw error;
@@ -154,7 +154,8 @@ class InventoryController {
   async testClassification(@Body(new Validate(testSchema)) input: { type: string; os: string; name: string }, @Session() session: CurrentSession) {
     const settings = await readSettings(this.db, session.orgId);
     const found = classify(input, settings.hostnamePatterns);
-    const expected = EXPECTED_COLUMNS.filter((column) => settings.expectations[found.matrixKey][column]);
+    const alone = (await notRead(this.db, session.orgId)) !== null;
+    const expected: Gap[] = [...(alone ? ['register' as const] : []), ...EXPECTED_COLUMNS.filter((column) => settings.expectations[found.matrixKey][column] && !(alone && column === 'locationLogic'))];
     return { ...found, expected };
   }
 

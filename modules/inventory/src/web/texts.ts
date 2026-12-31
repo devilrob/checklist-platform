@@ -35,7 +35,7 @@ const en = { unsaved: 'There are changes to save.', noChanges: 'Nothing to save.
   evidence: { none: 'No type, OS or host name says what this is.', type: 'Location Logic type "{{value}}"', os: 'The operating system ({{value}})', hostname: 'The host name matches {{value}}' },
   settingsTitle: 'Other settings', staleDays: 'Days before a system counts as not seeing a device', retentionDays: 'Days to keep old uploads', retentionHelp: 'The newest upload of each system is always kept.',
   includeIntuneOnly: 'List devices only Intune knows', includeDefenderOnly: 'List devices only Defender knows', workbookActions: 'Put the action lists in the Excel report', workbookDebug: 'Add the Debug sheet to the Excel report', report: 'Download the Excel report',
-  expectations: 'What each kind of device must be present in', expectationsHelp: 'A device of a kind is reported as missing from every system ticked on its row. Intune is only expected for Windows 10 and 11.',
+  expectations: 'What each kind of device must be present in', expectationsHelp: 'A device of a kind is reported as missing from every system ticked on its row. Intune is only expected for Windows 10 and 11.', expectationsHere: 'Whatever its kind, a device not registered here is reported as missing from this inventory.',
   kinds: {
     laptop: 'Laptop', workstation: 'Workstation', pos: 'Point of sale', physical_server: 'Physical or Windows server', virtual_server: 'Virtual server', network: 'Network device', peripheral: 'Printer or scanner',
     ups_pdu: 'UPS or PDU', esxi_appliance: 'ESXi, Linux or appliance', unknown: 'Unknown',
@@ -105,7 +105,7 @@ const en = { unsaved: 'There are changes to save.', noChanges: 'Nothing to save.
   wrong: { missing: 'Missing from {{names}}', stale: 'Not seen lately by {{names}}', osConflict: 'Two systems give different operating systems', noIp: 'No address', unknownClass: 'Kind unknown' },
   advice: {
     missing: 'Add it there, or write a note with the reason.', stale: 'Check whether it is still in use.', osConflict: 'Look at the device to see which one is right.',
-    noIp: 'Turn it on and wait for the next read.', unknownClass: 'Give it a type in Location Logic, or add a name pattern under Settings.',
+    noIp: 'Turn it on and wait for the next read.', unknownClass: 'Give it a type in Location Logic, or add a name pattern under Settings.', unknownHere: 'Register it here with its kind, or add a name pattern under Settings.', missingHere: 'Register it in Registered devices, add it to the other systems named, or write a note with the reason.',
   },
   panel: { fine: 'All good: nothing to do.', why: 'Why is it missing?', suggest: 'Start with a suggestion', saveNote: 'Save the note', where: 'Where it is' },
   runs: { thisMonth: 'Report of this month', earlier: 'Every report', again: 'Make it again', missingHelp: 'It is not made yet. Making it reads the systems first, so it takes a few minutes.', messageTitle: 'The message', tryTitle: 'Try it', trySaved: 'This uses what is saved: save your changes first.',
@@ -133,7 +133,7 @@ const en = { unsaved: 'There are changes to save.', noChanges: 'Nothing to save.
     saveNotes: 'Save notes', write: 'Write them', confirm: '{{count}} devices were not fully covered by the scanner. Generate the report anyway?',
   },
   exportWarning: { failed: 'The last automatic read of {{name}} failed: the file will carry its older data.', stale: 'The {{name}} upload is older than the limit: the file will carry old data.' },
-  simple: { shortcuts: 'Shortcuts', requireAll: 'Expect every managed device in directory, management tool and protection', noInfra: 'Do not expect infrastructure anywhere but the location tool', advanced: 'Show every kind of device', groups: { managedEndpoints: 'Managed endpoints (laptops, workstations, POS)', managedServers: 'Managed servers', infrastructure: 'Infrastructure (network, peripherals, UPS/PDU, ESXi, unknown)' } },
+  simple: { shortcuts: 'Shortcuts', requireAll: 'Expect every managed device in directory, management tool and protection', noInfra: 'Do not expect infrastructure anywhere but the location tool', noInfraHere: 'Do not expect infrastructure in any of these systems', advanced: 'Show every kind of device', groups: { managedEndpoints: 'Managed endpoints (laptops, workstations, POS)', managedServers: 'Managed servers', infrastructure: 'Infrastructure (network, peripherals, UPS/PDU, ESXi, unknown)' } },
   defaults: { back: 'Back to the factory values', done: 'Factory values restored.', fileTitle: 'Take these rules to another installation', fileHelp: 'The file holds how a device is recognised and where each one must be.',
     export: 'Save the rules as a file', import: 'Load the rules from a file', imported: 'Rules loaded.',
     parts: { classification: 'Name patterns', expectations: 'What each kind of device must be in', notes: 'Note rules', vulnerabilities: 'Vulnerability thresholds' },
@@ -160,7 +160,7 @@ const en = { unsaved: 'There are changes to save.', noChanges: 'Nothing to save.
     issues: { 'Missing Intune': 'Missing from Intune', 'Missing MDR': 'Missing MDR', 'Missing ManageEngine': 'Missing from ManageEngine', 'Missing AD': 'Missing from Active Directory', 'Missing Location Logic': 'Missing from Location Logic', 'Missing Registration': 'Not registered in this inventory', 'No Valid IP': 'No valid address', 'Missing Systems': 'Missing from several systems' },
     thresholds: { intune: 'Intune coverage target (%)', mdr: 'MDR coverage target (%)', ipReadiness: 'Address coverage target (%)' },
   },
-  here: 'Registered here', hereHelp: 'This device is registered in this application.', openHere: 'Open its record', deletedHere: 'Deleted here', deletedHereHelp: 'It was deleted here on {{when}}, and systems still report it. Recover it, or remove it from them.', openTrash: 'See it in the trash', openRegister: 'Open the registered devices', registerIsList: 'The list of devices is made from here. Location Logic is no longer needed.',
+  here: 'Registered here', hereHelp: 'This device is registered in this application.', openHere: 'Open its record', deletedHere: 'Deleted here', deletedHereHelp: 'It was deleted here on {{when}}, and systems still report it. Recover it, or remove it from them.', openTrash: 'See it in the trash', openRegister: 'Open the registered devices', registerIsList: 'The list of devices is made from here. It takes the place of Location Logic.',
   errors: {
     no_number: 'its list does not say the number this computer is asked by.',
     changed_since: 'Someone saved a change meanwhile. Open it again to see it.', template_name_in_use: 'There is already a template with that name.', field_name_in_use: 'There is already data with that name.', template_in_use: 'Devices use it: archive it instead.', field_in_use: 'A template or a device uses it.',
@@ -208,7 +208,7 @@ const es: typeof en = { unsaved: 'Hay cambios por guardar.', noChanges: 'No hay 
   evidence: { none: 'Ni el tipo, ni el SO, ni el nombre dicen qué es.', type: 'Tipo de Location Logic "{{value}}"', os: 'El sistema operativo ({{value}})', hostname: 'El nombre coincide con {{value}}' },
   settingsTitle: 'Otros ajustes', staleDays: 'Días para considerar que un sistema ya no ve un equipo', retentionDays: 'Días para conservar cargas viejas', retentionHelp: 'La carga más reciente de cada sistema siempre se conserva.',
   includeIntuneOnly: 'Listar equipos que solo Intune conoce', includeDefenderOnly: 'Listar equipos que solo Defender conoce', workbookActions: 'Incluir las listas de acciones en el Excel', workbookDebug: 'Añadir la hoja Debug al Excel', report: 'Descargar el reporte Excel',
-  expectations: 'En qué sistemas debe estar cada tipo de equipo', expectationsHelp: 'Un equipo de un tipo figura como faltante en cada sistema marcado en su fila. Intune solo se espera en Windows 10 y 11.',
+  expectations: 'En qué sistemas debe estar cada tipo de equipo', expectationsHelp: 'Un equipo de un tipo figura como faltante en cada sistema marcado en su fila. Intune solo se espera en Windows 10 y 11.', expectationsHere: 'Sea del tipo que sea, un equipo sin registrar aquí figura como faltante en este inventario.',
   kinds: {
     laptop: 'Laptop', workstation: 'Computadora de mesa', pos: 'Punto de venta', physical_server: 'Servidor físico o Windows', virtual_server: 'Servidor virtual', network: 'Equipo de red', peripheral: 'Impresora o escáner',
     ups_pdu: 'UPS o PDU', esxi_appliance: 'ESXi, Linux o appliance', unknown: 'Desconocido',
@@ -278,7 +278,7 @@ const es: typeof en = { unsaved: 'Hay cambios por guardar.', noChanges: 'No hay 
   wrong: { missing: 'Falta en {{names}}', stale: 'Hace días que no lo ve {{names}}', osConflict: 'Dos sistemas dan sistemas operativos distintos', noIp: 'Sin dirección', unknownClass: 'Tipo desconocido' },
   advice: {
     missing: 'Agrégalo ahí, o escribe una nota con el motivo.', stale: 'Comprueba si todavía se usa.', osConflict: 'Mira en el equipo cuál es el correcto.',
-    noIp: 'Enciéndelo y espera la próxima lectura.', unknownClass: 'Ponle un tipo en Location Logic, o añade un patrón de nombre en Ajustes.',
+    noIp: 'Enciéndelo y espera la próxima lectura.', unknownClass: 'Ponle un tipo en Location Logic, o añade un patrón de nombre en Ajustes.', unknownHere: 'Regístralo aquí con su tipo, o añade un patrón de nombre en Ajustes.', missingHere: 'Regístralo en Equipos registrados, agrégalo a los otros sistemas que se nombran, o escribe una nota con el motivo.',
   },
   panel: { fine: 'Todo bien: no hay nada que hacer.', why: '¿Por qué falta?', suggest: 'Empezar con una sugerencia', saveNote: 'Guardar la nota', where: 'Dónde está' },
   runs: { thisMonth: 'Reporte de este mes', earlier: 'Todos los reportes', again: 'Hacerlo de nuevo', missingHelp: 'Todavía no se ha hecho. Al hacerlo se leen primero los sistemas, así que tarda unos minutos.', messageTitle: 'El mensaje', tryTitle: 'Pruébalo', trySaved: 'Esto usa lo que está guardado: guarda primero tus cambios.',
@@ -305,7 +305,7 @@ const es: typeof en = { unsaved: 'Hay cambios por guardar.', noChanges: 'No hay 
     restore: 'Deshacer el último cambio',
     saveNotes: 'Guardar notas', write: 'Escribirlas', confirm: 'El escáner no cubrió bien {{count}} equipos. ¿Generar el reporte de todos modos?',
   },
-  simple: { shortcuts: 'Atajos', requireAll: 'Esperar cada equipo administrado en directorio, herramienta de gestión y protección', noInfra: 'No esperar la infraestructura en ningún sitio salvo la herramienta de ubicación', advanced: 'Mostrar cada tipo de equipo', groups: { managedEndpoints: 'Equipos de usuario (laptops, estaciones, POS)', managedServers: 'Servidores administrados', infrastructure: 'Infraestructura (red, periféricos, UPS/PDU, ESXi, desconocido)' } },
+  simple: { shortcuts: 'Atajos', requireAll: 'Esperar cada equipo administrado en directorio, herramienta de gestión y protección', noInfra: 'No esperar la infraestructura en ningún sitio salvo la herramienta de ubicación', noInfraHere: 'No esperar la infraestructura en ninguno de estos sistemas', advanced: 'Mostrar cada tipo de equipo', groups: { managedEndpoints: 'Equipos de usuario (laptops, estaciones, POS)', managedServers: 'Servidores administrados', infrastructure: 'Infraestructura (red, periféricos, UPS/PDU, ESXi, desconocido)' } },
   exportWarning: { failed: 'La última lectura automática de {{name}} falló: el archivo llevará sus datos anteriores.', stale: 'La carga de {{name}} es más antigua que el límite: el archivo llevará datos viejos.' },
   defaults: { back: 'Volver a los valores de fábrica', done: 'Valores de fábrica restaurados.', fileTitle: 'Llevar estas reglas a otra instalación', fileHelp: 'El archivo guarda cómo se reconoce un equipo y dónde debe estar cada uno.',
     export: 'Guardar las reglas en un archivo', import: 'Cargar las reglas desde un archivo', imported: 'Reglas cargadas.',
@@ -333,7 +333,7 @@ const es: typeof en = { unsaved: 'Hay cambios por guardar.', noChanges: 'No hay 
     issues: { 'Missing Intune': 'Falta en Intune', 'Missing MDR': 'Falta MDR', 'Missing ManageEngine': 'Falta en ManageEngine', 'Missing AD': 'Falta en Active Directory', 'Missing Location Logic': 'Falta en Location Logic', 'Missing Registration': 'Sin registrar en este inventario', 'No Valid IP': 'Sin dirección válida', 'Missing Systems': 'Falta en varios sistemas' },
     thresholds: { intune: 'Meta de cobertura Intune (%)', mdr: 'Meta de cobertura MDR (%)', ipReadiness: 'Meta de direcciones (%)' },
   },
-  here: 'Registrado aquí', hereHelp: 'Este equipo está registrado en esta aplicación.', openHere: 'Abrir su ficha', deletedHere: 'Borrado aquí', deletedHereHelp: 'Se borró aquí el {{when}} y los sistemas lo siguen reportando. Recupéralo, o quítalo de ellos.', openTrash: 'Verlo en la papelera', openRegister: 'Abrir los equipos registrados', registerIsList: 'La lista de equipos sale de aquí. Location Logic ya no hace falta.',
+  here: 'Registrado aquí', hereHelp: 'Este equipo está registrado en esta aplicación.', openHere: 'Abrir su ficha', deletedHere: 'Borrado aquí', deletedHereHelp: 'Se borró aquí el {{when}} y los sistemas lo siguen reportando. Recupéralo, o quítalo de ellos.', openTrash: 'Verlo en la papelera', openRegister: 'Abrir los equipos registrados', registerIsList: 'La lista de equipos sale de aquí. Reemplaza a Location Logic.',
   errors: {
     no_number: 'su lista no trae el número con el que se pregunta por esta computadora.',
     changed_since: 'Alguien guardó un cambio mientras tanto. Ábrela otra vez para verlo.', template_name_in_use: 'Ya hay una plantilla con ese nombre.', field_name_in_use: 'Ya hay un dato con ese nombre.', template_in_use: 'Hay equipos que la usan: archívala.', field_in_use: 'Lo usa una plantilla o un equipo.',

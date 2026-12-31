@@ -114,6 +114,13 @@ describe('the list made from the register', () => {
     expect(noteItems(assets, new Map(), DEFAULT_SETTINGS.notes, NOW)).toEqual([]);
   });
 
+  it('misses every device that is not registered, whatever its kind and whatever the matrix says', () => {
+    const inputs = [{ source: 'ad' as const, records: [record('XX-1'), record('SRV-9', { os: 'Windows Server 2022' }), record('PC-1', windows)] }];
+    const none = Object.fromEntries(Object.entries(DEFAULT_SETTINGS.expectations).map(([key, row]) => [key, { ...row, locationLogic: false }])) as typeof DEFAULT_SETTINGS.expectations;
+    const missing = consolidate(inputs, { ...DEFAULT_SETTINGS, expectations: none }, NOW, [], true).map((asset) => [asset.key, asset.missing.includes('register')]);
+    expect(missing).toEqual([['PC-1', true], ['SRV-9', true], ['XX-1', true]]);
+  });
+
   it('marks what was deleted here while a system still reports it, unless it is registered again', () => {
     const inputs = [{ source: 'intune' as const, records: [record('LPT-1', windows), record('LPT-2', windows)] }];
     const list = consolidate(inputs, DEFAULT_SETTINGS, NOW, [device('LPT-2', 'laptop')], true, new Map([['LPT-1', '2026-12-30T00:00:00.000Z'], ['LPT-2', '2026-12-30T00:00:00.000Z']]));

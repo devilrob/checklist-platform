@@ -53,8 +53,8 @@ export function columnScore(source: SourceKey, headers: string[]): number {
 export const nameScore = (source: SourceKey, fileName: string) => (NAME_HINTS[source].test(fileName) ? 1 : 0);
 
 /** Which source a file is most likely from, by its columns and its name. It only proposes: the person confirms. */
-export function detectSource(headers: string[], fileName: string): Suggestion {
-  const candidates = SOURCES.flatMap((source): Detection[] => {
+export function detectSource(headers: string[], fileName: string, unread: SourceKey | null = null): Suggestion {
+  const candidates = SOURCES.filter((source) => source !== unread).flatMap((source): Detection[] => {
     const columns = columnScore(source, headers);
     if (columns === 0) return [];
     return [{ source, confidence: Math.round((columns * 0.8 + nameScore(source, fileName) * 0.2) * 100) / 100 }];

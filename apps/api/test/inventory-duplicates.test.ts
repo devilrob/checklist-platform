@@ -190,6 +190,14 @@ describe('not needing Location Logic any more', () => {
     await admin.call('PUT', '/api/inventory/origin', { origin: 'register' });
     expect((await admin.call('POST', '/api/inventory/sync', {})).body.error).toBe('no_connectors');
     expect((await admin.call('GET', '/api/inventory/connectors/locationLogic')).body.settings.enabled).toBe(true);
+    // This inventory takes its place: it is not among the sources, nobody is told of it, and its file is not guessed.
+    const sources = (await admin.call('GET', '/api/inventory/sources')).body as { source: string }[];
+    expect(sources.map((entry) => entry.source)).toEqual(['ad', 'manageEngine', 'intune', 'sophos', 'defender']);
+    const pairs = (await operator.call('GET', '/api/inventory/devices/duplicates')).body.pairs as { device: { sources: string[] }; other: { sources: string[] } }[];
+    expect(pairs.flatMap(({ device: one, other }) => [...one.sources, ...other.sources])).not.toContain('locationLogic');
+    const guess = await admin.upload('/api/inventory/snapshots/detect', 'location-logic.csv', Buffer.from('Asset / Device Name,Type,Serial Number,Asset Tag\nA-1,Laptop,S-1,T-1\n'));
+    expect((guess.body.candidates as { source: string }[]).map((entry) => entry.source)).not.toContain('locationLogic');
+    expect((await admin.call('POST', '/api/inventory/settings/test-classification', { name: 'X-1', type: '', os: '' })).body.expected).toEqual(['register']);
   });
 });
 

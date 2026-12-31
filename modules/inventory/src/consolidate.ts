@@ -121,8 +121,8 @@ export function consolidate(systems: SourceInput[], settings: Settings, now = Da
     const present = (column: ExpectedColumn) => (column === 'mdr' ? Boolean(records.sophos || records.defender) : Boolean(records[column]));
     // A registered device answers to its template; one only the systems know, to the matrix of Settings.
     const { expected, missing }: { expected: ExpectedColumn[]; missing: ExpectedColumn[] } = own ? judge(own.rules, { os: os.os, name: key }, (system) => Boolean(records[system]), intuneLoaded) : { expected: asked, missing: asked.filter((column) => !present(column)) };
-    // What asks for Location Logic asks for the inventory, whichever it is; what is registered is in it.
-    const inventory: Gap[] = only && (own || row.locationLogic) ? ['register'] : [];
+    // Whatever its kind, a device is in the inventory of the company or is missing from it.
+    const inventory: Gap[] = only ? ['register'] : [];
     assets.push({
       key, name, ...(own?.names?.length ? { names: own.names } : {}), presence, mdr, possibleSophos: '', ...os, ...chooseIp(records, own),
       assetClass: kind.assetClass, subClass: kind.subClass, matrixKey: kind.matrixKey, isServer: kind.isServer, evidence: kind.evidence, confidence: kind.confidence,

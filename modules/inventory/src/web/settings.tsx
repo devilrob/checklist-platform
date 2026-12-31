@@ -4,7 +4,7 @@ import { type ReactNode, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { excludeInfrastructure, groupState, requireAllManaged, setGroup, SIMPLE_GROUP_NAMES } from '../matrix-groups.js';
-import { BUCKETS, EXPECTED_COLUMNS, type ExpectedColumn, MATRIX_KEYS, NOTE_ISSUES, noteIssuesOf, REPORT_PROFILES, REPORT_SECTIONS, type Settings } from '../model.js';
+import { BUCKETS, EXPECTED_COLUMNS, type ExpectedColumn, type Gap, MATRIX_KEYS, NOTE_ISSUES, noteIssuesOf, REPORT_PROFILES, REPORT_SECTIONS, type Settings } from '../model.js';
 import { SCOPES, type ScopeKey as Scope } from '../scanner-health.js';
 import { Check, Problem, Tabs, useOrigin } from './common.js';
 import { Connectors } from './connectors.js';
@@ -48,8 +48,8 @@ function Form({ initial, section, onReset }: { initial: Settings; section: FormS
   const queries = useQueryClient();
   const [form, setForm] = useState(initial);
   const { alone } = useOrigin();
-  // With the list kept here, what asked for Location Logic asks for being registered.
-  const heading = (column: ExpectedColumn) => t(`inventory.columns.${alone && column === 'locationLogic' ? 'register' : column}`);
+  // With the list kept here every device has to be registered, so there is nothing to choose about it.
+  const columns = EXPECTED_COLUMNS.filter((column) => !(alone && column === 'locationLogic'));
   // Lists are typed one per line, so the text is kept as typed until it is saved.
   const [typed, setTyped] = useState(() => ({
     recipients: initial.report.recipients.join('\n'), cc: (initial.report.cc ?? []).join('\n'),
@@ -73,11 +73,11 @@ function Form({ initial, section, onReset }: { initial: Settings; section: FormS
   const health = (changes: Partial<Settings['vulnerabilities']['scannerHealth']>) => rules({ scannerHealth: { ...form.vulnerabilities.scannerHealth, ...changes } });
   const number = (label: string, value: number, min: number, max: number, onChange: (value: number) => void, hint?: string) => <Field key={label} label={label} hint={hint} type="number" min={min} max={max} value={value} onChange={(event) => onChange(Number(event.target.value))} />;
   const matrix = (rows: { key: string; label: string; on: (column: ExpectedColumn) => boolean; set: (column: ExpectedColumn, value: boolean) => void }[]) => (
-    <Table headings={[t('inventory.kind'), ...EXPECTED_COLUMNS.map(heading)]}>
+    <Table headings={[t('inventory.kind'), ...columns.map((column) => t(`inventory.columns.${column}`))]}>
       {rows.map((row) => (
         <tr key={row.key}>
           <td className="font-medium">{row.label}</td>
-          {EXPECTED_COLUMNS.map((column) => <td key={column}><input type="checkbox" aria-label={`${row.label}: ${heading(column)}`} checked={row.on(column)} onChange={(event) => row.set(column, event.target.checked)} /></td>)}
+          {columns.map((column) => <td key={column}><input type="checkbox" aria-label={`${row.label}: ${t(`inventory.columns.${column}`)}`} checked={row.on(column)} onChange={(event) => row.set(column, event.target.checked)} /></td>)}
         </tr>
       ))}
     </Table>
@@ -86,7 +86,7 @@ function Form({ initial, section, onReset }: { initial: Settings; section: FormS
     expected: () => {
       const table = (
         <Card title={t('inventory.expectations')}>
-          <p className="text-sm opacity-80">{t('inventory.expectationsHelp')}</p>
+          <p className="text-sm opacity-80">{t('inventory.expectationsHelp')} {alone && t('inventory.expectationsHere')}</p>
           {advanced
             ? matrix(MATRIX_KEYS.map((key) => ({ key, label: t(`inventory.kinds.${key}`), on: (column) => form.expectations[key][column], set: (column, value) => change({ expectations: { ...form.expectations, [key]: { ...form.expectations[key], [column]: value } } }) })))
             : matrix(SIMPLE_GROUP_NAMES.map((group) => ({ key: group, label: t(`inventory.simple.groups.${group}`), on: (column) => groupState(form.expectations, group, column), set: (column, value) => change({ expectations: setGroup(form.expectations, group, column, value) }) })))}
@@ -95,7 +95,7 @@ function Form({ initial, section, onReset }: { initial: Settings; section: FormS
             <p className="text-sm font-medium">{t('inventory.simple.shortcuts')}</p>
             <div className="flex flex-wrap gap-2">
               <Button variant="secondary" onClick={() => change({ expectations: requireAllManaged(form.expectations) })}>{t('inventory.simple.requireAll')}</Button>
-              <Button variant="secondary" onClick={() => change({ expectations: excludeInfrastructure(form.expectations) })}>{t('inventory.simple.noInfra')}</Button>
+              <Button variant="secondary" onClick={() => change({ expectations: excludeInfrastructure(form.expectations) })}>{t(alone ? 'inventory.simple.noInfraHere' : 'inventory.simple.noInfra')}</Button>
             </div>
           </div>
           <Factory part="expectations" onReset={onReset} />
@@ -279,7 +279,7 @@ function TaskScopes({ value, onChange }: { value: Record<string, Scope>; onChang
   );
 }
 
-interface Tested { assetClass: string; subClass: string; matrixKey: string; evidence: string; expected: ExpectedColumn[] }
+interface Tested { assetClass: string; subClass: string; matrixKey: string; evidence: string; expected: Gap[] }
 
 /** What the saved rules do to one device, and the rules as a file to take to another installation. */
 function Try({ onLoaded }: { onLoaded: () => void }) {

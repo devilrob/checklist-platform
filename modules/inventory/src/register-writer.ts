@@ -17,7 +17,7 @@ import { heldFile } from './papers-api.js';
 import { carryNotes, moveDevice, moveNotes } from './register-store.js';
 import { deviceEvents, deviceFacts, deviceFields, deviceNames, devicePapers, devices, listValues, live, people, templates } from './schema.js';
 import type { DeviceState, States } from './states.js';
-import { currentRecords, readStates, zoneOf } from './store.js';
+import { currentRecords, notRead, readStates, zoneOf } from './store.js';
 import { type Definition, type FieldInput, judge } from './templates.js';
 import { definitionOf } from './templates-api.js';
 import { todayIn, warrantyEnds, warrantyState } from './warranty.js';
@@ -124,7 +124,8 @@ export abstract class RegisterWriter {
 
   /** Every device there is, registered or not, to find the one that another may be. */
   protected async everyone(db: Pick<Db, 'select'>, orgId: string, sources?: { source: SourceKey; records: SourceRecord[] }[]) {
-    const [rows, systems] = await Promise.all([db.select().from(devices).where(live(orgId)), sources ?? currentRecords(db, orgId)]);
+    const [rows, read, unread] = await Promise.all([db.select().from(devices).where(live(orgId)), sources ?? currentRecords(db, orgId), notRead(db, orgId)]);
+    const systems = read.filter(({ source }) => source !== unread);
     const all = everyDevice(rows, systems);
     const registered = new Map(rows.map((row) => [row.id, row]));
     const said = new Map<string, SourceRecord[]>();

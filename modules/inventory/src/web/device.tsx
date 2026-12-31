@@ -46,7 +46,7 @@ export function DevicePanel({ assetKey, canWrite, canApprove, canRegister, onClo
           {data.issues.length === 0 && <Notice tone="success">{t('inventory.panel.fine')}</Notice>}
           {data.issues.length > 0 && (
             <ul className="space-y-2 rounded-md bg-amber-100 p-3 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">
-              {data.issues.map((issue) => <li key={issue}><strong className="block">{t(`inventory.wrong.${issue}`, { names: names(asset, issue) })}</strong>{t(`inventory.advice.${issue}`)}</li>)}
+              {data.issues.map((issue) => <li key={issue}><strong className="block">{t(`inventory.wrong.${issue}`, { names: names(asset, issue) })}</strong>{t(`inventory.advice.${asset.unregistered && issue === 'unknownClass' ? 'unknownHere' : asset.missing.includes('register') && issue === 'missing' ? 'missingHere' : issue}`)}</li>)}
             </ul>
           )}
           {asset.possibleSophos && <p className="text-sm">{t('inventory.possibleSophos', { name: asset.possibleSophos })}</p>}
