@@ -3,6 +3,13 @@
 What changed in each release, written for the people who install it. The section of the version being published is the text
 shown before updating.
 
+## 8.0.0-rc.40
+
+- **This application can be the inventory by itself.** With Settings, Source of the list, on "Only from the devices registered here", it takes the whole place of Location Logic, which is then on no screen but that choice. Every device that a system reports and is not registered here is missing from this inventory, whatever its kind, and may ask for a note before the monthly report. Bring the devices of Location Logic first: the steps are in that same place, and it can be turned back.
+- **No device twice.** Adding or importing one says when it may already be there, by its serial number, its Tag Ref or a name that looks alike. The ones already repeated are listed to be joined or kept apart: a person decides.
+- **Delete a registered device.** It asks for a note and goes to the trash, from where it can be recovered; what was done stays written. If a system still reports it, the device says so. A Tag Ref in the trash stays taken, and a name can be used again.
+- **To go back to an older version**, restore the copy made before updating.
+
 ## 8.0.0-rc.39
 
 - **Arrange the application to your taste.** The menu on the left folds to its icons, the edges between two areas are dragged to where you like, and Arrange changes the order of the boxes of a screen. It is kept for each person in their browser.
