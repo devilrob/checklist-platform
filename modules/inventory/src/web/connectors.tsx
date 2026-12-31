@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import {
   type ConnectionTest, type ConnectorAnswer, type ConnectorKey, CONNECTORS, DEFENDER_HEALTH, DEFENDER_ONBOARDING, DEFENDER_PLATFORMS, INTUNE_PLATFORMS, SOPHOS_HEALTH,
 } from '../connector-model.js';
-import { Problem, when } from './common.js';
+import { Problem, useOrigin, when } from './common.js';
 
 type Values = Record<string, unknown>;
 type FieldSpec = { name: string; show?: (form: Values) => boolean } & (
@@ -231,13 +231,14 @@ function Connector({ source }: { source: ConnectorKey }) {
 
 export function Connectors() {
   const { t } = useTranslation();
+  const { alone } = useOrigin();
   const [source, setSource] = useState<ConnectorKey>(CONNECTORS[0]);
   return (
     <>
       <datalist id="inventory-days">{[0, 7, 30, 60, 90].map((day) => <option key={day} value={day} />)}</datalist>
       <p className="text-sm opacity-80">{t('inventory.connector.pick')}</p>
       <div role="group" aria-label={t('inventory.sections.systems')} className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]">
-        {CONNECTORS.map((key) => <Choice key={key} source={key} pressed={key === source} onClick={() => setSource(key)} />)}
+        {CONNECTORS.filter((key) => !(alone && key === 'locationLogic')).map((key) => <Choice key={key} source={key} pressed={key === source} onClick={() => setSource(key)} />)}
       </div>
       <Connector key={source} source={source} />
     </>

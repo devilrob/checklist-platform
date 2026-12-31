@@ -49,7 +49,7 @@ export const SOURCE_COLUMNS: Record<SourceKey, Partial<Record<Field, string[]>>>
   },
   locationLogic: {
     host: ['asset / device name', 'asset device name', 'computer list', 'device name', 'asset name', 'host name', 'hostname'], os: ['operating system'],
-    ip: ['ip address 1', 'ip address', 'ip'], manufacturer: ['manufacturer'], model: ['model'], user: ['employee full name'], assetTag: ['service / tag ref'],
+    ip: ['ip address 1', 'ip address', 'ip'], manufacturer: ['manufacturer'], model: ['model'], user: ['employee full name'], serial: ['serial number'], assetTag: ['service / tag ref', 'asset tag'],
     type: ['type', 'device type', 'asset type'],
   },
   manageEngine: {
@@ -74,6 +74,10 @@ export const MATRIX_KEYS: MatrixKey[] = ['laptop', 'workstation', 'pos', 'physic
 /** What a device must be present in. MDR is satisfied by either Sophos or Defender. */
 export const EXPECTED_COLUMNS = ['locationLogic', 'ad', 'manageEngine', 'intune', 'mdr'] as const;
 export type ExpectedColumn = (typeof EXPECTED_COLUMNS)[number];
+/** Where a device can be missing from. With the list made from the register, this application is the inventory, in the place of Location Logic. */
+export const GAPS = ['register', ...EXPECTED_COLUMNS] as const;
+export type Gap = (typeof GAPS)[number];
+export const gapsOf = (alone: boolean): Gap[] => GAPS.filter((gap) => gap !== (alone ? 'locationLogic' : 'register'));
 export type Expectations = Record<MatrixKey, Record<ExpectedColumn, boolean>>;
 
 const row = (locationLogic: boolean, ad: boolean, manageEngine: boolean, intune: boolean, mdr: boolean) => ({ locationLogic, ad, manageEngine, intune, mdr });
@@ -97,7 +101,11 @@ export type NoteStatus = (typeof NOTE_STATUSES)[number];
 export const MAX_NOTE_LENGTH = 5000;
 /** The kinds of gap a note can be about, under V7's names. "Missing Systems" is several at once. */
 export const NOTE_ISSUES = ['Missing Intune', 'Missing MDR', 'Missing ManageEngine', 'Missing AD', 'Missing Location Logic', 'No Valid IP', 'Missing Systems'] as const;
-export type NoteIssue = (typeof NOTE_ISSUES)[number];
+/** The company says what it asks for about its inventory once, whichever it is. */
+export const UNREGISTERED = 'Missing Registration';
+export type NoteIssue = (typeof NOTE_ISSUES)[number] | typeof UNREGISTERED;
+export const noteIssuesOf = (alone: boolean): NoteIssue[] => NOTE_ISSUES.map((issue) => (alone && issue === policyOf(UNREGISTERED) ? UNREGISTERED : issue));
+export const policyOf = (issue: NoteIssue): (typeof NOTE_ISSUES)[number] => (issue === UNREGISTERED ? 'Missing Location Logic' : issue);
 
 const threshold = z.number().int().min(0).max(100);
 export const notePolicySchema = z.object({
@@ -287,6 +295,8 @@ export type AssetClass = 'endpoint' | 'server' | 'network' | 'peripheral' | 'unk
 export interface Asset {
   key: string;
   name: string;
+  /** The other names a person said are this device's too. */
+  names?: string[];
   /** Which sources know the device, with when each last saw it. */
   presence: Partial<Record<SourceKey, { lastSeen: string; stale: boolean }>>;
   mdr: '' | 'Sophos' | 'Defender' | 'Sophos + Defender';
@@ -306,8 +316,8 @@ export interface Asset {
   isServer: boolean;
   evidence: string;
   confidence: number;
-  expected: ExpectedColumn[];
-  missing: ExpectedColumn[];
+  expected: Gap[];
+  missing: Gap[];
   staleIn: SourceKey[];
   user: string;
   model: string;
@@ -324,6 +334,8 @@ export interface Asset {
   addressed: boolean;
   /** The list is made from the register and only the systems know this device. */
   unregistered: boolean;
+  /** When it was deleted here, if the systems still report it. */
+  deletedAt: string | null;
 }
 
 /** The kinds of device a person tells apart at a glance; several rows of the matrix can be one of them. */
@@ -338,6 +350,8 @@ export type Issue = 'missing' | 'stale' | 'osConflict' | 'noIp' | 'unknownClass'
 export const ISSUES: Issue[] = ['missing', 'stale', 'osConflict', 'noIp', 'unknownClass'];
 
 export interface AssetPage {
+  /** The list is the one kept here: this application is one more system, in the place of Location Logic. */
+  alone: boolean;
   items: Asset[];
   total: number;
   page: number;
@@ -351,7 +365,7 @@ export interface AssetPage {
     /** Devices with at least one issue. */
     withIssue: number;
     /** Devices that need a source and lack it, per source. */
-    missingBy: Record<ExpectedColumn, number>;
+    missingBy: Record<Gap, number>;
   };
   /** Devices of each kind among the ones the other filters leave. */
   byKind: Record<Kind, number>;

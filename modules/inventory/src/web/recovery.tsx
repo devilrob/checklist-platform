@@ -37,7 +37,7 @@ export function DependsField({ self, value, onChange, own }: { self?: string; va
         <ul className="space-y-1">
           {list.map((other) => (
             <li key={other.id} className="flex items-center gap-3 text-sm">
-              <span className="min-w-0 flex-1 break-words">{other.name}{TIMES.map((time) => other[time] !== null && <span key={time} className="opacity-80"> · {t(`${K}.time`, { name: time.toUpperCase(), hours: other[time] })}</span>)}</span>
+              <span className="min-w-0 flex-1 break-words">{other.gone ? t(`${K}.gone`, { name: other.name }) : other.name}{TIMES.map((time) => other[time] !== null && <span key={time} className="opacity-80"> · {t(`${K}.time`, { name: time.toUpperCase(), hours: other[time] })}</span>)}</span>
               <button type="button" aria-label={t(`${K}.takeOff`, { name: other.name })} onClick={() => onChange(list.length > 1 ? list.filter((entry) => entry !== other) : null)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md hover:bg-slate-100 dark:hover:bg-slate-800"><Icon name="cross" /></button>
             </li>
           ))}
@@ -63,7 +63,7 @@ export function RecoveryView({ detail, onOpen }: { detail: DeviceDetail; onOpen:
   const { t } = useTranslation();
   const { dependsOn, affected, recovery, device } = detail;
   if (!dependsOn && !affected.length) return null;
-  const links = (list: Near[]) => <ul className="space-y-1">{list.map((other) => <li key={other.id}><button type="button" className="text-left break-words text-blue-700 underline dark:text-blue-300" onClick={() => onOpen(other.id)}>{other.name}</button></li>)}</ul>;
+  const links = (list: (Near & { gone?: true })[]) => <ul className="space-y-1">{list.map((other) => <li key={other.id}>{other.gone ? t(`${K}.gone`, { name: other.name }) : <button type="button" className="text-left break-words text-blue-700 underline dark:text-blue-300" onClick={() => onOpen(other.id)}>{other.name}</button>}</li>)}</ul>;
   return (
     <section aria-label={t(`${K}.title`)} className="space-y-2">
       <h3 className="font-semibold">{t(`${K}.title`)}</h3>

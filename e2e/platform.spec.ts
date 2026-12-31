@@ -1176,6 +1176,26 @@ test('devices brought from a sheet: corrected on the screen, imported, exported 
   await page.getByLabel(/Only from the devices registered here/).check();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  // This application is one more system now, in the place of Location Logic.
+  await page.goto('/inventory/sources');
+  await expect(page.getByRole('heading', { name: 'This inventory' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Location Logic' })).toHaveCount(0);
+  await page.goto('/inventory/register?show=import');
+  await expect(page.getByRole('heading', { name: 'Import devices' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Read Location Logic' })).toHaveCount(0);
+  await page.goto('/inventory');
+  await page.getByText('More filters').click();
+  await expect(page.getByLabel('Missing from').getByRole('option', { name: 'This inventory' })).toBeAttached();
+  await expect(page.getByLabel('Missing from').getByRole('option', { name: 'Location Logic' })).toHaveCount(0);
+  await expect(page.getByText(/^APP this inventory/)).toBeVisible();
+  await page.goto('/inventory/settings');
+  await page.getByText('For devices not registered here').click();
+  await expect(page.getByText(/is reported as missing from this inventory\.$/)).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Location Logic' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Systems', exact: true }).click();
+  await expect(page.getByRole('button', { name: /ManageEngine/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Location Logic/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Source of the list' }).click();
   await page.getByLabel(/From everywhere, together/).check();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
@@ -1412,6 +1432,154 @@ test('each person folds the menu, moves the edges and orders the boxes, and find
   await page.getByRole('button', { name: 'Move after 1' }).click();
   await page.getByRole('button', { name: 'As it was at first' }).click();
   await expect(boxes.first()).toHaveAttribute('data-box', first!);
+});
+
+test('a device that is written twice: asked while adding and importing, and joined by a person', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await signIn(page);
+  await page.goto('/inventory/register?show=import');
+  const head = 'Name,Kind,Location,Compliance category,Area in charge,Serial number\n';
+  const choose = (rows: string) => page.getByLabel('Choose the file').setInputFiles({ name: 'devices.csv', mimeType: 'text/csv', buffer: Buffer.from(head + rows) });
+  await choose('TWICE-ALPHA,Laptop,Twice,2,Support,TWSN-5001\nSECOND-BETA,Laptop,Twice,2,Support,TWSN-5001\n');
+  await page.getByRole('button', { name: 'Import 2 devices' }).click();
+  await expect(page.getByText('Devices created: 2. Updated: 0.')).toBeVisible();
+
+  // The two share a serial number: one is chosen to stay, and it keeps the name of the other.
+  await page.getByRole('button', { name: 'Back to the list' }).click();
+  await page.getByRole('button', { name: 'Look at them' }).click();
+  const pair = page.getByRole('region', { name: /TWICE-ALPHA/ });
+  await expect(pair.getByText('Same serial number')).toBeVisible();
+  await pair.getByRole('button', { name: 'Same: keep TWICE-ALPHA' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Join them' }).click();
+  await expect(page.getByText('It is now one device: TWICE-ALPHA.')).toBeVisible();
+  await expect(pair).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back to the list' }).click();
+  await page.getByLabel('Search', { exact: true }).fill('TWSN-5001');
+  await page.getByRole('button', { name: 'TWICE-ALPHA', exact: true }).click();
+  const panel = page.getByRole('complementary', { name: 'Device detail' });
+  await expect(panel.getByRole('button', { name: 'SECOND-BETA is another device' })).toBeVisible();
+
+  // Adding one with the same serial number is not possible until somebody says which it is.
+  await page.getByRole('button', { name: 'Add devices' }).click();
+  await page.getByRole('button', { name: 'Laptop', exact: true }).click();
+  await page.getByLabel('Device names').fill('COUNTER-51');
+  await page.getByLabel('Device names').press('Enter');
+  await page.getByText('More data').click();
+  await page.getByLabel('Serial number').fill('twsn 5001');
+  const question = page.getByRole('region', { name: 'Is it this one? TWICE-ALPHA' });
+  await expect(question).toBeVisible();
+  await expect(page.getByText('Say whether COUNTER-51 is one that is already known.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add 1 device' })).toBeDisabled();
+  await question.getByRole('button', { name: 'No, it is another one' }).click();
+  await expect(question).toHaveCount(0);
+
+  // The same in a sheet.
+  await page.goto('/inventory/register?show=import');
+  await choose('COUNTER-52,Laptop,Twice,2,Support,TWSN-5001\nCOUNTER-53,Laptop,Twice,2,Support,TWSN-5003\n');
+  await expect(page.getByRole('heading', { name: 'May be here already' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Import 1 device' })).toBeVisible();
+  await page.getByRole('button', { name: 'COUNTER-52: It is TWICE-ALPHA' }).click();
+  await expect(page.getByRole('heading', { name: 'May be here already' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Import 2 devices' }).click();
+  await expect(page.getByText('Devices created: 1. Updated: 1.')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('a device is deleted with a note, waits in the trash and is recovered', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/inventory/register');
+  await page.getByLabel('Search', { exact: true }).fill('COUNTER-53');
+  await page.getByRole('button', { name: 'COUNTER-53', exact: true }).click();
+  const panel = page.getByRole('complementary', { name: 'Device detail' });
+  await panel.getByRole('button', { name: 'Delete', exact: true }).click();
+  const box = page.getByRole('region', { name: 'Delete' });
+  const confirm = box.getByRole('button', { name: 'Delete, to the trash' });
+  await expect(confirm).toBeDisabled();
+  await box.getByLabel('Why it is deleted').fill('It was never bought');
+  await confirm.click();
+  await expect(page.getByText('1 device is in the trash.')).toBeVisible();
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'COUNTER-53', exact: true })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Trash (1)' }).click();
+  const row = page.getByRole('listitem').filter({ hasText: 'COUNTER-53' });
+  await expect(row.getByText('It was never bought')).toBeVisible();
+  await expect(row.getByText(/^Deleted by /)).toBeVisible();
+  await row.getByRole('button', { name: 'Recover COUNTER-53' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Recover', exact: true }).click();
+  await expect(page.getByText('The trash is empty.')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to the list' }).click();
+  await page.getByRole('button', { name: 'COUNTER-53', exact: true }).click();
+  await panel.getByText('History', { exact: true }).click();
+  await expect(panel.getByText('Reason: It was never bought')).toBeVisible();
+});
+
+test('a device deleted here that a system still reports asks for something, and a Tag Ref and a name come back without a clash', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await signIn(page);
+  await page.goto('/inventory/register');
+  const panel = page.getByRole('complementary', { name: 'Device detail' });
+  const box = page.getByRole('region', { name: 'Delete' });
+  const search = page.getByLabel('Search', { exact: true });
+  // Active Directory knows SRV-1, and nobody has registered it.
+  const add = async (tag: string) => {
+    await page.getByRole('button', { name: 'Add devices' }).click();
+    await page.getByRole('button', { name: 'Laptop', exact: true }).click();
+    await page.getByLabel('Device names').fill('SRV-1');
+    await page.getByLabel('Device names').press('Enter');
+    await page.getByLabel('Tag Ref').fill(tag);
+    await page.getByLabel('Location').fill('Main office');
+    await page.getByLabel('Area in charge').fill('Support');
+    await page.getByLabel('Compliance category').selectOption('2');
+  };
+  const remove = async () => {
+    await panel.getByRole('button', { name: 'Delete', exact: true }).click();
+    await box.getByLabel('Why it is deleted').fill('Replaced');
+    await box.getByRole('button', { name: 'Delete, to the trash' }).click();
+    await expect(panel).toHaveCount(0);
+  };
+  const save = page.getByRole('button', { name: 'Add 1 device' });
+  await add('TR-600');
+  await save.click();
+  await expect(panel.getByRole('heading', { name: 'SRV-1' })).toBeVisible();
+  await remove();
+  await page.getByRole('button', { name: /^Needs something/ }).click();
+  await expect(page.getByRole('heading', { name: '1 deleted device is still in a system' })).toBeVisible();
+  await expect(page.getByText(/^Deleted here on .* It still appears in: Active Directory$/)).toBeVisible();
+  await page.goto('/inventory');
+  await search.fill('SRV-1');
+  await expect(page.getByRole('row', { name: /SRV-1/ }).getByText('Deleted here')).toBeVisible();
+  await page.getByRole('button', { name: 'SRV-1', exact: true }).click();
+  await page.getByRole('link', { name: 'See it in the trash' }).click();
+  await expect(page.getByRole('button', { name: 'Recover SRV-1', exact: true })).toBeVisible();
+
+  // Its Tag Ref is still its own until a person passes it on.
+  await page.getByRole('button', { name: 'Back to the list' }).click();
+  await add('tr-600');
+  await expect(page.getByText(/^The Tag Ref tr-600 is of SRV-1, which is in the trash\./)).toBeVisible();
+  await expect(save).toBeDisabled();
+  await page.getByRole('button', { name: 'Use the Tag Ref here' }).click();
+  await save.click();
+  await expect(panel.getByRole('heading', { name: 'SRV-1' })).toBeVisible();
+
+  // Its name is of the new one now, so it comes back kept.
+  await page.getByRole('button', { name: 'Trash (1)' }).click();
+  await page.getByRole('button', { name: 'Recover SRV-1', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Recover', exact: true }).click();
+  await page.getByRole('region', { name: 'Another device in service is named SRV-1 now.' }).getByRole('button', { name: 'Recover it kept' }).click();
+  await expect(page.getByText('The trash is empty.')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to the list' }).click();
+  await search.fill('SRV-1');
+  const both = page.getByRole('button', { name: 'SRV-1', exact: true });
+  await expect(both).toHaveCount(2);
+  for (const left of [1, 0]) {
+    await both.first().click();
+    await remove();
+    await expect(both).toHaveCount(left);
+  }
+  expect(errors).toEqual([]);
 });
 
 test('a device registered here is in Devices once, says so and opens its sheet', async ({ page }) => {

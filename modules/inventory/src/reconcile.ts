@@ -21,15 +21,21 @@ function undashed(old: string, now: string): boolean {
   return at === now.length && old !== now;
 }
 
+/** The other names people gave the devices, and whose each is. */
+const ownNames = (assets: { key: string; names?: string[] }[]) => new Map(assets.flatMap((asset) => (asset.names ?? []).map((name) => [name, asset.key] as const)));
+
 /**
  * The listed device a key kept under the older spelling belongs to, only when exactly one can be it. Only the
  * spelling is evidence: an address says who holds it today, not who was scanned.
  */
-export function respellings(keys: Iterable<string>): (old: string) => string | null {
+export function respellings(assets: { key: string; names?: string[] }[]): (old: string) => string | null {
+  const keys = new Set(assets.map((asset) => asset.key));
+  const own = ownNames(assets);
   const byFlat = new Map<string, string[]>();
   for (const key of keys) byFlat.set(flat(key), [...(byFlat.get(flat(key)) ?? []), key]);
   return (old) => {
     if (old.startsWith('ip:')) return null;
+    if (own.has(old)) return own.get(old)!;
     const candidates = (byFlat.get(flat(old)) ?? []).filter((key) => undashed(old, key));
     return candidates.length === 1 ? candidates[0]! : null;
   };
@@ -42,8 +48,8 @@ export type MatchMethod = 'name' | 'address' | 'alias' | 'review' | 'none';
  * holds as its own, an address only one device holds as another of its addresses. When two devices claim it, or a name and
  * an address point to different devices, it is "review": a person decides, nothing is guessed.
  */
-export function matchHost(assets: Pick<Asset, 'key' | 'ip'>[] & { ips?: string[] }[]): (ip: string, hostname: string) => { key: string; method: MatchMethod } {
-  const names = new Set(assets.map((asset) => asset.key));
+export function matchHost(assets: Pick<Asset, 'key' | 'ip' | 'names'>[] & { ips?: string[] }[]): (ip: string, hostname: string) => { key: string; method: MatchMethod } {
+  const names = new Map([...ownNames(assets), ...assets.map((asset) => [asset.key, asset.key] as const)]);
   const claims = (pick: (asset: (typeof assets)[number]) => string[]) => {
     const map = new Map<string, string[]>();
     for (const asset of assets) for (const ip of new Set(pick(asset))) map.set(ip, [...(map.get(ip) ?? []), asset.key]);
@@ -54,7 +60,7 @@ export function matchHost(assets: Pick<Asset, 'key' | 'ip'>[] & { ips?: string[]
   return (ip, hostname) => {
     const name = normalizeName(hostname);
     const owners = primary.get(ip) ?? [];
-    if (name && names.has(name)) return { key: name, method: 'name' };
+    if (name && names.has(name)) return { key: names.get(name)!, method: 'name' };
     if (owners.length === 1) return { key: owners[0]!, method: 'address' };
     if (owners.length > 1) return { key: `ip:${ip}`, method: 'review' };
     const others = aliases.get(ip) ?? [];
@@ -63,7 +69,7 @@ export function matchHost(assets: Pick<Asset, 'key' | 'ip'>[] & { ips?: string[]
   };
 }
 
-export function hostMatcher(assets: Pick<Asset, 'key' | 'ip'>[] & { ips?: string[] }[]): (ip: string, hostname: string) => string {
+export function hostMatcher(assets: Pick<Asset, 'key' | 'ip' | 'names'>[] & { ips?: string[] }[]): (ip: string, hostname: string) => string {
   const match = matchHost(assets);
   return (ip, hostname) => match(ip, hostname).key;
 }
@@ -91,7 +97,7 @@ const sameHost = (hostname: string, assetKey: string): boolean => !hostname.trim
  * only moves toward fixed when the same task looked at the same host, the report named every host it scanned, and it is newer than the last
  * judgement; anything else proves nothing about it.
  */
-export async function reconcile(tx: Tx, orgId: string, report: ScanReport, reportId: string, assets: Pick<Asset, 'key' | 'ip'>[], rules: Settings['vulnerabilities'], now = new Date()): Promise<Outcome> {
+export async function reconcile(tx: Tx, orgId: string, report: ScanReport, reportId: string, assets: Pick<Asset, 'key' | 'ip' | 'names'>[], rules: Settings['vulnerabilities'], now = new Date()): Promise<Outcome> {
   const outcome: Outcome = { results: report.results.length, created: 0, seenAgain: 0, reopened: 0, pendingValidation: 0, remediated: 0, belowQod: 0, excluded: 0, notInInventory: 0, absenceSkipped: 0 };
   const scanEnd = new Date(report.scanEnd);
   const match = hostMatcher(assets);
@@ -129,7 +135,7 @@ export async function reconcile(tx: Tx, orgId: string, report: ScanReport, repor
   for (const [key, old] of legacy) if (!byKey.has(key) && byKey.has(old) && sameHost(byKey.get(old)!.hostname, present.get(key)!.assetKey)) byKey.set(key, { ...byKey.get(old)!, stableKey: key, assetKey: present.get(key)!.assetKey });
   // A finding kept under an older spelling of a device no longer listed under it is the same device's: it keeps its owner, term and history.
   const listed = new Set(assets.map((asset) => asset.key));
-  const respelled = respellings(listed);
+  const respelled = respellings(assets);
   const movedTo = (row: { assetKey: string }) => (listed.has(row.assetKey) ? null : respelled(row.assetKey));
   const unfound = [...present].filter(([key, { assetKey }]) => !byKey.has(key) && !assetKey.startsWith('ip:'));
   const spellings = [...new Set(unfound.map(([, { assetKey }]) => flat(assetKey)))];

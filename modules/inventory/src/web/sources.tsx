@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { Fragment, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ScannerAnswer, ScannerStatus, SnapshotInfo, SourceKey, SourceStatus } from '../model.js';
-import { monthName, Problem, Tabs, when } from './common.js';
+import { monthName, Problem, Tabs, useOrigin, when } from './common.js';
 
 export type SourceState = 'ok' | 'failed' | 'empty' | 'stale';
 
@@ -153,7 +153,9 @@ export function SourcesPage({ permissions }: { permissions: string[] }) {
   // What needs a look first; the rest keeps its usual order.
   const rank = (state: SourceState) => ['failed', 'stale', 'empty', 'ok'].indexOf(state);
   const canUpload = permissions.includes('inventory.upload');
+  const { alone, registered } = useOrigin();
   const rows = [
+    ...(alone ? [{ key: 'register', state: 'ok' as SourceState, node: <Row name={t('inventory.columns.register')} brings={t('inventory.brings.register')} state="ok" facts={<><p>{t('inventory.devicesCount', { count: registered })}</p><p className="opacity-80">{t('inventory.registerIsList')}</p></>} actions={<Link className="text-sm underline" to="/inventory/register">{t('inventory.openRegister')}</Link>} /> }] : []),
     ...(sources.data ?? []).map((status) => ({ key: status.source as string, state: stateOf(status), node: <Source status={status} canUpload={canUpload} canRead={permissions.includes('inventory.manage')} /> })),
     ...(scanner ? [{ key: 'greenbone', state: scanner.state, node: <Scanner scanner={scanner} canOpen={permissions.includes('inventory.vulns.read')} /> }] : []),
   ].sort((one, other) => rank(one.state) - rank(other.state));

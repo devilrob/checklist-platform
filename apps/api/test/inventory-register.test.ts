@@ -163,13 +163,13 @@ describe('the list made from the register', () => {
     expect(of('LPT-1')).toMatchObject({ deviceId: expect.any(String), unregistered: false });
     expect(of('LPT-1').missing).not.toContain('locationLogic');
     expect(of('STRAY-1')).toMatchObject({ deviceId: null, unregistered: false, missing: expect.arrayContaining(['locationLogic']) });
-    expect((await operator.call('GET', '/api/inventory/origin')).body).toEqual({ origin: 'systems' });
+    expect((await operator.call('GET', '/api/inventory/origin')).body).toEqual({ origin: 'systems', registered: expect.any(Number) });
   });
 
   it('keeps the notes already written when it is turned on, and gives them back when it is turned off', async () => {
     const notes = async () => (await admin.call('GET', '/api/inventory/notes')).body.items as { key: string; device: string; problem: string; note: string }[];
     const before = (await notes()).find((item) => item.device === 'STRAY-1')!;
-    const rest = before.problem.split(', ').filter((label) => label !== 'LL').join(', ');
+    const rest = before.problem.replace('LL', 'Inventory');
     expect(before.problem).toContain('LL, ');
     expect((await admin.call('POST', '/api/inventory/notes', { entries: [{ key: before.key, status: 'Approved Exception', note: 'Kiosk that runs without an agent until March.' }] })).body.changed).toBe(1);
 
@@ -178,7 +178,9 @@ describe('the list made from the register', () => {
     const list = await assets();
     expect(list.empty).not.toContain('locationLogic');
     expect(list.items.some((asset) => asset.expected.includes('locationLogic'))).toBe(false);
-    expect(list.items.find((asset) => asset.key === 'STRAY-1')).toMatchObject({ unregistered: true, deviceId: null });
+    expect(list.items.find((asset) => asset.key === 'STRAY-1')).toMatchObject({ unregistered: true, deviceId: null, missing: expect.arrayContaining(['register']) });
+    expect((await admin.call('GET', '/api/inventory/assets?missing=register')).body.items.map((asset: { key: string }) => asset.key)).toContain('STRAY-1');
+    expect((await admin.call('GET', '/api/inventory/assets?source=register')).body.items.map((asset: { key: string }) => asset.key)).not.toContain('STRAY-1');
     expect(list.items.find((asset) => asset.key === 'NEW-1')).toMatchObject({ unregistered: false });
     expect(list.items.some((asset) => ['OUT-1', 'OLD-1'].includes(asset.key))).toBe(false);
 

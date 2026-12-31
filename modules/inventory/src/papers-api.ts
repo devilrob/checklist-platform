@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { dropUnusedFiles } from './compliance-store.js';
 import { manifest } from './manifest.js';
 import { type Attached, DEFAULT_QUOTA_MB, type PaperInput, paperSchema, type Quota, QUOTA_KEY } from './papers.js';
-import { deviceEvents, deviceFiles, devicePapers, devices } from './schema.js';
+import { deviceEvents, deviceFiles, devicePapers, devices, live } from './schema.js';
 
 type UploadRequest = { file(): Promise<{ filename: string; toBuffer(): Promise<Buffer> } | undefined> };
 type Reply = { header(name: string, value: string): Reply; send(content: Buffer): void };
@@ -131,14 +131,14 @@ export class PapersController {
   }
 
   private async device(tx: Tx, orgId: string, id: string): Promise<void> {
-    const [row] = await tx.select({ id: devices.id }).from(devices).where(and(eq(devices.id, id), eq(devices.orgId, orgId))).for('update');
+    const [row] = await tx.select({ id: devices.id }).from(devices).where(and(eq(devices.id, id), live(orgId))).for('update');
     if (!row) throw notFound();
   }
 
   /** In the history of the device, by its name and never by its address. The version stays: what someone else is editing is not this. */
   private async told(tx: Tx, session: CurrentSession, id: string, change: { field: 'document' | 'credential'; from: string | null; to: string | null }, requestId: string): Promise<void> {
     const { orgId, email } = session;
-    await tx.update(devices).set({ updatedBy: email, updatedAt: new Date() }).where(and(eq(devices.id, id), eq(devices.orgId, orgId)));
+    await tx.update(devices).set({ updatedBy: email, updatedAt: new Date() }).where(and(eq(devices.id, id), live(orgId)));
     await tx.insert(deviceEvents).values({ orgId, deviceId: id, actor: email, action: 'edited', changes: [change], requestId });
     await audit(tx, { orgId, actor: email, action: `inventory.${change.field}.${change.to === null ? 'removed' : 'added'}`, target: id, requestId });
   }

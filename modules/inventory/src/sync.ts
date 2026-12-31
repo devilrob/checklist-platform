@@ -14,7 +14,7 @@ import { SOURCES, type SourceKey } from './model.js';
 import { type Row, Refused } from './readers.js';
 import { parseRows } from './records.js';
 import { scanReports, snapshots } from './schema.js';
-import { currentRecords, readConnector, readConnectorStatus } from './store.js';
+import { currentRecords, notRead, readConnector, readConnectorStatus } from './store.js';
 import { type ReadOne, TECHNICAL, TECHNICAL_SOURCES, type TechnicalSource } from './technical.js';
 import { readTechnical } from './technical-sync.js';
 
@@ -221,6 +221,7 @@ export async function lookupDevice(context: SyncContext, name: string) {
 
 /** Every source that is switched on, one after another; one failing does not stop the rest. */
 export async function syncAll(context: SyncContext, requestId: string): Promise<void> {
-  for (const source of SOURCES) await syncWhole(context, source, requestId);
+  const unread = await notRead(context.db, context.orgId);
+  for (const source of SOURCES) if (source !== unread) await syncWhole(context, source, requestId);
   await syncGreenbone(context, requestId);
 }

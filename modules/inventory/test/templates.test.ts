@@ -48,7 +48,7 @@ describe('the templates a company starts with', () => {
         expect(after.length).toBeGreaterThan(700);
         const wrong = after.filter((asset) => {
           const was = before.get(asset.key)!;
-          const rest = (columns: string[]) => columns.filter((column) => column !== 'locationLogic').join();
+          const rest = (columns: string[]) => columns.filter((column) => column !== 'locationLogic' && column !== 'register').join();
           return rest(was.expected) !== rest(asset.expected) || rest(was.missing) !== rest(asset.missing);
         });
         expect(wrong.map((asset) => [asset.key, before.get(asset.key)!.expected, asset.expected])).toEqual([]);

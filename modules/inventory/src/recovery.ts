@@ -25,7 +25,7 @@ export const targetOf = (targets: Targets, category: string, time: Time): string
 
 export type Hours = Record<Time, number | null>;
 /** A device to depend on, with the times it really has: its own, or the longer ones of what it depends on in turn. */
-export interface Support extends Near, Hours {}
+export interface Support extends Near, Hours { /** In the trash. */ gone?: true }
 export interface Real extends Hours { /** The ones that take longer than the device promises. */ by: string[] }
 /** Everything is taken to start recovering at the same moment, so the slowest one decides. */
 export function withSupport(own: Hours, support: ({ name: string } & Hours)[]): Real {
@@ -33,7 +33,7 @@ export function withSupport(own: Hours, support: ({ name: string } & Hours)[]): 
   return { rto: real('rto'), rpo: real('rpo'), by: support.filter((other) => TIMES.some((time) => own[time] !== null && other[time] !== null && other[time] > own[time])).map((other) => other.name) };
 }
 
-export interface Node extends Near, Hours { dependsOn: string[] | null; out: boolean }
+export interface Node extends Support { dependsOn: string[] | null; out: boolean }
 export type Graph = ReadonlyMap<string, Node>;
 /** All it needs to work, however far. Two that depend on each other are counted once; what is out of service supports nothing. */
 export function supportOf(id: string, graph: Graph): Node[] {
@@ -53,7 +53,7 @@ export function supportOf(id: string, graph: Graph): Node[] {
 export interface Recovery extends Real {
   /** It depends on these and nobody wrote their times, so they are not counted. */
   unknown: string[];
-  /** It depends on these, which are out of service. */
+  /** It depends on these, which are out of service or in the trash. */
   stopped: string[];
 }
 export function recoveryOf(id: string, graph: Graph): Recovery {

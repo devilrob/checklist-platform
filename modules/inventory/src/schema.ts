@@ -1,5 +1,5 @@
 import { organizations } from '@platform/db';
-import { sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { type AnyPgColumn, boolean, check, customType, date, index, integer, jsonb, pgTable, primaryKey, real, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import type { Bucket, Status } from './lifecycle.js';
 import type { NoteStatus, SnapshotInfo, SourceKey, SourceRecord } from './model.js';
@@ -250,11 +250,13 @@ export const listValues = pgTable('inventory_values', {
   value: text('value').notNull(),
 }, (table) => [uniqueIndex('inventory_values_value').on(table.orgId, table.list, sql`lower(${table.value})`)]);
 
-/** A device registered here. One that leaves the company changes its state; it is deleted only when the company says how long to keep it after that. */
+/**
+ * A device registered here. One that leaves the company changes its state; one registered by mistake goes to the trash.
+ * It is deleted for good only when the company says how long to keep it after either. */
 export const devices = pgTable('inventory_devices', {
   id: uuid('id').primaryKey().defaultRandom(),
   orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
-  /** The normalized name: what the systems, the findings and the notes know it by. */
+  /** The normalized name: what the systems, the findings and the notes know it by. Of several with one name, only one has it whole: `names.ts`. */
   key: text('key').notNull(),
   name: text('name').notNull(),
   templateId: uuid('template_id').notNull().references(() => templates.id),
@@ -284,11 +286,30 @@ export const devices = pgTable('inventory_devices', {
   createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
   updatedBy: text('updated_by').notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+  /** In the trash since, by whom and why. It is in no list and its name is free; its Tag Ref is still its own. */
+  deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'date' }),
+  deletedBy: text('deleted_by'),
+  deletedNote: text('deleted_note'),
 }, (table) => [
-  uniqueIndex('inventory_devices_key').on(table.orgId, table.key),
+  uniqueIndex('inventory_devices_key').on(table.orgId, table.key).where(sql`${table.deletedAt} is null`),
   index('inventory_devices_template').on(table.templateId),
   uniqueIndex('inventory_devices_tag').on(table.orgId, sql`lower(${table.tag})`).where(sql`${table.tag} <> ''`),
+  check('inventory_devices_trash', sql`${table.deletedAt} is null or (coalesce(${table.deletedBy}, '') <> '' and coalesce(${table.deletedNote}, '') <> '')`),
 ]);
+
+/** The devices of a company that are not in the trash. What reads `devices` starts here, unless it says why not. */
+export const live = (orgId: string) => and(eq(devices.orgId, orgId), isNull(devices.deletedAt));
+
+/** What a person answered of another name: that it is this device too, and then what is known under it is this device's, or that it is another one, and it is not asked again. */
+export const deviceNames = pgTable('inventory_device_names', {
+  orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'cascade' }),
+  deviceId: uuid('device_id').notNull().references(() => devices.id, { onDelete: 'cascade' }),
+  key: text('key').notNull(),
+  name: text('name').notNull(),
+  same: boolean('same').notNull(),
+  by: text('by').notNull(),
+  at: timestamp('at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
+}, (table) => [primaryKey({ columns: [table.deviceId, table.key] }), uniqueIndex('inventory_device_names_same').on(table.orgId, table.key).where(sql`${table.same}`)]);
 
 /** Every change to a registered device. Only added to, except that erasing a person takes the personal data out of it. */
 export const deviceEvents = pgTable('inventory_device_events', {

@@ -12,3 +12,12 @@
 - **No passwords.** A device keeps links to the company's password manager.
 - **One list.** What is registered here and what the systems know are joined, each device once, from the first one registered (owner, 2026-12-30;
   it first waited for the switch). An administrator can then leave only the register, without Location Logic, and go back.
+- **A device may have other names** (owner, 2026-12-31). The same serial number, the same Tag Ref or almost the same name make the application ask, never
+  join. When a person says that it is the same, the other name is kept with the device and what any system says under it is the device's. Two registrations of
+  one device become one: the papers, the history and the notes pass to the one that stays, and what the other said is written in the history.
+- **Location Logic is not read by itself while the list is the register.** Its connection stays, to go back or to bring its devices.
+- **Deleting is a mark, not a deletion** (owner, 2026-12-31). The row stays with who, when and why, so that the history, the documents and the connections come back whole.
+  An older version installed over this one would show the deleted devices again, because it does not know the mark: going back is restoring the copy made before updating.
+- **The Tag Ref is unique, the trash included; the name is not** (owner, 2026-12-31). Several devices may have one name while only one is in service. `key` stays unique: the
+  one in service has the name whole, and the others have it with their id after a space, which no system can write.
+- **With the register as the source, this application is one more system**, in the place of Location Logic: what the others know and is not registered here is a gap, whatever its kind. Location Logic is then on no screen but the choice of the source.

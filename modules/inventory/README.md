@@ -151,9 +151,44 @@ switch below in `inventory.manage`.
 The setting `inventory.origin` (apart from `inventory.settings`, which an earlier version would save without it): `systems` (the default) or `register`.
 With `systems`, the list joins what the systems and Location Logic know with what is registered here, each device once: a registered one answers to its
 template and is not asked to be in Location Logic, and one out of service is not listed. Asked for by the owner on 2026-12-30; before, what was registered
-did not count until the switch. With `register`, Location Logic is not read and what is not registered is marked.
+did not count until the switch. With `register`, Location Logic is not read and
+this application is the inventory in its place (owner, 2026-12-31): one more system, that any device can be missing from,
+whatever its kind. Location Logic is then on no screen: not among the sources, the connections, the matrix or the import. The note asked for when it lacked a device is
+asked for when it is not registered. The notes there were are kept under the new gap, but for exceptions approved for other gaps, which do not excuse this one.
 An administrator brings the devices, reviews them, and turns it on; turning it off goes back to today's list without losing what was
 registered. Nothing of Location Logic is removed until a later release, so an update can always be rolled back (AGENTS.md).
+
+### The same device under two names
+
+Asked for by the owner on 2026-12-31. `duplicates.ts` compares serial numbers and Tag Refs without dashes, spaces or case, leaves out what makers write
+where there is no number and what more than four devices share, and takes two names for alike only when their numbers are the same. Two serial numbers that are
+known and differ are two machines, however alike their names. A serial number written in the place of the Tag Ref, as some lists do, is found too.
+
+- **Adding**: the form says which systems have that name, Location Logic too, and offers what they say. One that looks like another asks "Is it this one?" before saving.
+- **Importing**: the rows that may be here under another name are answered first. The name in the row is kept with the device.
+- **Registered devices** shows how many may be twice, and compares each pair side by side.
+- **Settings, Source of the list**: the steps to stop needing Location Logic, with what is left of each. There are three and not four: with the register as the source
+  it is no longer read by itself, so there is nothing to turn off, and going back is one step.
+
+Two devices that only the systems know are not compared: neither is registered, so there is nowhere to keep the other name. Joining two registrations cannot be
+undone; a name that a system uses can be separated again, and the notes already moved stay. Serial numbers of Location Logic are kept from its first read with this
+version. Not tried against a real Location Logic.
+
+### The trash
+
+Asked for by the owner on 2026-12-31: a device registered by mistake is deleted with a note that says why, and can be recovered. Whoever may write devices deletes
+and recovers. It leaves every list, note and report. Its history and documents stay, and the history and the audit say who
+did it. What was connected to it is left free and is connected again when it comes back, unless somebody connected it since. Nothing
+empties the trash by hand: it follows how long the company keeps what left service, from the day of the deletion, and each one says its date.
+
+- **Still in a system.** Deleting here changes nothing there. While a system reports one that was deleted, or one out of service, it is among what needs something, with
+  who reports it, and in Devices it is marked. It leaves by itself once it is recovered, registered again or gone from those systems.
+- **The Tag Ref is never of two**, and one in the trash keeps its own. Written on another device, the application says whose it is: recover that one, or pass the
+  Tag Ref on, which the history of both tells.
+- **The name may be of several, with only one in service** (`names.ts`). What the systems, the notes and the scans say of a name is of the one in service, then of one
+  that is kept, then of one that left. One that comes back to find its name in use comes back kept, or under another name.
+- **Going back to an older version** shows the deleted ones again, because it does not know the mark, and it cannot tell apart two with one name. The way back is the copy made
+  before updating. The notes of the release say so.
 
 ### Parts
 

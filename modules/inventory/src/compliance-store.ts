@@ -1,8 +1,8 @@
 import { audit, raiseAlert, readSetting, resolveAlert, writeSetting } from '@platform/core';
 import { alerts, type Db } from '@platform/db';
-import { and, desc, eq, inArray, like, lt, max, min, notExists, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, like, lt, max, min, notExists, or, sql } from 'drizzle-orm';
 import { type Compliance, COMPLIANCE_KEY, DEFAULT_COMPLIANCE, keptSince, noticesOf, reviewDue, type Told } from './compliance.js';
-import { deviceEvents, deviceFiles, devicePapers, devices, reviews } from './schema.js';
+import { deviceEvents, deviceFiles, devicePapers, devices, live, reviews } from './schema.js';
 import { readStates, zoneOf } from './store.js';
 import { todayIn } from './warranty.js';
 
@@ -20,20 +20,20 @@ export const dropUnusedFiles = (db: Pick<Db, 'select' | 'delete'>, orgId: string
   notExists(db.select({ one: sql`1` }).from(devicePapers).where(eq(devicePapers.fileId, deviceFiles.id))),
 ));
 
-/** When each device out of service left it: its last change of state, or its registration if it came in that way. */
+/** When each device out of service left it: its last change of state, or its registration if it came in that way. One in the trash left when it was deleted. */
 export async function leftService(db: Pick<Db, 'select'>, orgId: string): Promise<{ id: string; at: Date }[]> {
   const { out } = await readStates(db, orgId);
-  const rows = await db.select({ id: devices.id, registered: devices.createdAt, changed: max(deviceEvents.at) }).from(devices)
+  const rows = await db.select({ id: devices.id, registered: devices.createdAt, deleted: devices.deletedAt, changed: max(deviceEvents.at) }).from(devices)
     .leftJoin(deviceEvents, and(eq(deviceEvents.deviceId, devices.id), sql`${deviceEvents.changes} @> '[{"field":"state"}]'`))
-    .where(and(eq(devices.orgId, orgId), inArray(devices.state, out))).groupBy(devices.id);
-  return rows.map((row) => ({ id: row.id, at: row.changed ?? row.registered }));
+    .where(and(eq(devices.orgId, orgId), or(inArray(devices.state, out), isNotNull(devices.deletedAt)))).groupBy(devices.id);
+  return rows.map((row) => ({ id: row.id, at: row.deleted ?? row.changed ?? row.registered }));
 }
 
 /** The day the next review is due. */
 export async function nextReview(db: Pick<Db, 'select'>, orgId: string, months: number, zone: string): Promise<string | null> {
   if (!months) return null;
   const [last] = await db.select({ at: reviews.at }).from(reviews).where(eq(reviews.orgId, orgId)).orderBy(desc(reviews.at)).limit(1);
-  const [first] = await db.select({ at: min(devices.createdAt) }).from(devices).where(eq(devices.orgId, orgId));
+  const [first] = await db.select({ at: min(devices.createdAt) }).from(devices).where(live(orgId));
   const from = first?.at ? last?.at ?? first.at : null;
   return reviewDue(from && todayIn(zone, from), months);
 }
@@ -41,7 +41,7 @@ export async function nextReview(db: Pick<Db, 'select'>, orgId: string, months: 
 /** One alert for each month with devices whose warranty is about to end. It is announced once, brought up to date in silence, and closed when none is left. */
 export async function tellWarranties(db: Db, orgId: string, now = new Date()): Promise<void> {
   const today = todayIn(await zoneOf(db, orgId), now);
-  const rows = await db.select({ id: devices.id, name: devices.name, state: devices.state, boughtOn: devices.boughtOn, warrantyYears: devices.warrantyYears, noticeDays: devices.noticeDays }).from(devices).where(eq(devices.orgId, orgId)).orderBy(sql`lower(${devices.name})`);
+  const rows = await db.select({ id: devices.id, name: devices.name, state: devices.state, boughtOn: devices.boughtOn, warrantyYears: devices.warrantyYears, noticeDays: devices.noticeDays }).from(devices).where(live(orgId)).orderBy(sql`lower(${devices.name})`);
   const states = await readStates(db, orgId);
   const names = new Map(rows.map((row) => [row.id, row.name]));
   const { told, months, fresh } = noticesOf(rows.map((row) => ({ ...row, out: states.isOut(row.state) })), (await readSetting<Told>(db, orgId, TOLD_KEY)) ?? {}, today);
@@ -69,7 +69,7 @@ export async function tellReview(db: Db, orgId: string, now = new Date()): Promi
   await raiseAlert(db, orgId, { key: REVIEW_ALERT, severity: 'warning', module: 'inventory', title: 'The review of the device register is due', action: 'Open Inventory, Settings, Compliance, go over the list and record the review.', detail: { due } });
 }
 
-/** Deletes, with their history and their papers, the devices that left service longer ago than the company keeps them. */
+/** Deletes, with their history and their papers, the devices that left service or went to the trash longer ago than the company keeps them. */
 export async function dropOldDevices(db: Db, orgId: string, now = new Date()): Promise<number> {
   const { keepYears } = await readCompliance(db, orgId);
   let gone = 0;
@@ -77,7 +77,7 @@ export async function dropOldDevices(db: Db, orgId: string, now = new Date()): P
     gone = await db.transaction(async (tx) => {
       // Held first: one that comes back into service at the same moment is no longer among them.
       const { out } = await readStates(tx, orgId);
-      await tx.select({ id: devices.id }).from(devices).where(and(eq(devices.orgId, orgId), inArray(devices.state, out))).orderBy(devices.id).for('update');
+      await tx.select({ id: devices.id }).from(devices).where(and(eq(devices.orgId, orgId), or(inArray(devices.state, out), isNotNull(devices.deletedAt)))).orderBy(devices.id).for('update');
       const since = keptSince(now, keepYears);
       const old = (await leftService(tx, orgId)).filter((row) => row.at < since).map((row) => row.id);
       for (let at = 0; at < old.length; at += 1000) await tx.delete(devices).where(and(eq(devices.orgId, orgId), inArray(devices.id, old.slice(at, at + 1000))));

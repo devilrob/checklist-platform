@@ -4,13 +4,15 @@ import { Link } from '@tanstack/react-router';
 import { type ReactNode, useDeferredValue, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AGES, type View, VIEWS } from '../device-list.js';
-import { EXPECTED_COLUMNS } from '../model.js';
+import { EXPECTED_COLUMNS, type SourceKey } from '../model.js';
 import { proofOf } from '../papers.js';
 import { type Change, type DeviceDetail, type DeviceLine, type DevicePage, type DeviceView, type Done } from '../register.js';
 import type { TemplatesAnswer, TemplateView } from '../templates.js';
 import { Check, Pager, Tabs, when } from './common.js';
 import { Refused, Suggest, Undo, useData, useLists, useStates, useTemplates } from './register-common.js';
 import { RecoveryView, useLate } from './recovery.js';
+import { DeleteBox, TrashView, useTrash } from './trash.js';
+import { DuplicatesView, OtherNames, useDuplicates } from './duplicates.js';
 import { KindRail } from './register-kinds.js';
 import { DeviceForm } from './register-form.js';
 import { RegisterImport } from './register-import.js';
@@ -19,7 +21,7 @@ import { Connections, Papers, ProofField } from './register-papers.js';
 const K = 'inventory.register';
 
 /** The state or the place of some devices, with what it brings along said before saving. */
-function ChangeBox({ devices, onClose, onDone }: { devices: DeviceView[]; onClose: () => void; onDone: (done: Done) => void }) {
+function ChangeBox({ devices, onClose, onDone, onDelete }: { devices: DeviceView[]; onClose: () => void; onDone: (done: Done) => void; onDelete: () => void }) {
   const { t } = useTranslation();
   const queries = useQueryClient();
   const lists = useLists();
@@ -46,6 +48,7 @@ function ChangeBox({ devices, onClose, onDone }: { devices: DeviceView[]; onClos
       <div className="flex gap-2">
         <Button busy={save.isPending} disabled={(!state && !place.trim()) || badLink} onClick={() => save.mutate()}>{t(`${K}.saveChange`)}</Button>
         <Button variant="secondary" onClick={onClose}>{t('inventory.cancel')}</Button>
+        <Button variant="danger" className="ml-auto" onClick={onDelete}>{t(`${K}.trash.delete`)}</Button>
       </div>
     </section>
   );
@@ -59,7 +62,7 @@ const DATA_GRID = 'grid gap-x-6 @md:grid-cols-2';
 /** How long a device just saved is looked at often, while the systems are asked about it. */
 const WATCH_MS = 3 * 60_000;
 
-function DevicePanel({ id, answer, permissions, onClose, onOpen, onEdit, onChange }: { id: string; answer: TemplatesAnswer; permissions: string[]; onClose: () => void; onOpen: (id: string) => void; onEdit: (detail: DeviceDetail) => void; onChange: (device: DeviceView) => void }) {
+function DevicePanel({ id, answer, permissions, onClose, onOpen, onEdit, onChange, onDelete }: { id: string; answer: TemplatesAnswer; permissions: string[]; onClose: () => void; onOpen: (id: string) => void; onEdit: (detail: DeviceDetail) => void; onChange: (device: DeviceView) => void; onDelete: (device: DeviceView) => void }) {
   const { t, i18n } = useTranslation();
   const { label, say, day } = useData(answer);
   const { word } = useStates();
@@ -96,7 +99,7 @@ function DevicePanel({ id, answer, permissions, onClose, onOpen, onEdit, onChang
     if (change.field === 'category') return t(`${K}.categories.${String(value)}`);
     return change.field === 'boughtOn' ? day(String(value)) : change.field.startsWith('values.') ? say(change.field.slice(7), String(value)) : Array.isArray(value) ? value.join(', ') : String(value);
   };
-  const named = (field: Change['field']) => (field.startsWith('values.') ? label(field.slice(7)) : ['name', 'template', 'warrantyYears', 'noticeDays', 'ips', 'note', 'disposalLink', 'partOf', 'dependsOn', 'document', 'credential'].includes(field) ? t(`${K}.fields.${field}`) : label(field));
+  const named = (field: Change['field']) => (field.startsWith('values.') ? label(field.slice(7)) : ['name', 'template', 'warrantyYears', 'noticeDays', 'ips', 'note', 'disposalLink', 'partOf', 'dependsOn', 'document', 'credential', 'alsoCalled', 'reason'].includes(field) ? t(`${K}.fields.${field}`) : label(field));
   return (
     <SidePanel label={t('inventory.detail')} icon={template?.icon} title={device?.name ?? '…'} subtitle={template?.name} close={t('inventory.close')} onClose={onClose}>
       <Refused error={detail.error} />
@@ -109,7 +112,8 @@ function DevicePanel({ id, answer, permissions, onClose, onOpen, onEdit, onChang
             <Row label={label('place')}>{device.place}</Row>
             <Row label={label('state')}>{word(device.state)}</Row>
           </dl>
-          {writes && <div className="flex flex-wrap gap-2"><Button variant="secondary" onClick={() => onChange(device)}>{t(`${K}.changeStatePlace`)}</Button><Button variant="secondary" onClick={() => onEdit(detail.data)}>{t(`${K}.edit`)}</Button></div>}
+          {writes && <div className="flex flex-wrap gap-2"><Button variant="secondary" onClick={() => onChange(device)}>{t(`${K}.changeStatePlace`)}</Button><Button variant="secondary" onClick={() => onEdit(detail.data)}>{t(`${K}.edit`)}</Button><Button variant="danger" onClick={() => onDelete(device)}>{t(`${K}.trash.delete`)}</Button></div>}
+          <OtherNames id={device.id} version={device.version} name={device.name} names={detail.data.names} writes={writes} />
           <RecoveryView detail={detail.data} onOpen={onOpen} />
           <h3 className="font-semibold">{t(`${K}.data`)}</h3>
           <dl className={DATA_GRID}>{rows.map((row) => <Row key={row.field} label={label(row.field)} by={row.by}>{row.value}</Row>)}</dl>
@@ -133,7 +137,7 @@ function DevicePanel({ id, answer, permissions, onClose, onOpen, onEdit, onChang
               {detail.data.history.map((event) => (
                 <li key={event.requestId + event.at}>
                   <p className="font-medium">{t(`${K}.actions.${event.action}`)} · {event.by} · {when(event.at, i18n.language)}</p>
-                  {event.changes.map((change) => <p key={change.field} className="break-words">{named(change.field)}: {change.hidden ? t(change.field === 'credential' ? `${K}.hiddenChange` : `${K}.hidden`) : `${told(change, change.from)} → ${told(change, change.to)}`}</p>)}
+                  {event.changes.map((change) => <p key={change.field} className="break-words">{named(change.field)}: {change.hidden ? t(change.field === 'credential' ? `${K}.hiddenChange` : `${K}.hidden`) : change.field === 'reason' ? told(change, change.to) : `${told(change, change.from)} → ${told(change, change.to)}`}</p>)}
                 </li>
               ))}
             </ul>
@@ -173,14 +177,17 @@ const NoTemplates = ({ permissions }: { permissions: string[] }) => {
 };
 
 export function RegisterPage({ permissions }: { permissions: string[] }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const answer = useTemplates();
   const [search, setSearch] = useState('');
   const q = useDeferredValue(search);
   const [template, setTemplate] = useState('');
   const [view, setView] = useState<View>('in');
   const [more, setMore] = useState(NO_MORE);
-  const [importing, setImporting] = useState(false);
+  /** What to look for in the trash when it opens. */
+  const [sought, setSought] = useState(() => new URLSearchParams(window.location.search).get('q') ?? '');
+  const [showing, setShowing] = useState(() => new URLSearchParams(window.location.search).get('show'));
+  const setImporting = (on: boolean) => setShowing(on ? 'import' : null);
   const [exporting, setExporting] = useState(false);
   const lists = useLists();
   const { list: states, word } = useStates();
@@ -191,17 +198,20 @@ export function RegisterPage({ permissions }: { permissions: string[] }) {
   const [form, setForm] = useState<{ detail: DeviceDetail | null } | null>(null);
   const [picked, setPicked] = useState<Map<string, DeviceView>>(new Map());
   const [changing, setChanging] = useState<DeviceView | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
   const filters = { q, template, view, ...more };
   const list = useQuery({ queryKey: ['inventory', 'devices', { ...filters, page }], queryFn: () => api<DevicePage>('GET', `/api/inventory/devices?${new URLSearchParams({ ...filters, page: String(page) })}`), placeholderData: (previous) => previous });
   const writes = permissions.includes('inventory.devices.write');
+  const twice = useDuplicates(writes);
+  const trash = useTrash(writes);
   const sees = permissions.includes('inventory.people.read');
   const templates = new Map<string, TemplateView>(answer.data?.templates.map((entry) => [entry.id, entry]));
   const items = list.data?.items ?? [];
-  const filter = (change: () => void) => { change(); setPage(1); setPicked(new Map()); setChanging(null); };
+  const filter = (change: () => void) => { change(); setPage(1); setPicked(new Map()); setChanging(null); setDeleting(false); };
   const pick = (device: DeviceView, on: boolean) => { const next = new Map(picked); if (on) next.set(device.id, device); else next.delete(device.id); setPicked(next); setChanging(null); setDone(null); };
   const chosen = changing ? [changing] : [...picked.values()];
-  const settle = (what: Done | null) => { setDone(what); setPicked(new Map()); setChanging(null); };
+  const settle = (what: Done | null) => { setDone(what); setPicked(new Map()); setChanging(null); setDeleting(false); };
 
   if (form && answer.data) {
     return (
@@ -211,7 +221,23 @@ export function RegisterPage({ permissions }: { permissions: string[] }) {
       </Page>
     );
   }
-  if (importing && answer.data) {
+  if (showing === 'duplicates' && writes && answer.data) {
+    return (
+      <Page wide title={t('inventory.title')}>
+        <Tabs permissions={permissions} current="/inventory/register" />
+        <DuplicatesView answer={answer.data} onBack={() => setShowing(null)} />
+      </Page>
+    );
+  }
+  if (showing === 'trash' && writes && answer.data) {
+    return (
+      <Page wide title={t('inventory.title')}>
+        <Tabs permissions={permissions} current="/inventory/register" />
+        <TrashView answer={answer.data} sought={sought} onBack={() => setShowing(null)} />
+      </Page>
+    );
+  }
+  if (showing === 'import' && writes && answer.data) {
     return (
       <Page wide title={t('inventory.title')}>
         <Tabs permissions={permissions} current="/inventory/register" />
@@ -219,11 +245,14 @@ export function RegisterPage({ permissions }: { permissions: string[] }) {
       </Page>
     );
   }
+  const systems = (list: SourceKey[]) => list.map((source) => t(`inventory.sources.${source}`)).join(', ');
+  const lingering = list.data?.lingering ?? [];
   const nothingYet = list.data?.registered === 0;
   const narrow = (key: keyof typeof NO_MORE, label: string, options: (readonly [string, string])[]) => (
     <Select label={label} value={more[key]} onChange={(event) => filter(() => setMore({ ...more, [key]: event.target.value }))}><option value="">{t(`${K}.any`)}</option>{options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</Select>
   );
   const needs = (device: DeviceLine) => [
+    ...(device.stillIn.length ? [t(`${K}.stillIn`, { systems: systems(device.stillIn) })] : []),
     ...(device.missing.length ? [t(`${K}.missing`, { systems: device.missing.map((column) => t(`inventory.columns.${column}`)).join(', ') })] : []),
     ...(device.lacking.length ? [t(`${K}.empty`, { fields: device.lacking.map(label).join(', ') })] : []),
     ...late(device.recovery),
@@ -232,6 +261,7 @@ export function RegisterPage({ permissions }: { permissions: string[] }) {
     <Page wide title={t('inventory.title')} actions={answer.data && answer.data.templates.length > 0 ? (
       <div className="flex flex-wrap gap-2">
         {list.data && list.data.total > 0 && <Button variant="secondary" aria-expanded={exporting} onClick={() => setExporting(!exporting)}>{t(`${K}.export.title`)}</Button>}
+        {trash.data && trash.data.total > 0 && <Button variant="secondary" onClick={() => { setDone(null); setSought(''); setShowing('trash'); }}>{t(`${K}.trash.open`, { count: trash.data.total })}</Button>}
         {writes && <Button variant="secondary" onClick={() => { setDone(null); setImporting(true); }}>{t(`${K}.import.open`)}</Button>}
         {writes && <Button onClick={() => { setDone(null); setForm({ detail: null }); }}>{t(`${K}.add`)}</Button>}
       </div>
@@ -243,6 +273,12 @@ export function RegisterPage({ permissions }: { permissions: string[] }) {
           {!nothingYet && <KindRail templates={answer.data?.templates ?? []} counts={list.data?.byKind ?? {}} value={template} tight={open !== null} onPick={(id) => filter(() => setTemplate(id))} />}
         <Split name="inventory.register" open={Boolean(open && answer.data)} rem={34}>
           <div className="min-w-0 space-y-4">
+            {twice.data && twice.data.total > 0 && (
+              <div role="status" className="flex flex-wrap items-center gap-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+                <span className="flex-1">{t(`${K}.twice.open`, { count: twice.data.total })}</span>
+                <Button variant="secondary" className="text-slate-900 dark:text-slate-100" onClick={() => setShowing('duplicates')}>{t(`${K}.twice.review`)}</Button>
+              </div>
+            )}
             <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
               <div className="min-w-64 flex-1"><Field label={t(`${K}.search`)} hint={t(`${K}.searchHint`)} type="search" value={search} onChange={(event) => filter(() => setSearch(event.target.value))} /></div>
               <div className="flex flex-wrap gap-2 sm:pt-6">
@@ -255,14 +291,37 @@ export function RegisterPage({ permissions }: { permissions: string[] }) {
                 {narrow('state', t('inventory.templates.data.state'), states.filter((state) => !state.hidden || state.inUse > 0).map((state) => [state.id, word(state.id)]))}
                 {narrow('maker', t('inventory.templates.data.maker'), lists.lists.maker.map((maker) => [maker, maker]))}
                 {narrow('warranty', t('inventory.templates.data.warranty'), [['ok', t(`${K}.valid`)], ['soon', t(`${K}.soon`)], ['over', t(`${K}.over`)], ['none', t(`${K}.noWarranty`)]])}
-                {narrow('missing', t(`${K}.notIn`), EXPECTED_COLUMNS.map((column) => [column, t(`inventory.columns.${column}`)]))}
+                {narrow('missing', t(`${K}.notIn`), EXPECTED_COLUMNS.filter((column) => column !== 'locationLogic').map((column) => [column, t(`inventory.columns.${column}`)]))}
                 {narrow('age', t(`${K}.age`), AGES.map((age) => [String(age), t(`${K}.older`, { count: age })]))}
               </div>
             </FilterFold>
             {exporting && list.data && <ExportBox filters={filters} count={list.data.total} sees={sees} onClose={() => setExporting(false)} />}
             {done && done.changed > 0 && <Undo key={done.undo} done={{ text: t(`${K}.changed`, { count: done.changed }), parts: [done] }} onBack={() => settle(null)} />}
-            {chosen.length > 0 && <ChangeBox key={chosen.map((device) => device.id).join()} devices={chosen} onClose={() => settle(null)} onDone={settle} />}
-            {nothingYet ? <EmptyState text={t(`${K}.none`)} note={t(`${K}.noneNote`)} action={writes ? <Button variant="secondary" onClick={() => setImporting(true)}>{t(`${K}.import.open`)}</Button> : undefined} /> : list.data?.total === 0 ? <p>{t('inventory.none')}</p> : list.data && (
+            {chosen.length > 0 && (deleting
+              ? <DeleteBox key={chosen.map((device) => device.id).join()} devices={chosen} onClose={() => settle(null)} onDone={() => { if (chosen.some((device) => device.id === open)) setOpen(null); settle(null); }} />
+              : <ChangeBox key={chosen.map((device) => device.id).join()} devices={chosen} onClose={() => settle(null)} onDone={settle} onDelete={() => setDeleting(true)} />)}
+            {lingering.length > 0 && (
+              <Card title={t(`${K}.trash.lingering`, { count: lingering.length })}>
+                <p className="text-sm">{t(`${K}.trash.lingeringHelp`)}</p>
+                <ul className="divide-y divide-slate-200 dark:divide-slate-800">
+                  {lingering.map((device) => {
+                    const kind = templates.get(device.template);
+                    return (
+                      <li key={device.id} className="flex flex-wrap items-center gap-3 py-3">
+                        {kind && <Icon name={kind.icon} className="h-6 w-6" />}
+                        <div className="min-w-0 flex-1 basis-56">
+                          <p className="flex flex-wrap items-center gap-2"><strong className="break-words">{device.name}</strong><Badge tone="warn">{t('inventory.deletedHere')}</Badge></p>
+                          <p className="text-sm">{t(`${K}.trash.stillIn`, { when: when(device.at, i18n.language), systems: systems(device.stillIn) })}</p>
+                          <p className="text-sm break-words opacity-80">{device.note}</p>
+                        </div>
+                        {writes && <Button variant="secondary" aria-label={t(`${K}.trash.seeOne`, { name: device.name })} onClick={() => { setDone(null); setSought(device.name); setShowing('trash'); }}>{t(`${K}.trash.see`)}</Button>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </Card>
+            )}
+            {nothingYet ? <EmptyState text={t(`${K}.none`)} note={t(`${K}.noneNote`)} action={writes ? <Button variant="secondary" onClick={() => setImporting(true)}>{t(`${K}.import.open`)}</Button> : undefined} /> : list.data?.total === 0 ? !lingering.length && <p>{t('inventory.none')}</p> : list.data && (
               <Card>
                 {writes && <Check label={t(`${K}.pickAll`)} checked={items.length > 0 && items.every((device) => picked.has(device.id))} onChange={(on) => { setPicked(on ? new Map(items.map((device) => [device.id, device])) : new Map()); setChanging(null); setDone(null); }} />}
                 <Table headings={[...(writes ? [''] : []), t('inventory.name'), ...(open ? [] : [t('inventory.templates.data.model')]), ...(sees ? [t('inventory.templates.data.person')] : []), t('inventory.templates.data.place'), t('inventory.templates.data.state'), t('inventory.templates.data.warranty')]}>
@@ -290,7 +349,7 @@ export function RegisterPage({ permissions }: { permissions: string[] }) {
               </Card>
             )}
           </div>
-          {open && answer.data && <DevicePanel key={open} id={open} answer={answer.data} permissions={permissions} onClose={() => setOpen(null)} onOpen={setOpen} onEdit={(detail) => setForm({ detail })} onChange={(device) => { setPicked(new Map()); setDone(null); setChanging(device); }} />}
+          {open && answer.data && <DevicePanel key={open} id={open} answer={answer.data} permissions={permissions} onClose={() => setOpen(null)} onOpen={setOpen} onEdit={(detail) => setForm({ detail })} onChange={(device) => { settle(null); setChanging(device); }} onDelete={(device) => { settle(null); setChanging(device); setDeleting(true); }} />}
         </Split>
         </Split>
       )}

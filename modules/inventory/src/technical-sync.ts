@@ -2,7 +2,7 @@ import { audit, writeSetting } from '@platform/core';
 import { and, eq } from 'drizzle-orm';
 import { statusKey } from './connector-model.js';
 import { ConnectorError } from './connectors/http.js';
-import { deviceFacts, devices, templates } from './schema.js';
+import { deviceFacts, devices, live, templates } from './schema.js';
 import { currentRecords, readConnector, readConnectorStatus, readStates } from './store.js';
 import type { SyncContext } from './sync.js';
 import { definitionOf } from './templates-api.js';
@@ -21,7 +21,7 @@ export async function readTechnical(context: SyncContext, source: TechnicalSourc
   const records = (await currentRecords(db, orgId)).find((entry) => entry.source === source)?.records ?? [];
   const refs = new Map(records.flatMap((record) => (record.ref ? [[record.name, record.ref] as const] : [])));
   const rows = await db.select({ id: devices.id, key: devices.key, state: devices.state, template: templates, fact: { ref: deviceFacts.ref, readAt: deviceFacts.readAt, triedAt: deviceFacts.triedAt } }).from(devices)
-    .innerJoin(templates, eq(templates.id, devices.templateId)).leftJoin(deviceFacts, and(eq(deviceFacts.deviceId, devices.id), eq(deviceFacts.source, source))).where(eq(devices.orgId, orgId));
+    .innerJoin(templates, eq(templates.id, devices.templateId)).leftJoin(deviceFacts, and(eq(deviceFacts.deviceId, devices.id), eq(deviceFacts.source, source))).where(live(orgId));
   const states = await readStates(db, orgId);
   const due = dueOf(rows.map((row) => ({ ...row, out: states.isOut(row.state), template: definitionOf(row.template) })), refs, source, new Date(), again);
   if (!due.length || (byClock && status.technicalDown && Date.now() - Date.parse(status.technicalAt ?? '') < DOWN_MS)) return;
@@ -39,7 +39,7 @@ export async function readTechnical(context: SyncContext, source: TechnicalSourc
         if (!Object.keys(data).length) throw new ConnectorError('It answered without any of the technical data.');
         const fact = { ref, data, readAt: now, triedAt: now };
         // The device may have been taken out meanwhile.
-        const [there] = await db.select({ id: devices.id }).from(devices).where(and(eq(devices.id, id), eq(devices.orgId, orgId)));
+        const [there] = await db.select({ id: devices.id }).from(devices).where(and(eq(devices.id, id), live(orgId)));
         if (there) await db.insert(deviceFacts).values({ orgId, deviceId: id, source, ...fact }).onConflictDoUpdate({ target: [deviceFacts.deviceId, deviceFacts.source], set: fact });
         read += 1;
         inARow = 0;

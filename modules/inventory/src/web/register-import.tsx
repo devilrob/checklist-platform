@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { type Datum, type TemplatesAnswer } from '../templates.js';
 import { type ListName, LISTS, SHAPES } from '../known.js';
 import { acceptedWords, headingOf, type Imported, inRequests, type Judged, type Language, type Preview, repeated } from '../sheet.js';
-import { Check } from './common.js';
+import { Check, useOrigin } from './common.js';
+import { AlikeLine } from './duplicates.js';
 import { Refused, Suggest, type Undoable, Undo, useData, useLists, useStates } from './register-common.js';
 
 const K = 'inventory.register';
@@ -37,6 +38,7 @@ export function RegisterImport({ answer, permissions, onBack }: { answer: Templa
   const language: Language = i18n.language.startsWith('es') ? 'es' : 'en';
   const queries = useQueryClient();
   const lists = useLists();
+  const { alone } = useOrigin();
   const { own } = useData(answer);
   const { rules } = useStates();
   const [rows, setRows] = useState<Judged[] | null>(null);
@@ -50,19 +52,26 @@ export function RegisterImport({ answer, permissions, onBack }: { answer: Templa
 
   const all = rows ?? [];
   const twice = repeated(all);
-  const fixes = fixesOf(all, twice);
-  const isRight = (row: Judged) => row.action !== 'fix' && !twice.has(row.line);
+  /** The ones it may be that nobody has answered about. */
+  const unanswered = (row: Judged) => (row.alike ?? []).filter((other) => !row.answers?.some((entry) => entry.name === other.name));
+  const unsure = all.filter((row) => unanswered(row).length);
+  // First which device each row is: what has to be corrected in it depends on that.
+  const fixes = fixesOf(all.filter((row) => !unanswered(row).length), twice);
+  const isRight = (row: Judged) => row.action !== 'fix' && !twice.has(row.line) && !unanswered(row).length;
+  const different = (rows: Judged[]) => { const lines = new Set(rows.map((row) => row.line)); setRows(all.map((row) => (lines.has(row.line) ? { ...row, answers: [...(row.answers ?? []), ...unanswered(row).map(({ name }) => ({ name, same: false }))] } : row))); };
   const count = (action: Judged['action']) => all.filter((row) => row.action === action && isRight(row)).length;
   const [creating, updating, same] = [count('create'), count('update'), count('same')];
   const wrong = all.filter((row) => !isRight(row)).length;
-  const bringing = creating + (update ? updating : 0);
+  /** Registered under another name, which becomes one of its own even when nothing else changes. */
+  const joins = (row: Judged) => isRight(row) && row.action !== 'create' && (row.answers ?? []).some((entry) => entry.same);
+  const bringing = creating + all.filter((row) => joins(row) || (update && row.action === 'update' && isRight(row))).length;
   const fresh = all.filter((row) => row.action === 'create' && isRight(row));
   const unknown = (column: string, known: string[]) => { const had = new Set(known.map((value) => value.toLowerCase())); return [...new Map(fresh.map((row) => row.cells[column] ?? '').filter((value) => value && !had.has(value.toLowerCase())).map((value) => [value.toLowerCase(), value])).values()]; };
   const places = unknown('place', lists.lists.place);
 
   const check = useMutation({
-    mutationFn: async () => {
-      const changed = new Map<number, Judged>();
+    mutationFn: async (named?: { row: Judged; name: string }) => {
+      const changed = new Map<number, Judged>(named ? [[named.row.line, { ...named.row, cells: { ...named.row.cells, name: named.name }, answers: [...(named.row.answers ?? []), ...(named.row.name ? [{ name: named.row.name, same: true }] : [])] }]] : []);
       for (const fix of fixes) {
         const value = edits[fix.key];
         if (value === undefined) continue;
@@ -78,7 +87,7 @@ export function RegisterImport({ answer, permissions, onBack }: { answer: Templa
 
   const bring = useMutation({
     mutationFn: async () => {
-      const wanted = all.filter((row) => isRight(row) && (row.action === 'create' || (update && row.action === 'update')));
+      const wanted = all.filter((row) => joins(row) || (isRight(row) && (row.action === 'create' || (update && row.action === 'update'))));
       const parts: Imported[] = [];
       let failed: unknown = null;
       // Each request is whole by itself: if one is refused, the ones before it are in and can be taken back.
@@ -126,7 +135,7 @@ export function RegisterImport({ answer, permissions, onBack }: { answer: Templa
               <FileButton label={t(send.isPending ? `${K}.import.reading` : `${K}.import.choosing`)} aria-label={t(`${K}.import.choosing`)} accept=".xlsx,.csv" disabled={send.isPending || read.isPending} onFiles={([file]) => { if (file) send.mutate(file); }} />
             </div>
           </Card>
-          {permissions.includes('inventory.manage') && (
+          {permissions.includes('inventory.manage') && !alone && (
             <Card title={t('inventory.sources.locationLogic')}>
               <p className="text-sm">{t(`${K}.import.fromHelp`)}</p>
               <Button variant="secondary" busy={read.isPending} disabled={send.isPending} onClick={() => read.mutate()}>{t(`${K}.import.from`)}</Button>
@@ -138,6 +147,24 @@ export function RegisterImport({ answer, permissions, onBack }: { answer: Templa
         <>
           <p className="text-lg">{t(`${K}.import.found`, { count: all.length })}{same > 0 && ` ${t(`${K}.import.same`, { count: same })}`}</p>
           {ignored.length > 0 && <Notice tone="info">{t(`${K}.import.ignored`, { columns: ignored.join(', ') })}</Notice>}
+          {unsure.length > 0 && (
+            <Card title={t(`${K}.twice.importTitle`)}>
+              <p className="text-sm">{t(`${K}.twice.importHelp`)}</p>
+              <ul className="divide-y divide-slate-200 text-sm dark:divide-slate-800">
+                {unsure.slice(0, SHOWN).map((row) => (
+                  <li key={row.line} className="grid gap-3 py-3 sm:grid-cols-2">
+                    <div><p className="font-semibold break-words">{row.name || t(`${K}.import.line`, { line: row.line })}</p><p className="break-words">{(['template', 'serial', 'tag', 'maker', 'model', 'place'] as const).filter((column) => row.cells[column]).map((column) => `${headingOf(column, language, own)}: ${row.cells[column]}`).join(' · ')}</p></div>
+                    <div className="space-y-3">
+                      {unanswered(row).map((other) => <div key={other.key} className="space-y-2"><AlikeLine alike={other} /><Button variant="secondary" aria-label={`${row.name}: ${t(`${K}.twice.rowSame`, { name: other.name })}`} disabled={check.isPending} onClick={() => check.mutate({ row, name: other.name })}>{t(`${K}.twice.rowSame`, { name: other.name })}</Button></div>)}
+                      <Button variant="secondary" aria-label={`${row.name}: ${t(`${K}.twice.rowOther`)}`} disabled={check.isPending} onClick={() => different([row])}>{t(`${K}.twice.rowOther`)}</Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              {unsure.length > SHOWN && <p className="text-sm">{t(`${K}.import.moreFixes`, { count: unsure.length - SHOWN })}</p>}
+              {unsure.length > 1 && <Button variant="secondary" disabled={check.isPending} onClick={() => different(unsure)}>{t(`${K}.twice.allDifferent`)}</Button>}
+            </Card>
+          )}
           {fixes.length > 0 && (
             <Card title={t(`${K}.import.fix`)}>
               <p className="text-sm">{t(`${K}.import.fixHelp`)}</p>
@@ -153,7 +180,7 @@ export function RegisterImport({ answer, permissions, onBack }: { answer: Templa
                 ))}
               </ul>
               {fixes.length > SHOWN && <p className="text-sm">{t(`${K}.import.moreFixes`, { count: fixes.length - SHOWN })}</p>}
-              <Button variant="secondary" busy={check.isPending} disabled={!Object.values(edits).some((value) => value.trim())} onClick={() => check.mutate()}>{t(`${K}.import.check`)}</Button>
+              <Button variant="secondary" busy={check.isPending} disabled={!Object.values(edits).some((value) => value.trim())} onClick={() => check.mutate(undefined)}>{t(`${K}.import.check`)}</Button>
             </Card>
           )}
           {all.some((row) => row.proposed) && (

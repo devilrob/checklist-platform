@@ -1,4 +1,4 @@
-import type { Asset, ExpectedColumn, NoteIssue, NotePolicy, SourceKey } from './model.js';
+import { type Asset, type Gap, gapsOf, type NoteIssue, type NotePolicy, policyOf, type SourceKey, UNREGISTERED } from './model.js';
 import { NO_IP, type NoteItem, SEVERAL, SYSTEMS } from './notes.js';
 
 /**
@@ -115,7 +115,7 @@ export function actionSheets(input: ReportInput): ActionSheet[] {
   const open = items.filter((item) => item.inSummary);
   const sheet = (issue: NoteIssue, chosen: NoteItem[]) => ({ name: `Action - ${issue}`, headers: ACTION_HEADERS, rows: chosen.map(actionRow) });
   return [
-    ...(['Missing Intune', 'Missing MDR', 'Missing ManageEngine', 'Missing AD', 'Missing Location Logic', NO_IP] as const).map((issue) => sheet(issue, open.filter((item) => item.issues.includes(issue)))),
+    ...(['Missing Intune', 'Missing MDR', 'Missing ManageEngine', 'Missing AD', 'Missing Location Logic', UNREGISTERED, NO_IP] as const).map((issue) => sheet(issue, open.filter((item) => item.issues.includes(issue)))),
     sheet(SEVERAL, open.filter((item) => item.issues.length > 1)),
     { name: APPROVED_SHEET, headers: APPROVED_HEADERS, rows: items.filter((item) => item.status === APPROVED).map(approvedRow) },
   ].filter((found) => found.rows.length);
@@ -133,7 +133,7 @@ export function summary(input: ReportInput, actions: ActionSheet[], extra: { fin
   const { thresholds, priority } = input.policy;
   const targets: Partial<Record<NoteIssue, number>> = { 'Missing Intune': thresholds.intune, 'Missing MDR': thresholds.mdr, 'No Valid IP': thresholds.ipReadiness };
 
-  const coverage = SYSTEMS.filter((system) => !(input.registered && system.column === 'locationLogic')).map((system) => {
+  const coverage = SYSTEMS.filter((system) => gapsOf(input.registered ?? false).includes(system.column)).map((system) => {
     const eligible = endpoints.filter((asset) => asset.expected.includes(system.column));
     const withIt = items.filter((item) => item.issues.includes(system.issue));
     const openCount = withIt.filter((item) => item.status !== APPROVED).length;
@@ -145,16 +145,16 @@ export function summary(input: ReportInput, actions: ActionSheet[], extra: { fin
       alert: eligible.length ? alert(handled / eligible.length, targets[system.issue]) : 'Not Evaluated',
     };
   });
-  const by = (column: ExpectedColumn) => coverage.find((entry) => entry.column === column)!;
+  const by = (column: Gap) => coverage.find((entry) => entry.column === column)!;
 
   const snapshot: Cell[][] = [
     ['Total Estate', total, 'Info'], ['Endpoint Devices', endpoints.length, 'Info'], ['Network Infrastructure', input.network.length, 'Info'],
     ['Endpoints Requiring Platform Review', open.length, open.length ? 'Action Required' : 'Within Target'],
     // As V7 counts them: each gap once, and once more for a device with several.
-    ['Platform Issue-Category Occurrences', actions.filter((sheet) => sheet.name !== APPROVED_SHEET && priority.some((issue) => sheet.name === `Action - ${issue}`)).reduce((sum, sheet) => sum + sheet.rows.length, 0), 'Info'],
+    ['Platform Issue-Category Occurrences', actions.filter((sheet) => sheet.name !== APPROVED_SHEET && priority.some((issue) => sheet.name === `Action - ${issue}` || (issue === policyOf(UNREGISTERED) && sheet.name === `Action - ${UNREGISTERED}`))).reduce((sum, sheet) => sum + sheet.rows.length, 0), 'Info'],
     ['Approved Endpoint Exceptions', approved.length, 'Info'],
     ['IP Readiness', percent(withIp, total), alert(total ? withIp / total : 0, thresholds.ipReadiness)],
-    ...(['intune', 'mdr', 'manageEngine', 'ad', 'locationLogic'] as const).filter((column) => !(input.registered && column === 'locationLogic')).map((column): Cell[] => [`${by(column).name} Actionable Coverage`, by(column).shown, by(column).alert]),
+    ...(['intune', 'mdr', 'manageEngine', 'ad', input.registered ? 'register' : 'locationLogic'] as const).map((column): Cell[] => [`${by(column).name} Actionable Coverage`, by(column).shown, by(column).alert]),
   ];
 
   const queue: [string, string, string, string][] = [
@@ -162,11 +162,11 @@ export function summary(input: ReportInput, actions: ActionSheet[], extra: { fin
     ['Endpoint Security', 'Missing MDR', 'Missing MDR eligible assets', 'Endpoint Security'],
     ['Endpoint Management', 'Missing ManageEngine', 'Missing ManageEngine expected assets', 'Endpoint Management'],
     ['Directory', 'Missing AD', 'Missing Active Directory expected assets', 'Identity / Directory'],
-    ['Asset Repository', 'Missing Location Logic', 'Missing Location Logic expected assets', 'Asset Management'],
+    input.registered ? ['Asset Repository', UNREGISTERED, 'Devices not registered in the inventory', 'Asset Management'] : ['Asset Repository', 'Missing Location Logic', 'Missing Location Logic expected assets', 'Asset Management'],
     ['IP Quality', NO_IP, 'Endpoint items without valid IP', 'Asset Owners'],
     ['Inventory Quality', SEVERAL, 'Expected endpoint systems missing', 'IT Operations'],
   ];
-  const queueRows = queue.filter(([, issue]) => priority.includes(issue as NoteIssue) && !(input.registered && issue === 'Missing Location Logic')).map(([area, issue, label, owner]): Cell[] => {
+  const queueRows = queue.filter(([, issue]) => priority.includes(policyOf(issue as NoteIssue))).map(([area, issue, label, owner]): Cell[] => {
     const sheetName = `Action - ${issue}`;
     const count = rowsOf(sheetName);
     const system = coverage.find((entry) => entry.issue === issue);

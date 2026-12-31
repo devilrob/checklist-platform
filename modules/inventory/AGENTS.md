@@ -27,7 +27,11 @@ API (and Greenbone reports over GMP, see `connectors/greenbone.ts`: only `authen
   the matching of scans. One with open findings keeps its coverage row: what a scan found is never hidden. Location Logic is not a system of a template. A change of one with SOX, before or after, waits in `pending` for someone else (`needsApproval`).
   A new icon goes in `packages/ui/src/icons.tsx`, in `ICONS` with the words that suggest it, and in both languages of `web/template-texts.ts`.
 - Every write to a device goes through `locked` and `save` (version, document of the state, history, audit) in one transaction. `inventory_device_events` is
-  only inserted, except for the personal data that erasing a person empties. A device is deleted only by undoing its import and by the retention (`dropOldDevices`).
+  only inserted, except for the personal data that erasing a person empties. Deleting puts it in the trash (`trash-api.ts`), always with a note. `key` is the name whole only for the one that holds it (`names.ts`): compare names with `nameOfKey`, one in the trash loses it, with its notes, to whoever takes it (`setAside`), and call `settle` after whatever changes who is in service, who is in the trash or what one is called. Whatever reads `devices` uses `live(orgId)` from `schema.ts`; only what must also count the trash (erasing a person,
+  states, templates and data in use, retention, names in the history) reads it all. A device is gone for good only by undoing its import, by the retention (`dropOldDevices`) and by joining it with another registration of the same one (`join` in
+  `duplicates-api.ts`), which first moves its papers, history and names to the one that stays.
+- The same device under two names: `duplicates.ts` finds them (serial number, Tag Ref, almost the name) and a person answers. `inventory_device_names` keeps the answer: `same` makes what is known under
+  that name the device's, everywhere, because `currentRecords` renames the records; not `same` is not asked again. Read the records of the systems only through `currentRecords`. A name is written only after `freeNames`.
 - A new place where a person or personal data is kept has to be emptied by `erase` in `compliance-api.ts`, and its test looks for the name in every table.
 - Technical data (`technical.ts`, `technical-sync.ts`): a system is asked about one computer at a time, so never in a request or for the whole list. From an answer take only the
   data named there: the summary of ManageEngine also carries licence keys.
@@ -38,7 +42,7 @@ API (and Greenbone reports over GMP, see `connectors/greenbone.ts`: only `authen
 - Files are refused, never guessed: unknown encoding, wrong columns for the source, no rows or no device
   names. Rows without a name, repeated devices and different domains for one name are counted and shown.
 - Devices join on the exact normalized name only (upper case, no domain or spaces, accents kept). A name that
-  merely looks alike is another device: `similar.ts` only suggests a Sophos record for a person to check.
+  merely looks alike is another device until a person says otherwise: `similar.ts` only finds what to ask.
 - Rules ported from V7 (`docs/parity/inventory-functions.md`): Intune is expected only of a confirmed Windows
   client; a Linux or Unix OS, or ESXi and appliance words in OS, type or name, route the AD expectation to the
   appliance row.

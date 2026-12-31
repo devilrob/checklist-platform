@@ -2,7 +2,7 @@ import { adRowOf, classify, isWindowsClient } from './classify.js';
 import { issuesOf } from './issues.js';
 import { splitLocationLogic } from './location-logic.js';
 import {
-  type Asset, type AssetClass, type ExpectedColumn, EXPECTED_COLUMNS, type Issue, ISSUES, type Settings, type SourceKey, type SourceRecord, SOURCES,
+  type Asset, type AssetClass, type ExpectedColumn, EXPECTED_COLUMNS, type Gap, GAPS, type Issue, ISSUES, type Settings, type SourceKey, type SourceRecord, SOURCES,
 } from './model.js';
 import { osDiffers, timeOf } from './normalize.js';
 import { CLASS_OF, type Registered } from './register.js';
@@ -50,9 +50,9 @@ function chooseIp(records: Partial<Record<SourceKey, SourceRecord>>, own?: Regis
  *
  * A registered device is listed once, whoever reports it, with what was written here first and its template saying where it must be; one out
  * of service is not listed. What only the systems know is listed too. With `alone`, the register is the source of the list: Location Logic
- * then says nothing, and what is not registered is marked.
+ * then says nothing, this application is the inventory, and what is not registered is missing from it. `deleted`: when each name was deleted here.
  */
-export function consolidate(systems: SourceInput[], settings: Settings, now = Date.now(), register?: Registered[], alone = true): Asset[] {
+export function consolidate(systems: SourceInput[], settings: Settings, now = Date.now(), register?: Registered[], alone = true, deleted: ReadonlyMap<string, string> = new Map()): Asset[] {
   const only = register !== undefined && alone;
   const inputs = only ? systems.filter((input) => input.source !== 'locationLogic') : systems;
   const registered = new Map(register?.map((device) => [device.key, device]));
@@ -120,17 +120,19 @@ export function consolidate(systems: SourceInput[], settings: Settings, now = Da
     });
     const present = (column: ExpectedColumn) => (column === 'mdr' ? Boolean(records.sophos || records.defender) : Boolean(records[column]));
     // A registered device answers to its template; one only the systems know, to the matrix of Settings.
-    const { expected, missing } = own ? judge(own.rules, { os: os.os, name: key }, (system) => Boolean(records[system]), intuneLoaded) : { expected: asked, missing: asked.filter((column) => !present(column)) };
+    const { expected, missing }: { expected: ExpectedColumn[]; missing: ExpectedColumn[] } = own ? judge(own.rules, { os: os.os, name: key }, (system) => Boolean(records[system]), intuneLoaded) : { expected: asked, missing: asked.filter((column) => !present(column)) };
+    // Whatever its kind, a device is in the inventory of the company or is missing from it.
+    const inventory: Gap[] = only ? ['register'] : [];
     assets.push({
-      key, name, presence, mdr, possibleSophos: '', ...os, ...chooseIp(records, own),
+      key, name, ...(own?.names?.length ? { names: own.names } : {}), presence, mdr, possibleSophos: '', ...os, ...chooseIp(records, own),
       assetClass: kind.assetClass, subClass: kind.subClass, matrixKey: kind.matrixKey, isServer: kind.isServer, evidence: kind.evidence, confidence: kind.confidence,
-      expected, missing, staleIn,
+      expected: [...inventory, ...expected], missing: own ? missing : [...inventory, ...missing], staleIn,
       // The directory's column is the description of the account, which is not always a person: the register does not repeat it.
       user: own?.person || first('user', only ? NAME_ORDER.filter((source) => source !== 'ad') : NAME_ORDER), model: own?.model || first('model'), serial: own?.serial || first('serial'),
       // What is registered answers to its template also here: a computer that Location Logic takes for network equipment is a computer.
       network: own ? (!sources.length || networkOnly.has(key)) && !expected.length && !isComputer(own.rules.kind) : networkOnly.has(key), counted: own?.rules.inReport ?? true,
       ips: [...new Set([...Object.values(records).flatMap((record) => record?.ips ?? []), ...(own?.ips ?? [])])],
-      deviceId: own?.id ?? null, icon: own?.icon ?? null, addressed: own?.addressed ?? true, unregistered: only && !own,
+      deviceId: own?.id ?? null, icon: own?.icon ?? null, addressed: own?.addressed ?? true, unregistered: only && !own, deletedAt: own ? null : deleted.get(key) ?? null,
     });
   }
   // The most complete devices first, then by name: a stable order, so a page does not shuffle between reads.
@@ -155,7 +157,7 @@ export function summarize(assets: Asset[]) {
   const bySource = Object.fromEntries(SOURCES.map((source) => [source, 0])) as Record<SourceKey, number>;
   const byClass: Record<AssetClass, number> = { endpoint: 0, server: 0, network: 0, peripheral: 0, unknown: 0 };
   const byIssue = Object.fromEntries(ISSUES.map((issue) => [issue, 0])) as Record<Issue, number>;
-  const missingBy = Object.fromEntries(EXPECTED_COLUMNS.map((column) => [column, 0])) as Record<ExpectedColumn, number>;
+  const missingBy = Object.fromEntries(GAPS.map((gap) => [gap, 0])) as Record<Gap, number>;
   let withIssue = 0;
   for (const asset of assets) {
     for (const source of Object.keys(asset.presence) as SourceKey[]) bySource[source] += 1;

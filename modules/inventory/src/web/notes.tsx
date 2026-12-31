@@ -2,9 +2,9 @@ import { api, Badge, Button, EmptyState, Field, FilterFold, Notice, Page, Pill, 
 import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MAX_NOTE_LENGTH, type NoteEntry, type NoteIssue, NOTE_ISSUES, type NotesAnswer } from '../model.js';
+import { MAX_NOTE_LENGTH, type NoteEntry, type NoteIssue, noteIssuesOf, type NotesAnswer } from '../model.js';
 import { COMBINATION_MODES, type CombinationMode, matchesCombination } from '../note-filter.js';
-import { Check, Pager, Problem, Tabs, when } from './common.js';
+import { Check, Pager, Problem, Tabs, when, useOrigin } from './common.js';
 import { NoteForm, NoteHistory, Outcome, type Saved, useSaveNotes } from './note-form.js';
 
 const PER_PAGE = 25;
@@ -68,6 +68,7 @@ function Bulk({ chosen, canApprove, onSaved }: { chosen: NoteEntry[]; canApprove
 
 export function NotesPage({ permissions }: { permissions: string[] }) {
   const { t, i18n } = useTranslation();
+  const { alone } = useOrigin();
   const [shown, setShown] = useState<Shown>('pending');
   const [needle, setNeedle] = useState('');
   const [chosenIssues, setChosenIssues] = useState<NoteIssue[]>([]);
@@ -109,7 +110,7 @@ export function NotesPage({ permissions }: { permissions: string[] }) {
             <FilterFold label={t('inventory.moreFilters')} active={chosenIssues.length}>
               <div className="flex flex-wrap items-end gap-3">
                 <div role="group" aria-label={t('inventory.notes.combination')} className="flex flex-wrap gap-2">
-                  {NOTE_ISSUES.filter((issue) => issue !== 'Missing Systems').map((issue) => (
+                  {noteIssuesOf(alone).filter((issue) => issue !== 'Missing Systems').map((issue) => (
                     <Pill key={issue} pressed={chosenIssues.includes(issue)} onClick={() => { setPage(1); setChosenIssues(chosenIssues.includes(issue) ? chosenIssues.filter((entry) => entry !== issue) : [...chosenIssues, issue]); }}>{t(`inventory.notes.issues.${issue}`)}</Pill>
                   ))}
                 </div>

@@ -61,6 +61,14 @@ export function noticesOf(devices: Covered[], told: Told, today: string): { told
   return { told: next, months, fresh };
 }
 
+/** When one that left then goes for good; null: never. */
+export function keptUntil(left: Date, years: number): Date | null {
+  if (!years) return null;
+  const until = new Date(left);
+  until.setUTCFullYear(until.getUTCFullYear() + years);
+  return until;
+}
+
 /** Devices that left service before this moment are no longer kept. */
 export function keptSince(now: Date, years: number): Date {
   const since = new Date(now);

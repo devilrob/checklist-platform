@@ -1,11 +1,11 @@
-import type { ExpectedColumn, SourceKey } from './model.js';
+import type { Gap, SourceKey } from './model.js';
 
-const NAMES: Record<ExpectedColumn, string> = { ad: 'Active Directory', locationLogic: 'Location Logic', manageEngine: 'ManageEngine', intune: 'Intune', mdr: 'Sophos or Defender' };
+const NAMES: Record<Gap, string> = { register: 'the inventory', ad: 'Active Directory', locationLogic: 'Location Logic', manageEngine: 'ManageEngine', intune: 'Intune', mdr: 'Sophos or Defender' };
 const SOURCE_NAMES: Record<SourceKey, string> = { ad: 'Active Directory', locationLogic: 'Location Logic', manageEngine: 'ManageEngine', intune: 'Intune', sophos: 'Sophos', defender: 'Defender' };
 
 export interface NoteEvidence {
   name: string;
-  missing: ExpectedColumn[];
+  missing: Gap[];
   hasIp: boolean;
   /** Where the device is known, with how long ago it was last seen in each (days), when known. */
   presence: Partial<Record<SourceKey, { stale: boolean }>>;

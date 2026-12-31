@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { type Given, unwritten } from './known.js';
-import { EXPECTED_COLUMNS, type ExpectedColumn } from './model.js';
+import { EXPECTED_COLUMNS, type ExpectedColumn, type SourceKey } from './model.js';
 import { isCritical, isLate, type Recovery } from './recovery.js';
 import type { Kept } from './register.js';
 import type { Cells } from './sheet.js';
@@ -22,7 +22,7 @@ export const filterSchema = z.object({
 });
 export type DeviceFilter = z.infer<typeof filterSchema>;
 
-export interface Facts { device: Kept; cells: Cells; /** What the systems say of it. */ given: Given; warranty: WarrantyState; missing: ExpectedColumn[]; lacking: string[]; out: boolean; recovery: Recovery }
+export interface Facts { device: Kept; cells: Cells; /** What the systems say of it. */ given: Given; warranty: WarrantyState; missing: ExpectedColumn[]; lacking: string[]; out: boolean; recovery: Recovery; /** Out of service, and in these systems all the same. */ stillIn: SourceKey[] }
 
 /**
  * The data that a standard of its template asks for and that neither a person wrote nor a system gives, what the template marks as required, and
@@ -33,7 +33,7 @@ export const lackingIn = (template: Pick<Definition, 'norms' | 'fields' | 'tools
   ...(template.tools.includes('depends') && isCritical(cells.category) && !cells.dependsOn ? ['dependsOn'] : []),
 ])];
 
-export const needsSomething = (facts: Facts): boolean => !facts.out && (facts.missing.length > 0 || isLate(facts.recovery) || facts.lacking.length > 0 || facts.warranty === 'soon');
+export const needsSomething = (facts: Facts): boolean => facts.stillIn.length > 0 || (!facts.out && (facts.missing.length > 0 || isLate(facts.recovery) || facts.lacking.length > 0 || facts.warranty === 'soon'));
 
 /** `today` is a day of the company's calendar. */
 export function passes(facts: Facts, filter: DeviceFilter, today: string): boolean {
